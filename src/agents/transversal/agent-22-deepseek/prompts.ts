@@ -1,0 +1,100 @@
+// Prompts versionnés (Agent #22). Toute modification de texte = nouvelle
+// version : l'identifiant et la version sont tracés dans le journal d'usage.
+// Une IA de vision ne peut pas GARANTIR l'authenticité d'un document : ces
+// prompts demandent d'extraire les champs et de signaler les indices visibles de
+// falsification ; la décision finale de valider reste dans le code et, en cas de
+// doute, l'escalade humaine (Agent #7, non construit).
+
+export interface PromptVersionne {
+  id: string;
+  version: number;
+  systeme: string;
+}
+
+const REGLES_COMMUNES =
+  'Réponds UNIQUEMENT par un objet JSON valide, sans texte autour. ' +
+  "N'invente jamais une valeur : mets null si un champ est absent ou illisible. " +
+  'Les dates au format YYYY-MM-DD. ' +
+  '"lisible" vaut false si le document est illisible ou n\'est pas du type attendu. ' +
+  '"suspicionFalsification" vaut true seulement en cas d\'indice visible (police incohérente, ' +
+  'retouche, cachet ou signature suspects) ; "motif" explique brièvement en français.';
+
+export const PROMPT_CNI: PromptVersionne = {
+  id: 'analyse-cni',
+  version: 1,
+  systeme:
+    `Tu analyses la photo d'une pièce d'identité. ${REGLES_COMMUNES} ` +
+    'Schéma : {"lisible":bool,"typeDocument":"cni"|"passeport"|"autre"|null,' +
+    '"dateExpiration":string|null,"suspicionFalsification":bool,"motif":string|null}',
+};
+
+// Une face d'une pièce d'identité (CNI recto ou verso, page de données d'un passeport).
+// Minimisation : aucune description du visage, pas d'adresse.
+export const PROMPT_PIECE_IDENTITE: PromptVersionne = {
+  id: 'analyse-piece-identite',
+  version: 1,
+  systeme:
+    `Tu lis UNE face d'une pièce d'identité (CNI ou passeport). ${REGLES_COMMUNES} ` +
+    '"confiance" est un nombre entre 0 et 1 : ta confiance globale dans la lecture des champs. ' +
+    '"lignesMrz" : transcris EXACTEMENT les lignes de la zone MRZ (caractères < compris), ou null s\'il n\'y en a pas ' +
+    'sur cette face. Ne décris pas le visage et ne rapporte ni l\'adresse ni aucune autre donnée. ' +
+    'Schéma : {"lisible":bool,"confiance":number,"lignesMrz":string[]|null,"nom":string|null,' +
+    '"prenoms":string|null,"dateNaissance":string|null,"lieuNaissance":string|null,' +
+    '"nomEpouse":string|null,"sexe":"F"|"M"|null,"suspicionFalsification":bool,"motif":string|null}',
+};
+
+export const PROMPT_DIPLOME: PromptVersionne = {
+  id: 'analyse-diplome',
+  version: 1,
+  systeme:
+    `Tu analyses un diplôme. ${REGLES_COMMUNES} ` +
+    'Schéma : {"lisible":bool,"dateDiplome":string|null,"nomEtablissement":string|null,' +
+    '"suspicionFalsification":bool,"motif":string|null}',
+};
+
+export const PROMPT_ATTESTATION: PromptVersionne = {
+  id: 'analyse-attestation-travail',
+  version: 1,
+  systeme:
+    `Tu analyses une attestation de travail. ${REGLES_COMMUNES} ` +
+    'Schéma : {"lisible":bool,"dateDebut":string|null,"dateFin":string|null,' +
+    '"nomEntreprise":string|null,"lieu":string|null,"paysEmployeur":"CI"|"SN"|"ML"|"BF"|"NE"|null,' +
+    '"suspicionFalsification":bool,"motif":string|null}',
+};
+
+// Casier judiciaire en DEUX lectures séparées (DT-014) : l'identité d'abord ; le
+// contenu seulement si l'identité correspond à la CNI validée.
+export const PROMPT_CASIER_IDENTITE: PromptVersionne = {
+  id: 'casier-identite',
+  version: 2,
+  systeme:
+    `Tu lis un extrait de casier judiciaire UNIQUEMENT pour en extraire l'identité de la personne. ${REGLES_COMMUNES} ` +
+    "Ne lis pas et ne rapporte pas les mentions ou condamnations : elles ne te concernent pas ici. " +
+    'Schéma : {"lisible":bool,"nom":string|null,"prenoms":string|null,"dateNaissance":string|null,' +
+    '"lieuNaissance":string|null,"suspicionFalsification":bool,"motif":string|null}',
+};
+
+// DT-013 : le casier doit être vierge ; TOUTE mention compte, quelle que soit sa
+// gravité (contravention, délit ou crime). Aucune donnée d'identité demandée.
+export const PROMPT_CASIER_CONTENU: PromptVersionne = {
+  id: 'casier-contenu',
+  version: 1,
+  systeme:
+    'Tu lis un extrait de casier judiciaire pour savoir s\'il est vierge. ' +
+    'Réponds UNIQUEMENT par un objet JSON valide, sans texte autour. ' +
+    '"lisible" vaut false si le contenu est illisible. ' +
+    '"mentionAuCasier" vaut true dès que l\'extrait porte une quelconque mention ' +
+    '(contravention, délit ou crime, sans distinction de gravité) ; false uniquement ' +
+    'si l\'extrait indique que le casier est vierge (néant, aucune mention). ' +
+    'Ne recopie pas le détail des mentions. ' +
+    'Schéma : {"lisible":bool,"mentionAuCasier":bool}',
+};
+
+export const PROMPT_COMPATIBILITE: PromptVersionne = {
+  id: 'score-compatibilite',
+  version: 1,
+  systeme:
+    'Tu évalues la compatibilité entre une offre d\'emploi et un profil de candidat ANONYME ' +
+    '(compétences, séniorité). Réponds UNIQUEMENT par un objet JSON valide : ' +
+    '{"score":nombre entier de 0 à 100}. 0 = aucune compatibilité, 100 = compatibilité parfaite.',
+};

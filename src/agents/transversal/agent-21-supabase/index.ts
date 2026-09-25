@@ -1,0 +1,53 @@
+// Point d'entrée public de l'Agent #21. Les autres agents importent
+// uniquement depuis ce fichier ('../agent-21-supabase'), jamais depuis les
+// fichiers internes (client.ts, candidats.ts, ...) directement.
+
+export { getSupabaseClient } from './client';
+
+export {
+  getConsentementCandidat,
+  enregistrerConsentementCandidat,
+  getConsentementEntreprise,
+  enregistrerConsentementEntreprise,
+} from './repository';
+
+export type { Candidat } from './candidats';
+export {
+  getCandidat,
+  existsCandidatByTelephone,
+  existsCandidatByEmail,
+  marquerTelephoneVerifie,
+  marquerEmailVerifie,
+  appliquerChangementContact,
+  commiterTariffCountrySiAbsent,
+  setPalierValideActuel,
+} from './candidats';
+
+export type { CanalVerification, VerificationContact } from './verifications-contact';
+export {
+  creerVerificationContact,
+  invaliderVerificationsPrecedentes,
+  getVerificationActive,
+  getVerificationParValeur,
+  marquerVerificationConsommee,
+  marquerVerificationVerifiee,
+  incrementerTentativesVerification,
+} from './verifications-contact';
+
+export { upsertCertificationNiveau, getCertificationsNiveaux } from './certifications-niveaux';
+
+export type { Offre, StatutOffre, CandidatPreFiltre, OptionsPreFiltrage } from './offres';
+export { getOffre, prefiltrerCandidatsPourOffre, mapOffreRow, mapCandidatPreFiltreRow } from './offres';
+
+export type { ProfilCandidatPersiste } from './profils-candidats';
+export { upsertProfilCandidat } from './profils-candidats';
+
+export { insertReactionProfil } from './reactions-profil';
+
+export type { CorrectionCv, StatutCorrectionCv, ChampCorrigeCv } from './corrections-cv';
+export {
+  creerCorrectionCv,
+  getCorrectionCvOuverte,
+  getCorrectionCv,
+  setStatutCorrectionCv,
+} from './corrections-cv';

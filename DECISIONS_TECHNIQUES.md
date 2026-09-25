@@ -1,0 +1,284 @@
+# Elite Job — Journal des Décisions Techniques
+
+Document vivant. Chaque décision technique prise en dehors du code (dimensionnement, choix d'algorithme, arbitrage d'architecture) doit être consignée ici, avec la date et le raisonnement. Claude Code doit consulter ce fichier avant d'implémenter toute fonctionnalité qui y est référencée, et proposer d'y ajouter une entrée après toute décision structurante prise en cours de session.
+
+Complète `CLAUDE.md` (contexte général) et `BACKEND_SPEC.md` (schéma et endpoints).
+
+---
+
+## DT-001 — Matching candidat/offre : pré-filtrage SQL obligatoire avant tout appel IA
+
+**Statut : OBLIGATOIRE, non négociable dès la première version**
+
+**Constat** : le calcul de compatibilité candidat↔offre n'évolue pas linéairement avec le nombre d'utilisateurs, mais avec le **produit** candidats × offres actives. Estimation sur les projections du pitch (10 offres actives/entreprise abonnée, hypothèse de travail) :
+
+| Année | Candidats actifs | Offres actives (estimation) | Paires à évaluer si calcul naïf |
+|---|---|---|---|
+| Année 1 | 138 240 | ~1 120 | ~155 millions |
+| Année 2 | 518 400 | ~8 100 | ~4,2 milliards |
+| Année 3 | 1 296 000 | ~27 000 | ~35 milliards |
+
+Un appel API DeepSeek par paire candidat×offre est **infaisable dès l'Année 1** (coût et limites de débit), pas seulement à grande échelle.
+
+**Décision** : l'Agent #10 (Matching) DOIT implémenter le calcul en 2 étapes strictement séparées :
+1. **Pré-filtrage structuré (requête SQL classique)** — élimine par secteur, localisation, type de contrat, pays, avant tout appel IA. Doit réduire chaque offre à quelques dizaines de candidats candidats maximum.
+2. **Scoring IA (DeepSeek, via Agent #22)** — appelé uniquement sur le résultat du pré-filtrage, jamais sur la base complète.
+
+**Ce que Claude Code doit vérifier avant de considérer le Matching comme terminé** : le code ne doit contenir aucun chemin où un appel à l'API DeepSeek est déclenché en boucle sur l'ensemble des candidats sans filtre SQL préalable. Si un tel chemin existe, c'est un bug bloquant, pas une optimisation à faire "plus tard".
+
+---
+
+## DT-002 — Architecture backend : monolithe modulaire au démarrage
+
+**Statut : décision de départ, réversible**
+
+**Décision** : démarrer en monolithe modulaire (un seul service, un dossier par agent/groupe d'agents sous `/src/agents/`), pas en microservices/Lambdas séparées dès le premier jour. Exception : l'Agent #24 (sourcing d'offres) reste un service séparé dès le départ, hébergé sur OCI (limite de 15 min des fonctions serverless incompatible avec ses sessions de plusieurs heures).
+
+**Raisonnement** : à ce stade (pré-lancement, équipe réduite), la simplicité de débogage et de déploiement d'un seul programme l'emporte sur les bénéfices d'isolation des microservices. Avec le pré-filtrage de DT-001 en place, un monolithe bien conçu tient au-delà de l'Année 3 sur les volumes projetés — le déclencheur probable d'un futur découpage sera opérationnel (isoler un agent pour le faire évoluer indépendamment), pas une saturation technique mesurée.
+
+**Ce qui ferait revenir sur cette décision** : latence anormale mesurée sur un agent précis malgré le pré-filtrage en place, ou besoin de faire évoluer un agent à une fréquence de déploiement très différente du reste (ex. le Matching itéré quotidiennement pendant que le reste change une fois par mois).
+
+---
+
+## DT-003 — Hébergement : distinction stricte Lambda / OCI
+
+**Statut : contrainte fixée, ne pas dévier sans revalider l'ensemble de l'Agent #20**
+
+**Décision** : tous les agents sauf #24 tournent sur AWS Lambda (serverless, auto-scalable, limite 15 min). L'Agent #24 tourne sur une instance Oracle Cloud OCI Ampere (capacité fixe 4 cœurs/24 Go, non auto-extensible), en sessions programmées de 3-4h, 2-3 fois par semaine — pas en continu.
+
+**Ce que Claude Code doit vérifier** : aucun traitement de plus de 15 minutes ne doit être écrit comme une fonction Lambda. Si un futur agent nécessite un traitement long, la question de son hébergement (Lambda vs OCI) doit être posée explicitement avant l'implémentation, pas découverte après un timeout en production.
+
+---
+
+## DT-004 — Supabase en Irlande (eu-west-1), pas en Afrique du Sud
+
+**Statut : contrainte acceptée, pas de correction prévue**
+
+**Constat** : Supabase ne propose pas la région af-south-1 (Cape Town) parmi ses régions disponibles. Elle a été proposée brièvement en version alpha il y a plusieurs années, puis retirée par l'équipe Supabase — cette région demande une gestion technique particulière qui alourdit leur infrastructure. Elle n'a pas été réintroduite depuis, malgré des demandes répétées d'utilisateurs africains.
+
+**Décision** : conserver le projet Supabase créé en `eu-west-1` (Irlande), malgré la latence supplémentaire par rapport aux Lambdas AWS hébergées en `af-south-1` (Le Cap). Ne pas chercher à recréer le projet pour ce motif.
+
+**Raisonnement** : parmi les régions réellement disponibles chez Supabase, l'Europe (Irlande/Francfort) reste l'une des options les plus proches de la zone CI/SN/AES. La différence de latence entre les options européennes disponibles est marginale ; ce n'est pas un problème qui justifie une action corrective immédiate.
+
+**Ce qui ferait revenir sur cette décision** : latence mesurée en production jugée réellement pénalisante pour l'expérience utilisateur, ou apparition future d'une région Supabase plus proche de l'Afrique de l'Ouest.
+
+---
+
+## DT-005 — Accès Supabase exclusivement via Agent #21, verrouillé par ESLint
+
+**Statut : implémenté et vérifié**
+
+**Constat** : la règle "Agent #21 seul point de passage vers la base" (CLAUDE.md) n'était au départ qu'une convention de nommage/organisation des imports — rien n'empêchait techniquement un autre module d'importer `@supabase/supabase-js` directement.
+
+**Décision** : une règle ESLint interdit l'import de `@supabase/supabase-js` en dehors de `src/agents/transversal/agent-21-supabase/client.ts`. Testée par un fichier de violation volontaire (`_violation_test.ts`), rejeté avec un message explicite, puis supprimé.
+
+**Raisonnement** : même philosophie que les triggers SQL de la migration (DT constatées à l'Étape 1) — transformer une règle "on fait attention" en contrainte que l'outil bloque de lui-même, pour qu'un oubli ou une session future de développement ne puisse pas la violer silencieusement.
+
+**Ce qui ferait revenir sur cette décision** : un besoin légitime d'accès direct à Supabase depuis un autre module (à ce jour, aucun cas identifié — DT-002 impose une seule source de vérité, Agent #21).
+
+**TODO ouvert, non traité** : les CGU candidat et le contrat de protection des données recruteur (définis dans CLAUDE.md) ne sont pas encore modélisés en base de données. Agent #19 ne couvre pour l'instant que le consentement de non-remboursement. À traiter dans une prochaine étape, pas oublié.
+
+---
+
+## DT-006 — Suspension pour incohérence : rétrogradation immédiate, pas de minuteur système
+
+**Statut : implémenté et vérifié**
+
+**Constat** : la suspension de 72h en cas d'incohérence (mentionnée dans les échanges de conception, absente des 3 fichiers de référence à l'origine) posait la question de ce qui se passe automatiquement à l'expiration du délai — nécessitant potentiellement un job planifié pour la détecter.
+
+**Décision** : dès qu'une incohérence est détectée à un niveau de certification, rétrograder **immédiatement** `palier_valide_actuel` au dernier niveau réellement validé (même mécanisme que la règle 3.2 de BACKEND_SPEC.md, déjà utilisée pour "palier payé non atteint"), et notifier le candidat par email avec le motif et les options de résolution. Le candidat peut resoumettre à tout moment, sans délai couperet automatique.
+
+**Raisonnement** : élimine le besoin d'un job planifié pour surveiller l'écoulement d'un délai. Les "72h" deviennent une indication donnée au candidat dans l'email (délai habituel pour une réponse ou une correction), pas une règle que le système doit compter et agir dessus automatiquement. Réutilise un mécanisme déjà spécifié plutôt que d'en créer un nouveau.
+
+**Ce qui ferait revenir sur cette décision** : besoin futur d'un vrai comportement temporisé (ex. rejet automatique après un délai) une fois qu'Agent #7 (Anti-Fraude) existera et qu'on aura une vraie logique d'escalade humaine à synchroniser avec un délai.
+
+**Implémentation** : notification par email ajoutée dans un mini Agent #16 (`src/agents/communication/agent-16-notification/`), bouchon simulé (log console) faute de fournisseur email choisi — même logique que le SMS d'Agent #1. La rétrogradation immédiate de `palier_valide_actuel` ne nécessitait pas de code séparé : le calcul du "plus haut niveau contigu validé" dans Agent #23 traite déjà un niveau suspendu comme non validé, donc `palier_valide_actuel` redescend automatiquement au prochain recalcul.
+
+---
+
+## DT-007 — Agent #24 : purge des offres expirées, lundi et jeudi à heure fixe
+
+**Statut : décision prise (validée par le fondateur) ; Agent #24 pas encore construit**
+
+**Constat** : les offres expirées doivent être physiquement supprimées de la base, avec un écart maximal garanti entre l'expiration et la suppression.
+
+**Décision** : Agent #24 tourne les **lundi et jeudi, à la même heure fixe** les deux jours. Écart maximal expiration → suppression physique : **96 h** (jeudi → lundi suivant = 4 × 24 h ; lundi → jeudi = 72 h). La garantie tient à condition que l'heure de démarrage du lundi ne soit pas plus tardive que celle du jeudi ; l'heure identique est donc imposée. Ce délai ne concerne que le nettoyage physique : le pré-filtrage SQL du Matching (#10) exclut une offre dès que `date_limite_soumission < current_date`, indépendamment de la purge. Une offre sans `date_limite_soumission` (NULL) n'expire jamais par ce champ : seul un changement de `statut` la retire.
+
+**Raisonnement** : cadence fixe et prévisible, compatible avec les sessions de 3-4 h sur OCI (DT-003), sans scraping continu.
+
+**Ce qui ferait revenir sur cette décision** : besoin d'un délai de purge inférieur à 96 h, ou session en retard/échec répété (à surveiller via Agent #20).
+
+---
+
+## DT-008 — tariff_country : Agents #1 et #3 proposent, Agent #23 arbitre et écrit une seule fois
+
+**Statut : implémenté et vérifié (typecheck/lint)**
+
+**Constat** : `tariff_country` est verrouillé en base dès sa première écriture (trigger `fn_lock_tariff_country`). Si Agent #1 (repli résidence + indicatif) écrivait directement, une attestation de travail validée ensuite par Agent #3 ne pourrait plus corriger la valeur.
+
+**Décision** : Agent #1 renvoie une `propositionTariffCountry` (source `n1_fallback`), Agent #3 une proposition de source `attestation`. Aucun des deux n'écrit. Agent #23 retient `proposition #3 ?? proposition #1` et écrit une seule fois, seulement si le champ est encore vide. Aucun fichier d'Agent #1 n'a été modifié pour cela.
+
+**Raisonnement** : respecte la priorité de BACKEND_SPEC §3.3 (attestation avant repli) sans jamais déclencher le verrou trop tôt.
+
+**Ce qui ferait revenir sur cette décision** : apparition d'une troisième source de tarification, ou assouplissement du verrou en base.
+
+---
+
+## DT-009 — Incohérences : `corrigible` pilote le flux, `champCorrige` est purement descriptif
+
+**Statut : implémenté et vérifié (typecheck/lint)**
+
+**Constat** : au lieu d'un type d'incohérence figé (`date_cv` | `autre`), deux notions distinctes sont nécessaires.
+
+**Décision** : `corrigible: boolean` pilote le flux. `true` (Agents #2/#3 uniquement) → rapport avec 2 options (correction gratuite par le candidat, ou correction par la plateforme à 1 000 F via Agent #15, reprise automatique après paiement confirmé par Agent #17), suivi dans la table `corrections_cv`. `false` → DT-006 seul. `champCorrige` (`date` | `nom_etablissement` | `periode` | `lieu_travail` | `autre`) précise uniquement le texte du rapport/email, sans effet sur la mécanique. Corrigibles : incohérence de date (diplôme/CV, attestation/CV), orthographe du nom d'établissement ou d'entreprise, période de stage/travail, lieu de travail ou agence/filiale. Non corrigibles : document manquant, non authentique/falsifié, incohérence d'identité. Le prix `correction_cv` doit être identique dans les deux paliers pays (trigger de cohérence de `grille_tarifaire`).
+
+**Raisonnement** : généraliser plutôt qu'empiler un cas par type d'erreur ; un nouveau type de champ n'exige aucun changement de logique.
+
+**Ce qui ferait revenir sur cette décision** : un type d'erreur dont le traitement diffère réellement (ex. escalade humaine via Agent #7).
+
+---
+
+## DT-010 — Matching : comparaisons normalisées et plafond de 50 candidats scorés par l'IA
+
+**Statut : implémenté et testé (migration `20260925000000_matching.sql` écrite, pas encore poussée)**
+
+**Constat** : secteur, type de contrat et localisation proviennent de sources externes hétérogènes (offres sourcées par Agent #24, saisies de candidats) ; une égalité stricte ferait rater des correspondances valides ("Génie civil", "GÉNIE CIVIL", " génie   civil"). Par ailleurs DT-001 exige que l'IA ne reçoive que « quelques dizaines de candidats maximum » par offre.
+
+**Décision** :
+1. **Normalisation** : ces trois champs sont comparés en minuscules, sans accents, espaces trimés et compactés (fonction SQL `fn_normaliser_texte`, colonnes générées `*_norm` sur `offres`, tableaux `*_norm` sur `profils_candidats` calculés par trigger, miroir TypeScript `normaliserTexte`, parité vérifiée par test). **Pas de comparaison approximative** (`pg_trgm` non utilisé) : une correspondance de sens ("BTP" / "génie civil") n'est pas couverte.
+2. **Plafond** : le pré-filtre SQL `prefiltrer_candidats_pour_offre` renvoie au plus 50 candidats par défaut (plafond dur 200 côté base), classés par score de profil. Agent #10 exige ≤ 50 (`LIMITE_MAX_CANDIDATS_IA`) et **refuse tout appel IA au-delà** (garde-fou : erreur avant tout scoring).
+3. Règles de pré-filtrage associées : un profil sans secteur ne correspond à aucune offre ; un profil sans préférence de contrat, pays ou localisation n'est pas contraint sur ce critère ; une offre expirée (`date_limite_soumission < current_date`) ou non active renvoie 0 candidat dès le jour même, indépendamment de la purge physique (DT-007) ; date limite NULL = jamais expirée par ce champ.
+
+**Raisonnement** : la normalisation évite les faux négatifs sans dépendre d'une extension ; le plafond borne le coût IA et rend DT-001 vérifiable mécaniquement (test sur 1000 candidats, PGlite, avec échec vérifié en cassant volontairement le filtre).
+
+**Ce qui ferait revenir sur cette décision** : constat de correspondances manquées à cause de synonymes ou de fautes de frappe (envisager `pg_trgm` ou une taxonomie de secteurs) ; ou un plafond de 50 jugé trop bas pour les offres très demandées (le classement par score de profil décide alors qui est perdu).
+
+---
+
+## DT-011 — Questions juridiques réglées au niveau des CGU (Agent #19), avec revue humaine obligatoire
+
+**Statut : décision prise (validée par le fondateur le 25/09/2026) ; table de traçabilité des CGU et texte des CGU à produire**
+
+**Constat** : l'analyse IA de documents sensibles (Agent #22 / DeepSeek), le transfert transfrontalier des données vers DeepSeek et les futures obligations propres à chaque pays pourraient donner lieu à des mécanismes de consentement dispersés dans chaque agent.
+
+**Décision** :
+1. **Un seul niveau** : toute question juridique se règle dans les **CGU** acceptées à l'inscription, jamais par un consentement propre à un agent. Le consentement à l'analyse IA est une **clause des CGU**, vérifiée via une **table de traçabilité des CGU** (version + variante pays) — à modéliser ; aucune table de consentement séparée.
+2. **Rôle d'Agent #19** : proposer lui-même le texte des CGU de chaque pays (pas au fondateur de le rédiger), **fondé sur le texte réel** des 5 lois (ARTCI, CDP, APDP, CIL, HAPDP), pas sur une génération générique. Objectif : « avoir le droit de notre côté ». Sa base de connaissance est organisée par pays et par domaine, avec sources tracées (URL ou document fourni, date de récupération) ; les textes sont ingérés par recherche web et/ou documents fournis.
+3. **Revue humaine finale obligatoire** par un conseil juridique local avant toute mise en production réelle — en particulier pour le transfert transfrontalier vers DeepSeek.
+4. **Vision long terme** : les 5 pays actuels sont une phase pilote ; le projet vise toute la zone francophone d'Afrique. Prévoir un futur **Agent #27** (veille légale + expansion pays) — non conçu, non urgent. **Ne pas rigidifier davantage** les contraintes SQL qui codent en dur la liste des pays (les `CHECK` existants restent, sans en ajouter de nouveaux de ce type).
+
+**Raisonnement** : une clause unique, versionnée et traçable est vérifiable et auditable ; des consentements éparpillés ne le sont pas.
+
+**Ce qui ferait revenir sur cette décision** : avis du conseil juridique local exigeant un consentement distinct pour certains traitements (ex. données sensibles ou transfert transfrontalier).
+
+---
+
+## DT-012 — Agent #22 : point de passage unique de l'IA, refus par défaut, clé jamais exposée
+
+**Statut : implémenté et vérifié (typecheck, lint, tests) ; non branché en production**
+
+**Décision** : `src/agents/transversal/agent-22-deepseek/` est le seul module qui appelle l'API DeepSeek et lit `DEEPSEEK_API_KEY` (règle ESLint, testée par un fichier fautif, comme DT-005). Il applique : (1) **refus par défaut** — l'interface `VerificateurConsentementAnalyseIA` (clause CGU, DT-011) existe mais son implémentation par défaut refuse ; aucune donnée de candidat ne part vers DeepSeek tant qu'elle n'est pas branchée sur la table de traçabilité des CGU ; (2) prompts versionnés et journal d'usage (identifiant/version du prompt, modèle, tokens, durée) **sans donnée personnelle ni contenu de document** ; (3) échec explicite si l'API est indisponible ou répond de façon inexploitable — une panne ne suspend jamais un candidat ; (4) au plus 2 nouvelles tentatives (429/5xx/réseau). Les vérificateurs réels des niveaux 1 à 4 (`certification/verificateurs-ia.ts`) et le scoreur de compatibilité (`matching/agent-10-matching/scoreur-deepseek.ts`) existent mais **ne sont pas branchés par défaut** : les bouchons simulés restent actifs. Le scoreur n'envoie à l'IA que des données non identifiantes. Modèles configurables (`DEEPSEEK_MODEL_TEXTE`, `DEEPSEEK_MODEL_VISION`) ; noms par défaut tirés de la documentation DeepSeek. **Vérifié le 25/09/2026 dans la documentation officielle (guide « Vision »)** : le modèle `deepseek-flash` accepte les images (JPEG, PNG, GIF, WebP ; 32 Mio par image en base64/URL, 8192 px par côté maximum) ; la documentation ne dit **rien** sur la précision de l'OCR ni sur la conservation ou la confidentialité des images envoyées. À tester sur des cartes d'identité d'exemple avant tout usage réel.
+
+**Raisonnement** : rend les garanties vérifiables (tests + lint) avant tout usage réel, et évite qu'un branchement accidentel envoie des pièces d'identité à un tiers.
+
+**Ce qui ferait revenir sur cette décision** : besoin d'un second fournisseur d'IA (le module deviendrait un routeur), ou avis juridique interdisant l'usage de DeepSeek sur certaines pièces.
+
+---
+
+## DT-013 — Casier judiciaire (N4) : vierge ou invalidé, résultat binaire
+
+**Statut : décision prise (validée par le fondateur le 25/09/2026) ; implémentée dans le vérificateur IA (prompt v2)**
+
+**Décision** : le casier judiciaire doit être **vierge** pour valider le niveau 4. **Toute mention** — contravention, délit ou crime, sans distinction de gravité — invalide automatiquement le niveau 4. Aucun seuil, aucune catégorie exclue, **aucun examen humain au cas par cas** : vierge = validé, toute mention = invalidé.
+
+**Raisonnement** : règle simple, uniforme et auditable, sans appréciation subjective.
+
+**Point ouvert** : ~~statut suspendu ou rejeté~~ — tranché par DT-014 (une mention avérée = `rejete`, définitif).
+
+**Ce qui ferait revenir sur cette décision** : avis du conseil juridique local sur l'usage du casier dans chaque pays (revue prévue par DT-011).
+
+---
+
+## DT-014 — Casier judiciaire (N4) : identité d'abord, une seule fenêtre de resoumission
+
+**Statut : décision prise (validée par le fondateur le 25/09/2026) ; implémentée et testée (Agent #4, Agent #23, vérificateur IA)**
+
+**Décision** : ordre imposé en deux étapes.
+1. **Identité, avant tout examen du contenu** : nom, prénoms, **date et lieu de naissance** du casier sont croisés avec la CNI validée par Agent #1. Si l'identité ne correspond pas → `suspendu` : **c'est le seul moment où une resoumission est autorisée** (le candidat renvoie le bon document). Si elle correspond, la question de la resoumission est **définitivement tranchée** : il n'y en aura plus.
+2. **Contenu, seulement si l'identité est confirmée** : casier vierge → niveau 4 `valide` ; toute mention (DT-013) → `rejete`, **définitif, aucune resoumission possible**, quel que soit le contenu.
+
+**Implémentation** :
+- Deux lectures séparées (`lireIdentite`, puis `lireContenu`), avec deux prompts distincts côté Agent #22 : le contenu n'est **jamais lu** si l'identité ne correspond pas (un casier d'un tiers n'est pas traité). Test à l'appui (espion : seule la lecture d'identité a lieu).
+- La comparaison d'identité ignore la casse, les accents et les tirets/apostrophes (l'ordre des prénoms est indifférent ; celui des mots du lieu de naissance compte) ; un champ absent du casier compte comme non confirmé. Les 4 champs doivent tous correspondre.
+- « Jamais après » : Agent #23 ne réexamine plus jamais un niveau 4 déjà `rejete` (aucun appel IA, statut non réécrit). Garanti côté applicatif uniquement, pas par une contrainte SQL.
+- Conséquence sur le palier : un N4 rejeté arrête la chaîne de niveaux validés à N3 → `palier_valide_actuel` redescend au plus à Or (calcul existant).
+- Sans identité de référence : N4 reste `en_attente`, rien n'est lu. L'identité de référence est fournie aujourd'hui par l'appelant d'Agent #23 (`identiteCni`) ; **DT-015 prévoit de la remplacer par l'identité déclarée à l'inscription, lue en base** (une fois la migration validée et poussée).
+
+**Choix faits par Claude Code, à confirmer** : document illisible ou suspect de falsification à l'étape 1 → traité comme l'identité non confirmée (resoumission possible) ; contenu illisible après identité confirmée → `en_attente` (échec technique, relance sur le même document), jamais `rejete` ni `suspendu` ; aucune notification n'est encore envoyée pour un `rejete`.
+
+**Ce qui ferait revenir sur cette décision** : avis du conseil juridique local (DT-011) sur l'usage du casier ou sur le rejet définitif.
+
+---
+
+## DT-015 — Identité déclarée à l'inscription, confirmée au niveau 1 (CNI ou passeport)
+
+**Statut : décision prise (fondateur, 25/09/2026) ; migration `20260925010000_identite_candidats.sql` écrite et testée, PAS ENCORE POUSSÉE ; adaptation d'Agent #1 et d'Agent #23 en attente de validation**
+
+**Décision** :
+- **À l'inscription**, le candidat fournit : nom, prénoms, date de naissance, lieu de naissance, nationalité, pays de résidence, numéro de téléphone, numéro WhatsApp (peut être identique au téléphone) et email. **L'inscription est validée par la confirmation de l'email.**
+- **Le niveau 1 confirme** le numéro de téléphone (code SMS) et l'identité (nom, prénoms, date et lieu de naissance, nationalité) **à partir de la CNI ou du passeport**. La CNI n'est donc pas la source de l'identité : c'est l'élément qui confirme l'identité déclarée.
+- **Conséquence pour DT-014** : l'identité de référence du croisement du casier est l'identité déclarée à l'inscription, valable seulement si le niveau 1 est validé (donc confirmée). Le paramètre `identiteCni` fourni par l'appelant d'Agent #23 est appelé à disparaître au profit d'une lecture en base. Le casier est croisé sur 4 champs (nom, prénoms, date et lieu de naissance) ; la nationalité ne sert qu'à la confirmation CNI/passeport du niveau 1.
+
+**Règle du nom sur le CV (fondateur, 25/09/2026)** : la forme (« épouse », « née », « Mme », ordre des mots) ne compte pas ; seuls comptent les noms, comparés sans tenir compte de la casse, des accents ni des tirets. « Safiatou Ouedraogo épouse Kabore » et « Mme Kabore née Safiatou Ouedraogo » désignent la même personne ; dès qu'un nom diffère, même d'une lettre (« Kabre » ≠ « Kabore »), c'est une autre personne, donc une incohérence. Un CV avec un seul prénom, ou l'ordre inversé, est accepté si le premier prénom figure dans l'identité. Pas de comparaison approximative. Incohérence CV/identité : **corrigible** (correction gratuite par le candidat, ou par la plateforme pour 1 000 F, avec email de rapport — flux DT-009).
+
+**Confirmation du CV par le niveau 1 (Agent #1 (Certif N1 Identité)) — règles décidées par le fondateur le 25/09/2026, implémentation en attente** :
+1. Le CV est croisé avec l'identité (nom, prénoms, contact) ; la **date de naissance n'est vérifiée que si le CV la mentionne** (son absence n'est pas un problème).
+2. **Contact** : le contact de l'inscription et celui du CV doivent correspondre ; l'email aussi, s'il figure sur le CV. Un CV avec un contact ou un email **différent** (information non compatible) ou **sans aucun contact** (information insuffisante) donne un **avis de correction** avec l'email de rapport.
+3. **Incohérence CV/identité = corrigible** : correction gratuite par le candidat, ou correction par la plateforme pour 1 000 F.
+4. **Qualité du CV** : orthographe, grammaire, style professionnel, au fond et sur la forme. Un rapport est établi s'il y a des fautes, avec proposition d'amélioration pour 1 000 F. **Les fautes ne bloquent pas la validation du niveau 1** (réponse du fondateur à la question 1).
+5. **Un seul rapport, général et complet**, qui regroupe toutes les anomalies trouvées : contact (email, téléphone), nom, date de naissance si mentionnée, fautes d'orthographe et de grammaire, style. **Un seul produit à 1 000 F** (`correction_cv`, déjà en grille) couvre l'ensemble du rapport. Si le candidat valide la correction par le système et paie, **le système remplace le numéro de téléphone et l'email du CV par ceux qu'il a vérifiés** (ceux de l'inscription confirmés au niveau 1). **De même pour le nom : par défaut, la correction par le système met le nom mentionné sur la CNI ou le passeport** (précision du fondateur, 25/09/2026).
+Le lien avec le diagnostic gratuit de l'Agent #8b (Diagnostic CV) est réglé par DT-016. Effets de schéma prévus : `corrections_cv` doit accepter le niveau 1 et de nouveaux libellés de champ.
+
+**Capture de la pièce d'identité (précisions du fondateur, 25/09/2026, à implémenter)** : la CNI et le passeport ne sont **pas téléversés en JPG ou PDF**. Un processus de **capture guidée** se déclenche sur le téléphone : il ouvre l'appareil photo et demande de positionner la pièce, **recto et verso pour la CNI**, en l'alignant correctement sur les codes (MRZ). Une **résolution minimale** est imposée. C'est ce qui fonde la validation de l'identité : une identité validée l'est à partir des informations lues sur la CNI ou le passeport, ce qui justifie le verrou d'identité (B3). Vocabulaire : KYC / vérification d'identité à distance, capture guidée de document, MRZ, détection du vivant. **Décisions** : **pas de selfie ni de détection du vivant pour l'instant** (cela compliquerait les CGU ; on y reviendra plus tard) ; **développement interne** de la capture (pas de fournisseur KYC), parce que toutes les informations d'identité restent au niveau d'Elite Job. Une étude de faisabilité (y compris la nécessité d'un agent dédié) est en cours. **Structure et chaîne de lecture (fondateur, 25/09/2026)** : la capture est confiée à un **sous-agent #1a (Capture d'identité) de l'Agent #1 (Certif N1 Identité)**, sur le modèle de #8a/#8b (proposition de Claude Code acceptée dans son principe ; numérotation à confirmer). Chaîne : (1) la **MRZ** donne les champs fiables (nom, prénoms, date de naissance, nationalité, numéro et validité, sexe), avec contrôle de ses chiffres de vérification ; (2) l'**OCR** de la zone visuelle récupère le **lieu de naissance** et les informations que la MRZ ne porte pas ; (3) l'identité est **reconstituée à partir des deux sources**, puis **comparée à celle fournie à l'inscription**. Pistes de conception à valider : MRZ et OCR sont recoupés sur les champs communs (nom, date) et un désaccord déclenche une nouvelle capture plutôt qu'une acceptation ; un OCR peu fiable (score de confiance bas) déclenche aussi une nouvelle capture, au lieu d'une comparaison approximative des noms.
+**OCR : DeepSeek Vision via l'Agent #22 (DeepSeek Orchestrateur)** (fondateur, 25/09/2026 : la clause CGU est acceptée à l'inscription). Les images sont donc envoyées à DeepSeek, y compris la MRZ (l'OCR transcrit les lignes, le calcul des chiffres de contrôle est local). Le verrou de l'Agent #22 reste actif tant que l'acceptation des CGU n'est pas lisible en base (table de traçabilité non modélisée). **Implémenté (sous-agent #1a, `agent-1a-capture-identite/`, non branché sur l'Agent #1 ni sur l'Agent #23)** : contrôle des images (capture guidée déclarée, résolution minimale 1280 × 720 — valeur par défaut de Claude Code —, format, taille, recto ≠ verso), analyseur de MRZ TD1/TD3 avec chiffres de contrôle ICAO (validé sur les exemples officiels), lecture recto/verso puis fusion (contradiction = non fiable), reconstitution MRZ + OCR (le lieu de naissance vient de l'OCR), conversion ICAO alpha-3 → alpha-2, comparaison avec l'identité de l'inscription (nom, prénoms, date et lieu de naissance, nationalité, genre, nom d'épouse). Résultat : `conforme` / `recapture` (images ou lecture inexploitables, MRZ invalide, MRZ et OCR divergents, confiance < 0,85, pièce expirée) / `incoherente` (écart avec l'inscription ou indices de falsification).
+Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer après essais réels sur des cartes d'exemple ; les CNI des 5 pays n'ont pas toutes une MRZ (à vérifier) ; précision de l'OCR sur ces cartes inconnue ; l'origine des images (capture guidée) ne peut pas être prouvée côté serveur ; emplacement de stockage des images (Supabase Storage proposé) ; interface de capture (navigateur mobile ou application) ; branchement sur l'Agent #1 et l'Agent #23 (accord attendu).
+
+**Schéma** (migration non poussée) : colonnes `nom`, `prenoms`, `date_naissance`, `lieu_naissance`, `nationalite`, `numero_whatsapp` sur `candidats`, toutes `NOT NULL` (table vide) ; **`genre`** (`feminin` | `masculin`) et **`statut_matrimonial`** (`celibataire` | `marie` | `veuf` | `divorce`, valeurs neutres, l'affichage s'accorde avec le genre) `NOT NULL`, en listes de choix fermées ; **`nom_epouse`** optionnel, accepté seulement si le genre est féminin et le statut non célibataire (confirmé par le fondateur le 25/09/2026 : un nom d'épouse est impossible pour une célibataire) ; contraintes : champs d'identité non vides, date de naissance ≥ 1900, téléphone et WhatsApp au format E.164 (BACKEND_SPEC §2 l'exigeait pour le téléphone sans le contrôler) ; pas de liste de pays sur la nationalité (DT-011). **Verrou d'identité** (trigger, même principe que `tariff_country`) : dès que le niveau 1 est validé, nom, prénoms, date et lieu de naissance, nationalité, genre et nom d'épouse ne sont plus modifiables (le statut matrimonial reste modifiable : il peut changer dans la vie) — sans cela, une identité pourrait être changée pour coïncider avec le casier d'un tiers.
+
+**Nationalité (fondateur, 25/09/2026)** : **code pays** (ISO 3166-1 alpha-2, ex. `CI`, `SN`, `BF`), choisi dans une liste à l'inscription ; la migration ne contrôle que le format (deux lettres majuscules), sans liste de pays en dur (DT-011).
+
+**Points ouverts** : (1) ~~format de la nationalité~~ — tranché (code pays) ; (2) ~~verrouillage du téléphone~~ — tranché : **le téléphone et l'email ne sont PAS figés**, ils restent modifiables mais tout changement les remet « à vérifier » (`telephone_verifie` / `email_verifie` repassent à faux, trigger `fn_reverifier_contact_candidat`), la re-vérification étant **gratuite** ; les codes/liens actifs envoyés à l'ancien contact sont invalidés (fondateur, 25/09/2026) ; reste à préciser l'effet d'un contact non re-vérifié sur le niveau 1 et le compte ; (3) corriger une faute de frappe d'identité après validation du niveau 1 n'est plus possible (procédure d'exception à définir) ; (4) l'Agent #1 réel doit encore comparer la CNI/le passeport à l'identité déclarée (aujourd'hui, bouchon) ; (5) `BACKEND_SPEC.md` (§2, table `candidats`) ne liste pas ces champs — l'original est à mettre à jour côté fondateur.
+
+**Ce qui ferait revenir sur cette décision** : avis du conseil juridique local sur la conservation de ces données (DT-011).
+
+---
+
+## DT-016 — Diagnostic CV gratuit (Agent #8b) : le CV seul, sans niveau 1
+
+**Statut : décision prise (fondateur, 25/09/2026) ; Agent #8b (Diagnostic CV) non construit**
+
+**Décision** : le diagnostic gratuit peut être utilisé pour diagnostiquer son CV **sans passer le niveau 1**, mais **une inscription est nécessaire**. Il **ne diagnostique que le CV** : il **ne vérifie pas les informations personnelles** (identité, contact, croisement avec la CNI — cela reste le rôle du niveau 1, DT-015). Il vérifie : le **professionnalisme** du CV, les **incohérences de dates** (dates des diplômes et des expériences de travail), la **présentation** et les **fautes de grammaire et d'orthographe**.
+
+**Distinction avec le rapport du niveau 1 (DT-015)** : le rapport du niveau 1 est plus large (il ajoute la cohérence de l'identité et du contact avec la CNI et l'inscription). Le diagnostic gratuit est le sous-ensemble « qualité du CV » ; la **correction** reste payante (`correction_cv`, 1 000 F).
+
+**Points à surveiller** : l'analyse de qualité (fautes, style, dates) sera partagée entre l'Agent #8b (Diagnostic CV) et le niveau 1 (Agent #1 (Certif N1 Identité)) pour éviter deux moteurs différents ; tout appel IA sur un CV reste soumis au consentement CGU (DT-011, DT-012). L'inscription requise pour le diagnostic suppose la confirmation de l'email (DT-015).
+
+**Ce qui ferait revenir sur cette décision** : constat que le diagnostic gratuit cannibalise la correction payante.
+
+---
+
+## Modèle d'entrée pour les futures décisions
+
+```
+## DT-00X — [titre court]
+
+**Statut :** [obligatoire / recommandé / à l'essai / abandonné]
+
+**Constat :** [le problème ou l'observation qui motive la décision]
+
+**Décision :** [ce qui doit être fait, formulé sans ambiguïté]
+
+**Raisonnement :** [pourquoi ce choix plutôt qu'un autre]
+
+**Ce qui ferait revenir sur cette décision :** [signal concret à surveiller]
+```

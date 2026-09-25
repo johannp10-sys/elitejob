@@ -1,0 +1,223 @@
+import { randomInt, randomUUID } from 'node:crypto';
+import {
+  getCandidat,
+  existsCandidatByTelephone,
+  existsCandidatByEmail,
+  creerVerificationContact,
+  invaliderVerificationsPrecedentes,
+  getVerificationActive,
+  getVerificationParValeur,
+  marquerVerificationConsommee,
+  marquerVerificationVerifiee,
+  incrementerTentativesVerification,
+  marquerTelephoneVerifie,
+  marquerEmailVerifie,
+  appliquerChangementContact,
+  type VerificationContact,
+} from '../../transversal/agent-21-supabase';
+import { EnvoyeurSms, envoyeurSmsSimule } from './sms';
+import { EnvoyeurEmail, envoyeurEmailSimule } from './email';
+
+// Étape 0 (Agent #1) : vérification téléphone/email avant toute autre étape
+// de certification. Cf. BACKEND_SPEC.md §4 : code SMS 5 chiffres, expiration
+// 120s ; vérification email par lien.
+//
+// Changement de contact (DT-015) : TOUTE modification de téléphone, d'email ou de
+// WhatsApp déclenche une re-vérification GRATUITE. Un code est envoyé au NOUVEAU
+// contact ; tant qu'il n'est pas confirmé, l'ANCIEN contact reste en place et la
+// modification n'a pas lieu (garanti aussi par la base : trigger
+// fn_appliquer_changement_contact).
+
+const TAILLE_CODE_SMS = 5;
+const DUREE_EXPIRATION_SMS_MS = 120_000; // 120s, BACKEND_SPEC.md §4
+// Durée non spécifiée par BACKEND_SPEC.md pour le lien email — choix
+// raisonnable (24h), à ajuster si besoin.
+const DUREE_EXPIRATION_EMAIL_MS = 24 * 60 * 60 * 1000;
+
+const FORMAT_E164 = /^\+[1-9][0-9]{7,14}$/;
+const FORMAT_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export class TelephoneOuEmailDejaUtiliseError extends Error {}
+export class CodeInvalideOuExpireError extends Error {}
+export class ContactInvalideError extends Error {}
+
+export type CanalContact = 'telephone' | 'email' | 'whatsapp';
+
+export async function verifierUnicite(telephone: string, email: string): Promise<void> {
+  const [telephoneExiste, emailExiste] = await Promise.all([
+    existsCandidatByTelephone(telephone),
+    existsCandidatByEmail(email),
+  ]);
+
+  if (telephoneExiste) {
+    throw new TelephoneOuEmailDejaUtiliseError('Ce numéro de téléphone est déjà utilisé');
+  }
+  if (emailExiste) {
+    throw new TelephoneOuEmailDejaUtiliseError('Cet email est déjà utilisé');
+  }
+}
+
+function genererCodeSms(): string {
+  return String(randomInt(0, 10 ** TAILLE_CODE_SMS)).padStart(TAILLE_CODE_SMS, '0');
+}
+
+// Envoie un code à 5 chiffres au numéro donné (téléphone ou WhatsApp). Le code est
+// lié à ce numéro précis (`cible`).
+// TODO : pour le canal WhatsApp, envoyer réellement via WhatsApp (fournisseur non
+// choisi) ; l'envoi passe pour l'instant par l'abstraction SMS simulée.
+async function demarrerVerificationNumero(
+  candidatId: string,
+  canal: 'telephone' | 'whatsapp',
+  numero: string,
+  envoyeur: EnvoyeurSms
+): Promise<void> {
+  await invaliderVerificationsPrecedentes(candidatId, canal);
+
+  const code = genererCodeSms();
+  const expireLe = new Date(Date.now() + DUREE_EXPIRATION_SMS_MS);
+
+  await creerVerificationContact({ candidatId, canal, valeur: code, cible: numero, expireLe });
+  await envoyeur.envoyer(
+    numero,
+    `Elite Job — votre code de vérification : ${code} (valide 2 minutes)`
+  );
+}
+
+export function demarrerVerificationTelephone(
+  candidatId: string,
+  telephone: string,
+  envoyeur: EnvoyeurSms = envoyeurSmsSimule
+): Promise<void> {
+  return demarrerVerificationNumero(candidatId, 'telephone', telephone, envoyeur);
+}
+
+export function demarrerVerificationWhatsapp(
+  candidatId: string,
+  numeroWhatsapp: string,
+  envoyeur: EnvoyeurSms = envoyeurSmsSimule
+): Promise<void> {
+  return demarrerVerificationNumero(candidatId, 'whatsapp', numeroWhatsapp, envoyeur);
+}
+
+// Une fois le code/lien confirmé : soit c'est le contact actuel (première vérification
+// à l'inscription / au niveau 1) et on le marque vérifié, soit c'est un NOUVEAU
+// contact et on applique le changement (la base refuse si la vérification manque).
+async function finaliserVerification(verification: VerificationContact): Promise<void> {
+  await marquerVerificationConsommee(verification.id);
+  await marquerVerificationVerifiee(verification.id);
+
+  const candidat = await getCandidat(verification.candidatId);
+  const actuel =
+    verification.canal === 'telephone'
+      ? candidat.telephone
+      : verification.canal === 'email'
+        ? candidat.email
+        : candidat.numeroWhatsapp;
+
+  if (verification.cible === actuel) {
+    if (verification.canal === 'telephone') {
+      await marquerTelephoneVerifie(verification.candidatId);
+    } else if (verification.canal === 'email') {
+      await marquerEmailVerifie(verification.candidatId);
+    }
+    return;
+  }
+
+  await appliquerChangementContact(verification.candidatId, verification.canal, verification.cible);
+}
+
+export async function confirmerCodeContact(
+  candidatId: string,
+  canal: 'telephone' | 'whatsapp',
+  code: string
+): Promise<void> {
+  const verification = await getVerificationActive(candidatId, canal);
+
+  if (!verification) {
+    throw new CodeInvalideOuExpireError('Aucun code en attente pour ce candidat');
+  }
+  if (verification.expireLe.getTime() < Date.now()) {
+    throw new CodeInvalideOuExpireError('Code expiré');
+  }
+  if (verification.valeur !== code) {
+    await incrementerTentativesVerification(verification.id);
+    throw new CodeInvalideOuExpireError('Code incorrect');
+  }
+
+  await finaliserVerification(verification);
+}
+
+export function confirmerCodeTelephone(candidatId: string, code: string): Promise<void> {
+  return confirmerCodeContact(candidatId, 'telephone', code);
+}
+
+export function confirmerCodeWhatsapp(candidatId: string, code: string): Promise<void> {
+  return confirmerCodeContact(candidatId, 'whatsapp', code);
+}
+
+export async function demarrerVerificationEmail(
+  candidatId: string,
+  email: string,
+  envoyeur: EnvoyeurEmail = envoyeurEmailSimule
+): Promise<void> {
+  await invaliderVerificationsPrecedentes(candidatId, 'email');
+
+  const token = randomUUID();
+  const expireLe = new Date(Date.now() + DUREE_EXPIRATION_EMAIL_MS);
+
+  await creerVerificationContact({ candidatId, canal: 'email', valeur: token, cible: email, expireLe });
+  await envoyeur.envoyer(
+    email,
+    `Confirmez votre email Elite Job : https://elitejob.example/verifier-email?token=${token}`
+  );
+}
+
+export async function confirmerLienEmail(token: string): Promise<void> {
+  const verification = await getVerificationParValeur('email', token);
+
+  if (!verification || verification.expireLe.getTime() < Date.now()) {
+    throw new CodeInvalideOuExpireError('Lien invalide ou expiré');
+  }
+
+  await finaliserVerification(verification);
+}
+
+// Demande de changement de contact : valide le nouveau contact, puis envoie le code
+// (ou le lien) au NOUVEAU contact. L'ancien contact n'est pas modifié ici.
+export async function demarrerChangementContact(
+  candidatId: string,
+  canal: CanalContact,
+  nouveauContact: string,
+  envoyeurs: { sms?: EnvoyeurSms; email?: EnvoyeurEmail } = {}
+): Promise<void> {
+  const candidat = await getCandidat(candidatId);
+  const actuel =
+    canal === 'telephone' ? candidat.telephone : canal === 'email' ? candidat.email : candidat.numeroWhatsapp;
+
+  if (nouveauContact === actuel) {
+    throw new ContactInvalideError('Le nouveau contact est identique au contact actuel');
+  }
+
+  if (canal === 'email') {
+    if (!FORMAT_EMAIL.test(nouveauContact)) {
+      throw new ContactInvalideError("Format d'email invalide");
+    }
+    if (await existsCandidatByEmail(nouveauContact)) {
+      throw new TelephoneOuEmailDejaUtiliseError('Cet email est déjà utilisé');
+    }
+    return demarrerVerificationEmail(candidatId, nouveauContact, envoyeurs.email);
+  }
+
+  if (!FORMAT_E164.test(nouveauContact)) {
+    throw new ContactInvalideError('Numéro invalide : format international attendu (ex. +22507000000)');
+  }
+
+  if (canal === 'telephone') {
+    if (await existsCandidatByTelephone(nouveauContact)) {
+      throw new TelephoneOuEmailDejaUtiliseError('Ce numéro de téléphone est déjà utilisé');
+    }
+    return demarrerVerificationTelephone(candidatId, nouveauContact, envoyeurs.sms);
+  }
+
+  return demarrerVerificationWhatsapp(candidatId, nouveauContact, envoyeurs.sms);
+}

@@ -1,0 +1,304 @@
+import {
+  getCandidat,
+  commiterTariffCountrySiAbsent,
+  setPalierValideActuel,
+  upsertCertificationNiveau,
+  getCertificationsNiveaux,
+  creerCorrectionCv,
+  getCorrectionCvOuverte,
+  getCorrectionCv,
+  setStatutCorrectionCv,
+} from '../../transversal/agent-21-supabase';
+import { verifierIdentite } from '../agent-1-identite';
+import { verifierDiplome, DonneesCvPourDiplome } from '../agent-2-diplomes';
+import { verifierExperience, DonneesCvPourExperience } from '../agent-3-experience';
+import {
+  verifierIntegrite,
+  niveau4DefinitivementRejete,
+  type IdentiteReference,
+} from '../agent-4-integrite';
+import {
+  notifierSuspensionNiveau,
+  notifierChoixCorrection,
+  notifierCorrectionAppliquee,
+} from '../../communication/agent-16-notification';
+import type { DocumentSoumis, ResultatVerificationNiveau } from '../types';
+import type { PalierCandidat, StatutCertificationNiveau } from '../../../shared/types';
+
+const NIVEAU_VERS_PALIER: Record<number, PalierCandidat> = {
+  1: 'bronze',
+  2: 'argent',
+  3: 'or',
+  4: 'diamant',
+};
+const ORDRE_PALIER: PalierCandidat[] = ['bronze', 'argent', 'or', 'diamant'];
+
+function rangPalier(p: PalierCandidat): number {
+  return ORDRE_PALIER.indexOf(p);
+}
+
+export interface UploadDocumentsInput {
+  candidatId: string;
+  // Tous les documents sont optionnels : un upload peut être partiel (par ex.
+  // resoumission d'un seul document corrigé). Agent #23 n'appelle un agent
+  // que si le document correspondant est fourni ; l'ordre d'appel reste fixe
+  // (#1 -> #2 -> #3 -> #4) quand plusieurs le sont en même temps.
+  documentCni?: DocumentSoumis;
+  documentDiplome?: DocumentSoumis;
+  documentAttestationTravail?: DocumentSoumis;
+  documentCasierJudiciaire?: DocumentSoumis;
+  // Données CV (extraction Agent #8a, pas encore construit) — fournies par
+  // l'appelant en attendant. Cf. observations envoyées pour l'Étape 1.
+  donneesCvPourDiplome?: DonneesCvPourDiplome;
+  donneesCvPourExperience?: DonneesCvPourExperience;
+  // Identité de la CNI validée par Agent #1 (nom, prénoms, date de naissance),
+  // référence du croisement du casier (DT-014). Fournie par l'appelant : elle
+  // n'est pas encore lue sur la CNI ni conservée en base (donnée sensible — à
+  // proposer en migration). Absente : le niveau 4 reste `en_attente`.
+  identiteCni?: IdentiteReference;
+}
+
+export interface ResultatOrchestrationCertification {
+  resultats: ResultatVerificationNiveau[];
+  palierValideActuel: PalierCandidat | null;
+}
+
+// Agent #23 — orchestrateur du pipeline de certification (#1 -> #2 -> #3 -> #4).
+export async function traiterUploadDocuments(
+  input: UploadDocumentsInput
+): Promise<ResultatOrchestrationCertification> {
+  const candidat = await getCandidat(input.candidatId);
+  const resultats: ResultatVerificationNiveau[] = [];
+
+  let resultatNiveau1: ResultatVerificationNiveau | undefined;
+  if (input.documentCni) {
+    resultatNiveau1 = await verifierIdentite(input.documentCni, {
+      paysResidenceDeclare: candidat.paysResidenceDeclare as NonNullable<
+        typeof candidat.paysResidenceDeclare
+      >,
+      telephone: candidat.telephone,
+    });
+    resultats.push(resultatNiveau1);
+    await traiterResultatNiveau(input.candidatId, candidat.email, resultatNiveau1);
+  }
+
+  let resultatNiveau3: ResultatVerificationNiveau | undefined;
+  if (input.documentDiplome) {
+    const resultatNiveau2 = await verifierDiplome(
+      input.documentDiplome,
+      input.donneesCvPourDiplome ?? {}
+    );
+    resultats.push(resultatNiveau2);
+    await traiterResultatNiveau(input.candidatId, candidat.email, resultatNiveau2);
+  }
+
+  if (input.documentAttestationTravail) {
+    resultatNiveau3 = await verifierExperience(
+      input.documentAttestationTravail,
+      input.donneesCvPourExperience ?? {}
+    );
+    resultats.push(resultatNiveau3);
+    await traiterResultatNiveau(input.candidatId, candidat.email, resultatNiveau3);
+  }
+
+  if (input.documentCasierJudiciaire) {
+    // DT-014, "jamais après" : un niveau 4 rejeté (mention au casier) n'est plus
+    // jamais réexaminé, même si un nouveau casier est envoyé — aucun appel IA,
+    // aucune réécriture du statut.
+    const niveauxExistants = await getCertificationsNiveaux(input.candidatId);
+    if (niveau4DefinitivementRejete(niveauxExistants)) {
+      resultats.push({
+        niveau: 4,
+        statut: 'rejete',
+        motifBlocage: 'Rejet définitif déjà prononcé : aucune resoumission possible',
+      });
+    } else {
+      const resultatNiveau4 = await verifierIntegrite(
+        input.documentCasierJudiciaire,
+        input.identiteCni ?? null
+      );
+      resultats.push(resultatNiveau4);
+      await traiterResultatNiveau(input.candidatId, candidat.email, resultatNiveau4);
+    }
+  }
+
+  // tariff_country : priorité 1 (#3, attestation) > priorité 2 (#1, repli).
+  // #1 et #3 ne font que PROPOSER — #23 reste le seul module qui écrit,
+  // et seulement si le champ est encore vide (immuable une fois posé).
+  // Aucune modification d'Agent #1 : cette ligne est nouvelle, uniquement
+  // dans #23, et #1 n'a aucune connaissance de l'existence de #3.
+  const propositionRetenue =
+    resultatNiveau3?.propositionTariffCountry ?? resultatNiveau1?.propositionTariffCountry;
+
+  if (propositionRetenue && !candidat.tariffCountry) {
+    await commiterTariffCountrySiAbsent(
+      input.candidatId,
+      propositionRetenue.pays,
+      propositionRetenue.source
+    );
+  }
+
+  // Basé sur l'état PERSISTÉ complet (pas seulement les niveaux traités dans
+  // cet appel) : un upload partiel ne doit pas faire "oublier" un niveau
+  // validé lors d'un appel précédent.
+  const tousLesNiveaux = await getCertificationsNiveaux(input.candidatId);
+  const plusHautNiveauValide = calculerPlusHautNiveauValideContigu(tousLesNiveaux);
+  const palierValideActuel = plafonnerAuPalierPaye(plusHautNiveauValide, candidat.palierPaye);
+
+  if (palierValideActuel !== candidat.palierValideActuel) {
+    await setPalierValideActuel(input.candidatId, palierValideActuel);
+  }
+
+  // TODO (hors scope) : si palierValideActuel < candidat.palierPaye, rapport
+  // PDF détaillé des pièces manquantes (§3.2) — reste à construire.
+
+  return { resultats, palierValideActuel };
+}
+
+// Traite un résultat de niveau individuel : persistance + notification.
+// - valide : si une correction était ouverte pour ce niveau, la clôt et
+//   confirme (étape 4 du flux de correction, commune aux voies gratuite et
+//   payante).
+// - suspendu + corrigible (uniquement #2/#3) : ouvre le flux de correction
+//   (rapport + 2 options), sans dupliquer un rapport déjà envoyé.
+// - suspendu, sinon : DT-006 seul, inchangé depuis l'Étape 1.
+async function traiterResultatNiveau(
+  candidatId: string,
+  email: string,
+  resultat: ResultatVerificationNiveau
+): Promise<void> {
+  await upsertCertificationNiveau(candidatId, {
+    niveau: resultat.niveau,
+    statut: resultat.statut,
+    motifBlocage: resultat.motifBlocage,
+    suspenduJusquA: resultat.suspenduJusquA,
+  });
+
+  if (resultat.statut === 'valide') {
+    if (resultat.niveau === 2 || resultat.niveau === 3) {
+      const correctionOuverte = await getCorrectionCvOuverte(candidatId, resultat.niveau);
+      if (correctionOuverte) {
+        await setStatutCorrectionCv(correctionOuverte.id, 'corrige');
+        await notifierCorrectionAppliquee({ email, niveau: resultat.niveau });
+      }
+    }
+    return;
+  }
+
+  if (resultat.statut !== 'suspendu') {
+    return; // 'rejete' / 'en_attente' : rien de plus à ce stade
+  }
+
+  if (resultat.corrigible && (resultat.niveau === 2 || resultat.niveau === 3)) {
+    const dejaOuverte = await getCorrectionCvOuverte(candidatId, resultat.niveau);
+    if (!dejaOuverte) {
+      await creerCorrectionCv({
+        candidatId,
+        niveau: resultat.niveau,
+        champCorrige: resultat.champCorrige,
+        motif: resultat.motifBlocage,
+      });
+      await notifierChoixCorrection({
+        email,
+        niveau: resultat.niveau,
+        champCorrige: resultat.champCorrige ?? 'autre',
+        motif: resultat.motifBlocage ?? 'Incohérence détectée',
+      });
+    }
+    return;
+  }
+
+  // DT-006 seul : document manquant/non authentique, incohérence d'identité,
+  // ou tout niveau sans mécanisme de correction payante (#1/#4).
+  if (resultat.suspenduJusquA) {
+    await notifierSuspensionNiveau({
+      email,
+      niveau: resultat.niveau,
+      motif: resultat.motifBlocage ?? 'Incohérence détectée',
+      suspenduJusquA: resultat.suspenduJusquA,
+    });
+  }
+}
+
+// --- Flux de correction (Agent #2/#3 uniquement) --------------------------
+
+// Étape 1 (choix gratuit) : le candidat corrigera et resoumettra lui-même via
+// le point d'entrée normal (traiterUploadDocuments) — rien d'autre à faire
+// ici que d'enregistrer le choix.
+export async function choisirCorrectionGratuite(correctionId: string): Promise<void> {
+  await setStatutCorrectionCv(correctionId, 'en_attente_candidat');
+}
+
+// Étape 1 (choix payant) : marque l'intention. La création de la transaction
+// (produit 'correction_cv', montant lu dans grille_tarifaire) revient à
+// Agent #17, pas encore construit — TODO à brancher.
+export async function choisirCorrectionPayante(correctionId: string): Promise<void> {
+  await setStatutCorrectionCv(correctionId, 'en_attente_paiement');
+}
+
+// Étapes 3-4 (voie payante) : représente ce qu'Agent #17 appellerait une fois
+// le paiement confirmé. La "correction" (Agent #15, pas encore construit) est
+// simulée ici par le document corrigé fourni par l'appelant — TODO : brancher
+// la vraie correction automatique une fois #15 construit. Aucune attente
+// supplémentaire côté candidat : la revérification est déclenchée
+// immédiatement, via le pipeline normal.
+export async function confirmerPaiementEtCorriger(
+  correctionId: string,
+  documentCorrige: DocumentSoumis,
+  donneesCvCorrigees: DonneesCvPourDiplome & DonneesCvPourExperience,
+  transactionId?: string
+): Promise<ResultatOrchestrationCertification> {
+  const correction = await getCorrectionCv(correctionId);
+
+  await setStatutCorrectionCv(correction.id, 'en_attente_correction', transactionId);
+
+  const inputRelance: UploadDocumentsInput =
+    correction.niveau === 2
+      ? {
+          candidatId: correction.candidatId,
+          documentDiplome: documentCorrige,
+          donneesCvPourDiplome: donneesCvCorrigees,
+        }
+      : {
+          candidatId: correction.candidatId,
+          documentAttestationTravail: documentCorrige,
+          donneesCvPourExperience: donneesCvCorrigees,
+        };
+
+  return traiterUploadDocuments(inputRelance);
+}
+
+// --- Calculs -----------------------------------------------------------
+
+// "Plus haut niveau réellement validé" = le plus haut niveau pour lequel tous
+// les niveaux inférieurs sont eux aussi validés (une chaîne sans trou).
+function calculerPlusHautNiveauValideContigu(
+  niveaux: Array<{ niveau: number; statut: StatutCertificationNiveau }>
+): number {
+  let plusHaut = 0;
+  for (let niveau = 1; niveau <= 4; niveau++) {
+    const resultat = niveaux.find((n) => n.niveau === niveau);
+    if (resultat?.statut === 'valide') {
+      plusHaut = niveau;
+    } else {
+      break;
+    }
+  }
+  return plusHaut;
+}
+
+// BACKEND_SPEC.md §3.2 : plafonné au palier payé. Cas non couvert par la
+// contrainte SQL (chk_palier_plafonne laisse passer un palier_valide_actuel
+// non nul même si palier_paye est nul) : c'est donc Agent #23 qui impose,
+// côté applicatif, qu'aucun palier n'est certifié sans palier payé.
+function plafonnerAuPalierPaye(
+  plusHautNiveauValide: number,
+  palierPaye: PalierCandidat | null
+): PalierCandidat | null {
+  if (plusHautNiveauValide === 0 || !palierPaye) {
+    return null;
+  }
+
+  const palierAtteint = NIVEAU_VERS_PALIER[plusHautNiveauValide];
+  return rangPalier(palierAtteint) <= rangPalier(palierPaye) ? palierAtteint : palierPaye;
+}

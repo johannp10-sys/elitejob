@@ -1,0 +1,16 @@
+node_modules/
+dist/
+
+# Secrets : ne jamais versionner (clés et jetons restent en variables d'environnement)
+.env
+.env.*
+!.env.example
+
+# Référence du projet Supabase lié + cache local du CLI
+supabase/.temp/
+
+# Documents confidentiels ou générés (le PDF des agents est marqué confidentiel)
+*.pdf
+
+# Anciennes versions conservées localement, non maintenues
+archive/
