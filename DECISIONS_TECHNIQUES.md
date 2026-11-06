@@ -291,6 +291,8 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 
 **Précisions du fondateur (06/11/2026).** « Se désabonner » signifie **résilier son compte** (le fait de rester inscrit après l'entrée en vigueur vaut acceptation). **Le préavis n'est pas fixe** : il est indiqué dans la notification de chaque mise à jour et **fixé au cas par cas** selon la mise à jour concernée. Conséquence de modèle : chaque version des CGU porte sa propre date de notification et sa propre date d'entrée en vigueur (ou sa durée de préavis), et l'acceptation tacite est constatée à cette date propre. Le préavis minimal acceptable par pays reste à valider par le conseil juridique local.
 
+**Calendrier (fondateur, 06/11/2026).** Les aspects juridiques ne sont pas urgents : ils sont traités sans hâte et **mis en place juste avant la mise en ligne**. D'ici là, on traite d'abord les aspects techniques. Le consentement séparé actuel (case et déclencheur avant paiement) reste donc en place pendant le développement, ce qui permet de coder l'Agent #17 et les tests sans attendre ; il sera remplacé par le chantier CGU avant l'ouverture au public.
+
 **État** : décision prise, rien de codé. Le consentement séparé actuel reste en place jusqu'à la migration. Lié à DT-011 et au TODO de la ligne 79 (CGU non modélisées).
 
 ## Modèle d'entrée pour les futures décisions
