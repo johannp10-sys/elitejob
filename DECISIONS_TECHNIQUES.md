@@ -277,6 +277,18 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 
 ---
 
+## DT-017 — Toutes les clauses juridiques sont dans les CGU, gérées par l'Agent #19 (06/11/2026)
+
+**Décision du fondateur.** Le consentement de non-remboursement n'est pas un consentement isolé : c'est une clause des CGU. Plus généralement, **toutes les clauses juridiques de la plateforme se trouvent dans les CGU** (non-remboursement, analyse IA et transfert vers DeepSeek, protection des données candidats par le recruteur, règles de révélation et d'abonnement, etc.), acceptées à l'inscription. **L'Agent #19 (Juridique et Conformité) gère l'ensemble** : rédaction par pays d'après les lois réelles (DT-011), versions, variantes pays, suivi des acceptations ; revue par un conseil juridique local avant production.
+
+**Conséquences à construire (non codées à ce jour)**
+- Table de traçabilité des CGU : version, variante par pays, texte ou référence, date d'entrée en vigueur ; table des acceptations : utilisateur (candidat ou entreprise), version acceptée, date UTC, adresse IP.
+- Le garde de paiement vérifie l'acceptation de la **version en vigueur** contenant la clause de non-remboursement, au lieu de la case `consentement_non_remboursement`. Une nouvelle version des CGU impose une nouvelle acceptation.
+- Les CGU recruteurs sont distinctes des CGU candidats ; le « contrat de protection des données » du recruteur est une clause de ses CGU, pas un contrat séparé.
+- L'Agent #19 est recentré sur les CGU ; remplacement du déclencheur `fn_check_consentement_avant_paiement` et des colonnes de consentement par une migration, et adaptation des tests.
+
+**État** : décision prise, rien de codé. Le consentement séparé actuel reste en place jusqu'à la migration. Lié à DT-011 et au TODO de la ligne 79 (CGU non modélisées).
+
 ## Modèle d'entrée pour les futures décisions
 
 ```
