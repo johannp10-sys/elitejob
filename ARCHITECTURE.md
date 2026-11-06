@@ -1,0 +1,247 @@
+# Elite Job — Carte de la plateforme et architecture logicielle
+
+> Mise à jour : 06/11/2026. Document vivant : à actualiser à chaque agent codé, migration ou décision (voir CLAUDE.md §8).
+> Légende : ✅ codé et testé · 🟡 partiel ou bouchon · ⬜ à construire · 🔒 décision du fondateur.
+> Les schémas utilisent Mermaid : GitHub les affiche directement.
+> Détails complémentaires : `BACKEND_SPEC.md` (schéma, formules, endpoints), `DECISIONS_TECHNIQUES.md` (DT-001 à DT-016), `GRILLE_TARIFAIRE_A_VALIDER.md` (prix indicatifs), `SECURITE_A_TRAITER_EN_FIN_DE_PROJET.md`.
+
+## 1. Vue d'ensemble
+
+```mermaid
+flowchart TB
+  subgraph Utilisateurs
+    CAND["Candidats"]
+    REC["Recruteurs"]
+    ADM["Super-administrateur et équipe"]
+  end
+
+  subgraph Front["Interfaces (⬜ non construites)"]
+    WEB["Site web candidat et recruteur"]
+    CONSOLE["Console du super-administrateur"]
+    API["API recruteur (Platinium)"]
+  end
+
+  subgraph AWS["AWS af-south-1 — Lambda (DT-003)"]
+    GW["Passerelle et authentification\n(⬜ double authentification, jeton vérifié, acteur jamais fourni par le client)"]
+    CORE["Monolithe modulaire — agents (DT-002)"]
+    A21["Agent 21 — seul accès à la base (DT-005)"]
+    A22["Agent 22 — seul accès à l'IA (DT-012)"]
+    SEC["Coffre de secrets\n(clés jamais dans le code)"]
+  end
+
+  OCI["OCI Ampere — Agent 24 sourcing d'offres (⬜ DT-003, DT-007)"]
+  DB[("Supabase eu-west-1\nPostgres, RLS sans policy (DT-004)")]
+  IA["DeepSeek texte et Vision"]
+  PAY["Agrégateur(s) de paiement\n(🔒 à choisir, plusieurs possibles)"]
+  COM["E-mail, SMS, messagerie interne (🟡 simulés)"]
+
+  CAND --> WEB
+  REC --> WEB
+  REC --> API
+  ADM --> CONSOLE
+  WEB --> GW
+  API --> GW
+  CONSOLE --> GW
+  GW --> CORE
+  CORE --> A21
+  CORE --> A22
+  A21 --> DB
+  A22 --> IA
+  CORE --> COM
+  CORE <--> PAY
+  OCI --> A21
+  SEC -.-> A21
+  SEC -.-> A22
+  SEC -.-> PAY
+```
+
+**Principes non négociables**
+- Un seul accès à la base : l'Agent #21, avec la clé `service_role` (RLS activé, aucune policy). Un seul accès à l'IA : l'Agent #22. Imposé par des barrières ESLint.
+- La sécurité des accès se gère côté serveur AWS (décision du fondateur, 21/10/2026). La base garde ses protections comme seconde barrière.
+- Jamais de mot de passe, clé ou jeton en clair dans le code ; les clés vivent dans un coffre de secrets.
+- Aucun prix codé en dur : tout est lu dans les tables de grille, modifiable à tout moment par le super-administrateur, effet immédiat, historique conservé.
+- Anonymat des candidats jusqu'à la révélation ; non-remboursement universel avec consentement avant tout paiement ; pas de paiement confirmé, pas de service.
+- Devise XOF aujourd'hui ; extension à toute l'Afrique prévue (pays, devises et agrégateurs gérés par l'administrateur, lot 2).
+
+## 2. Les agents (monolithe modulaire, `src/agents/<groupe>/agent-N-nom/`)
+
+```mermaid
+flowchart LR
+  subgraph CERT["Certification"]
+    A1["1 Identité ✅"]
+    A1a["1a Capture d'identité 🟡"]
+    A2["2 Diplômes ✅"]
+    A3["3 Expériences ✅"]
+    A4["4 Intégrité ✅"]
+    A23["23 Orchestrateur ✅"]
+  end
+  subgraph MATCH["Matching"]
+    A9["9 Scoring ✅"]
+    A10["10 Matching ✅"]
+    A11["11 Reco offres ✅"]
+    A12["12 Reco candidats ✅"]
+  end
+  subgraph TRANS["Transversal"]
+    A19["19 Consentements 🟡"]
+    A21["21 Supabase ✅"]
+    A22["22 DeepSeek 🟡"]
+  end
+  A16["16 Notification 🟡"]
+  A23 --> A1
+  A23 --> A2
+  A23 --> A3
+  A23 --> A4
+  A1 --> A1a
+  A10 --> A9
+  A11 --> A10
+  A12 --> A10
+  A1 --> A22
+  A2 --> A22
+  A3 --> A22
+  A4 --> A22
+  A1 --> A21
+  A10 --> A21
+  A23 --> A16
+```
+
+| Domaine | Agents | État |
+|---|---|---|
+| Certification (niveaux 1 à 4) | #1, #1a, #2, #3, #4, orchestrés par #23 | ✅ codés ; vérificateurs IA réels prêts mais non branchés (bouchons actifs) |
+| Matching | #9 scoring, #10 matching (≤ 50 candidats scorés, DT-001/010), #11, #12 | ✅ ; scoreur IA réel prêt, non branché |
+| Transversal | #21 accès base, #19 consentement non-remboursement, #22 DeepSeek (refus par défaut, DT-011/012) | ✅ / 🟡 |
+| Communication | #16 notifications (e-mails et messages simulés) | 🟡 |
+| À construire | #5, #6, #7 (filtre de commentaires), #8/8a/8b (analyse CV, diagnostic gratuit), #13/#14 chatbots, #15 rédaction, **#17 paiement**, #18 analytics, #20 supervision, #24 sourcing (OCI), #25 marketing, #26a/b Pack RH et simulation d'entretien | ⬜ |
+
+⚠️ Tant que le filtre de commentaires (#7) est un bouchon qui laisse tout passer, aucun commentaire de recruteur ne doit atteindre un vrai candidat.
+
+## 3. Carte de la base (Supabase, 22 tables, 3 vues)
+
+```mermaid
+flowchart TB
+  subgraph ID["Candidats et certification"]
+    candidats
+    certifications_niveaux
+    corrections_cv
+    verifications_contact
+    profils_candidats
+  end
+  subgraph RECR["Recruteurs et matching"]
+    entreprises
+    comptes_recruteurs
+    reactions_profil
+    offres
+  end
+  subgraph TARIF["Tarification (modifiable par l'admin)"]
+    grille_tarifaire
+    grille_analyse_multi_cv
+    historique_prix
+  end
+  subgraph FIN["Finance"]
+    transactions
+    transactions_evenements
+    fournitures_service
+    releves_agregateur
+    versements_agregateur
+    ecarts_traitement
+  end
+  subgraph EQ["Équipe de la plateforme"]
+    utilisateurs_plateforme
+    droits_plateforme
+    utilisateurs_droits
+    journal_admin
+  end
+  candidats --> certifications_niveaux
+  candidats --> corrections_cv
+  candidats --> profils_candidats
+  entreprises --> comptes_recruteurs
+  comptes_recruteurs --> reactions_profil
+  candidats --> reactions_profil
+  candidats --> transactions
+  entreprises --> transactions
+  transactions --> transactions_evenements
+  transactions --> fournitures_service
+  transactions -. rapprochement .-> releves_agregateur
+  releves_agregateur -. contrôle .-> versements_agregateur
+  utilisateurs_plateforme --> utilisateurs_droits
+  utilisateurs_droits --> droits_plateforme
+  utilisateurs_plateforme --> journal_admin
+  grille_tarifaire --> historique_prix
+  grille_analyse_multi_cv --> historique_prix
+```
+
+Vues financières (droits de l'appelant) : `v_ecarts_rapprochement`, `v_paiements_sans_service`, `v_services_sans_paiement_valide`.
+
+**Garde-fous en base** : transactions non supprimables, champs financiers figés, statut définitif ; journaux, historiques et relevés en ajout seul ; super-administrateur unique, jamais supprimé ni désactivé ; une fourniture par transaction ; cohérence de la grille vérifiée à la fin de la transaction ; accès réservé au `service_role`.
+
+## 4. Flux principaux
+
+### Paiement et fourniture de service
+```mermaid
+sequenceDiagram
+  participant C as Client
+  participant B as Backend (Agent 17, ⬜)
+  participant P as Agrégateur
+  participant D as Base
+  C->>B: choisit un service
+  B->>D: lit le prix (grille_tarifaire) et crée la transaction en_attente
+  B->>P: demande de paiement (référence unique)
+  P-->>B: confirmation signée
+  B->>D: statut reussi (référence et agrégateur obligatoires)
+  B->>D: enregistre la fourniture (une par transaction)
+  D-->>C: service activé
+  P-->>D: relevés et versements importés
+  D->>D: rapprochement, écarts, contrôle du versement
+```
+Services offerts : possibles uniquement par le super-administrateur, motif obligatoire, comptés à part.
+
+### Certification d'un candidat
+Inscription et consentement → Agent #1 (identité, CV) → #2 diplômes → #3 expériences (tarif figé par `tariff_country`, DT-008) → #4 casier (identité d'abord, mention = rejet définitif, DT-013/014) → #23 arbitre, plafonne au palier payé → #16 notifie. La visibilité recruteur exige le niveau Or ou Diamant.
+
+### Matching
+Offre → pré-filtrage SQL (normalisé, DT-001) → ≤ 50 candidats scorés par l'IA (#22) → recommandations anonymisées (#12) ; les candidats reçoivent des offres gratuites (#11).
+
+## 5. Console du super-administrateur (couche serveur codée ; écran ⬜)
+
+| Module | Contenu | Droit | État |
+|---|---|---|---|
+| Équipe | créer des comptes, affecter des droits, désactiver | super-administrateur seul | ✅ |
+| Prix | prix, quotas, tranches, utilisateurs inclus ; historique | `prix.modifier`, `prix.lire`, `historique.lire` | ✅ |
+| Finance | état des paiements par service × pays × type d'utilisateur × statut ; liste des paiements ; services offerts ; écarts ; contrôle des versements | `finance.lire`, `finance.rapprocher` | ✅ |
+| Pays, agrégateurs, barème de frais, devises | ajouter un pays, plusieurs agrégateurs, frais saisis plus tard | à définir | ⬜ lot 2 |
+| Journaux | consultation en lecture seule | `journaux.lire` | ⬜ |
+| Entreprises, candidats, modération, CGU, réglages des agents | voir QUESTIONS.md Q-005 | à définir | ⬜ |
+
+## 6. Hébergement et environnements
+
+| Élément | Où | État |
+|---|---|---|
+| Backend (agents) | AWS Lambda, af-south-1, limite 15 min | ⬜ non déployé |
+| Agent #24 sourcing | OCI Ampere (sessions de 3 à 4 h), lundi et jeudi à heure fixe | ⬜ |
+| Base | Supabase eu-west-1, projet « Elite Job » (plan gratuit, en cours de restauration le 06/11/2026 après mise en pause) | 5 migrations en base, **6 à pousser** |
+| Code | GitHub, dépôt privé `johannp10-sys/elitejob`, branche `main` | ✅ à jour |
+| Tests | `npm test` : 156 tests sur Postgres en mémoire (PGlite) qui rejoue toutes les migrations ; `tsc` et `eslint` propres | ✅ |
+| IA | DeepSeek via Agent #22 uniquement ; clause CGU requise (DT-011) | 🟡 non branchée |
+
+### Migrations
+| Fichier | Contenu | En base |
+|---|---|---|
+| 20260916000000 à 20260925010000 (5) | schéma initial, certification, corrections CV, matching, identité | ✅ poussées |
+| 20260926000000 | correction CV niveau 1 | ⬜ à pousser |
+| 20260926010000 | prix de base | ⬜ à pousser |
+| 20260926020000 | grille complète, analyse multi-CV, historique | ⬜ à pousser |
+| 20260926030000 | équipe de la plateforme | ⬜ à pousser |
+| 20260926040000 | flux financier | ⬜ à pousser |
+| 20260926050000 | durcissement (accès, journaux, index) | ⬜ à pousser |
+
+Après l'envoi : contrôler les droits des rôles anon / authenticated / service_role sur la vraie base, et créer le super-administrateur (`fn_creer_super_admin`) aussitôt.
+
+## 7. Prochaines briques (ordre proposé)
+1. Envoi des 6 migrations dans Supabase (accord du fondateur donné ; jeton à renouveler).
+2. Lot 2 Finance : table des pays gérée par l'admin (devise, palier, ouverture), agrégateurs multiples, barème de frais, devise sur chaque transaction.
+3. Agent #17 (paiement) : lit la grille, crée les transactions, confirme par signature de l'agrégateur.
+4. Passerelle et authentification AWS (acteur vérifié, double authentification), puis écran de la console.
+5. Agents #6, #7, #8, #15 et suivants ; branchement de l'IA (#22) après la clause CGU.
+6. Revue de sécurité complète en fin de projet (décision du fondateur).
+
+## 8. Points ouverts
+Voir `QUESTIONS.md` : agrégateur(s) à choisir, devise du Nigeria, paiement « expiré » devenant « réussi », double authentification, durée de conservation des journaux, utilisateurs inclus de Bronze à Diamant, conception de l'API Platinium.
