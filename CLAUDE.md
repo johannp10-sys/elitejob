@@ -200,7 +200,7 @@ sensibles (pièce d'identité, casier) autorisant l'analyse IA. **Non modélisé
 | Quand | Outil | Pourquoi |
 |---|---|---|
 | Avant tout `supabase db push` | agent `ecc:database-reviewer` | relecture des migrations SQL : sécurité (RLS), triggers, fonctions, performances, ordre des dépendances |
-| Après tout code touchant droits, paiements, données personnelles ou accès administrateur | agent `ecc:security-reviewer` | droits de la console administrateur, anonymat des candidats, fuite de données, injection |
+| **Fin de projet** (décision du fondateur, 21/10/2026) | agent `ecc:security-reviewer`, skill `ecc:security-review`, agent `ecc:opensource-sanitizer` | **revue de sécurité complète**, reportée à la fin du projet : droits administrateur, anonymat, données personnelles, secrets. D'ici là, seules les règles de base s'appliquent (jamais de mot de passe, clé ou jeton en clair dans le code ; la sécurité des accès se gère côté serveur AWS) |
 | Après chaque lot de code TypeScript | agent `ecc:typescript-reviewer` | typage, erreurs asynchrones, idiomes ; en complément de `npm run typecheck` et `npm run lint` |
 | Avant toute nouvelle fonctionnalité de plus d'un fichier | skill `ecc:plan` | restituer les besoins, risques et étapes, puis attendre la confirmation du fondateur |
 | Toute nouvelle fonctionnalité ou correction de bug | skill `ecc:tdd-workflow` | test écrit d'abord (PGlite pour le SQL), puis le code |
