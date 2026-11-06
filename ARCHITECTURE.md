@@ -233,10 +233,10 @@ Offre → pré-filtrage SQL (normalisé, DT-001) → ≤ 50 candidats scorés pa
 | 20260926040000 | flux financier | ✅ poussée le 06/11/2026 |
 | 20260926050000 | durcissement (accès, journaux, index) | ✅ poussée le 06/11/2026 |
 
-Contrôle fait le 06/11/2026 sur la vraie base : anon et authenticated ne lisent ni les transactions ni les vues et ne peuvent pas appeler les fonctions d administration ; seul service_role y accède. **Reste à faire : créer le super-administrateur** (`fn_creer_super_admin`), 0 utilisateur à ce jour.
+Contrôle fait le 06/11/2026 sur la vraie base : anon et authenticated ne lisent ni les transactions ni les vues et ne peuvent pas appeler les fonctions d administration ; seul service_role y accède. **Super-administrateur créé le 06/11/2026** (`fn_creer_super_admin`) : Johann MOUTOME, fondateur et promoteur, manager@elitejob.online. Aucune connexion branchée pour l instant.
 
 ## 7. Prochaines briques (ordre proposé)
-1. ✅ Envoi des 6 migrations dans Supabase (fait le 06/11/2026) ; créer le super-administrateur.
+1. ✅ Envoi des 6 migrations dans Supabase et création du super-administrateur (faits le 06/11/2026).
 2. Lot 2 Finance : table des pays gérée par l'admin (devise, palier, ouverture), agrégateurs multiples, barème de frais, devise sur chaque transaction.
 3. Agent #17 (paiement) : lit la grille, crée les transactions, confirme par signature de l'agrégateur.
 4. Passerelle et authentification AWS (acteur vérifié, double authentification), puis écran de la console.
