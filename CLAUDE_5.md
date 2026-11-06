@@ -1,3 +1,5 @@
+> **Note (21/10/2026) : tous les montants de ce document sont donnés à titre indicatif.** Le fondateur peut les modifier à tout moment depuis son espace de super-administrateur ; aucun prix n est codé en dur (tables de grille, historique des modifications). Ce document peut contenir d anciens montants : voir CLAUDE.md §3 et GRILLE_TARIFAIRE_A_VALIDER.md.
+
 # ELITE JOB — Mémoire de projet (CLAUDE.md)
 
 > Lu automatiquement au démarrage de chaque session dans **C:\dev\elitejob-claude**, seul dossier de travail.

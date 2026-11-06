@@ -1,3 +1,5 @@
+> **Note (21/10/2026) : tous les montants de ce document sont donnés à titre indicatif.** Le fondateur peut les modifier à tout moment depuis son espace de super-administrateur ; aucun prix n est codé en dur (tables de grille, historique des modifications). Ce document peut contenir d anciens montants : voir CLAUDE.md §3 et GRILLE_TARIFAIRE_A_VALIDER.md.
+
 # Grille tarifaire — à valider (26/09/2026, version officielle)
 
 > Source : `EliteJob_Grille_Tarifaire_Officielle_2.pdf` (« version confirmée et définitive au 26/09/2026 »), qui remplace toute version antérieure.
