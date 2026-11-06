@@ -217,7 +217,7 @@ Offre → pré-filtrage SQL (normalisé, DT-001) → ≤ 50 candidats scorés pa
 |---|---|---|
 | Backend (agents) | AWS Lambda, af-south-1, limite 15 min | ⬜ non déployé |
 | Agent #24 sourcing | OCI Ampere (sessions de 3 à 4 h), lundi et jeudi à heure fixe | ⬜ |
-| Base | Supabase eu-west-1, projet « Elite Job » (plan gratuit, en cours de restauration le 06/11/2026 après mise en pause) | 5 migrations en base, **6 à pousser** |
+| Base | Supabase eu-west-1, projet « Elite Job » (plan gratuit, restauré le 06/11/2026 après mise en pause) | ✅ 11 migrations en base (poussées le 06/11/2026), droits des rôles vérifiés |
 | Code | GitHub, dépôt privé `johannp10-sys/elitejob`, branche `main` | ✅ à jour |
 | Tests | `npm test` : 156 tests sur Postgres en mémoire (PGlite) qui rejoue toutes les migrations ; `tsc` et `eslint` propres | ✅ |
 | IA | DeepSeek via Agent #22 uniquement ; clause CGU requise (DT-011) | 🟡 non branchée |
@@ -226,17 +226,17 @@ Offre → pré-filtrage SQL (normalisé, DT-001) → ≤ 50 candidats scorés pa
 | Fichier | Contenu | En base |
 |---|---|---|
 | 20260916000000 à 20260925010000 (5) | schéma initial, certification, corrections CV, matching, identité | ✅ poussées |
-| 20260926000000 | correction CV niveau 1 | ⬜ à pousser |
-| 20260926010000 | prix de base | ⬜ à pousser |
-| 20260926020000 | grille complète, analyse multi-CV, historique | ⬜ à pousser |
-| 20260926030000 | équipe de la plateforme | ⬜ à pousser |
-| 20260926040000 | flux financier | ⬜ à pousser |
-| 20260926050000 | durcissement (accès, journaux, index) | ⬜ à pousser |
+| 20260926000000 | correction CV niveau 1 | ✅ poussée le 06/11/2026 |
+| 20260926010000 | prix de base | ✅ poussée le 06/11/2026 |
+| 20260926020000 | grille complète, analyse multi-CV, historique | ✅ poussée le 06/11/2026 |
+| 20260926030000 | équipe de la plateforme | ✅ poussée le 06/11/2026 |
+| 20260926040000 | flux financier | ✅ poussée le 06/11/2026 |
+| 20260926050000 | durcissement (accès, journaux, index) | ✅ poussée le 06/11/2026 |
 
-Après l'envoi : contrôler les droits des rôles anon / authenticated / service_role sur la vraie base, et créer le super-administrateur (`fn_creer_super_admin`) aussitôt.
+Contrôle fait le 06/11/2026 sur la vraie base : anon et authenticated ne lisent ni les transactions ni les vues et ne peuvent pas appeler les fonctions d administration ; seul service_role y accède. **Reste à faire : créer le super-administrateur** (`fn_creer_super_admin`), 0 utilisateur à ce jour.
 
 ## 7. Prochaines briques (ordre proposé)
-1. Envoi des 6 migrations dans Supabase (accord du fondateur donné ; jeton à renouveler).
+1. ✅ Envoi des 6 migrations dans Supabase (fait le 06/11/2026) ; créer le super-administrateur.
 2. Lot 2 Finance : table des pays gérée par l'admin (devise, palier, ouverture), agrégateurs multiples, barème de frais, devise sur chaque transaction.
 3. Agent #17 (paiement) : lit la grille, crée les transactions, confirme par signature de l'agrégateur.
 4. Passerelle et authentification AWS (acteur vérifié, double authentification), puis écran de la console.
