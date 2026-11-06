@@ -32,7 +32,7 @@ flowchart TB
   OCI["OCI Ampere — Agent 24 sourcing d'offres (⬜ DT-003, DT-007)"]
   DB[("Supabase eu-west-1<br/>Postgres, RLS sans policy (DT-004)")]
   IA["DeepSeek texte et Vision"]
-  PAY["Agrégateur(s) de paiement<br/>(🔒 à choisir, plusieurs possibles)"]
+  PAY["Agrégateur(s) de paiement<br/>(🔒 Chariot pour le MVP, interchangeable : CinetPay ou LigdiCash ensuite)"]
   COM["E-mail, SMS, messagerie interne (🟡 simulés)"]
 
   CAND --> WEB
@@ -244,4 +244,4 @@ Contrôle fait le 06/11/2026 sur la vraie base : anon et authenticated ne lisent
 6. Revue de sécurité complète en fin de projet (décision du fondateur).
 
 ## 8. Points ouverts
-Voir `QUESTIONS.md` : agrégateur(s) à choisir, devise du Nigeria, paiement « expiré » devenant « réussi », double authentification, durée de conservation des journaux, utilisateurs inclus de Bronze à Diamant, conception de l'API Platinium.
+Voir `QUESTIONS.md` : agrégateur du MVP : Chariot (DT-018), puis CinetPay ou LigdiCash à la formalisation ; devise du Nigeria, paiement « expiré » devenant « réussi », double authentification, durée de conservation des journaux, utilisateurs inclus de Bronze à Diamant, conception de l'API Platinium.
