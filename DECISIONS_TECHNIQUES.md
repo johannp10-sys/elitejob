@@ -295,19 +295,21 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 
 **État** : décision prise, rien de codé. Le consentement séparé actuel reste en place jusqu'à la migration. Lié à DT-011 et au TODO de la ligne 79 (CGU non modélisées).
 
-## DT-018 — Agrégateur de paiement : Chariot pour le MVP, changement possible ensuite (06/11/2026)
+## DT-018 — Agrégateur de paiement : Chariow pour le MVP, changement possible ensuite (06/11/2026)
 
-**Décision du fondateur.** Le MVP utilise l'agrégateur **Chariot**, qui accepte les structures non formalisées (la structure juridique d'EliteJob n'est pas encore formalisée). **Dès la formalisation, bascule vers un autre agrégateur** : CinetPay ou LigdiCash (déjà cités). La plateforme doit **garder la liberté de changer d'agrégateur**, voire d'en utiliser plusieurs (par pays), sans refonte.
+**Décision du fondateur (nom corrigé : Chariow, avec un « w »).** Le MVP, qui sert à **faire une démonstration** puis à formaliser la structure avant la production, utilise **Chariow**, qui accepte les structures non formalisées (la structure juridique d'EliteJob n'est pas encore formalisée). **Dès la formalisation, bascule vers un autre agrégateur** : CinetPay ou LigdiCash (déjà cités). La plateforme doit **garder la liberté de changer d'agrégateur**, voire d'en utiliser plusieurs (par pays), sans refonte.
 
 **Conséquences d'architecture (à respecter dans l'Agent #17)**
 - **Interface d'agrégateur unique** : l'Agent #17 ne parle qu'à une interface générique (créer un paiement, vérifier la signature d'une notification, lire un statut, importer un relevé). Chaque agrégateur est un **adaptateur** séparé (`chariot`, plus tard `cinetpay`, `ligdipay`). Changer d'agrégateur = écrire un adaptateur et changer un réglage, sans toucher au reste.
 - **Choix de l'agrégateur par réglage** (géré par le super-administrateur : agrégateur actif, éventuellement par pays), jamais en dur dans le code.
-- Chaque transaction, relevé et versement porte déjà le **nom de l'agrégateur** (colonne `agregateur`, en minuscules) : les anciennes transactions restent rattachées à Chariot après la bascule.
+- Chaque transaction, relevé et versement porte déjà le **nom de l'agrégateur** (colonne `agregateur`, en minuscules) : les anciennes transactions restent rattachées à Chariow après la bascule.
 - **Barème de frais par agrégateur** (modifiable, saisi plus tard par le fondateur), et format d'import des relevés générique (référence, date, brut, frais, net, statut).
 - Les clés de l'agrégateur vivent dans le coffre de secrets AWS, jamais dans le code.
-- Pendant le MVP : un seul agrégateur actif (Chariot), mais la structure en accepte plusieurs.
+- Pendant le MVP : un seul agrégateur actif (Chariow), mais la structure en accepte plusieurs.
 
-**À vérifier avant de coder l'adaptateur Chariot (documentation officielle, rien n'est supposé)** : pays et moyens de paiement couverts, devises, mécanisme de notification (webhook) et signature, environnement de test, frais, format des relevés et des versements, conditions de bascule vers un autre agrégateur (migration des clients, historique).
+**Ce que la documentation officielle (chariow.dev, help.chariow.com) confirme au 06/11/2026** : plateforme de vente de produits numériques avec boutique et paiements (Mobile Money, Orange Money, Wave, MTN, cartes) ; API REST `https://api.chariow.com/v1` ; limite de 100 requêtes par minute et par clé ; point d'entrée `POST /v1/checkout` ; webhooks (vente réussie, abonnement annulé, paiement échoué) ; prix fixe, libre ou gratuit ; clés secrètes jamais en clair ni partagées. **Non confirmé (à lire ou à demander au support)** : montant variable défini par l'API (prix du delta de palier, volume de l'analyse multi-CV), abonnements récurrents, signature des webhooks, environnement de test, frais, pays couverts, conditions d'ouverture de compte pour une structure non formalisée, export des relevés et versements.
+
+**À vérifier avant de coder l'adaptateur Chariow (documentation officielle, rien n'est supposé)** : pays et moyens de paiement couverts, devises, mécanisme de notification (webhook) et signature, environnement de test, frais, format des relevés et des versements, conditions de bascule vers un autre agrégateur (migration des clients, historique).
 
 **État** : décision prise ; rien de codé (Agent #17 non construit). Lié à DT-005 (accès base) et au lot 2 Finance.
 
