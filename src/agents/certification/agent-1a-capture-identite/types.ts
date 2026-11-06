@@ -1,4 +1,4 @@
-import type { Genre } from '../../../shared/types';
+import type { Civilite, Genre } from '../../../shared/types';
 
 // Sous-agent #1a (Capture d'identité) de l'Agent #1 (Certif N1 Identité) — DT-015.
 
@@ -28,13 +28,14 @@ export interface DossierPieceIdentite {
 
 // Identité déclarée à l'inscription (table candidats, DT-015).
 export interface IdentiteInscrite {
-  nom: string;
+  civilite: Civilite;
+  nom: string; // nom de jeune fille pour une « Mme »
   prenoms: string;
   dateNaissance: Date;
   lieuNaissance: string;
   nationalite: string; // code pays alpha-2 (ex. "CI")
-  genre: Genre;
-  nomEpouse: string | null;
+  genre: Genre; // déduit de la civilité
+  nomEpoux: string | null; // « Mme » uniquement
 }
 
 // Ce que l'OCR lit sur la pièce (lecture visuelle + transcription de la MRZ).
@@ -42,11 +43,11 @@ export interface LectureVisuelle {
   lisible: boolean;
   confiance: number; // 0 à 1
   lignesMrz?: string[];
+  // Ligne du nom TELLE QU'IMPRIMÉE, y compris « epse » et le nom de l'époux s'il y en a.
   nom?: string;
   prenoms?: string;
   dateNaissance?: Date;
   lieuNaissance?: string;
-  nomEpouse?: string;
   sexe?: 'F' | 'M';
   suspicionFalsification: boolean;
   motif?: string;
@@ -55,11 +56,16 @@ export interface LectureVisuelle {
 // Identité reconstituée : MRZ (fiable, chiffres de contrôle) + OCR (lieu de
 // naissance, nom d'épouse, accents).
 export interface IdentiteReconstituee {
-  nom?: string;
+  nom?: string; // nom de naissance (avant « epse » s'il y en a un)
   prenoms?: string;
   dateNaissance?: Date;
   lieuNaissance?: string;
-  nomEpouse?: string;
+  nomEpoux?: string; // après « epse »
+  mentionEpouse?: boolean; // la pièce porte « epse » / « epouse »
+  // Civilité DÉDUITE de la pièce (fondateur, 25/09/2026) : femme + « epse » = Mme ; femme
+  // sans « epse » = Mlle par défaut ; homme = Mr.
+  civiliteDeduite?: Civilite;
+  nomComplet?: string; // nom complet tel qu'imprimé (ligne du nom + prénoms), pour une « Mme »
   nationalite?: string; // alpha-2, si reconnue
   sexe?: 'F' | 'M';
   dateExpiration?: Date;
@@ -75,6 +81,7 @@ export interface Anomalie {
     | 'mrz_ocr_divergent'
     | 'piece_expiree'
     | 'nationalite_inconnue'
+    | 'nom_epoux_illisible'
     | 'lieu_naissance_absent'
     | 'lectures_contradictoires'
     | 'falsification';
@@ -90,4 +97,6 @@ export interface ResultatPieceIdentite {
   etat: EtatPieceIdentite;
   motifs: string[];
   identite?: IdentiteReconstituee;
+  // État conforme : correction de civilité à appliquer d'après la pièce (sinon absente).
+  correctionCivilite?: { civilite: Civilite; nomComplet: string | null; nomEpoux: string | null };
 }

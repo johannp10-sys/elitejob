@@ -7,12 +7,12 @@ export type StatutCorrectionCv =
   | 'en_attente_correction'
   | 'corrige';
 
-export type ChampCorrigeCv = 'date' | 'nom_etablissement' | 'periode' | 'lieu_travail' | 'autre';
+export type ChampCorrigeCv = 'date' | 'nom_etablissement' | 'periode' | 'lieu_travail' | 'autre' | 'nom' | 'contact' | 'date_naissance' | 'qualite';
 
 export interface CorrectionCv {
   id: string;
   candidatId: string;
-  niveau: 2 | 3;
+  niveau: 1 | 2 | 3;
   statut: StatutCorrectionCv;
   champCorrige: ChampCorrigeCv | null;
   motif: string | null;
@@ -22,7 +22,7 @@ export interface CorrectionCv {
 interface CorrectionCvRow {
   id: string;
   candidat_id: string;
-  niveau: 2 | 3;
+  niveau: 1 | 2 | 3;
   statut: StatutCorrectionCv;
   champ_corrige: ChampCorrigeCv | null;
   motif: string | null;
@@ -43,7 +43,7 @@ function mapRow(row: CorrectionCvRow): CorrectionCv {
 
 export async function creerCorrectionCv(input: {
   candidatId: string;
-  niveau: 2 | 3;
+  niveau: 1 | 2 | 3;
   champCorrige?: ChampCorrigeCv;
   motif?: string;
 }): Promise<CorrectionCv> {
@@ -71,7 +71,7 @@ export async function creerCorrectionCv(input: {
 // une contrainte DB.
 export async function getCorrectionCvOuverte(
   candidatId: string,
-  niveau: 2 | 3
+  niveau: 1 | 2 | 3
 ): Promise<CorrectionCv | null> {
   const { data, error } = await getSupabaseClient()
     .from('corrections_cv')

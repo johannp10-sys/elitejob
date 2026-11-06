@@ -32,9 +32,9 @@ export async function insererCandidat(
   const suffixe = String(index).padStart(6, '0');
   const resultat = await db.query<{ id: string }>(
     `insert into candidats
-       (nom, prenoms, date_naissance, lieu_naissance, nationalite, genre, statut_matrimonial,
+       (nom, prenoms, date_naissance, lieu_naissance, nationalite, civilite, statut_matrimonial,
         telephone, numero_whatsapp, email, palier_paye, palier_valide_actuel)
-     values ('Test', 'Candidat', date '1990-01-01', 'Abidjan', 'CI', 'masculin', 'celibataire',
+     values ('Test', 'Candidat', date '1990-01-01', 'Abidjan', 'CI', 'mr', 'celibataire',
              $1, $1, $2, $3, $4) returning id`,
     [
       `+225${suffixe}`,

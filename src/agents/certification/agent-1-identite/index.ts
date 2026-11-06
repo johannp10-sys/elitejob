@@ -1,8 +1,17 @@
 import type { DocumentSoumis, ResultatVerificationNiveau } from '../types';
 import type { PaysCode } from '../../../shared/types';
 import { VerificateurCni, verificateurCniSimule, determinerRepliTariffCountry } from './verification-cni';
+import {
+  verifierPieceIdentite,
+  LecteurNonConfigureError,
+  type DossierPieceIdentite,
+  type IdentiteInscrite,
+  type LecteurPieceIdentite,
+} from '../agent-1a-capture-identite';
+import { ConsentementAnalyseIAAbsentError } from '../../transversal/agent-22-deepseek';
 
 export * from './etape0';
+export * from './cv';
 export type { EnvoyeurSms } from './sms';
 export { envoyeurSmsSimule } from './sms';
 export type { EnvoyeurEmail } from './email';
@@ -58,5 +67,104 @@ export async function verifierIdentite(
     niveau: 1,
     statut: 'valide',
     propositionTariffCountry: { pays: repli.pays, source: 'n1_fallback' },
+  };
+}
+
+export interface ContexteVerificationCapture {
+  identiteInscrite: IdentiteInscrite; // identité déclarée à l'inscription (DT-015)
+  paysResidenceDeclare: PaysCode | null;
+  telephone: string; // E.164
+  telephoneVerifie: boolean;
+}
+
+// Niveau 1 par capture guidée de la CNI / du passeport (DT-015), via le sous-agent #1a
+// (Capture d'identité). Le niveau 1 confirme le téléphone (code SMS) ET l'identité
+// déclarée à l'inscription à partir de la pièce.
+//
+// NON COUVERT ENCORE : la confirmation du CV (cohérence avec l'identité, orthographe,
+// style — DT-015). Ce niveau 1 ne vérifie donc pour l'instant que le téléphone et la pièce.
+//
+// Correspondance des états du sous-agent #1a :
+//  - conforme    -> niveau validé (+ proposition de tariff_country de repli, comme avant) ;
+//  - recapture   -> `en_attente` + recaptureDemandee (capture ou lecture inexploitable) ;
+//  - incoherente -> `suspendu`, resoumission possible (l'identité d'inscription reste
+//    modifiable tant que le niveau 1 n'est pas validé), non corrigible par le flux payant
+//    (une incohérence d'identité n'en fait pas partie, DT-009).
+// Si la lecture IA est indisponible (consentement CGU non vérifiable, ou aucun lecteur),
+// le niveau reste `en_attente` : aucune donnée ne part et le candidat n'est pas pénalisé.
+export async function verifierIdentiteParCapture(
+  dossier: DossierPieceIdentite,
+  contexte: ContexteVerificationCapture,
+  lecteur: LecteurPieceIdentite
+): Promise<ResultatVerificationNiveau> {
+  if (!contexte.telephoneVerifie) {
+    return {
+      niveau: 1,
+      statut: 'en_attente',
+      motifBlocage: 'Téléphone non vérifié : le niveau 1 confirme le numéro par un code SMS',
+    };
+  }
+
+  let resultat;
+  try {
+    resultat = await verifierPieceIdentite(dossier, contexte.identiteInscrite, lecteur);
+  } catch (erreur) {
+    if (erreur instanceof ConsentementAnalyseIAAbsentError || erreur instanceof LecteurNonConfigureError) {
+      return {
+        niveau: 1,
+        statut: 'en_attente',
+        motifBlocage: 'Lecture de la pièce indisponible pour le moment (analyse IA non autorisée ou non configurée)',
+      };
+    }
+    throw erreur; // panne technique : on ne pénalise pas le candidat
+  }
+
+  if (resultat.etat === 'recapture') {
+    return {
+      niveau: 1,
+      statut: 'en_attente',
+      motifBlocage: resultat.motifs.join(' ; '),
+      recaptureDemandee: true,
+    };
+  }
+
+  if (resultat.etat === 'incoherente') {
+    return {
+      niveau: 1,
+      statut: 'suspendu',
+      motifBlocage: resultat.motifs.join(' ; '),
+      suspenduJusquA: new Date(Date.now() + DUREE_SUSPENSION_MS),
+      corrigible: false,
+    };
+  }
+
+  return resultatConformeNiveau1(contexte, resultat.correctionCivilite);
+}
+
+// Niveau 1 « pièce et téléphone conformes » : repli de tariff_country (résidence déclarée +
+// indicatif), en proposition seulement ; sans pays de résidence renseigné, pas de proposition.
+export function resultatConformeNiveau1(
+  contexte: ContexteVerificationCapture,
+  correctionCivilite?: ResultatVerificationNiveau['correctionCivilite']
+): ResultatVerificationNiveau {
+  if (!contexte.paysResidenceDeclare) {
+    return { niveau: 1, statut: 'valide', correctionCivilite };
+  }
+
+  const repli = determinerRepliTariffCountry(contexte.paysResidenceDeclare, contexte.telephone);
+  if (!repli.pays) {
+    return {
+      niveau: 1,
+      statut: 'suspendu',
+      motifBlocage: repli.motif,
+      suspenduJusquA: new Date(Date.now() + DUREE_SUSPENSION_MS),
+    };
+  }
+
+  return {
+    niveau: 1,
+    statut: 'valide',
+    propositionTariffCountry: { pays: repli.pays, source: 'n1_fallback' },
+    correctionCivilite,
   };
 }

@@ -17,6 +17,7 @@ export {
   existsCandidatByTelephone,
   existsCandidatByEmail,
   marquerTelephoneVerifie,
+  corrigerCiviliteCandidat,
   marquerEmailVerifie,
   appliquerChangementContact,
   commiterTariffCountrySiAbsent,
@@ -51,3 +52,13 @@ export {
   getCorrectionCv,
   setStatutCorrectionCv,
 } from './corrections-cv';
+
+export type { DroitPlateforme, HistoriquePrix } from './equipe-plateforme';
+export {
+  creerUtilisateurPlateforme,
+  definirDroitsUtilisateur,
+  changerStatutUtilisateur,
+  modifierPrix,
+  modifierTrancheAnalyseMultiCv,
+  lireHistoriquePrix,
+} from './equipe-plateforme';

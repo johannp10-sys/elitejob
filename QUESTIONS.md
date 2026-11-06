@@ -1,0 +1,85 @@
+# QUESTIONS — boîte aux lettres Claude Code → conseiller (Claude Cowork)
+
+> Protocole : Claude Code écrit ici ses questions ouvertes, puis s'arrête et attend.
+> Le conseiller lit ce fichier et répond dans `REPONSES.md`. Claude Code relit `REPONSES.md`, applique, puis vide/archive la question traitée.
+> Le fondateur tranche seul : grille de prix, questions juridiques, clés API (jamais dans ce fichier).
+
+## Format d'une question
+
+### Q-001 — titre court
+- **Contexte** : où en est-on, quel fichier / agent / DT est concerné
+- **Options** : A) … B) … (avantages / inconvénients)
+- **Recommandation de Claude Code** : …
+- **Bloquant ?** oui / non
+- **Décision fondateur requise ?** oui / non
+
+---
+
+## Questions en attente
+
+### Q-001 — Pousser la migration du CV au niveau 1 (`20260926000000_corrections_cv_niveau1.sql`)
+- **Contexte** : `corrections_cv` doit accepter le niveau 1 et les champs nom, contact, date_naissance, qualite. Testée sur PGlite, non poussée.
+- **Options** : A) pousser maintenant ; B) attendre l'extracteur PDF/Word.
+- **Recommandation de Claude Code** : A (aucune donnée modifiée, contraintes seulement élargies).
+- **Bloquant ?** non — **Décision fondateur requise ?** oui (go explicite avant `db push`)
+
+### Q-002 — Pousser la grille de prix (`20260926010000_grille_tarifaire_prix.sql`) — **DÉPASSÉE le 13/10/2026** : 15 900 F confirmé ; les deux migrations de prix partent ensemble, voir Q-005
+- **Contexte** : 12 lignes (paliers, certif entreprise, correction_cv), triggers de cohérence validés. Voir `GRILLE_TARIFAIRE_A_VALIDER.md`.
+- **Point à confirmer** : certification entreprise palier 2 = 15 900 F exactement (sources : « ~15 900 »).
+- **Recommandation de Claude Code** : pousser après confirmation du montant.
+- **Bloquant ?** oui pour Agent #17 — **Décision fondateur requise ?** oui
+
+### Q-003 — Produits hors table et abonnements — **DÉPASSÉE le 13/10/2026** : traitée par `20260926020000_grille_tarifaire_v2.sql`
+- **Contexte** : `grille_tarifaire` ne contient pas CV 4 900, lettre 3 900, mail 2 900, pack 9 900, simulation 14 900, révélation 5 000 ; abonnements = seulement bas/haut alors que la source parle de 4 paliers (48 900 à 399 900 F/mois).
+- **Options** : A) migration ajoutant ces produits (avec règle pack < somme des composants) ; B) table séparée pour les services.
+- **Recommandation de Claude Code** : A. Fournir les 4 montants d'abonnement et leur correspondance.
+- **Bloquant ?** oui pour Agent #17 — **Décision fondateur requise ?** oui
+
+### Q-004 — Bibliothèques d'extraction PDF et Word (lecture du CV)
+- **Contexte** : sans elles, le niveau 1 reste `en_attente` ; interface `ExtracteurTexteCv` prête.
+- **Recommandation de Claude Code** : proposer deux dépendances (PDF, Word) avec leurs avantages avant installation.
+- **Bloquant ?** oui pour la confirmation du CV — **Décision fondateur requise ?** oui (ajout de dépendances)
+
+### Q-005 — Hypothèses techniques à confirmer
+- WhatsApp identique au téléphone déjà vérifié : pas de nouveau code.
+- Résolution minimale de capture 1280 × 720 ; confiance OCR minimale 0,85.
+- **Bloquant ?** non — **Décision fondateur requise ?** oui (valeurs par défaut de Claude Code)
+
+### Q-006 — Interface de capture et stockage des images
+- **Options** : A) web mobile ; B) application native. Stockage : Supabase Storage proposé.
+- **Bloquant ?** oui pour le niveau 1 réel — **Décision fondateur requise ?** oui
+
+### Q-007 — Agrégateur de paiement (Wave, Orange Money, Stripe) et valeurs de `transactions.statut` / `moyen_paiement`
+- **Bloquant ?** oui pour Agent #17 — **Décision fondateur requise ?** oui
+
+### Q-008 — Nettoyage et sauvegarde
+- Archiver CLAUDE_2 à CLAUDE_8 et les doublons (rien supprimé sans accord) ; GitHub oui/non (sauvegarde locale déjà faite).
+- **Bloquant ?** non — **Décision fondateur requise ?** oui
+
+### Q-009 — Prochain chantier
+- **Options** : A) extracteur PDF/Word ; B) Agent #17 puis #15 ; C) Agent #19 (traçabilité CGU, débloque les appels IA) ; D) email de rejet définitif du casier.
+- **Recommandation de Claude Code** : C puis A, en parallèle de la clarification des prix.
+- **Bloquant ?** non — **Décision fondateur requise ?** oui
+
+
+### Q-005 — Compte administrateur : modification des prix à tout moment
+- **Contexte** : les prix (grille_tarifaire, grille_analyse_multi_cv), quotas et nombre d'utilisateurs sont des lignes de tables, tracées dans `historique_prix` (identifiant admin via `app.admin_id`). Il n'existe aucun rôle administrateur : la base n'est accessible que par la clé service_role via l'Agent #21. Le fondateur veut garder la main pour changer les prix à tout moment (principe SaaS : rien en dur).
+- **Proposition (à valider)** :
+  1. Table `administrateurs` (id, email, rôle `super_admin` / `admin_prix`, actif, créé le) ; le fondateur est le premier `super_admin`.
+  2. Authentification : Supabase Auth (email + mot de passe + **double authentification obligatoire**), séparée des comptes candidats/recruteurs.
+  3. Fonctions Agent #21 réservées aux admins : lire la grille, modifier un prix / un quota / un nombre d'utilisateurs, ajouter ou retirer une tranche ; chacune pose `app.admin_id` puis écrit en une transaction (la cohérence est vérifiée au commit).
+  4. Garde-fous : un prix modifié ne s'applique qu'aux **paiements futurs** (jamais aux transactions passées ni au montant dû déjà calculé) ; bornes de bon sens (refuser un prix à 0 hors produits gratuits, ou variation > X %) avec confirmation explicite ; historique consultable avec possibilité de revenir à l'ancienne valeur ; notification email au fondateur à chaque changement.
+  5. Écran d'administration : hors périmètre backend pour l'instant (la couche de fonctions suffit ; l'interface viendra avec le front).
+- **Questions au fondateur** : (a) un seul admin (vous) ou plusieurs, avec des droits distincts ? (b) double authentification obligatoire : oui ? (c) un prix modifié s'applique-t-il aux abonnements déjà en cours jusqu'à leur renouvellement, ou immédiatement ? (d) seuil de variation demandant une confirmation renforcée ?
+- **Recommandation de Claude Code** : proposition ci-dessus ; (c) prix inchangé jusqu'au renouvellement pour les abonnements en cours.
+- **Bloquant ?** non — **Décision fondateur requise ?** oui (sécurité et architecture)
+- **Complément (fondateur, 21/10/2026) : un administrateur peut créer des comptes utilisateur et leur affecter des droits.** Modèle proposé, qui remplace le point 1 :
+  - `utilisateurs_plateforme` (id, email, nom, actif, créé par, créé le) : comptes de l'équipe, créés uniquement par un administrateur habilité ; pas d'inscription libre.
+  - `roles` (ex. `super_admin`, `admin_prix`, `support`, `lecture_seule`) et `droits` (liste fermée de permissions : `prix.lire`, `prix.modifier`, `utilisateurs.creer`, `utilisateurs.modifier_droits`, `utilisateurs.desactiver`, `historique.lire`…), reliés par `roles_droits` ; un utilisateur a un ou plusieurs rôles (`utilisateurs_roles`).
+  - Règles de sécurité : seul un détenteur de `utilisateurs.modifier_droits` peut accorder des droits, **et jamais plus que les siens** ; on désactive un compte au lieu de le supprimer (traçabilité) ; il reste toujours au moins un `super_admin` actif ; chaque création, changement de droits ou désactivation est journalisé (qui, quoi, quand) ; double authentification obligatoire pour tous les comptes de l'équipe.
+  - Droits vérifiés côté backend (Agent #21) à chaque action, jamais seulement dans l'écran.
+- **Question supplémentaire** : « comptes utilisateur » désigne-t-il les membres de l'équipe de la plateforme, ou aussi les 2 utilisateurs inclus dans l'abonnement Platinium d'un recruteur (créés par le recruteur lui-même, ou par vous à sa demande) ? Je propose : équipe plateforme gérée par les admins ; utilisateurs d'un recruteur gérés par son compte principal, dans la limite de `utilisateurs_inclus`.
+- **Précision (fondateur, 21/10/2026)** : pour l'instant, « utilisateurs » = **membres de l'équipe de la plateforme** uniquement. Les utilisateurs d'un recruteur (2 inclus dans Platinium) sont hors périmètre de cette question ; leur gestion viendra plus tard.
+- **Décisions du fondateur (21/10/2026) — Q-005 tranchée en grande partie** : un seul administrateur (le fondateur, super_admin) qui crée les comptes de l'équipe et leur affecte les droits ; les modifications de prix prennent effet immédiatement. Codé : migration `20260926030000_equipe_plateforme.sql` (non poussée), module `equipe-plateforme.ts` de l'Agent #21, 7 tests. **Reste ouvert** : double authentification (Supabase Auth, branchée sur `utilisateurs_plateforme.auth_user_id`) ; seuil de variation de prix demandant une confirmation renforcée (non codé) ; écran d'administration.
+- **Domaines d'administration à prévoir (fondateur, 21/10/2026)** : journaux consultables (droit `journaux.lire`, lecture seule, durée de conservation à fixer) ; flux financier (`finance.lire`) avec état des paiements par service × pays × type d'utilisateur (candidat / recruteur) × statut ; **rapprochement** entre les transactions de la plateforme et les relevés de l'agrégateur (`finance.rapprocher`). **Tous les paiements passent par un agrégateur** (pas de paiement direct) : deux sources à comparer (plateforme, agrégateur) plus les versements de l'agrégateur au fondateur. Schéma à prévoir sur `transactions` : référence de paiement unique, pays figé, produit exact, statuts `en_attente` / `reussi` / `echoue` / `expire`, événements de statut non destructifs. **Ouvert** : choix de l'agrégateur (CinetPay / LigdiCash), qui supporte les frais (brut vs net), taxes affichées ou non, format des relevés (CSV ou API).
+- **Flux financier — codé (21/10/2026)** : migration `20260926040000_flux_financier.sql` (non poussée) + 7 tests. Transactions : référence de paiement, pays, produit, 4 statuts, jamais supprimées, statut définitif et historisé. « Pas de paiement confirmé, pas de service » imposé par la base ; **service offert possible, super-administrateur seul, motif obligatoire, compté à part** (décision du fondateur). Relevés et versements de l'agrégateur, écarts (`absent_agregateur`, `absent_plateforme`, `montant_different`, `statut_different`) traités avec motif, contrôle d'un versement, état des paiements par service × pays × type d'utilisateur × statut. **À faire ensuite** : comptabilité interne (demande du fondateur) ; wrappers TypeScript de l'Agent #21 pour ces fonctions.

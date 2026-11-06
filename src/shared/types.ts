@@ -13,6 +13,10 @@ export type NiveauSeniorite = 'junior' | 'confirme' | 'senior';
 
 export type Genre = 'feminin' | 'masculin';
 
+// Civilité choisie à l'inscription. Le genre en découle (Mr = masculin ; Mlle, Mme =
+// féminin). « Mme » ne figure pas sur la pièce : elle se confirme par la mention epse.
+export type Civilite = 'mr' | 'mlle' | 'mme';
+
 // Valeurs neutres ; l'affichage s'accorde avec le genre (« Mariée » / « Marié »).
 export type StatutMatrimonial = 'celibataire' | 'marie' | 'veuf' | 'divorce';
 
@@ -31,17 +35,29 @@ export type PalierPays = 'palier_1' | 'palier_2';
 export type ProduitGrilleTarifaire =
   | PalierCandidat
   | 'certif_entreprise'
-  | 'abonnement_bas'
-  | 'abonnement_haut'
-  | 'correction_cv';
+  | 'correction_cv'
+  | 'cv_personnalise'
+  | 'lettre_motivation'
+  | 'mail_recruteur'
+  | 'pack_complet'
+  | 'simulation_entretien'
+  | 'conseils_rh'
+  | 'diagnostic_cv'
+  | 'revelation_profil'
+  | 'abonnement_bronze'
+  | 'abonnement_argent'
+  | 'abonnement_or'
+  | 'abonnement_diamant'
+  | 'abonnement_platinium';
 
 export type TypeTransaction =
   | 'certification'
   | 'abonnement'
   | 'pack'
   | 'revelation_profil'
-  | 'pack_rh'
-  | 'correction';
+  | 'simulation_entretien'
+  | 'correction'
+  | 'analyse_multi_cv';
 
 export type TypeReaction = 'vue' | 'like' | 'favori' | 'commentaire';
 

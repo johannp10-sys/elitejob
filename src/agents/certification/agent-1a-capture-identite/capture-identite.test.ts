@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   chiffreControle,
   comparerAvecInscription,
+  civiliteACorriger,
   creerLecteurPieceIdentiteIA,
   lecteurNonConfigure,
   LecteurNonConfigureError,
@@ -52,7 +53,8 @@ const INSCRITE: IdentiteInscrite = {
   lieuNaissance: 'Ouagadougou',
   nationalite: 'BF',
   genre: 'feminin',
-  nomEpouse: null,
+  civilite: 'mlle',
+  nomEpoux: null,
 };
 
 function lecture(surcharge: Partial<LectureVisuelle> = {}): LectureVisuelle {
@@ -180,15 +182,26 @@ test('comparaison : chaque champ différent est signalé', () => {
   assert.deepEqual(comparerAvecInscription({ ...base, sexe: 'M' }, INSCRITE), ['genre']);
 });
 
-test('comparaison : nom d\'épouse — identique des deux côtés ou absent des deux côtés', () => {
-  const { identite } = reconstituerIdentite(lecture({ nomEpouse: 'Kaboré' }), MAINTENANT);
-  const base = { ...identite, nom: 'Ouedraogo' };
-  const mariee: IdentiteInscrite = { ...INSCRITE, nomEpouse: 'KABORE' };
+test("civilité déduite de la pièce ; nom de l'époux jamais une incohérence", () => {
+  const { identite } = reconstituerIdentite(lecture({ nom: 'OUEDRAOGO epse KABORE' }), MAINTENANT);
+  assert.equal(identite.civiliteDeduite, 'mme');
+  assert.equal(identite.nom, 'OUEDRAOGO');
+  assert.equal(identite.nomEpoux, 'KABORE');
 
-  assert.deepEqual(comparerAvecInscription(base, mariee), []);
-  assert.deepEqual(comparerAvecInscription({ ...base, nomEpouse: 'Kabre' }, mariee), ["nom d'épouse"]);
-  assert.deepEqual(comparerAvecInscription({ ...base, nomEpouse: undefined }, mariee), ["nom d'épouse"]);
-  assert.deepEqual(comparerAvecInscription(base, INSCRITE), ["nom d'épouse"], 'carte avec un nom d\'épouse, inscription sans');
+  // Inscrite Mlle, pièce « epse » : aucun écart, la civilité est corrigée d'après la pièce.
+  assert.deepEqual(comparerAvecInscription(identite, INSCRITE), []);
+  assert.equal(civiliteACorriger(identite, INSCRITE)?.civilite, 'mme');
+
+  // Inscrite Mme avec un autre nom d'époux : toujours aucun écart (la pièce fait foi).
+  const mariee: IdentiteInscrite = { ...INSCRITE, civilite: 'mme', nomEpoux: 'Kabre' };
+  assert.deepEqual(comparerAvecInscription(identite, mariee), []);
+  assert.equal(civiliteACorriger(identite, mariee)?.nomEpoux, 'KABORE');
+
+  // Pièce sans « epse » : Mlle par défaut ; inscrite Mme, corrigée en Mlle.
+  const { identite: simple } = reconstituerIdentite(lecture(), MAINTENANT);
+  assert.equal(simple.civiliteDeduite, 'mlle');
+  assert.equal(civiliteACorriger(simple, INSCRITE), null);
+  assert.equal(civiliteACorriger(simple, mariee)?.civilite, 'mlle');
 });
 
 // --- Chaîne complète -----------------------------------------------------------
@@ -238,8 +251,8 @@ function depsIA(reponses: unknown[], consentement = true): { deps: DependancesAg
   };
 }
 
-const RECTO_IA = { lisible: true, confiance: 0.93, lignesMrz: null, nom: 'OUEDRAOGO', prenoms: 'Safiatou', dateNaissance: '1990-04-12', lieuNaissance: 'Ouagadougou', nomEpouse: null, sexe: 'F', suspicionFalsification: false, motif: null };
-const VERSO_IA = { lisible: true, confiance: 0.9, lignesMrz: MRZ_OUEDRAOGO, nom: null, prenoms: null, dateNaissance: null, lieuNaissance: null, nomEpouse: null, sexe: null, suspicionFalsification: false, motif: null };
+const RECTO_IA = { lisible: true, confiance: 0.93, lignesMrz: null, nom: 'OUEDRAOGO', prenoms: 'Safiatou', dateNaissance: '1990-04-12', lieuNaissance: 'Ouagadougou', sexe: 'F', suspicionFalsification: false, motif: null };
+const VERSO_IA = { lisible: true, confiance: 0.9, lignesMrz: MRZ_OUEDRAOGO, nom: null, prenoms: null, dateNaissance: null, lieuNaissance: null, sexe: null, suspicionFalsification: false, motif: null };
 
 test('lecteur IA : recto et verso lus séparément puis fusionnés (MRZ du verso, lieu de naissance du recto)', async () => {
   const { deps, appels } = depsIA([RECTO_IA, VERSO_IA]);

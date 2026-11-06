@@ -5,6 +5,15 @@
 > du code. Anciennes versions conservées dans `archive/` (non maintenues, ne pas s'y fier).
 > Journal des décisions : `DECISIONS_TECHNIQUES.md` (DT-001 à DT-016) — **fait foi**, existe dans ce dossier uniquement.
 
+## Règle de travail : boîte aux lettres avec le conseiller (ajoutée le 26/09/2026)
+
+Le fondateur consulte un conseiller (Claude Cowork) qui lit ce dossier. Pour éviter les captures d'écran et les copier-coller :
+
+- Question qui ne peut pas se décider seul → l'écrire dans `QUESTIONS.md` (contexte, options, ta recommandation, bloquant oui/non, décision fondateur requise oui/non), puis **s'arrêter et attendre**. Le fondateur dira quand lire `REPONSES.md`.
+- Ne poser que les questions qui changent l'architecture, le prix, le juridique ou la sécurité. Pour tout choix secondaire : décider d'après ce fichier et `DECISIONS_TECHNIQUES.md`, et noter l'hypothèse retenue.
+- Après lecture de `REPONSES.md` : appliquer, consigner en DT-0xx si la réponse le demande, puis archiver la question traitée.
+- Jamais de clé API, jeton ni donnée personnelle dans ces fichiers.
+
 ## 0. État réel du projet (vérifié le 25/09/2026)
 
 - **Dossier de travail : `C:\dev\elitejob-claude`.** Le dossier OneDrive (`Documents\elite job\claude`) ne contient
@@ -14,11 +23,11 @@
   `grille_tarifaire` incluse). `supabase db diff` est inutilisable (exige Docker, non installé) : vérifier
   l'alignement par `supabase migration list` + `supabase db push --dry-run`.
 - **Migration écrite, NON poussée** : `20260925010000_identite_candidats.sql` (identité, genre, statut matrimonial, nom d'épouse
-  optionnel et WhatsApp à l'inscription, verrou d'identité après niveau 1, format E.164 — DT-015). À relire par le fondateur avant `db push` ; en attendant,
+  optionnel et WhatsApp à l'inscription, verrou d'identité après niveau 1, format E.164, âge ≥ 18 ans, civilité Mr/Mlle/Mme déduite de la pièce (« epse »), statut matrimonial déclaré non vérifié — DT-015). À relire par le fondateur avant `db push` ; en attendant,
   la base distante n'a pas ces colonnes alors que le code (Agent #21 `getCandidat`) les lit.
 - **Agents codés** : #21 (accès base), #19 (consentement non-remboursement seulement), #1 à #4 + #23 (certification),
   #16 (minimal : emails de suspension/correction, message interne recommandation), #9, #10, #11, #12 (Matching).
-- **Qualité** : `npm run typecheck`, `npm run lint`, `npm test` (94 tests, `tsx --test`, base PGlite qui rejoue les
+- **Qualité** : `npm run typecheck`, `npm run lint`, `npm test` (120 tests, `tsx --test`, base PGlite qui rejoue les
   vraies migrations) — tous verts. Barrières ESLint : `@supabase/supabase-js` importable uniquement par
   `agent-21-supabase/client.ts` (DT-005) ; URL et clé de l'API DeepSeek uniquement dans `agent-22-deepseek/client.ts` (DT-012).
 - **Agent #22 (DT-012)** : codé mais **non branché**. Refus par défaut tant que la clause CGU d'analyse IA n'est pas
@@ -36,7 +45,7 @@
   Migrations : le jeton est dans la variable Windows utilisateur `SUPABASE_ACCESS_TOKEN` ; les sessions déjà ouvertes
   ne la voient pas → en PowerShell, `$env:SUPABASE_ACCESS_TOKEN = [Environment]::GetEnvironmentVariable('SUPABASE_ACCESS_TOKEN','User')`
   puis `npx supabase migration list` / `npx supabase db push`. Ne jamais afficher ni demander le jeton dans le chat.
-- **Prochaines étapes** : grille de prix fournie par le fondateur → Agent #17 (paiement en delta) ; puis #8/#8a/#8b,
+- **Prochaines étapes** : grille de prix confirmée le 26/09 (§3) → remplir `grille_tarifaire`, puis Agent #17 (paiement en delta) ; puis #8/#8a/#8b,
   #22, #24 (cadence DT-007), #13/#14, #7, #25/#26.
 
 ## 1. Vision & positionnement
@@ -74,21 +83,22 @@ AES ~23,9M). EliteJob ne garantit pas l'embauche ; le recruteur reste seul déci
 7. **Visibilité recruteur** = `palier_valide_actuel` ∈ {Or, Diamant} (colonne générée `visible_recruteur`). Remplace l'ancienne règle « N3 validé + pack Premium ».
 8. Tout commentaire de recruteur passe par un filtre à 100 % (#7) avant livraison.
 
-## 3. Tarification (modèle actuel)
+## 3. Tarification (modèle actuel) — ✅ MONTANTS CONFIRMÉS PAR LE FONDATEUR LE 26/09/2026
+
+**Tous les montants ci-dessous sont définitifs** (source : `CLAUDE_8.md`, confirmé par le fondateur dans la conversation le 26/09/2026). `grille_tarifaire` peut être remplie avec ces valeurs (après relecture de la migration/du seed par le fondateur) et l'Agent #17 peut être codé.
 
 ### Candidats — 4 paliers : Bronze (N1) < Argent (N2) < Or (N3) < Diamant (N4)
-- Prix par **palier pays** : `palier_1` = CI + SN ; `palier_2` = ML + BF + NE. Stockés dans `grille_tarifaire` (vide).
-- ⚠️ **Montants non validés — le fondateur les fournira par pays avant l'Agent #17. Ne pas remplir `grille_tarifaire`.**
-  Repère non confirmé (ancien CLAUDE.md, mêmes chiffres que l'ancienne grille Base/Pro/Premium) : palier 1 = 4 900 /
-  9 900 / 16 900 / 19 900 F ; palier 2 ≈ 2 900 / 5 900 / 10 900 / 13 900 F.
+- Prix par **palier pays** : `palier_1` = CI + SN ; `palier_2` = ML + BF + NE. Stockés dans `grille_tarifaire` (vide pour l'instant).
+  - Palier 1 (CI, SN) : Bronze 4 900 F · Argent 9 900 F · Or 16 900 F · Diamant 19 900 F.
+  - Palier 2 (ML, BF, NE) : Bronze 2 900 F · Argent 5 900 F · Or 10 900 F · Diamant 13 900 F.
 - Lien grille ↔ visibilité : **non codé** (aucun code ne lit `grille_tarifaire` ni n'écrit `palier_paye`) ; ce sera le rôle de l'Agent #17.
 - Services : correction de cohérence CV/diplôme/attestation 1 000 F (produit `correction_cv`) · CV personnalisé 4 900 F ·
   Simulation d'entretien IA (#26b) 14 900 F · diagnostic CV gratuit (#8b) · modules Pack RH gratuits (#26a).
-- Lettre de motivation 3 900 F · mail recruteur 2 900 **ou** 3 900 F (incohérence entre sources) · pack complet 9 900 F : non re-confirmés.
+- Lettre de motivation 3 900 F · **mail recruteur 2 900 F** (incohérence 2 900/3 900 F tranchée) · pack complet 9 900 F (CV 4 900 + lettre 3 900 + mail 2 900 = 11 700 F séparément ; le pack doit toujours coûter strictement moins que la somme de ses composants). Confirmés.
 
 ### Entreprises / recruteurs
 - Certification entreprise : 24 900 F (palier 1) / ~15 900 F (palier 2). Révélation hors quota : 5 000 F/profil.
-- Abonnements `abonnement_bas` / `abonnement_haut` par palier pays : montants à confirmer (l'ancien pitch : 48 900 à 399 900 F/mois, 4 paliers).
+- Abonnements `abonnement_bas` / `abonnement_haut` par palier pays : 48 900 à 399 900 F/mois (4 paliers) — confirmé.
 - Contrat de protection des données candidats signé par le recruteur vérifié (#19) ; CNIB du créateur croisée avec le signataire extrait par #6.
 - Les projections financières du pitch (~45 Md FCFA sur 3 ans) reposent sur l'**ancienne grille** et des hypothèses « à confirmer » : ne pas les réutiliser.
 
@@ -98,7 +108,7 @@ AES ~23,9M). EliteJob ne garantit pas l'embauche ; le recruteur reste seul déci
 |---|---|---|
 | 23 | ✅ QAPS Pipeline | Orchestre #1→#4 (upload partiel possible), arbitre `tariff_country`, plafonne au palier payé, flux de correction |
 | 1 | ✅ Certif N1 Identité | Étape 0 (SMS 5 chiffres/120 s, lien email, unicité), CNI (bouchon), repli tarifaire ; CNIB recruteur : non fait |
-| 1a | 🟡 Capture d'identité (sous-agent de #1) | **DT-015** : capture guidée CNI (recto + verso) / passeport, résolution minimale, MRZ contrôlée (ICAO) + OCR DeepSeek Vision (lieu de naissance…), reconstitution puis comparaison avec l'identité de l'inscription. Codé et testé, **pas branché** sur #1 ni #23. Interface de capture et stockage des images : à faire |
+| 1a | 🟡 Capture d'identité (sous-agent de #1) | **DT-015** : capture guidée CNI (recto + verso) / passeport, résolution minimale, MRZ contrôlée (ICAO) + OCR DeepSeek Vision (lieu de naissance…), reconstitution puis comparaison avec l'identité de l'inscription. Codé, testé et **branché** sur #1 (`verifierIdentiteParCapture`) et #23 (`dossierPieceIdentite`) ; le verrou CGU de #22 reste actif, donc en pratique niveau 1 `en_attente` tant que la clause n'est pas branchée. **Confirmation du CV codée (26/09/2026, migration `20260926000000` à valider/pousser)** : `verifierNiveau1` (pièce puis CV, PDF/Word). Reste : extracteur PDF/Word, interface de capture, stockage des images |
 | 2 | ✅ Certif N2 Diplômes | Authenticité (bouchon #22) + croisement dates/établissement avec le CV |
 | 3 | ✅ Certif N3 Expériences | Attestation, période/entreprise/lieu, proposition `tariff_country` |
 | 4 | ✅ Certif N4 Intégrité | Casier judiciaire (bouchon). **DT-013 : casier vierge exigé, toute mention invalide N4, binaire. DT-014 : identité (nom, prénoms, date et lieu de naissance vs CNI) d'abord — seul moment où la resoumission est possible ; puis contenu : vierge = validé, mention = `rejete` définitif, jamais réexaminé.** Identité de référence fournie par l'appelant (`identiteCni`) pour l'instant ; **DT-015 : ce sera l'identité déclarée à l'inscription (confirmée au niveau 1), lue en base** |
@@ -178,3 +188,32 @@ sensibles (pièce d'identité, casier) autorisant l'analyse IA. **Non modélisé
   prompts des agents, confidentiel). Copies identiques dans `Documents\elite job\claude` ; **rien de leur contenu n'est
   recopié ici** : les consulter directement.
 - Pitchs et notes d'avancement : dossier Téléchargements (ne pas utiliser le pitch comme source technique).
+
+## 10. Skills et agents à utiliser sur ce projet (ajouté le 21/10/2026)
+
+> Ces outils complètent les règles du §8 ; ils ne les remplacent pas. Les skills de pilotage du projet « Placement d'Oumar » (`C:\dev\CLAUDE.md` : `productivity:task-management`, `operations:*`, `sales:*`) **ne s'appliquent pas à EliteJob**. Aucune migration n'est poussée (`db push`) sans l'accord explicite du fondateur, quelle que soit la relecture obtenue.
+
+### Obligatoires (à chaque occasion décrite)
+| Quand | Outil | Pourquoi |
+|---|---|---|
+| Avant tout `supabase db push` | agent `ecc:database-reviewer` | relecture des migrations SQL : sécurité (RLS), triggers, fonctions, performances, ordre des dépendances |
+| Après tout code touchant droits, paiements, données personnelles ou accès administrateur | agent `ecc:security-reviewer` | droits de la console administrateur, anonymat des candidats, fuite de données, injection |
+| Après chaque lot de code TypeScript | agent `ecc:typescript-reviewer` | typage, erreurs asynchrones, idiomes ; en complément de `npm run typecheck` et `npm run lint` |
+| Avant toute nouvelle fonctionnalité de plus d'un fichier | skill `ecc:plan` | restituer les besoins, risques et étapes, puis attendre la confirmation du fondateur |
+| Toute nouvelle fonctionnalité ou correction de bug | skill `ecc:tdd-workflow` | test écrit d'abord (PGlite pour le SQL), puis le code |
+
+### Recommandés
+| Quand | Outil | Pourquoi |
+|---|---|---|
+| Nouvelle migration ou changement de schéma | skills `ecc:database-migrations`, `ecc:postgres-patterns` | conventions Postgres/Supabase, migrations réversibles et idempotentes |
+| Décision structurante (agrégateur, devises, pays, droits) | skill `ecc:architecture-decision-records` | consigner en DT-0xx dans `DECISIONS_TECHNIQUES.md` |
+| Avant de déclarer un lot terminé | skill `ecc:verification-loop` puis commande `/code-review` | typecheck, lint, tests, relecture du diff |
+| Erreur de build ou de types qui bloque | agent `ecc:build-error-resolver` | correction minimale, sans refonte |
+| Conception d'un endpoint ou d'une fonction exposée aux agents | skill `ecc:api-design` | contrats stables, erreurs explicites |
+| Avant de publier le code (GitHub) | agent `ecc:opensource-sanitizer` ou `ecc:security-review` | aucun secret, jeton ou donnée personnelle dans le dépôt |
+
+### Règles d'usage
+- Les skills de revue (database, security, typescript) sont lancés **avant** de présenter un lot comme terminé, et leurs constats sont rapportés au fondateur, y compris ceux que je choisis de ne pas corriger.
+- Un skill ne remplace jamais une décision du fondateur : tout choix de prix, juridique, de sécurité ou d'architecture reste dans `QUESTIONS.md` (§ boîte aux lettres).
+- Ne jamais mettre de clé API, jeton ni donnée personnelle dans un skill, un prompt ou un fichier de ce dossier.
+- Si un skill ou un agent listé ici n'existe plus, le signaler au fondateur au lieu d'en inventer un équivalent.

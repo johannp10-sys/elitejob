@@ -18,13 +18,13 @@ after(async () => {
 
 const INSERT_BASE = `insert into candidats
   (nom, prenoms, date_naissance, lieu_naissance, nationalite, telephone, numero_whatsapp, email,
-   genre, statut_matrimonial)
-  values ($1, $2, $3, $4, $5, $6, $7, $8, 'masculin', 'celibataire')`;
+   civilite, statut_matrimonial)
+  values ($1, $2, $3, $4, $5, $6, $7, $8, 'mr', 'celibataire')`;
 
-const INSERT_GENRE_STATUT = `insert into candidats
+const INSERT_CIVILITE = `insert into candidats
   (nom, prenoms, date_naissance, lieu_naissance, nationalite, telephone, numero_whatsapp, email,
-   genre, statut_matrimonial, nom_epouse)
-  values ('Ouedraogo', 'Safiatou', date '1990-01-01', 'Ouagadougou', 'BF', $1, $1, $2, $3, $4, $5)`;
+   civilite, statut_matrimonial, nom_complet, nom_epoux)
+  values ('Ouedraogo', 'Safiatou', date '1990-01-01', 'Ouagadougou', 'BF', $1, $1, $2, $3, $4, $5, $6)`;
 
 test('les champs d\'inscription sont obligatoires (NOT NULL)', async () => {
   await assert.rejects(
@@ -98,53 +98,79 @@ test('verrou d\'identité : modifiable avant le niveau 1 validé, figée après'
   await db.query(`update candidats set niveau_seniorite = 'senior' where id = $1`, [id]);
 });
 
-test('genre et statut matrimonial : listes de choix fermées', async () => {
+test('civilité : liste fermée ; genre déduit (Mr masculin, Mlle et Mme féminin) ; statut matrimonial fermé', async () => {
   await assert.rejects(
-    () => db.query(INSERT_GENRE_STATUT, ['+22607000010', 'g1@t.local', 'autre', 'celibataire', null]),
-    /chk_candidats_genre/
+    () => db.query(INSERT_CIVILITE, ['+22607000010', 'g1@t.local', 'dr', 'celibataire', null, null]),
+    /chk_candidats_civilite/
   );
   await assert.rejects(
-    () => db.query(INSERT_GENRE_STATUT, ['+22607000011', 'g2@t.local', 'feminin', 'pacse', null]),
+    () => db.query(INSERT_CIVILITE, ['+22607000011', 'g2@t.local', 'mlle', 'pacse', null, null]),
     /chk_candidats_statut_matrimonial/
   );
-  for (const [i, statut] of ['celibataire', 'marie', 'veuf', 'divorce'].entries()) {
-    await db.query(INSERT_GENRE_STATUT, [`+2260700002${i}`, `g3${i}@t.local`, 'feminin', statut, null]);
+  for (const [i, civilite, genre] of [[0, 'mr', 'masculin'], [1, 'mlle', 'feminin']] as const) {
+    const r = await db.query<{ genre: string }>(
+      INSERT_CIVILITE + ' returning genre',
+      [`+2260700002${i}`, `g3${i}@t.local`, civilite, 'celibataire', null, null]
+    );
+    assert.equal(r.rows[0].genre, genre);
   }
-  await db.query(INSERT_GENRE_STATUT, ['+22607000030', 'g4@t.local', 'masculin', 'marie', null]);
+  const mme = await db.query<{ genre: string }>(
+    INSERT_CIVILITE + ' returning genre',
+    ['+22607000030', 'g4@t.local', 'mme', 'marie', 'OUEDRAOGO epse KABORE Safiatou', 'Kaboré']
+  );
+  assert.equal(mme.rows[0].genre, 'feminin');
+  // le statut matrimonial est déclaratif : jamais lié à la civilité
+  await db.query(INSERT_CIVILITE, ['+22607000031', 'g5@t.local', 'mlle', 'marie', null, null]);
 });
 
-test('nom d\'épouse : seulement pour une femme non célibataire', async () => {
-  // femme mariée, veuve ou divorcée : accepté
-  for (const [i, statut] of ['marie', 'veuf', 'divorce'].entries()) {
-    await db.query(INSERT_GENRE_STATUT, [`+2260700004${i}`, `n1${i}@t.local`, 'feminin', statut, 'Kaboré']);
-  }
-  // femme célibataire : refusé
+test("Mme : nom complet avec « epse »/« epouse » ET nom de l'époux obligatoires ; interdits pour Mr/Mlle", async () => {
+  await db.query(INSERT_CIVILITE, ['+22607000040', 'n1@t.local', 'mme', 'marie', 'Ouedraogo EPOUSE Kaboré Safiatou', 'Kaboré']);
   await assert.rejects(
-    () => db.query(INSERT_GENRE_STATUT, ['+22607000050', 'n2@t.local', 'feminin', 'celibataire', 'Kaboré']),
-    /chk_candidats_nom_epouse/
+    () => db.query(INSERT_CIVILITE, ['+22607000050', 'n2@t.local', 'mme', 'marie', 'Ouedraogo Kaboré Safiatou', 'Kaboré']),
+    /chk_candidats_mme/, 'sans epse'
   );
-  // homme : refusé
   await assert.rejects(
-    () => db.query(INSERT_GENRE_STATUT, ['+22607000051', 'n3@t.local', 'masculin', 'marie', 'Kaboré']),
-    /chk_candidats_nom_epouse/
+    () => db.query(INSERT_CIVILITE, ['+22607000051', 'n3@t.local', 'mme', 'marie', 'Ouedraogo epse Kaboré', null]),
+    /chk_candidats_mme/, "sans nom d'époux"
   );
-  // vide : refusé
   await assert.rejects(
-    () => db.query(INSERT_GENRE_STATUT, ['+22607000052', 'n4@t.local', 'feminin', 'marie', '  ']),
-    /chk_candidats_nom_epouse/
+    () => db.query(INSERT_CIVILITE, ['+22607000052', 'n4@t.local', 'mlle', 'celibataire', 'Ouedraogo epse Kaboré', 'Kaboré']),
+    /chk_candidats_mme/, "Mlle avec nom d'époux"
   );
 });
 
-test('verrou : genre et nom d\'épouse figés après le niveau 1, statut matrimonial toujours modifiable', async () => {
+test("âge minimum : 18 ans révolus à l'inscription", async () => {
+  const majeur = `${new Date().getFullYear() - 18}-01-01`;
+  const mineur = `${new Date().getFullYear() - 17}-12-31`;
+  await db.query(INSERT_BASE, ['Kouassi', 'Jean', majeur, 'Abidjan', 'CI', '+22507000200', '+22507000200', 'age1@t.local']);
+  await assert.rejects(
+    () => db.query(INSERT_BASE, ['Kouassi', 'Jean', mineur, 'Abidjan', 'CI', '+22507000201', '+22507000201', 'age2@t.local']),
+    /chk_candidats_majorite/
+  );
+  // Modification de la date de naissance avant validation du niveau 1 : aussi contrôlée.
+  const id = await insererCandidat(db, 903);
+  await assert.rejects(
+    () => db.query(`update candidats set date_naissance = $2 where id = $1`, [id, mineur]),
+    /chk_candidats_majorite/
+  );
+});
+
+test("verrou : civilité et nom de l'époux figés après le niveau 1, statut matrimonial toujours modifiable", async () => {
   const r = await db.query<{ id: string }>(
-    INSERT_GENRE_STATUT + ' returning id',
-    ['+22607000060', 'v1@t.local', 'feminin', 'marie', 'Kaboré']
+    INSERT_CIVILITE + ' returning id',
+    ['+22607000060', 'v1@t.local', 'mme', 'marie', 'Ouedraogo epse Kaboré Safiatou', 'Kaboré']
   );
   const id = r.rows[0].id;
+
+  // Avant validation : la pièce peut corriger civilité et nom de l'époux.
+  await db.query(`update candidats set nom_epoux = 'Kabre' where id = $1`, [id]);
   await db.query(`insert into certifications_niveaux (candidat_id, niveau, statut) values ($1, 1, 'valide')`, [id]);
 
-  await assert.rejects(() => db.query(`update candidats set nom_epouse = 'Kabre' where id = $1`, [id]), /Identité figée/);
-  await assert.rejects(() => db.query(`update candidats set genre = 'masculin' where id = $1`, [id]), /Identité figée/);
+  await assert.rejects(() => db.query(`update candidats set nom_epoux = 'Kaboré' where id = $1`, [id]), /Identité figée/);
+  await assert.rejects(
+    () => db.query(`update candidats set civilite = 'mlle', nom_complet = null, nom_epoux = null where id = $1`, [id]),
+    /Identité figée/
+  );
 
   // un veuvage ou un divorce après validation : le statut peut évoluer
   await db.query(`update candidats set statut_matrimonial = 'veuf' where id = $1`, [id]);
@@ -160,4 +186,19 @@ test('le verrou ne concerne que le niveau 1 du candidat concerné', async () => 
   await db.query(`update candidats set nom = 'Modifie' where id = $1`, [autre]);
   // `valide` a le niveau 1 validé : figée.
   await assert.rejects(() => db.query(`update candidats set nom = 'Modifie' where id = $1`, [valide]), /Identité figée/);
+});
+
+test('corrections_cv : accepte le niveau 1 et les champs nom, contact, date de naissance, qualité', async () => {
+  const id = await insererCandidat(db, 910);
+  for (const champ of ['nom', 'contact', 'date_naissance', 'qualite', 'date']) {
+    await db.query(`insert into corrections_cv (candidat_id, niveau, champ_corrige) values ($1, 1, $2)`, [id, champ]);
+  }
+  await assert.rejects(
+    () => db.query(`insert into corrections_cv (candidat_id, niveau, champ_corrige) values ($1, 4, 'nom')`, [id]),
+    /corrections_cv_niveau_check/
+  );
+  await assert.rejects(
+    () => db.query(`insert into corrections_cv (candidat_id, niveau, champ_corrige) values ($1, 1, 'autre_chose')`, [id]),
+    /corrections_cv_champ_corrige_check/
+  );
 });

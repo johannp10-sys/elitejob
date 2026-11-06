@@ -8,19 +8,26 @@ import {
   getCorrectionCvOuverte,
   getCorrectionCv,
   setStatutCorrectionCv,
+  corrigerCiviliteCandidat,
 } from '../../transversal/agent-21-supabase';
-import { verifierIdentite } from '../agent-1-identite';
+import { creerLecteurCvIA, type LecteurCv } from '../agent-1-identite';
+import { verifierNiveau1, verifierNiveau1CvSeul, type ContexteNiveau1 } from '../agent-1-identite/niveau1';
+import {
+  creerLecteurPieceIdentiteIA,
+  type DossierPieceIdentite,
+  type LecteurPieceIdentite,
+} from '../agent-1a-capture-identite';
 import { verifierDiplome, DonneesCvPourDiplome } from '../agent-2-diplomes';
 import { verifierExperience, DonneesCvPourExperience } from '../agent-3-experience';
-import {
-  verifierIntegrite,
-  niveau4DefinitivementRejete,
-  type IdentiteReference,
-} from '../agent-4-integrite';
+import { verifierIntegrite, niveau4DefinitivementRejete } from '../agent-4-integrite';
 import {
   notifierSuspensionNiveau,
   notifierChoixCorrection,
   notifierCorrectionAppliquee,
+  notifierRecapturePiece,
+  notifierCorrectionCivilite,
+  notifierRapportCv,
+  notifierCvIllisible,
 } from '../../communication/agent-16-notification';
 import type { DocumentSoumis, ResultatVerificationNiveau } from '../types';
 import type { PalierCandidat, StatutCertificationNiveau } from '../../../shared/types';
@@ -43,7 +50,11 @@ export interface UploadDocumentsInput {
   // resoumission d'un seul document corrigé). Agent #23 n'appelle un agent
   // que si le document correspondant est fourni ; l'ordre d'appel reste fixe
   // (#1 -> #2 -> #3 -> #4) quand plusieurs le sont en même temps.
-  documentCni?: DocumentSoumis;
+  // Capture guidée de la CNI (recto + verso) ou du passeport (DT-015) : la pièce n'est
+  // plus « téléversée » en fichier. Lue par le sous-agent #1a (Capture d'identité).
+  dossierPieceIdentite?: DossierPieceIdentite;
+  // CV en PDF ou Word (upload). Le niveau 1 le confirme APRÈS une pièce conforme (DT-015).
+  documentCv?: DocumentSoumis;
   documentDiplome?: DocumentSoumis;
   documentAttestationTravail?: DocumentSoumis;
   documentCasierJudiciaire?: DocumentSoumis;
@@ -51,11 +62,6 @@ export interface UploadDocumentsInput {
   // l'appelant en attendant. Cf. observations envoyées pour l'Étape 1.
   donneesCvPourDiplome?: DonneesCvPourDiplome;
   donneesCvPourExperience?: DonneesCvPourExperience;
-  // Identité de la CNI validée par Agent #1 (nom, prénoms, date de naissance),
-  // référence du croisement du casier (DT-014). Fournie par l'appelant : elle
-  // n'est pas encore lue sur la CNI ni conservée en base (donnée sensible — à
-  // proposer en migration). Absente : le niveau 4 reste `en_attente`.
-  identiteCni?: IdentiteReference;
 }
 
 export interface ResultatOrchestrationCertification {
@@ -63,21 +69,61 @@ export interface ResultatOrchestrationCertification {
   palierValideActuel: PalierCandidat | null;
 }
 
+export interface DependancesOrchestrateur {
+  // Lecteur de pièce d'identité, créé pour un candidat donné. Par défaut : DeepSeek
+  // Vision via l'Agent #22, qui refuse tant que la clause CGU n'est pas vérifiable.
+  lecteurPieceIdentite?: (candidatId: string) => LecteurPieceIdentite;
+  // Lecteur de CV (texte extrait du PDF/Word, lu par DeepSeek via l'Agent #22).
+  lecteurCv?: (candidatId: string) => LecteurCv;
+}
+
 // Agent #23 — orchestrateur du pipeline de certification (#1 -> #2 -> #3 -> #4).
 export async function traiterUploadDocuments(
-  input: UploadDocumentsInput
+  input: UploadDocumentsInput,
+  dependances: DependancesOrchestrateur = {}
 ): Promise<ResultatOrchestrationCertification> {
   const candidat = await getCandidat(input.candidatId);
   const resultats: ResultatVerificationNiveau[] = [];
 
   let resultatNiveau1: ResultatVerificationNiveau | undefined;
-  if (input.documentCni) {
-    resultatNiveau1 = await verifierIdentite(input.documentCni, {
-      paysResidenceDeclare: candidat.paysResidenceDeclare as NonNullable<
-        typeof candidat.paysResidenceDeclare
-      >,
-      telephone: candidat.telephone,
-    });
+  const contexteNiveau1: ContexteNiveau1 = {
+    // Identité DÉCLARÉE à l'inscription (DT-015), lue en base.
+    identiteInscrite: {
+      civilite: candidat.civilite,
+      nom: candidat.nom,
+      prenoms: candidat.prenoms,
+      dateNaissance: candidat.dateNaissance,
+      lieuNaissance: candidat.lieuNaissance,
+      nationalite: candidat.nationalite,
+      genre: candidat.genre,
+      nomEpoux: candidat.nomEpoux,
+    },
+    paysResidenceDeclare: candidat.paysResidenceDeclare,
+    telephone: candidat.telephone,
+    telephoneVerifie: candidat.telephoneVerifie,
+    email: candidat.email,
+    numeroWhatsapp: candidat.numeroWhatsapp,
+  };
+  const confirmationCv = input.documentCv
+    ? { document: input.documentCv, lecteur: (dependances.lecteurCv ?? creerLecteurCvIA)(input.candidatId) }
+    : undefined;
+
+  if (input.dossierPieceIdentite) {
+    const lecteur = (dependances.lecteurPieceIdentite ?? creerLecteurPieceIdentiteIA)(input.candidatId);
+    resultatNiveau1 = await verifierNiveau1(input.dossierPieceIdentite, contexteNiveau1, lecteur, confirmationCv);
+  } else if (confirmationCv && (await getCorrectionCvOuverte(input.candidatId, 1))) {
+    // Resoumission du seul CV corrigé : la pièce a déjà été jugée conforme (une correction de
+    // niveau 1 n'est ouverte qu'après une pièce conforme).
+    resultatNiveau1 = await verifierNiveau1CvSeul(contexteNiveau1, confirmationCv);
+  }
+
+  if (resultatNiveau1) {
+    // La pièce fait foi : civilité et nom de l'époux sont alignés dessus AVANT la validation
+    // du niveau 1 (qui verrouille l'identité). Aucune incohérence, simple information.
+    if (resultatNiveau1.correctionCivilite) {
+      await corrigerCiviliteCandidat(input.candidatId, resultatNiveau1.correctionCivilite);
+      await notifierCorrectionCivilite({ email: candidat.email, civilite: resultatNiveau1.correctionCivilite.civilite });
+    }
     resultats.push(resultatNiveau1);
     await traiterResultatNiveau(input.candidatId, candidat.email, resultatNiveau1);
   }
@@ -113,9 +159,20 @@ export async function traiterUploadDocuments(
         motifBlocage: 'Rejet définitif déjà prononcé : aucune resoumission possible',
       });
     } else {
+      // Référence du croisement du casier (DT-014/DT-015) : l'identité déclarée à
+      // l'inscription, valable seulement une fois confirmée par la pièce (niveau 1
+      // validé). Sinon le niveau 4 reste `en_attente`.
+      const niveau1Valide = niveauxExistants.some((n) => n.niveau === 1 && n.statut === 'valide');
       const resultatNiveau4 = await verifierIntegrite(
         input.documentCasierJudiciaire,
-        input.identiteCni ?? null
+        niveau1Valide
+          ? {
+              nom: candidat.nom,
+              prenoms: candidat.prenoms,
+              dateNaissance: candidat.dateNaissance,
+              lieuNaissance: candidat.lieuNaissance,
+            }
+          : null
       );
       resultats.push(resultatNiveau4);
       await traiterResultatNiveau(input.candidatId, candidat.email, resultatNiveau4);
@@ -175,13 +232,29 @@ async function traiterResultatNiveau(
   });
 
   if (resultat.statut === 'valide') {
-    if (resultat.niveau === 2 || resultat.niveau === 3) {
+    if (resultat.niveau === 1 || resultat.niveau === 2 || resultat.niveau === 3) {
       const correctionOuverte = await getCorrectionCvOuverte(candidatId, resultat.niveau);
       if (correctionOuverte) {
         await setStatutCorrectionCv(correctionOuverte.id, 'corrige');
         await notifierCorrectionAppliquee({ email, niveau: resultat.niveau });
       }
     }
+    // Niveau 1 validé avec des fautes au CV : rapport (non bloquant), correction proposée à 1 000 F.
+    if (resultat.niveau === 1 && resultat.rapportCv && resultat.rapportCv.fautes.length > 0) {
+      await notifierRapportCv({ email, ecarts: [], fautes: resultat.rapportCv.fautes });
+    }
+    return;
+  }
+
+  // CV illisible (niveau 1) : à renvoyer, sans suspension.
+  if (resultat.statut === 'en_attente' && resultat.cvIllisible) {
+    await notifierCvIllisible({ email, motif: resultat.motifBlocage ?? 'CV illisible' });
+    return;
+  }
+
+  // Capture de pièce inexploitable (niveau 1) : le candidat doit la refaire, sans suspension.
+  if (resultat.statut === 'en_attente' && resultat.recaptureDemandee) {
+    await notifierRecapturePiece({ email, motif: resultat.motifBlocage ?? 'Capture inexploitable' });
     return;
   }
 
@@ -189,7 +262,7 @@ async function traiterResultatNiveau(
     return; // 'rejete' / 'en_attente' : rien de plus à ce stade
   }
 
-  if (resultat.corrigible && (resultat.niveau === 2 || resultat.niveau === 3)) {
+  if (resultat.corrigible && resultat.niveau !== 4) {
     const dejaOuverte = await getCorrectionCvOuverte(candidatId, resultat.niveau);
     if (!dejaOuverte) {
       await creerCorrectionCv({
@@ -198,12 +271,16 @@ async function traiterResultatNiveau(
         champCorrige: resultat.champCorrige,
         motif: resultat.motifBlocage,
       });
-      await notifierChoixCorrection({
-        email,
-        niveau: resultat.niveau,
-        champCorrige: resultat.champCorrige ?? 'autre',
-        motif: resultat.motifBlocage ?? 'Incohérence détectée',
-      });
+      if (resultat.niveau === 1 && resultat.rapportCv) {
+        await notifierRapportCv({ email, ecarts: resultat.rapportCv.ecarts, fautes: resultat.rapportCv.fautes });
+      } else if (resultat.niveau !== 1) {
+        await notifierChoixCorrection({
+          email,
+          niveau: resultat.niveau,
+          champCorrige: resultat.champCorrige ?? 'autre',
+          motif: resultat.motifBlocage ?? 'Incohérence détectée',
+        });
+      }
     }
     return;
   }
@@ -252,8 +329,13 @@ export async function confirmerPaiementEtCorriger(
 
   await setStatutCorrectionCv(correction.id, 'en_attente_correction', transactionId);
 
+  // Niveau 1 : le CV corrigé est resoumis seul (la pièce est déjà confirmée). Le remplacement
+  // automatique du nom, de l'email et du téléphone par ceux confirmés est le rôle de
+  // l'Agent #15 (Rédaction), pas encore construit : le document corrigé vient de l'appelant.
   const inputRelance: UploadDocumentsInput =
-    correction.niveau === 2
+    correction.niveau === 1
+      ? { candidatId: correction.candidatId, documentCv: documentCorrige }
+      : correction.niveau === 2
       ? {
           candidatId: correction.candidatId,
           documentDiplome: documentCorrige,

@@ -1,12 +1,12 @@
 import { validerImages } from './validation-images';
-import { comparerAvecInscription, reconstituerIdentite } from './reconstitution';
+import { civiliteACorriger, comparerAvecInscription, reconstituerIdentite } from './reconstitution';
 import { LecteurPieceIdentite, lecteurNonConfigure } from './lecteur';
 import type { DossierPieceIdentite, IdentiteInscrite, ResultatPieceIdentite } from './types';
 
 export * from './types';
 export { validerImages } from './validation-images';
 export { analyserMrz, chiffreControle } from './mrz';
-export { reconstituerIdentite, comparerAvecInscription, SEUIL_CONFIANCE_OCR } from './reconstitution';
+export { reconstituerIdentite, comparerAvecInscription, civiliteACorriger, SEUIL_CONFIANCE_OCR } from './reconstitution';
 export {
   creerLecteurPieceIdentiteIA,
   lecteurNonConfigure,
@@ -60,5 +60,6 @@ export async function verifierPieceIdentite(
     };
   }
 
-  return { etat: 'conforme', motifs: [], identite };
+  const correction = civiliteACorriger(identite, identiteInscrite);
+  return { etat: 'conforme', motifs: [], identite, ...(correction ? { correctionCivilite: correction } : {}) };
 }

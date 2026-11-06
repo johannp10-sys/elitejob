@@ -1,5 +1,6 @@
 import { normaliserTexte } from '../../../shared/normalisation';
 import { analyserMrz } from './mrz';
+import { decomposerNomCarte } from './nom-carte';
 import { alpha3VersAlpha2 } from './pays';
 import type {
   Anomalie,
@@ -27,7 +28,7 @@ function jourIso(d: Date | undefined): string {
 }
 
 // Reconstitue l'identité complète à partir de la MRZ (champs fiables, chiffres de
-// contrôle) et de la lecture visuelle (lieu de naissance, nom d'épouse, accents).
+// contrôle) et de la lecture visuelle (lieu de naissance, nom d'époux, accents).
 // MRZ et OCR sont recoupés sur les champs communs : un désaccord n'est jamais
 // arbitré, il déclenche une nouvelle capture.
 export function reconstituerIdentite(
@@ -49,12 +50,16 @@ export function reconstituerIdentite(
     });
   }
 
+  // Ligne du nom telle qu'imprimée : « xx epse yyy » pour une femme mariée.
+  const nomCarte = lecture.nom ? decomposerNomCarte(lecture.nom) : undefined;
+
   const identite: IdentiteReconstituee = {
-    nom: lecture.nom,
+    nom: nomCarte?.nomNaissance || undefined,
     prenoms: lecture.prenoms,
     dateNaissance: lecture.dateNaissance,
     lieuNaissance: lecture.lieuNaissance,
-    nomEpouse: lecture.nomEpouse,
+    nomEpoux: nomCarte?.nomEpoux,
+    mentionEpouse: nomCarte?.mentionEpouse ?? false,
     sexe: lecture.sexe,
     sourceMrz: false,
   };
@@ -72,8 +77,12 @@ export function reconstituerIdentite(
     } else {
       identite.sourceMrz = true;
 
-      // Recoupement MRZ / lecture visuelle sur les champs communs.
-      if (lecture.nom && texteNormalise(lecture.nom) !== texteNormalise(mrz.nom)) {
+      // Recoupement MRZ / lecture visuelle sur les champs communs. Le nom de la MRZ peut
+      // être le nom de naissance OU le nom de l'époux (selon le document).
+      const nomsPiece = [nomCarte?.nomNaissance, nomCarte?.nomEpoux]
+        .filter((n): n is string => Boolean(n))
+        .map(texteNormalise);
+      if (nomsPiece.length > 0 && !nomsPiece.includes(texteNormalise(mrz.nom))) {
         anomalies.push({ code: 'mrz_ocr_divergent', message: 'Le nom diffère entre la MRZ et la zone visuelle' });
       }
       const premierPrenomMrz = texteNormalise(mrz.prenoms).split(' ')[0];
@@ -86,7 +95,7 @@ export function reconstituerIdentite(
       }
 
       // La MRZ fait foi pour ce qu'elle porte ; la lecture visuelle garde les accents.
-      identite.nom = lecture.nom ?? mrz.nom;
+      identite.nom = identite.nom ?? mrz.nom;
       identite.prenoms = lecture.prenoms ?? mrz.prenoms;
       identite.dateNaissance = mrz.dateNaissance;
       identite.sexe = mrz.sexe ?? lecture.sexe;
@@ -111,17 +120,35 @@ export function reconstituerIdentite(
     anomalies.push({ code: 'lieu_naissance_absent', message: 'Lieu de naissance non lu sur la pièce' });
   }
 
+  // « epse » sans nom d'époux lisible : on ne peut pas renseigner le nom de l'époux.
+  if (identite.mentionEpouse && !identite.nomEpoux) {
+    anomalies.push({ code: 'nom_epoux_illisible', message: "Mention « epse » lue, mais nom de l'époux illisible" });
+  }
+
+  // Civilité déduite de la pièce : femme + « epse » = Mme ; femme sans « epse » = Mlle par
+  // défaut ; homme = Mr. Le statut matrimonial n'est jamais recoupé.
+  if (identite.sexe === 'M') {
+    identite.civiliteDeduite = 'mr';
+  } else if (identite.sexe === 'F') {
+    identite.civiliteDeduite = identite.mentionEpouse ? 'mme' : 'mlle';
+  }
+  if (identite.mentionEpouse && lecture.nom) {
+    identite.nomComplet = [lecture.nom, lecture.prenoms].filter(Boolean).join(' ');
+  }
+
   return { identite, anomalies };
 }
 
 // Compare l'identité reconstituée à celle de l'inscription. Retourne les champs en
 // écart (vide = conforme). Casse, accents, tirets ignorés ; ordre des prénoms indifférent.
+// La civilité n'est PAS comparée : elle se déduit de la pièce et sera corrigée au niveau 1.
 export function comparerAvecInscription(
   identite: IdentiteReconstituee,
   inscrite: IdentiteInscrite
 ): string[] {
   const ecarts: string[] = [];
 
+  // Nom de naissance (nom de jeune fille pour une « Mme ») : avant « epse » sur la pièce.
   if (!identite.nom || texteNormalise(identite.nom) !== texteNormalise(inscrite.nom)) ecarts.push('nom');
   if (!identite.prenoms || jetons(identite.prenoms) !== jetons(inscrite.prenoms)) ecarts.push('prénoms');
   if (!identite.dateNaissance || jourIso(identite.dateNaissance) !== jourIso(inscrite.dateNaissance)) {
@@ -135,10 +162,31 @@ export function comparerAvecInscription(
   const genrePiece = identite.sexe === 'F' ? 'feminin' : identite.sexe === 'M' ? 'masculin' : undefined;
   if (genrePiece !== inscrite.genre) ecarts.push('genre');
 
-  // Nom d'épouse : présent des deux côtés et identique, ou absent des deux côtés.
-  if (texteNormalise(identite.nomEpouse ?? undefined) !== texteNormalise(inscrite.nomEpouse ?? undefined)) {
-    ecarts.push("nom d'épouse");
-  }
+  // Le nom de l'époux n'est JAMAIS comparé (fondateur, 25/09/2026) : le nom de jeune fille
+  // sur la pièce suffit ; le nom du mari, s'il y figure, prouve qu'elle est mariée et n'est
+  // pas un problème. La pièce fait foi : civilité et nom de l'époux sont alignés dessus au
+  // niveau 1 (voir civiliteACorriger).
 
   return ecarts;
+}
+
+// Correction à appliquer à l'inscription d'après la pièce, ou null si elle est déjà alignée :
+// civilité déduite (Mme si « epse » sur la pièce, sinon Mlle pour une femme) et, pour une
+// « Mme », nom de l'époux lu sur la pièce. Le statut matrimonial n'est jamais concerné.
+export function civiliteACorriger(
+  identite: IdentiteReconstituee,
+  inscrite: IdentiteInscrite
+): { civilite: 'mr' | 'mlle' | 'mme'; nomComplet: string | null; nomEpoux: string | null } | null {
+  const deduite = identite.civiliteDeduite;
+  if (!deduite) return null;
+
+  if (deduite === 'mme') {
+    const nomEpoux = identite.nomEpoux ?? null;
+    const memeEpoux = texteNormalise(nomEpoux ?? undefined) === texteNormalise(inscrite.nomEpoux ?? undefined);
+    if (inscrite.civilite === 'mme' && memeEpoux) return null;
+    return { civilite: 'mme', nomComplet: identite.nomComplet ?? null, nomEpoux };
+  }
+
+  if (deduite === inscrite.civilite) return null;
+  return { civilite: deduite, nomComplet: null, nomEpoux: null };
 }

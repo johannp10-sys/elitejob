@@ -71,7 +71,103 @@ export async function notifierSuspensionNiveau(
   );
 }
 
+export interface NotificationRecapturePiece {
+  email: string;
+  motif: string;
+}
+
+// Niveau 1 : la capture de la pièce d'identité est inexploitable (image trop petite,
+// verso manquant, lecture peu fiable, pièce expirée…) : le candidat refait la capture.
+// Aucune suspension, aucun frais.
+export async function notifierRecapturePiece(
+  input: NotificationRecapturePiece,
+  envoyeur: EnvoyeurEmail = envoyeurEmailSimule
+): Promise<void> {
+  await envoyeur.envoyer(
+    input.email,
+    "Niveau 1 — merci de refaire la capture de votre pièce d'identité",
+    `Nous n'avons pas pu exploiter la capture de votre pièce d'identité.\n\n` +
+      `Motif : ${input.motif}\n\n` +
+      `Refaites la capture avec l'appareil photo de l'application, la pièce bien à plat, ` +
+      `entièrement visible et alignée sur le cadre (recto et verso pour une carte d'identité). ` +
+      `C'est gratuit et sans limite.`
+  );
+}
+
+export interface NotificationRapportCv {
+  email: string;
+  ecarts: string[]; // incohérences avec l'identité (bloquantes)
+  fautes: string[]; // orthographe, grammaire, style (jamais bloquantes)
+}
+
+// Niveau 1 : UN SEUL rapport, général et complet (DT-015, règle A5), qui regroupe toutes les
+// anomalies du CV. S'il y a des incohérences, le niveau 1 est suspendu et deux options sont
+// proposées (gratuite, ou correction par la plateforme pour 1 000 F, produit correction_cv) ;
+// s'il n'y a que des fautes, le niveau 1 est validé et la correction est seulement proposée.
+export async function notifierRapportCv(
+  input: NotificationRapportCv,
+  envoyeur: EnvoyeurEmail = envoyeurEmailSimule
+): Promise<void> {
+  const bloquant = input.ecarts.length > 0;
+  const lignes = (titre: string, items: string[]) =>
+    items.length > 0 ? `${titre}\n${items.map((i) => `- ${i}`).join('\n')}\n\n` : '';
+
+  await envoyeur.envoyer(
+    input.email,
+    bloquant
+      ? 'Niveau 1 — correction de votre CV nécessaire'
+      : 'Niveau 1 validé — votre CV peut être amélioré',
+    lignes('Incohérences entre votre CV et votre identité :', input.ecarts) +
+      lignes('Fautes et améliorations possibles :', input.fautes) +
+      (bloquant
+        ? `Deux options :\n1. Corrigez et renvoyez votre CV vous-même (gratuit).\n` +
+          `2. Laissez notre équipe corriger pour vous (1 000 F) : votre nom, votre email et votre ` +
+          `téléphone seront alignés sur ceux confirmés, et la vérification reprendra dès le paiement confirmé.`
+        : `Notre équipe peut corriger ces points pour 1 000 F. Votre niveau 1 est déjà validé.`)
+  );
+}
+
+export interface NotificationCvIllisible {
+  email: string;
+  motif: string;
+}
+
+export async function notifierCvIllisible(
+  input: NotificationCvIllisible,
+  envoyeur: EnvoyeurEmail = envoyeurEmailSimule
+): Promise<void> {
+  await envoyeur.envoyer(
+    input.email,
+    'Niveau 1 — merci de renvoyer votre CV',
+    `Nous n'avons pas pu lire votre CV.\n\nMotif : ${input.motif}\n\n` +
+      `Renvoyez-le en PDF ou en Word. C'est gratuit et sans limite.`
+  );
+}
+
+export interface NotificationCorrectionCivilite {
+  email: string;
+  civilite: 'mr' | 'mlle' | 'mme';
+}
+
+// Information seulement : la civilité de l'inscription a été alignée sur la pièce d'identité.
+export async function notifierCorrectionCivilite(
+  input: NotificationCorrectionCivilite,
+  envoyeur: EnvoyeurEmail = envoyeurEmailSimule
+): Promise<void> {
+  const libelle = { mr: 'M.', mlle: 'Mlle', mme: 'Mme' }[input.civilite];
+  await envoyeur.envoyer(
+    input.email,
+    'Niveau 1 — votre civilité a été mise à jour',
+    `D'après votre pièce d'identité, votre civilité a été enregistrée comme « ${libelle} ». ` +
+      `Aucune action n'est nécessaire.`
+  );
+}
+
 const LIBELLE_CHAMP: Record<string, string> = {
+  nom: 'le nom',
+  contact: 'le contact (email ou téléphone)',
+  date_naissance: 'la date de naissance',
+  qualite: 'la qualité du CV',
   date: 'une date',
   nom_etablissement: "le nom de l'établissement/entreprise",
   periode: 'la période déclarée',
@@ -109,7 +205,7 @@ export async function notifierChoixCorrection(
 
 export interface NotificationCorrectionAppliquee {
   email: string;
-  niveau: 2 | 3;
+  niveau: 1 | 2 | 3;
 }
 
 // Étape 4 du flux de correction (gratuite ou payante) : confirmation une fois

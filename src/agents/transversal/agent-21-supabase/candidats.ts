@@ -1,5 +1,6 @@
 import { getSupabaseClient } from './client';
 import type {
+  Civilite,
   Genre,
   PalierCandidat,
   PaysCode,
@@ -10,15 +11,18 @@ import type {
 export interface Candidat {
   id: string;
   // Identité DÉCLARÉE à l'inscription ; confirmée au niveau 1 par la CNI ou le passeport.
-  nom: string;
+  civilite: Civilite;
+  nom: string; // nom de famille ; nom de JEUNE FILLE pour une « Mme » (celui du casier)
   prenoms: string;
   dateNaissance: Date;
   lieuNaissance: string;
   nationalite: string;
-  genre: Genre;
+  genre: Genre; // déduit de la civilité (colonne calculée)
   statutMatrimonial: StatutMatrimonial;
-  // Nom d'épouse tel que porté par la CNI/le passeport (femme non célibataire).
-  nomEpouse: string | null;
+  // « Mme » uniquement : nom complet tel que saisi (« xx épse yyy ») et nom de famille
+  // de l'époux confirmé par la candidate.
+  nomComplet: string | null;
+  nomEpoux: string | null;
   telephone: string;
   numeroWhatsapp: string;
   email: string;
@@ -38,6 +42,7 @@ export interface Candidat {
 // ligne sans dépendre de cette inférence.
 interface CandidatRow {
   id: string;
+  civilite: Civilite;
   nom: string;
   prenoms: string;
   date_naissance: string; // 'YYYY-MM-DD'
@@ -45,7 +50,8 @@ interface CandidatRow {
   nationalite: string;
   genre: Genre;
   statut_matrimonial: StatutMatrimonial;
-  nom_epouse: string | null;
+  nom_complet: string | null;
+  nom_epoux: string | null;
   telephone: string;
   numero_whatsapp: string;
   email: string;
@@ -61,6 +67,7 @@ interface CandidatRow {
 function mapCandidatRow(row: CandidatRow): Candidat {
   return {
     id: row.id,
+    civilite: row.civilite,
     nom: row.nom,
     prenoms: row.prenoms,
     dateNaissance: new Date(`${row.date_naissance}T00:00:00Z`),
@@ -68,7 +75,8 @@ function mapCandidatRow(row: CandidatRow): Candidat {
     nationalite: row.nationalite,
     genre: row.genre,
     statutMatrimonial: row.statut_matrimonial,
-    nomEpouse: row.nom_epouse ?? null,
+    nomComplet: row.nom_complet ?? null,
+    nomEpoux: row.nom_epoux ?? null,
     telephone: row.telephone,
     numeroWhatsapp: row.numero_whatsapp,
     email: row.email,
@@ -86,8 +94,8 @@ export async function getCandidat(candidatId: string): Promise<Candidat> {
   const { data, error } = await getSupabaseClient()
     .from('candidats')
     .select(
-      'id, nom, prenoms, date_naissance, lieu_naissance, nationalite, ' +
-        'genre, statut_matrimonial, nom_epouse, ' +
+      'id, civilite, nom, prenoms, date_naissance, lieu_naissance, nationalite, ' +
+        'genre, statut_matrimonial, nom_complet, nom_epoux, ' +
         'telephone, numero_whatsapp, email, telephone_verifie, email_verifie, ' +
         'pays_residence_declare, tariff_country, tariff_source, ' +
         'palier_paye, palier_valide_actuel'
@@ -143,6 +151,21 @@ export async function appliquerChangementContact(
   const { error } = await getSupabaseClient()
     .from('candidats')
     .update({ [colonne]: nouveauContact })
+    .eq('id', candidatId);
+
+  if (error) {
+    throw error;
+  }
+}
+
+// Aligne civilité / nom complet / nom de l'époux sur la pièce d'identité (avant validation N1).
+export async function corrigerCiviliteCandidat(
+  candidatId: string,
+  c: { civilite: Civilite; nomComplet: string | null; nomEpoux: string | null }
+): Promise<void> {
+  const { error } = await getSupabaseClient()
+    .from('candidats')
+    .update({ civilite: c.civilite, nom_complet: c.nomComplet, nom_epoux: c.nomEpoux })
     .eq('id', candidatId);
 
   if (error) {

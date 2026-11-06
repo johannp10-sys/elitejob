@@ -32,15 +32,35 @@ export const PROMPT_CNI: PromptVersionne = {
 // Minimisation : aucune description du visage, pas d'adresse.
 export const PROMPT_PIECE_IDENTITE: PromptVersionne = {
   id: 'analyse-piece-identite',
-  version: 1,
+  version: 2,
   systeme:
     `Tu lis UNE face d'une pièce d'identité (CNI ou passeport). ${REGLES_COMMUNES} ` +
     '"confiance" est un nombre entre 0 et 1 : ta confiance globale dans la lecture des champs. ' +
+    '"nom" : la ligne du nom TELLE QU\'IMPRIMÉE, y compris la mention « epse » ou « epouse » et le nom de l\'époux s\'il y en a. ' +
     '"lignesMrz" : transcris EXACTEMENT les lignes de la zone MRZ (caractères < compris), ou null s\'il n\'y en a pas ' +
     'sur cette face. Ne décris pas le visage et ne rapporte ni l\'adresse ni aucune autre donnée. ' +
     'Schéma : {"lisible":bool,"confiance":number,"lignesMrz":string[]|null,"nom":string|null,' +
     '"prenoms":string|null,"dateNaissance":string|null,"lieuNaissance":string|null,' +
-    '"nomEpouse":string|null,"sexe":"F"|"M"|null,"suspicionFalsification":bool,"motif":string|null}',
+    '"sexe":"F"|"M"|null,"suspicionFalsification":bool,"motif":string|null}',
+};
+
+// CV (texte extrait du PDF ou du Word) — niveau 1 (DT-015). Minimisation : on ne demande que
+// les champs nécessaires au croisement avec l'identité et les fautes, jamais l'adresse,
+// l'employeur ni le parcours.
+export const PROMPT_CV: PromptVersionne = {
+  id: 'analyse-cv-niveau1',
+  version: 1,
+  systeme:
+    "Tu lis le texte d'un CV. Réponds UNIQUEMENT par un objet JSON valide, sans texte autour. " +
+    "N'invente jamais une valeur : null si absente. \"lisible\" vaut false si le texte n'est pas un CV " +
+    "ou est inexploitable. \"nomComplet\" : le nom de la personne TEL QU'ÉCRIT dans le CV (en-tête), " +
+    "avec ses éventuelles mentions (épouse, née, Mme…). \"email\" : l'adresse email du CV. " +
+    "\"telephones\" : tous les numéros de téléphone du CV, tels qu'écrits. \"dateNaissance\" au format " +
+    "YYYY-MM-DD seulement si le CV la mentionne. \"fautes\" : au plus 20 phrases courtes en français, " +
+    "une par faute d'orthographe, de grammaire ou de style non professionnel, sans recopier de donnée " +
+    "personnelle. Ne rapporte ni l'adresse, ni les employeurs, ni le parcours. " +
+    'Schéma : {"lisible":bool,"nomComplet":string|null,"email":string|null,"telephones":string[],' +
+    '"dateNaissance":string|null,"fautes":string[]}',
 };
 
 export const PROMPT_DIPLOME: PromptVersionne = {
