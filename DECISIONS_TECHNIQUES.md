@@ -287,6 +287,8 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 - Les CGU recruteurs sont distinctes des CGU candidats ; le « contrat de protection des données » du recruteur est une clause de ses CGU, pas un contrat séparé.
 - L'Agent #19 est recentré sur les CGU ; suppression du déclencheur de paiement et des colonnes de consentement par une migration, et adaptation des tests.
 
+**Mise à jour des CGU : clause de réserve et acceptation tacite (fondateur, 06/11/2026).** Les CGU contiennent une clause par laquelle la plateforme **se réserve le droit de les mettre à jour**. Chaque mise à jour fait l'objet d'une **notification par e-mail** à tous les candidats et à tous les recruteurs (envoi par l'Agent #16, rédaction et version par l'Agent #19). **Le fait de ne pas se désabonner (ne pas quitter la plateforme) après la notification vaut acceptation de la nouvelle version.** Conséquences : pas d'écran de réacceptation obligatoire ; trois types d'acceptation tracés : *expresse* (inscription), *tacite* (après notification sans désabonnement). À conserver comme preuve : version notifiée, date et adresse d'envoi, résultat de l'envoi, date d'entrée en vigueur, et l'absence de désabonnement à cette date. **Points juridiques à valider par le conseil juridique local de chaque pays avant production** : validité de l'acceptation tacite (notamment pour les consommateurs), durée du préavis, contenu minimal de la notification, droit de résilier sans frais. Les adresses e-mail doivent être vérifiées (déjà exigé à l'inscription).
+
 **État** : décision prise, rien de codé. Le consentement séparé actuel reste en place jusqu'à la migration. Lié à DT-011 et au TODO de la ligne 79 (CGU non modélisées).
 
 ## Modèle d'entrée pour les futures décisions
