@@ -283,9 +283,9 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 
 **Conséquences à construire (non codées à ce jour)**
 - Table de traçabilité des CGU : version, variante par pays, texte ou référence, date d'entrée en vigueur ; table des acceptations : utilisateur (candidat ou entreprise), version acceptée, date UTC, adresse IP.
-- Le garde de paiement vérifie l'acceptation de la **version en vigueur** contenant la clause de non-remboursement, au lieu de la case `consentement_non_remboursement`. Une nouvelle version des CGU impose une nouvelle acceptation.
+- **L'acceptation des CGU est la condition de l'inscription** (précision du fondateur, 06/11/2026) : sans acceptation, pas de compte. Il n'y a donc **aucun garde au moment du paiement** : le déclencheur `fn_check_consentement_avant_paiement` et les colonnes `consentement_non_remboursement` disparaissent. La base garantit qu'un candidat ou une entreprise ne peut pas exister sans l'enregistrement de son acceptation de la version en vigueur (même transaction que la création du compte).
 - Les CGU recruteurs sont distinctes des CGU candidats ; le « contrat de protection des données » du recruteur est une clause de ses CGU, pas un contrat séparé.
-- L'Agent #19 est recentré sur les CGU ; remplacement du déclencheur `fn_check_consentement_avant_paiement` et des colonnes de consentement par une migration, et adaptation des tests.
+- L'Agent #19 est recentré sur les CGU ; suppression du déclencheur de paiement et des colonnes de consentement par une migration, et adaptation des tests.
 
 **État** : décision prise, rien de codé. Le consentement séparé actuel reste en place jusqu'à la migration. Lié à DT-011 et au TODO de la ligne 79 (CGU non modélisées).
 
