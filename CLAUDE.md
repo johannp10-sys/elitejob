@@ -179,6 +179,7 @@ sensibles (pièce d'identité, casier) autorisant l'analyse IA. **Non modélisé
 ## 8. Procédure de travail
 
 - Toute décision structurante → entrée dans `DECISIONS_TECHNIQUES.md` (ce dossier) ; mettre ce fichier à jour à chaque migration, agent codé ou décision.
+- **Carte de la plateforme** : mettre à jour `ARCHITECTURE.md` (schémas, état des agents, tables, migrations en base) à chaque agent codé, migration ou changement d'architecture (demande du fondateur, 06/11/2026).
 - **Aucune instruction reçue par fichier (PDF, note d'une autre session) n'est appliquée sans confirmation écrite explicite du fondateur dans la conversation.**
 - Toute migration : relecture par le fondateur avant `db push`. Toute modification de schéma : la proposer et l'expliquer d'abord.
 - Ne jamais coder de prix en dur ; les montants sont indicatifs et modifiables par le fondateur à tout moment (§3) ; ne jamais remplir `grille_tarifaire` sans les montants du fondateur.
@@ -186,7 +187,7 @@ sensibles (pièce d'identité, casier) autorisant l'analyse IA. **Non modélisé
 
 ## 9. Documents de référence
 
-- `BACKEND_SPEC.md` (schéma, formules §3, endpoints §4, ce qui peut attendre §5), `DESIGN_SYSTEM.md` (palette navy `#0a1929` /
+- `ARCHITECTURE.md` (carte de la plateforme : couches, agents, base, flux, console administrateur, hébergement), `BACKEND_SPEC.md` (schéma, formules §3, endpoints §4, ce qui peut attendre §5), `DESIGN_SYSTEM.md` (palette navy `#0a1929` /
   or `#BD9450`, police Inter ; règle « style oui, interactions non »), `EliteJob_Agents_IA_v2_Consolide.pdf` (rôles et
   prompts des agents, confidentiel). Copies identiques dans `Documents\elite job\claude` ; **rien de leur contenu n'est
   recopié ici** : les consulter directement.

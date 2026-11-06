@@ -22,17 +22,17 @@ flowchart TB
   end
 
   subgraph AWS["AWS af-south-1 — Lambda (DT-003)"]
-    GW["Passerelle et authentification\n(⬜ double authentification, jeton vérifié, acteur jamais fourni par le client)"]
+    GW["Passerelle et authentification<br/>(⬜ double authentification, jeton vérifié, acteur jamais fourni par le client)"]
     CORE["Monolithe modulaire — agents (DT-002)"]
     A21["Agent 21 — seul accès à la base (DT-005)"]
     A22["Agent 22 — seul accès à l'IA (DT-012)"]
-    SEC["Coffre de secrets\n(clés jamais dans le code)"]
+    SEC["Coffre de secrets<br/>(clés jamais dans le code)"]
   end
 
   OCI["OCI Ampere — Agent 24 sourcing d'offres (⬜ DT-003, DT-007)"]
-  DB[("Supabase eu-west-1\nPostgres, RLS sans policy (DT-004)")]
+  DB[("Supabase eu-west-1<br/>Postgres, RLS sans policy (DT-004)")]
   IA["DeepSeek texte et Vision"]
-  PAY["Agrégateur(s) de paiement\n(🔒 à choisir, plusieurs possibles)"]
+  PAY["Agrégateur(s) de paiement<br/>(🔒 à choisir, plusieurs possibles)"]
   COM["E-mail, SMS, messagerie interne (🟡 simulés)"]
 
   CAND --> WEB
