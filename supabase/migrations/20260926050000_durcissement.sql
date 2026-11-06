@@ -242,7 +242,7 @@ begin
   if v_max is null then
     return new;
   end if;
-  perform 1 from entreprises where id = new.entreprise_id for update;
+  perform 1 from entreprises where id = new.entreprise_id for no key update;
   select count(*) into v_nb from comptes_recruteurs
    where entreprise_id = new.entreprise_id and abonnement_palier = new.abonnement_palier and id <> new.id;
   if v_nb + 1 > v_max then
