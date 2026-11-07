@@ -35,11 +35,14 @@ test('vues financières : droits de l\'appelant (security_invoker)', async () =>
   }
 });
 
-test('pays : format générique à deux lettres, plus de liste codée en dur', async () => {
+test('pays : plus de liste codée en dur ; un pays se déclare dans la table (clé étrangère)', async () => {
+  await assert.rejects(() => transaction('P-0', 'reussi', 'agg', 'NG'), /fk_transactions_pays/);
+  await db.query(`select fn_admin_ajouter_pays($1, 'NG', 'Nigeria', 'NGN', null, '+234')`, [fondateur]);
+  await db.query(`select fn_admin_ajouter_pays($1, 'CM', 'Cameroun', 'XAF', null, '+237')`, [fondateur]);
   await transaction('P-1', 'reussi', 'agg', 'NG');
   await transaction('P-2', 'reussi', 'agg', 'CM');
-  await assert.rejects(() => transaction('P-3', 'reussi', 'agg', 'ci'), /transactions_pays_check/);
-  await assert.rejects(() => transaction('P-4', 'reussi', 'agg', 'NGA'), /transactions_pays_check/);
+  await assert.rejects(() => transaction('P-3', 'reussi', 'agg', 'ci'), /fk_transactions_pays/);
+  await assert.rejects(() => transaction('P-4', 'reussi', 'agg', 'NGA'), /fk_transactions_pays/);
 });
 
 test('un paiement réussi exige une référence et un agrégateur ; agrégateur en minuscules', async () => {
