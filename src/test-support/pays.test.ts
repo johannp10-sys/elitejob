@@ -109,7 +109,7 @@ test('la devise d\'un pays ne change plus dès qu\'une transaction existe', asyn
   await db.query(`update candidats set consentement_non_remboursement = true where id = $1`, [candidat]);
   await db.query(
     `insert into transactions (candidat_id, type, montant_du, statut, agregateur, reference_paiement, pays, produit)
-     values ($1, 'certification', 4900, 'reussi', 'agg', 'PAYS-1', 'TG', 'bronze')`, [candidat]);
+     values ($1, 'certification', 4900, 'reussi', 'agg_test', 'PAYS-1', 'TG', 'bronze')`, [candidat]);
   await assert.rejects(
     () => db.query(`select fn_admin_modifier_pays($1, 'TG', 'Togo', 'GHS', 'palier_2', '+228')`, [fondateur]),
     /La devise de TG ne peut plus changer/);

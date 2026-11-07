@@ -18,6 +18,7 @@ before(async () => {
     `select fn_admin_creer_utilisateur($1, 'compta@example.test', 'Compta', '{finance.lire}'::text[]) as id`, [fondateur])).rows[0].id;
   candidat = await insererCandidat(db, 1);
   await db.query(`update candidats set consentement_non_remboursement = true where id = $1`, [candidat]);
+  await db.query(`insert into agregateurs (code, nom, mode) values ('agg', 'Test', 'reel')`);
 });
 after(async () => { await db.close(); });
 
@@ -31,8 +32,8 @@ async function transaction(ref: string, statut: string, montant = 9900, produit 
 
 async function releve(ref: string, statut: string, brut = 9900, frais = 300): Promise<void> {
   await db.query(
-    `insert into releves_agregateur (agregateur, reference_paiement, date_paiement, montant_brut, frais, montant_net, statut)
-     values ('agg', $1, now(), $2, $3, $4, $5)`, [ref, brut, frais, brut - frais, statut]);
+    `insert into releves_agregateur (agregateur, reference_paiement, date_paiement, montant_brut, frais, montant_net, statut, devise)
+     values ('agg', $1, now(), $2, $3, $4, $5, 'XOF')`, [ref, brut, frais, brut - frais, statut]);
 }
 
 test('transaction : statut à quatre valeurs, jamais supprimée, champs financiers figés, statut définitif', async () => {
@@ -114,8 +115,8 @@ test('rapprochement : absent de l\'agrégateur, absent de la plateforme, montant
 
 test('contrôle d\'un versement : attendu = net des paiements réussis de la période', async () => {
   const v = await db.query<{ id: string }>(
-    `insert into versements_agregateur (agregateur, reference_versement, date_versement, periode_debut, periode_fin, montant)
-     values ('agg', 'V-1', now(), now() - interval '1 day', now() + interval '1 day', 9000) returning id`);
+    `insert into versements_agregateur (agregateur, reference_versement, date_versement, periode_debut, periode_fin, montant, devise)
+     values ('agg', 'V-1', now(), now() - interval '1 day', now() + interval '1 day', 9000, 'XOF') returning id`);
   const c = await db.query<{ attendu: string; verse: string; ecart: string }>(
     `select * from fn_admin_controle_versement($1, $2)`, [comptable, v.rows[0].id]);
   // relevés réussis : R-B (net 9600), R-C (net 4900), R-E (net 9600) ; R-D est échoué

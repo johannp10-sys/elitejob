@@ -14,6 +14,7 @@ before(async () => {
   fondateur = (await db.query<{ id: string }>(`select fn_creer_super_admin('f@example.test', 'Fondateur') as id`)).rows[0].id;
   candidat = await insererCandidat(db, 1);
   await db.query(`update candidats set consentement_non_remboursement = true where id = $1`, [candidat]);
+  await db.query(`insert into agregateurs (code, nom, mode) values ('agg', 'Test', 'reel'), ('cinetpay', 'CinetPay', 'reel'), ('wave', 'Wave', 'reel')`);
 });
 after(async () => { await db.close(); });
 
@@ -36,13 +37,13 @@ test('vues financières : droits de l\'appelant (security_invoker)', async () =>
 });
 
 test('pays : plus de liste codée en dur ; un pays se déclare dans la table (clé étrangère)', async () => {
-  await assert.rejects(() => transaction('P-0', 'reussi', 'agg', 'NG'), /fk_transactions_pays/);
+  await assert.rejects(() => transaction('P-0', 'reussi', 'agg', 'NG'), /Pays inconnu pour la transaction|fk_transactions_pays/);
   await db.query(`select fn_admin_ajouter_pays($1, 'NG', 'Nigeria', 'NGN', null, '+234')`, [fondateur]);
   await db.query(`select fn_admin_ajouter_pays($1, 'CM', 'Cameroun', 'XAF', null, '+237')`, [fondateur]);
   await transaction('P-1', 'reussi', 'agg', 'NG');
   await transaction('P-2', 'reussi', 'agg', 'CM');
-  await assert.rejects(() => transaction('P-3', 'reussi', 'agg', 'ci'), /fk_transactions_pays/);
-  await assert.rejects(() => transaction('P-4', 'reussi', 'agg', 'NGA'), /fk_transactions_pays/);
+  await assert.rejects(() => transaction('P-3', 'reussi', 'agg', 'ci'), /Pays inconnu pour la transaction|fk_transactions_pays/);
+  await assert.rejects(() => transaction('P-4', 'reussi', 'agg', 'NGA'), /Pays inconnu pour la transaction|fk_transactions_pays/);
 });
 
 test('un paiement réussi exige une référence et un agrégateur ; agrégateur en minuscules', async () => {
@@ -86,8 +87,8 @@ test('journaux et historiques en ajout seul ; vidage interdit', async () => {
     await assert.rejects(() => db.query(`truncate ${table}`), /ajout seul/, table);
   }
   await db.query(
-    `insert into releves_agregateur (agregateur, reference_paiement, date_paiement, montant_brut, frais, montant_net, statut)
-     values ('agg', 'X-1', now(), 100, 0, 100, 'reussi')`);
+    `insert into releves_agregateur (agregateur, reference_paiement, date_paiement, montant_brut, frais, montant_net, statut, devise)
+     values ('agg', 'X-1', now(), 100, 0, 100, 'reussi', 'XOF')`);
   await assert.rejects(() => db.query(`update releves_agregateur set montant_net = 1`), /ajout seul/);
   await assert.rejects(() => db.query(`delete from releves_agregateur`), /ajout seul/);
 });
