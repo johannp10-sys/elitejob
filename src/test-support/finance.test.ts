@@ -142,7 +142,7 @@ test('état des paiements : par service, pays, type d\'utilisateur et statut ; d
 test('liste des paiements d\'un pays sur une période : client, service, montant, date, statut ; consultation journalisée', async () => {
   await db.query(`update candidats set nom = 'Kone', prenoms = 'Awa' where id = $1`, [candidat]);
   const liste = await db.query<{ client_nom: string; produit: string; montant: string; statut: string; pays: string; type_utilisateur: string; date_paiement: Date }>(
-    `select * from fn_admin_liste_paiements($1, 'CI', now() - interval '1 day', now() + interval '1 day', 'reussi')`, [comptable]);
+    `select * from fn_admin_liste_paiements($1, now() - interval '1 day', now() + interval '1 day', array['CI'], null, 'reussi')`, [comptable]);
   assert.ok(liste.rows.length > 0);
   for (const l of liste.rows) {
     assert.equal(l.pays, 'CI');
@@ -153,9 +153,9 @@ test('liste des paiements d\'un pays sur une période : client, service, montant
   }
   assert.ok(liste.rows.some((l) => l.produit === 'argent' && Number(l.montant) === 9900));
 
-  const hors = await db.query(`select * from fn_admin_liste_paiements($1, 'SN', now() - interval '1 day', now() + interval '1 day')`, [comptable]);
+  const hors = await db.query(`select * from fn_admin_liste_paiements($1, now() - interval '1 day', now() + interval '1 day', array['SN'])`, [comptable]);
   assert.equal(hors.rows.length, 0);
-  const passee = await db.query(`select * from fn_admin_liste_paiements($1, 'CI', now() - interval '3 day', now() - interval '2 day')`, [comptable]);
+  const passee = await db.query(`select * from fn_admin_liste_paiements($1, now() - interval '3 day', now() - interval '2 day', array['CI'])`, [comptable]);
   assert.equal(passee.rows.length, 0);
 
   const j = await db.query(`select detail from journal_admin where action = 'liste_paiements_consultee' and acteur_id = $1`, [comptable]);
@@ -163,5 +163,5 @@ test('liste des paiements d\'un pays sur une période : client, service, montant
   const sansDroit = (await db.query<{ id: string }>(
     `select fn_admin_creer_utilisateur($1, 'liste-sans@example.test', 'Sans', '{}'::text[]) as id`, [fondateur])).rows[0].id;
   await assert.rejects(
-    () => db.query(`select * from fn_admin_liste_paiements($1, 'CI', now() - interval '1 day', now())`, [sansDroit]), /Droit finance.lire requis/);
+    () => db.query(`select * from fn_admin_liste_paiements($1, now() - interval '1 day', now(), array['CI'])`, [sansDroit]), /Droit finance.lire requis/);
 });

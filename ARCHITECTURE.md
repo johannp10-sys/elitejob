@@ -114,7 +114,7 @@ flowchart LR
 
 ⚠️ Tant que le filtre de commentaires (#7) est un bouchon qui laisse tout passer, aucun commentaire de recruteur ne doit atteindre un vrai candidat.
 
-## 3. Carte de la base (Supabase, 22 tables, 3 vues)
+## 3. Carte de la base (Supabase : 22 tables en production, 26 avec le lot 2 non poussé ; 3 vues)
 
 ```mermaid
 flowchart TB
@@ -169,6 +169,8 @@ flowchart TB
   grille_analyse_multi_cv --> historique_prix
 ```
 
+**Lot 2 Finance (migrations écrites le 07/11/2026, NON poussées en base)** : `pays` (devise, palier, état en préparation / ouvert / fermé, remplace toutes les listes de pays codées en dur), `agregateurs` (dont « demo », simulé et inactif par défaut), `agregateurs_pays`, `baremes_frais` (versionné par date, vide au départ). Devise, quantité et indicateur « simulée » sur les transactions ; états : revenus par service (brut, frais réels ou estimés, net attendu), synthèse des versements.
+
 Vues financières (droits de l'appelant) : `v_ecarts_rapprochement`, `v_paiements_sans_service`, `v_services_sans_paiement_valide`.
 
 **Garde-fous en base** : transactions non supprimables, champs financiers figés, statut définitif ; journaux, historiques et relevés en ajout seul ; super-administrateur unique, jamais supprimé ni désactivé ; une fourniture par transaction ; cohérence de la grille vérifiée à la fin de la transaction ; accès réservé au `service_role`.
@@ -206,8 +208,8 @@ Offre → pré-filtrage SQL (normalisé, DT-001) → ≤ 50 candidats scorés pa
 |---|---|---|---|
 | Équipe | créer des comptes, affecter des droits, désactiver | super-administrateur seul | ✅ |
 | Prix | prix, quotas, tranches, utilisateurs inclus ; historique | `prix.modifier`, `prix.lire`, `historique.lire` | ✅ |
-| Finance | état des paiements par service × pays × type d'utilisateur × statut ; liste des paiements ; services offerts ; écarts ; contrôle des versements | `finance.lire`, `finance.rapprocher` | ✅ |
-| Pays, agrégateurs, barème de frais, devises | ajouter un pays, plusieurs agrégateurs, frais saisis plus tard | à définir | ⬜ lot 2 |
+| Finance | état des paiements ; **ce que chaque service rapporte (brut, frais, net attendu, versé, écart)** ; liste des paiements filtrable ; services offerts ; écarts ; contrôle des versements ; transactions simulées à part | `finance.lire`, `finance.rapprocher` | ✅ |
+| Pays, agrégateurs, barème de frais, devises | ajouter un pays (ouverture contrôlée), plusieurs agrégateurs, frais saisis plus tard, devises | `pays.gerer`, `agregateurs.gerer`, `frais.gerer` | ✅ couche serveur (non poussée) |
 | Journaux | consultation en lecture seule | `journaux.lire` | ⬜ |
 | Entreprises, candidats, modération, CGU, réglages des agents | voir QUESTIONS.md Q-005 | à définir | ⬜ |
 
@@ -232,12 +234,16 @@ Offre → pré-filtrage SQL (normalisé, DT-001) → ≤ 50 candidats scorés pa
 | 20260926030000 | équipe de la plateforme | ✅ poussée le 06/11/2026 |
 | 20260926040000 | flux financier | ✅ poussée le 06/11/2026 |
 | 20260926050000 | durcissement (accès, journaux, index) | ✅ poussée le 06/11/2026 |
+| 20261107010000 | lot 2 : pays gérés par l'administrateur | ⬜ à pousser |
+| 20261107020000 | lot 2 : agrégateurs et barème de frais | ⬜ à pousser |
+| 20261107030000 | lot 2 : devise, quantité, transactions simulées | ⬜ à pousser |
+| 20261107040000 | lot 2 : états financiers | ⬜ à pousser |
 
 Contrôle fait le 06/11/2026 sur la vraie base : anon et authenticated ne lisent ni les transactions ni les vues et ne peuvent pas appeler les fonctions d administration ; seul service_role y accède. **Super-administrateur créé le 06/11/2026** (`fn_creer_super_admin`) : Johann MOUTOME, fondateur et promoteur, manager@elitejob.online. Aucune connexion branchée pour l instant.
 
 ## 7. Prochaines briques (ordre proposé)
 1. ✅ Envoi des 6 migrations dans Supabase et création du super-administrateur (faits le 06/11/2026).
-2. Lot 2 Finance : table des pays gérée par l'admin (devise, palier, ouverture), agrégateurs multiples, barème de frais, devise sur chaque transaction.
+2. Lot 2 Finance : ✅ phases 1 à 4 écrites et testées (pays, agrégateurs, barème, devises, états) ; ⬜ phase 5 (Agent #17 avec interface d'agrégateur et adaptateur de démonstration) et phase 6 (jeu de données fictives) ; relecture SQL avant tout envoi.
 3. Agent #17 (paiement) : lit la grille, crée les transactions, confirme par signature de l'agrégateur.
 4. Passerelle et authentification AWS (acteur vérifié, double authentification), puis écran de la console.
 5. Agents #6, #7, #8, #15 et suivants ; branchement de l'IA (#22) après la clause CGU.
