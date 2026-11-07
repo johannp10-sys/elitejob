@@ -17,11 +17,18 @@ before(async () => {
     `select fn_admin_creer_utilisateur($1, 'sans@example.test', 'Sans', '{}'::text[]) as id`, [fondateur])).rows[0].id;
   gestionnaire = (await db.query<{ id: string }>(
     `select fn_admin_creer_utilisateur($1, 'pays@example.test', 'Pays', '{pays.gerer,pays.lire}'::text[]) as id`, [fondateur])).rows[0].id;
+  // Un agrégateur actif (réel, de test) couvre les pays utilisés : sans lui, un pays ne s'ouvre pas.
+  await db.query(`select fn_admin_ajouter_agregateur($1, 'agg_test', 'Agrégateur de test', 'reel')`, [fondateur]);
+  await db.query(`select fn_admin_changer_actif_agregateur($1, 'agg_test', true)`, [fondateur]);
+  await db.query(`select fn_admin_associer_agregateur_pays($1, 'agg_test', 'CI', 1, true)`, [fondateur]);
 });
 after(async () => { await db.close(); });
 
-const ajouter = (acteur: string, code: string, nom: string, devise: string, palier: string | null, indicatif: string | null) =>
-  db.query(`select fn_admin_ajouter_pays($1, $2, $3, $4, $5, $6)`, [acteur, code, nom, devise, palier, indicatif]);
+const ajouter = async (acteur: string, code: string, nom: string, devise: string, palier: string | null, indicatif: string | null) => {
+  await db.query(`select fn_admin_ajouter_pays($1, $2, $3, $4, $5, $6)`, [acteur, code, nom, devise, palier, indicatif]);
+  // Le nouveau pays est couvert par l'agrégateur de test (c'est une autre exigence que le prix).
+  await db.query(`select fn_admin_associer_agregateur_pays($1, 'agg_test', $2, 1, true)`, [fondateur, code.toUpperCase()]);
+};
 
 const etat = (acteur: string, code: string, e: string) =>
   db.query(`select fn_admin_changer_etat_pays($1, $2, $3)`, [acteur, code, e]);
