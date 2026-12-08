@@ -62,3 +62,21 @@ export {
   modifierTrancheAnalyseMultiCv,
   lireHistoriquePrix,
 } from './equipe-plateforme';
+
+export type {
+  StatutPaiement,
+  LigneDemandee,
+  LigneFacture,
+  Facture,
+  IndicateurConsole,
+  EvenementActivite,
+} from './paiements';
+export {
+  creerCommande,
+  lireCommande,
+  mapFacture,
+  confirmerPaiement,
+  revelerProfilQuota,
+  lireTableauDeBord,
+  lireFilActivite,
+} from './paiements';

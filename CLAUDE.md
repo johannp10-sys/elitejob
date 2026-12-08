@@ -127,7 +127,7 @@ Valeurs initiales confirmées par le fondateur le 26/09/2026 (source : `CLAUDE_8
 | 15 | Rédaction (payant) | CV, lettre, mail, pack, correction 1 000 F — non construit |
 | 16 | 🟡 Notification | Prévu : rapports PDF de non-validation, confirmations de palier, exécution des campagnes de #25. Codé : emails simulés (suspension, choix de correction, confirmation) + message interne simulé ; rapports PDF non faits |
 | 24 | Sourcing d'Offres | Service OCI ; 25 secteurs / 13 types de contrat prévus ; cadence DT-007 ; capacité d'extraction web réutilisée par #26b — non construit |
-| 17 | Paiement | Delta de palier, consentement non-remboursement, grille à 2 paliers pays — non construit (attend la grille) |
+| 17 | 🟡 Paiement | **Codé le 08/12/2026 (DT-020, migration `20261208010000` non poussée)** : commande (panier) facturée par la base (grille, palier en delta), page de paiement de l'agrégateur, notification signée, confirmation idempotente et tardive acceptée, activation des services (palier payé, abonnement, révélation). Adaptateur de démonstration codé ; adaptateur Chariow en coquille tant que l'API n'est pas confirmée |
 | 18 | Analytics | Compteurs vues/likes/favoris (#12), satisfaction, log des désactivations IFU — non construit |
 | 19 | 🟡 Juridique & Conformité | Consentement non-remboursement codé. **Mandat (DT-011)** : rédiger lui-même les CGU par pays d'après le texte réel des 5 lois (base de connaissance par pays/domaine, sources tracées), y compris la clause d'analyse IA/transfert vers DeepSeek ; revue par un conseil juridique local avant production. Table de traçabilité des CGU (version + variante pays), témoignages, contrat recruteur : non modélisés |
 | 20 | Supervision & Auto-Scaling | Distingue Lambda (auto-scalable) et OCI (capacité fixe) ; #25 et #26a priorité Basse, #26b Moyenne — non construit |
@@ -173,7 +173,7 @@ sensibles (pièce d'identité, casier) autorisant l'analyse IA. **Non modélisé
    (dégradé mais sûr) ; index GIN absents sur `localisations_norm` et `pays_cibles` (perf, si le volume grossit) ;
    comparaison approximative (`pg_trgm`) non incluse ; secteurs/types de contrat en texte libre alors qu'#24 prévoit 25 / 13 catégories.
 9. Statut `purgee` des offres : sémantique à préciser (suppression physique vs marquage) quand #24 sera construit ; heure fixe de la session #24 à choisir.
-10. `palier_paye` n'est écrit par aucun code (Agent #17) ; `fn_palier_pays` (pays → palier_1/2) n'est encore appelée nulle part.
+10. `palier_paye` est écrit à la confirmation du paiement (`fn_activer_ligne`, DT-020) ; migration non poussée.
 11. Hypothèses financières du pitch non validées (prix moyen d'abonnement, conversion, régie publicitaire, « sourcing au succès », marché resserré vs large).
 
 ## 8. Procédure de travail

@@ -313,6 +313,24 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 
 **État** : décision prise ; rien de codé (Agent #17 non construit). Lié à DT-005 (accès base) et au lot 2 Finance.
 
+## DT-020 — Commandes, confirmation par l'agrégateur et activation des services (08/12/2026)
+
+**Statut :** obligatoire (décisions du fondateur dans la conversation du 08/12/2026).
+
+**Constat :** la plateforme n'encaisse jamais. Le client inscrit (candidat ou recruteur) choisit un ou plusieurs services ; l'agrégateur ouvre sa page de paiement (moyen de paiement, numéro, code OTP), débite le client, puis confirme à la plateforme le paiement de ce client pour ces services et ce montant. Il verse l'argent plus tard, par lots (tous les 3 jours à une semaine, virement ou mobile money).
+
+**Décision :**
+- Un panier = une **commande** = une référence et un paiement chez l'agrégateur ; chaque ligne reste une transaction (un produit, un montant, une fourniture). Le rapprochement se fait par commande ; les frais réels sont répartis entre les lignes au prorata.
+- La facture est calculée **par la base** (`fn_creer_commande`) : prix lus dans `grille_tarifaire` du palier du pays de facturation (`tariff_country`, sinon pays de résidence déclaré), palier en delta, un seul palier et un seul abonnement par commande, produits gratuits refusés.
+- **La confirmation de l'agrégateur fait foi** (`fn_confirmer_paiement`, appelée après vérification de la signature) : montant et devise contrôlés, idempotente ; une commande « échouée » ou « expirée » passe à « réussie » si l'agrégateur confirme plus tard. Un paiement réussi le reste.
+- Les services ne s'activent qu'à cette confirmation : fourniture enregistrée, `palier_paye` relevé (jamais abaissé), abonnement de 30 jours avec quota figé, révélation payée.
+- Les révélations du quota d'abonnement sont tracées dans `revelations_profil`, à part des fournitures payées.
+- Console : tableau de bord et fil d'activité en lecture seule (droit `console.lire`), sans données personnelles ; temps réel par interrogation du fil depuis le dernier événement, Supabase Realtime quand l'écran sera construit.
+
+**Raisonnement :** une ligne par produit garde les états par service exacts ; une référence par commande correspond à ce que l'agrégateur voit ; la base reste la seule source des prix et des règles.
+
+**Ce qui ferait revenir sur cette décision :** un agrégateur qui ne sait pas notifier un montant variable par commande, ou qui impose une référence par produit.
+
 ## Modèle d'entrée pour les futures décisions
 
 ```
