@@ -84,12 +84,11 @@ test('facture : le palier pays vient du profil (BF = palier 2)', async () => {
   assert.equal(Number((await commande(id)).montant_total), await prix('bronze', 'palier_2'));
 });
 
-test('palier : montant dû = delta, palier déjà payé refusé, un seul palier en attente', async () => {
+test('palier : montant dû = delta, palier déjà payé refusé', async () => {
   const c = await candidat({ palierPaye: 'argent' });
   await assert.rejects(() => commander({ candidat: c }, [{ produit: 'argent' }]), /déjà payé/);
   const id = await commander({ candidat: c }, [{ produit: 'or' }]);
   assert.equal(Number((await commande(id)).montant_total), (await prix('or')) - (await prix('argent')));
-  await assert.rejects(() => commander({ candidat: c }, [{ produit: 'diamant' }]), /déjà en attente/);
 });
 
 test('refus : panier vide, produit non proposé, doublon, pays sans agrégateur', async () => {
@@ -120,7 +119,7 @@ test('confirmation : services activés, palier payé mis à jour, source agréga
   assert.equal(moyen.rows[0].moyen_paiement, 'orange_money');
 
   assert.equal(await confirmer(id), 'reussi');
-  assert.equal(await confirmer(id, 'echoue'), 'reussi', 'une notification tardive ne défait pas un paiement');
+  assert.equal(await confirmer(id, 'echoue'), 'reussi', 'une notification ultérieure ne défait pas un paiement');
   const f2 = await db.query(`select 1 from fournitures_service where candidat_id = $1`, [c]);
   assert.equal(f2.rows.length, 2, 'aucun service activé deux fois');
 });
@@ -132,14 +131,15 @@ test('confirmation refusée si le montant ou la devise diffèrent', async () => 
   assert.equal((await commande(id)).statut, 'en_attente');
 });
 
-test('échec puis confirmation tardive de l\'agrégateur : le paiement passe à réussi', async () => {
+test('la plateforme ne voit que la confirmation : toute autre notification est ignorée, la commande n\'expire pas', async () => {
   const c = await candidat();
   const id = await commander({ candidat: c }, [{ produit: 'simulation_entretien' }]);
-  assert.equal(await confirmer(id, 'expire'), 'expire');
+  assert.equal(await confirmer(id, 'echoue'), 'en_attente');
+  assert.equal(await confirmer(id, 'expire'), 'en_attente');
   assert.equal((await db.query(`select 1 from fournitures_service where candidat_id = $1`, [c])).rows.length, 0);
-  await assert.rejects(() => db.query(`update commandes set statut = 'reussi', confirmee_le = now() where id = $1`, [id]), /définitif/);
-  await assert.rejects(() => db.query(`update transactions set statut = 'reussi' where commande_id = $1`, [id]), /définitif/);
+  await assert.rejects(() => db.query(`update commandes set statut = 'expire' where id = $1`, [id]), /commandes_statut_check|violates/);
   assert.equal(await confirmer(id), 'reussi');
+  await assert.rejects(() => db.query(`update commandes set statut = 'en_attente' where id = $1`, [id]), /définitif/);
   const f = await db.query<{ produit: string }>(`select produit from fournitures_service where candidat_id = $1`, [c]);
   assert.deepEqual(f.rows.map((l) => l.produit), ['simulation_entretien']);
 });

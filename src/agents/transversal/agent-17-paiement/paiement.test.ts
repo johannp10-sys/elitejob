@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import type { PGlite } from '@electric-sql/pglite';
 import { creerBaseDeTest, insererCandidat } from '../../../test-support/base-de-test';
 import { mapFacture } from '../agent-21-supabase';
-import type { Facture, StatutPaiement } from '../agent-21-supabase';
+import type { Facture, StatutCommande } from '../agent-21-supabase';
 import {
   AgregateurChariow,
   AgregateurNonConfigure,
@@ -40,7 +40,7 @@ function depotSurBase(base: PGlite): DepotPaiements {
       return mapFacture(r.rows);
     },
     async confirmerPaiement(i) {
-      const r = await base.query<{ s: StatutPaiement }>(`select fn_confirmer_paiement($1, $2, $3, $4, $5, $6) as s`,
+      const r = await base.query<{ s: StatutCommande }>(`select fn_confirmer_paiement($1, $2, $3, $4, $5, $6) as s`,
         [i.agregateur, i.reference, i.statut, i.montant, i.devise, i.moyenPaiement ?? null]);
       return r.rows[0].s;
     },

@@ -65,6 +65,7 @@ export {
 
 export type {
   StatutPaiement,
+  StatutCommande,
   LigneDemandee,
   LigneFacture,
   Facture,

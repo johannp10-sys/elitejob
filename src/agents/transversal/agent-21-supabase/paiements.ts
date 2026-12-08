@@ -4,7 +4,11 @@ import { getSupabaseClient } from './client';
 // console. Toute la logique (prix lus dans la grille, delta de palier, activation des services,
 // droits d'administration) est dans la base (fonctions fn_*), jamais ici.
 
+/** Statut annoncé par l'agrégateur dans une notification. */
 export type StatutPaiement = 'en_attente' | 'reussi' | 'echoue' | 'expire';
+
+/** Statut d'une commande : la plateforme ne voit que la confirmation de l'agrégateur (DT-020). */
+export type StatutCommande = 'en_attente' | 'reussi';
 
 export interface LigneDemandee {
   produit: string;
@@ -22,7 +26,7 @@ export interface Facture {
   commandeId: string;
   referencePaiement: string;
   agregateur: string;
-  statut: StatutPaiement;
+  statut: StatutCommande;
   pays: string;
   devise: string;
   montantTotal: number;
@@ -76,7 +80,7 @@ interface LigneCommandeRow {
   commande_id: string;
   reference_paiement: string;
   agregateur: string;
-  statut: StatutPaiement;
+  statut: StatutCommande;
   pays: string;
   devise: string;
   montant_total: number | string;
@@ -119,8 +123,8 @@ export async function confirmerPaiement(input: {
   montant: number;
   devise: string;
   moyenPaiement?: string;
-}): Promise<StatutPaiement> {
-  return appeler<StatutPaiement>('fn_confirmer_paiement', {
+}): Promise<StatutCommande> {
+  return appeler<StatutCommande>('fn_confirmer_paiement', {
     p_agregateur: input.agregateur,
     p_reference: input.reference,
     p_statut: input.statut,

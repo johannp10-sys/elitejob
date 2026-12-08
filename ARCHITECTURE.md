@@ -182,7 +182,7 @@ flowchart TB
 
 **Lot 2 Finance (migrations écrites le 07/11/2026, NON poussées en base)** : `pays` (devise, palier, état en préparation / ouvert / fermé, remplace toutes les listes de pays codées en dur), `agregateurs` (dont « demo », simulé et inactif par défaut), `agregateurs_pays`, `baremes_frais` (versionné par date, vide au départ). Devise, quantité et indicateur « simulée » sur les transactions ; états : revenus par service (brut, frais réels ou estimés, net attendu), synthèse des versements.
 
-**Phase 5 (migration `20261208010000`, écrite le 08/12/2026, NON poussée)** : `commandes` (un panier = un paiement chez l'agrégateur, une transaction par ligne), `commandes_evenements`, `abonnements_recruteurs` (30 jours, quota figé à la souscription), `revelations_profil` (au titre du quota OU payée). Confirmation par l'agrégateur seulement (`fn_confirmer_paiement`, idempotente, montant et devise contrôlés, confirmation tardive acceptée, DT-020) ; activation des services à la confirmation ; console : `fn_admin_tableau_de_bord`, `fn_admin_fil_activite` (droit `console.lire`).
+**Phase 5 (migration `20261208010000`, écrite le 08/12/2026, NON poussée)** : `commandes` (un panier = un paiement chez l'agrégateur, une transaction par ligne), `commandes_evenements`, `abonnements_recruteurs` (30 jours, quota figé à la souscription), `revelations_profil` (au titre du quota OU payée). Statuts d'une commande : en attente ou réussie, jamais expirée ; seule la confirmation de l'agrégateur la change (`fn_confirmer_paiement`, idempotente, montant et devise contrôlés, DT-020) ; activation des services à la confirmation ; console : `fn_admin_tableau_de_bord`, `fn_admin_fil_activite` (droit `console.lire`).
 
 Vues financières (droits de l'appelant) : `v_ecarts_rapprochement`, `v_paiements_sans_service`, `v_services_sans_paiement_valide`.
 
@@ -227,7 +227,7 @@ Offre → pré-filtrage SQL (normalisé, DT-001) → ≤ 50 candidats scorés pa
 | Prix | prix, quotas, tranches, utilisateurs inclus ; historique | `prix.modifier`, `prix.lire`, `historique.lire` | ✅ |
 | Finance | état des paiements ; **ce que chaque service rapporte (brut, frais, net attendu, versé, écart)** ; liste des paiements filtrable ; services offerts ; écarts ; contrôle des versements ; transactions simulées à part | `finance.lire`, `finance.rapprocher` | ✅ |
 | Pays, agrégateurs, barème de frais, devises | ajouter un pays (ouverture contrôlée), plusieurs agrégateurs, frais saisis plus tard, devises | `pays.gerer`, `agregateurs.gerer`, `frais.gerer` | ✅ couche serveur (non poussée) |
-| Tableau de bord et fil d'activité | inscriptions, paiements (réussis, en attente, échoués), abonnements actifs ou qui expirent ; fil des événements depuis le dernier reçu (temps réel par interrogation ; Supabase Realtime à l'arrivée de l'écran) | `console.lire` | ✅ couche serveur (non poussée) ; maquette validée le 08/12/2026 |
+| Tableau de bord et fil d'activité | inscriptions, paiements (confirmés, en attente de confirmation), abonnements actifs ou qui expirent ; fil des événements depuis le dernier reçu (temps réel par interrogation ; Supabase Realtime à l'arrivée de l'écran) | `console.lire` | ✅ couche serveur (non poussée) ; maquette validée le 08/12/2026 |
 | Journaux | consultation en lecture seule | `journaux.lire` | ⬜ |
 | Entreprises, candidats, modération, CGU, réglages des agents | voir QUESTIONS.md Q-005 | à définir | ⬜ |
 

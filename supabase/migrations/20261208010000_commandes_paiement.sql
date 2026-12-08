@@ -7,8 +7,9 @@
 --   facture ; le client valide son panier (une COMMANDE de plusieurs lignes) ; l'agrégateur encaisse
 --   (page de paiement, mobile money, OTP), puis CONFIRME à la plateforme le paiement du client pour
 --   la commande. À cette confirmation, et seulement là, chaque service de la commande s'active.
--- - La plateforme n'encaisse jamais directement. La confirmation de l'agrégateur fait foi : une
---   commande marquée « expirée » ou « échouée » passe à « réussie » si l'agrégateur confirme plus tard.
+-- - La plateforme n'encaisse jamais directement et ne voit que ce que l'agrégateur confirme : une
+--   commande reste « en attente » (elle n'expire jamais côté plateforme) jusqu'à la confirmation du
+--   paiement par l'agrégateur, qui la fait passer à « réussie ». Rien d'autre ne change son statut.
 -- - L'agrégateur verse l'argent plus tard, par lots (rapprochement : phases 1 à 4, inchangé).
 -- - Les révélations de profil comprises dans le quota d'abonnement sont tracées à part
 --   (revelations_profil), la table fournitures_service restant réservée aux services payés ou offerts.
@@ -33,7 +34,7 @@ create table commandes (
   reference_paiement  text not null,
   moyen_paiement      text,
   statut              text not null default 'en_attente'
-                        check (statut in ('en_attente', 'reussi', 'echoue', 'expire')),
+                        check (statut in ('en_attente', 'reussi')),
   simulee             boolean not null default false,
   confirmee_le        timestamptz,
   created_at          timestamptz not null default now(),
@@ -92,13 +93,6 @@ create trigger trg_commandes_simulee
   before insert or update of agregateur, simulee on commandes
   for each row execute function fn_commandes_simulee();
 
--- Confirmation tardive : autorisée seulement dans fn_confirmer_paiement (réglage de transaction).
-create or replace function fn_confirmation_agregateur_en_cours()
-returns boolean
-language sql stable as $$
-  select coalesce(current_setting('app.confirmation_agregateur', true), '') = 'on'
-$$;
-
 create or replace function fn_commandes_garde()
 returns trigger
 language plpgsql as $$
@@ -120,9 +114,7 @@ begin
     raise exception 'Les champs financiers d''une commande ne sont pas modifiables';
   end if;
   if new.statut is distinct from old.statut and old.statut <> 'en_attente' then
-    if not (old.statut in ('echoue', 'expire') and new.statut = 'reussi' and fn_confirmation_agregateur_en_cours()) then
-      raise exception 'Le statut % est définitif', old.statut;
-    end if;
+    raise exception 'Le statut % est définitif', old.statut;
   end if;
   return new;
 end;
@@ -148,8 +140,7 @@ $$;
 create trigger trg_commandes_evenement after insert or update on commandes
   for each row execute function fn_commandes_evenement();
 
--- Garde des transactions : mêmes règles qu'en phase 3, plus la confirmation tardive par
--- l'agrégateur (échoué/expiré -> réussi) et les nouvelles colonnes figées.
+-- Garde des transactions : mêmes règles qu'en phase 3, plus les nouvelles colonnes figées.
 create or replace function fn_transactions_garde()
 returns trigger
 language plpgsql as $$
@@ -177,9 +168,7 @@ begin
     raise exception 'Les champs financiers d''une transaction ne sont pas modifiables';
   end if;
   if new.statut is distinct from old.statut and old.statut <> 'en_attente' then
-    if not (old.statut in ('echoue', 'expire') and new.statut = 'reussi' and fn_confirmation_agregateur_en_cours()) then
-      raise exception 'Le statut % est définitif', old.statut;
-    end if;
+    raise exception 'Le statut % est définitif', old.statut;
   end if;
   return new;
 end;
@@ -333,10 +322,6 @@ begin
       if v_palier_paye is not null and fn_palier_rank(v_produit) <= fn_palier_rank(v_palier_paye) then
         raise exception 'Le palier % est déjà payé (palier actuel : %)', v_produit, v_palier_paye;
       end if;
-      if exists (select 1 from transactions t join commandes c on c.id = t.commande_id
-                  where c.candidat_id = p_candidat and c.statut = 'en_attente' and t.type = 'certification') then
-        raise exception 'Un paiement de palier est déjà en attente de confirmation';
-      end if;
       if v_palier_paye is not null then
         select prix into v_prix_paye from grille_tarifaire
          where produit = v_palier_paye and palier_pays = v_palier_pays and devise = v_devise;
@@ -447,6 +432,8 @@ end;
 $$;
 
 -- Appelée par l'Agent #17 APRÈS vérification de la signature de la notification de l'agrégateur.
+-- Seule une confirmation de paiement réussi change quelque chose : toute autre notification est
+-- ignorée (la commande reste en attente, elle n'expire jamais côté plateforme).
 -- Idempotente : une commande réussie le reste, une notification répétée ne réactive rien.
 -- Renvoie le statut de la commande après traitement.
 create or replace function fn_confirmer_paiement(
@@ -457,46 +444,30 @@ declare
   c commandes%rowtype;
   v_tx uuid;
 begin
-  if p_statut not in ('en_attente', 'reussi', 'echoue', 'expire') then
-    raise exception 'Statut de paiement inconnu : %', p_statut;
-  end if;
   select * into c from commandes where agregateur = p_agregateur and reference_paiement = p_reference for update;
   if not found then
     raise exception 'Commande inconnue : % / %', p_agregateur, p_reference;
   end if;
-  if c.statut = 'reussi' or p_statut = 'en_attente' then
+  if c.statut = 'reussi' or p_statut is distinct from 'reussi' then
     return c.statut;
+  end if;
+  if p_montant is distinct from c.montant_total or p_devise is distinct from c.devise then
+    raise exception 'Confirmation refusée : montant ou devise différents de la commande (% % attendus)',
+      c.montant_total, c.devise;
   end if;
 
   perform set_config('app.source', 'agregateur', true);
-
-  if p_statut = 'reussi' then
-    if p_montant is distinct from c.montant_total or p_devise is distinct from c.devise then
-      raise exception 'Confirmation refusée : montant ou devise différents de la commande (% % attendus)',
-        c.montant_total, c.devise;
-    end if;
-    perform set_config('app.confirmation_agregateur', 'on', true);
-    update commandes
-       set statut = 'reussi', confirmee_le = now(),
-           moyen_paiement = coalesce(moyen_paiement, lower(btrim(p_moyen)))
-     where id = c.id;
-    update transactions
-       set statut = 'reussi', moyen_paiement = coalesce(moyen_paiement, lower(btrim(p_moyen)))
-     where commande_id = c.id;
-    perform set_config('app.confirmation_agregateur', '', true);
-    for v_tx in select id from transactions where commande_id = c.id order by reference_paiement loop
-      perform fn_activer_ligne(v_tx);
-    end loop;
-    return 'reussi';
-  end if;
-
-  -- Échec ou expiration : seulement depuis « en attente » ; rien n'est activé.
-  if c.statut = 'en_attente' then
-    update commandes set statut = p_statut where id = c.id;
-    update transactions set statut = p_statut where commande_id = c.id;
-    return p_statut;
-  end if;
-  return c.statut;
+  update commandes
+     set statut = 'reussi', confirmee_le = now(),
+         moyen_paiement = coalesce(moyen_paiement, lower(btrim(p_moyen)))
+   where id = c.id;
+  update transactions
+     set statut = 'reussi', moyen_paiement = coalesce(moyen_paiement, lower(btrim(p_moyen)))
+   where commande_id = c.id;
+  for v_tx in select id from transactions where commande_id = c.id order by reference_paiement loop
+    perform fn_activer_ligne(v_tx);
+  end loop;
+  return 'reussi';
 end;
 $$;
 
@@ -645,11 +616,6 @@ begin
     union all
     select 'paiements_en_attente', c.devise, count(*), sum(c.montant_total)
       from commandes c where c.statut = 'en_attente' and not c.simulee
-     group by c.devise
-    union all
-    select 'paiements_echoues_ou_expires', c.devise, count(*), sum(c.montant_total)
-      from commandes c
-     where c.statut in ('echoue', 'expire') and not c.simulee and c.created_at >= p_debut and c.created_at < p_fin
      group by c.devise
     union all
     select 'abonnements_actifs', null, count(*), null

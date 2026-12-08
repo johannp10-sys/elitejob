@@ -1,4 +1,4 @@
-import type { Facture, LigneDemandee, StatutPaiement } from '../agent-21-supabase';
+import type { Facture, LigneDemandee, StatutCommande, StatutPaiement } from '../agent-21-supabase';
 import type { Agregateur } from './agregateur';
 
 // Agent #17 — Paiement.
@@ -20,7 +20,7 @@ export interface DepotPaiements {
   lireCommande(commandeId: string): Promise<Facture>;
   confirmerPaiement(input: {
     agregateur: string; reference: string; statut: StatutPaiement; montant: number; devise: string; moyenPaiement?: string;
-  }): Promise<StatutPaiement>;
+  }): Promise<StatutCommande>;
 }
 
 export interface DependancesPaiement {
@@ -77,14 +77,15 @@ export async function ouvrirPaiement(
 
 /**
  * Étape 3 : notification reçue de l'agrégateur (webhook). Signature vérifiée d'abord ; la base
- * confirme ensuite (montant et devise contrôlés, idempotent, confirmation tardive acceptée).
+ * confirme ensuite (montant et devise contrôlés, idempotent). Seule une confirmation de paiement
+ * réussi change la commande : les autres notifications la laissent en attente.
  */
 export async function recevoirNotification(
   deps: DependancesPaiement,
   codeAgregateur: string,
   corpsBrut: string,
   entetes: Record<string, string | undefined>
-): Promise<StatutPaiement> {
+): Promise<StatutCommande> {
   const notification = adaptateur(deps, codeAgregateur).verifierNotification(corpsBrut, entetes);
   if (!notification) {
     throw new NotificationRejetee('signature absente ou invalide');
@@ -103,7 +104,7 @@ export async function recevoirNotification(
 export async function relancerStatut(
   deps: DependancesPaiement,
   facture: Facture
-): Promise<StatutPaiement> {
+): Promise<StatutCommande> {
   const n = await adaptateur(deps, facture.agregateur).lireStatut(facture.referencePaiement);
   if (!n || n.statut === 'en_attente') {
     return facture.statut;
