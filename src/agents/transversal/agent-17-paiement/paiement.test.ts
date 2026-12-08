@@ -92,6 +92,23 @@ test('notification falsifiée ou non signée : rejetée, rien n\'est activé', a
   assert.equal(s.rows[0].statut, 'en_attente');
 });
 
+test('notification sans statut (type CinetPay) : la plateforme interroge l\'agrégateur avant de confirmer', async () => {
+  // Paiement encore en cours chez l'agrégateur : la notification ne change rien.
+  const f = await factureCv();
+  await ouvrirPaiement(deps, f);
+  const attente = demo.notifierSansStatut(f.referencePaiement);
+  assert.equal(await recevoirNotification(deps, 'demo', attente.corpsBrut, attente.entetes), 'en_attente');
+  // Paiement réussi chez l'agrégateur : le statut lu chez lui confirme et active.
+  demo.notifier({ reference: f.referencePaiement, statut: 'reussi', montant: f.montantTotal, devise: f.devise });
+  const ok = demo.notifierSansStatut(f.referencePaiement);
+  assert.equal(await recevoirNotification(deps, 'demo', ok.corpsBrut, ok.entetes), 'reussi');
+  const n = await db.query(`select 1 from fournitures_service s join transactions t on t.id = s.transaction_id where t.commande_id = $1`, [f.commandeId]);
+  assert.equal(n.rows.length, 2);
+  // Référence inconnue de l'agrégateur : rien n'est confirmé.
+  const inconnue = demo.notifierSansStatut('EJ-INCONNUE');
+  assert.equal(await recevoirNotification(deps, 'demo', inconnue.corpsBrut, inconnue.entetes), 'en_attente');
+});
+
 test('relance : statut lu chez l\'agrégateur quand la notification s\'est perdue', async () => {
   const f = await factureCv();
   demo.notifier({ reference: f.referencePaiement, statut: 'reussi', montant: f.montantTotal, devise: f.devise });

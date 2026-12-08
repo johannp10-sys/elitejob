@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { StatutPaiement } from '../agent-21-supabase';
-import type { Agregateur, DemandePaiement, NotificationPaiement, PaiementOuvert } from './agregateur';
+import type { Agregateur, AvisPaiement, DemandePaiement, NotificationPaiement, PaiementOuvert } from './agregateur';
 
 // Adaptateur de démonstration (agrégateur `demo`, sans argent réel). Il imite le circuit réel :
 // une page de paiement, puis une notification signée (HMAC-SHA256 du corps brut).
@@ -43,7 +43,16 @@ export class AgregateurSimule implements Agregateur {
     return { corpsBrut, entetes: { [ENTETE_SIGNATURE]: this.signer(corpsBrut) } };
   }
 
-  verifierNotification(corpsBrut: string, entetes: Record<string, string | undefined>): NotificationPaiement | null {
+  /** Avis signé sans statut, comme CinetPay : la plateforme doit interroger `lireStatut`. */
+  notifierSansStatut(reference: string): { corpsBrut: string; entetes: Record<string, string> } {
+    const corpsBrut = JSON.stringify({ reference });
+    return { corpsBrut, entetes: { [ENTETE_SIGNATURE]: this.signer(corpsBrut) } };
+  }
+
+  verifierNotification(
+    corpsBrut: string,
+    entetes: Record<string, string | undefined>
+  ): NotificationPaiement | AvisPaiement | null {
     const recue = entetes[ENTETE_SIGNATURE];
     if (!recue) {
       return null;
@@ -67,11 +76,14 @@ export class AgregateurSimule implements Agregateur {
   }
 }
 
-function lireNotification(brut: unknown): NotificationPaiement | null {
+function lireNotification(brut: unknown): NotificationPaiement | AvisPaiement | null {
   if (typeof brut !== 'object' || brut === null) {
     return null;
   }
   const o = brut as Record<string, unknown>;
+  if (o.statut === undefined) {
+    return typeof o.reference === 'string' && o.reference !== '' ? { reference: o.reference } : null;
+  }
   if (typeof o.reference !== 'string' || typeof o.devise !== 'string' || typeof o.montant !== 'number'
       || !STATUTS.includes(o.statut as StatutPaiement)) {
     return null;

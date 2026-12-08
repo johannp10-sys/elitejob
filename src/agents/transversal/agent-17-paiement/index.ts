@@ -1,5 +1,5 @@
 import type { Facture, LigneDemandee, StatutCommande, StatutPaiement } from '../agent-21-supabase';
-import type { Agregateur } from './agregateur';
+import type { Agregateur, NotificationPaiement } from './agregateur';
 
 // Agent #17 — Paiement.
 // 1. Le client (candidat ou recruteur inscrit) choisit ses services : l'Agent #17 fait calculer la
@@ -9,7 +9,7 @@ import type { Agregateur } from './agregateur';
 //    base confirme la commande et active chaque service. Rien n'est activé sans cette confirmation.
 // La plateforme n'encaisse jamais ; l'agrégateur verse plus tard, par lots (rapprochement).
 
-export type { Agregateur, DemandePaiement, NotificationPaiement, PaiementOuvert } from './agregateur';
+export type { Agregateur, AvisPaiement, DemandePaiement, NotificationPaiement, PaiementOuvert } from './agregateur';
 export { AgregateurNonConfigure } from './agregateur';
 export { AgregateurSimule, ENTETE_SIGNATURE } from './adaptateur-simule';
 export { AgregateurChariow } from './adaptateur-chariow';
@@ -79,6 +79,8 @@ export async function ouvrirPaiement(
  * Étape 3 : notification reçue de l'agrégateur (webhook). Signature vérifiée d'abord ; la base
  * confirme ensuite (montant et devise contrôlés, idempotent). Seule une confirmation de paiement
  * réussi change la commande : les autres notifications la laissent en attente.
+ * Si la notification ne porte pas le statut (CinetPay), la plateforme interroge l'agrégateur et
+ * ne retient que sa réponse ; une référence qu'il ne connaît pas ne confirme rien.
  */
 export async function recevoirNotification(
   deps: DependancesPaiement,
@@ -86,9 +88,20 @@ export async function recevoirNotification(
   corpsBrut: string,
   entetes: Record<string, string | undefined>
 ): Promise<StatutCommande> {
-  const notification = adaptateur(deps, codeAgregateur).verifierNotification(corpsBrut, entetes);
-  if (!notification) {
+  const agregateur = adaptateur(deps, codeAgregateur);
+  const recue = agregateur.verifierNotification(corpsBrut, entetes);
+  if (!recue) {
     throw new NotificationRejetee('signature absente ou invalide');
+  }
+  let notification: NotificationPaiement;
+  if (recue.statut === undefined) {
+    const lue = await agregateur.lireStatut(recue.reference);
+    if (!lue || lue.reference !== recue.reference) {
+      return 'en_attente';
+    }
+    notification = lue;
+  } else {
+    notification = recue;
   }
   return deps.depot.confirmerPaiement({
     agregateur: codeAgregateur,

@@ -29,6 +29,16 @@ export interface NotificationPaiement {
   moyenPaiement?: string;
 }
 
+/**
+ * Avis sans statut, déjà authentifié : certains agrégateurs (CinetPay) préviennent seulement
+ * qu'une transaction a changé. La plateforme doit alors interroger l'agrégateur (`lireStatut`)
+ * pour connaître le vrai statut avant de confirmer quoi que ce soit.
+ */
+export interface AvisPaiement {
+  reference: string;
+  statut?: undefined;
+}
+
 export interface Agregateur {
   /** Code de l'agrégateur, identique à `agregateurs.code` en base. */
   readonly code: string;
@@ -36,8 +46,12 @@ export interface Agregateur {
   /**
    * Vérifie la signature d'une notification reçue (corps brut + en-têtes) et la traduit.
    * Renvoie null si la signature est absente ou invalide : la notification est alors ignorée.
+   * Renvoie un avis sans statut quand l'agrégateur ne donne pas le statut dans sa notification.
    */
-  verifierNotification(corpsBrut: string, entetes: Record<string, string | undefined>): NotificationPaiement | null;
+  verifierNotification(
+    corpsBrut: string,
+    entetes: Record<string, string | undefined>
+  ): NotificationPaiement | AvisPaiement | null;
   /** Statut d'un paiement interrogé chez l'agrégateur (relance quand une notification se perd). */
   lireStatut(reference: string): Promise<NotificationPaiement | null>;
 }
