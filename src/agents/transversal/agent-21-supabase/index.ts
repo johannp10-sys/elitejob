@@ -73,6 +73,7 @@ export type {
   EvenementActivite,
 } from './paiements';
 export {
+  LIBELLES_STATUT_COMMANDE,
   creerCommande,
   lireCommande,
   mapFacture,

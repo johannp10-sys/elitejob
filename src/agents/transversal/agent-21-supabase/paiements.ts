@@ -10,6 +10,12 @@ export type StatutPaiement = 'en_attente' | 'reussi' | 'echoue' | 'expire';
 /** Statut d'une commande : la plateforme ne voit que la confirmation de l'agrégateur (DT-020). */
 export type StatutCommande = 'en_attente' | 'reussi';
 
+/** Libellés affichés au client et dans la console (décision du fondateur, 08/12/2026). */
+export const LIBELLES_STATUT_COMMANDE: Record<StatutCommande, string> = {
+  en_attente: 'Commande en cours de traitement et de confirmation',
+  reussi: 'Paiement confirmé par l\'agrégateur',
+};
+
 export interface LigneDemandee {
   produit: string;
   cibleCandidatId?: string;
