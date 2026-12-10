@@ -60,6 +60,20 @@ test('deux paliers en attente confirmés : le second est payé mais signalé, le
   assert.deepEqual(await anomalies(versArgent), ['palier_deja_depasse']);
   const p = await db.query<{ palier_paye: string }>(`select palier_paye from candidats where id = $1`, [c]);
   assert.equal(p.rows[0].palier_paye, 'or');
+  const livre = await db.query(`select 1 from fournitures_service f join transactions t on t.id = f.transaction_id
+                                 where t.commande_id = $1`, [versArgent]);
+  assert.equal(livre.rows.length, 0, 'aucune fourniture : le service n\'a pas été rendu par ce paiement');
+});
+
+test('palier inférieur confirmé entre-temps : la montée est appliquée, le delta périmé est signalé', async () => {
+  const c = await candidat();
+  const versOr = await commander({ candidat: c }, [{ produit: 'or' }]);
+  const versBronze = await commander({ candidat: c }, [{ produit: 'bronze' }]);
+  await confirmer(versBronze);
+  await confirmer(versOr);
+  assert.deepEqual(await anomalies(versOr), ['delta_perime']);
+  const p = await db.query<{ palier_paye: string }>(`select palier_paye from candidats where id = $1`, [c]);
+  assert.equal(p.rows[0].palier_paye, 'or');
 });
 
 test('révélation payée : profil devenu invisible = identité non révélée ; déjà révélé = signalé', async () => {
@@ -71,6 +85,8 @@ test('révélation payée : profil devenu invisible = identité non révélée ;
   const rev = await db.query(`select 1 from revelations_profil where entreprise_id = $1 and candidat_id = $2`, [e, cible]);
   assert.equal(rev.rows.length, 0, 'anonymat : aucune révélation d\'un profil non visible');
   assert.deepEqual(await anomalies(cmd), ['profil_non_visible']);
+  const f = await db.query(`select 1 from fournitures_service where entreprise_id = $1`, [e]);
+  assert.equal(f.rows.length, 0);
 
   const e2 = await entreprise();
   const cible2 = await candidat({ palierPaye: 'or', palierValide: 'or' });
@@ -97,6 +113,8 @@ test('console : anomalies comptées et listées, droit console.lire exigé', asy
   const t = await db.query<{ indicateur: string; nombre: string }>(
     `select indicateur, nombre from fn_admin_tableau_de_bord($1, now() - interval '1 day', now() + interval '1 day')`, [fondateur]);
   assert.ok(Number(t.rows.find((r) => r.indicateur === 'anomalies_paiement')?.nombre) >= 4);
+  assert.equal(t.rows.find((r) => r.indicateur === 'anomalies_paiement_simulees'), undefined, 'aucune anomalie simulée ici');
+  await assert.rejects(() => db.query(`truncate anomalies_paiement`));
   const l = await db.query(`select * from fn_admin_anomalies_paiement($1)`, [fondateur]);
   assert.ok(l.rows.length >= 4);
   const sansDroit = (await db.query<{ id: string }>(
@@ -123,11 +141,23 @@ test('agrégateur de démonstration : seul le super-administrateur l\'associe à
     `select fn_admin_creer_utilisateur($1, 'agg@example.test', 'G', '{agregateurs.gerer}'::text[]) as id`, [fondateur])).rows[0].id;
   await assert.rejects(() => db.query(`select fn_admin_associer_agregateur_pays($1, 'demo', 'SN', 1, true)`, [gestionnaire]),
     /super-administrateur/i);
-  await db.query(`select fn_admin_associer_agregateur_pays($1, 'demo', 'SN', 1000, false)`, [fondateur]);
+  // Contournement : le super-administrateur met « demo » en secours sur CI ; un gestionnaire
+  // désactive l'agrégateur réel de CI, ce qui ferait passer CI sur « demo » : refusé.
+  await db.query(`select fn_admin_associer_agregateur_pays($1, 'demo', 'CI', 1000, true)`, [fondateur]);
+  await db.query(`select fn_admin_changer_actif_agregateur($1, 'demo', true)`, [fondateur]);
+  await assert.rejects(() => db.query(`select fn_admin_associer_agregateur_pays($1, 'agg', 'CI', 1, false)`, [gestionnaire]),
+    /super-administrateur/i);
+  await assert.rejects(() => db.query(`select fn_admin_changer_actif_agregateur($1, ' AGG ', false)`, [gestionnaire]),
+    /super-administrateur/i);
+  const actif = await db.query<{ a: string }>(`select fn_agregateur_actif_pour_pays('CI') as a`);
+  assert.equal(actif.rows[0].a, 'agg');
+  await db.query(`select fn_admin_changer_actif_agregateur($1, 'demo', false)`, [fondateur]);
 });
 
-test('codes pays normalisés dans les fonctions d\'administration ; révélation du quota idempotente', async () => {
-  await db.query(`select fn_admin_modifier_pays($1, ' ci ', 'Côte d''Ivoire', 'XOF', 'palier_1', '+225')`, [fondateur]);
+test('codes normalisés dans les fonctions d\'administration ; révélation du quota idempotente (appels successifs)', async () => {
+  await db.query(`select fn_admin_modifier_pays($1, ' ci ', 'Côte d''Ivoire', 'XOF', ' Palier_1 ', '+225')`, [fondateur]);
+  await assert.rejects(() => db.query(`select fn_admin_modifier_pays($1, 'CI', 'Côte d''Ivoire', null, 'palier_1', '+225')`, [fondateur]),
+    /Devise obligatoire/);
   const e = await entreprise();
   await confirmer(await commander({ entreprise: e }, [{ produit: 'abonnement_argent' }]));
   const cible = await candidat({ palierPaye: 'diamant', palierValide: 'diamant' });
@@ -140,7 +170,7 @@ test('codes pays normalisés dans les fonctions d\'administration ; révélation
 test('droits : aucune fonction exécutable par anon, authenticated ni public (rôles Supabase simulés)', async () => {
   const base = await creerBaseDeTest();
   try {
-    await base.exec(`create role anon; create role authenticated; create role service_role;`);
+    await base.exec(`create role anon; create role authenticated; create role service_role; create role autre_proprietaire;`);
     // Rejoue le bloc des droits de la migration, maintenant que les rôles Supabase existent.
     const migration = readFileSync(fileURLToPath(
       new URL('../../supabase/migrations/20261210010000_relecture_lot2.sql', import.meta.url)), 'utf8');

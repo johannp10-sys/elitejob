@@ -60,6 +60,23 @@ export interface EvenementActivite {
   simulee: boolean;
 }
 
+/** Paiement confirmé dont l'activation n'avait plus de sens (relecture SQL du 10/12/2026). */
+export type NatureAnomaliePaiement =
+  | 'palier_deja_depasse' | 'delta_perime' | 'revelation_deja_faite' | 'profil_non_visible' | 'quota_introuvable';
+
+export interface AnomaliePaiement {
+  horodatage: string;
+  nature: NatureAnomaliePaiement;
+  reference: string | null;
+  clientType: 'candidat' | 'recruteur';
+  clientId: string;
+  produit: string;
+  montant: number;
+  devise: string;
+  simulee: boolean;
+  detail: Record<string, unknown>;
+}
+
 async function appeler<T>(fonction: string, params: Record<string, unknown>): Promise<T> {
   const { data, error } = await getSupabaseClient().rpc(fonction, params);
   if (error) {
@@ -173,5 +190,25 @@ export async function lireFilActivite(input: { acteurId: string; depuis: string;
     montant: r.montant === null ? null : Number(r.montant),
     devise: r.devise,
     simulee: r.simulee,
+  }));
+}
+
+/** Console : anomalies de paiement, les plus récentes d'abord (droit console.lire). */
+export async function lireAnomaliesPaiement(input: { acteurId: string; limite?: number }): Promise<AnomaliePaiement[]> {
+  const rows = await appeler<{
+    horodatage: string; nature: NatureAnomaliePaiement; reference: string | null; client_type: AnomaliePaiement['clientType'];
+    client_id: string; produit: string; montant: number | string; devise: string; simulee: boolean; detail: Record<string, unknown>;
+  }[]>('fn_admin_anomalies_paiement', { p_acteur: input.acteurId, p_limite: input.limite ?? 100 });
+  return rows.map((r) => ({
+    horodatage: r.horodatage,
+    nature: r.nature,
+    reference: r.reference,
+    clientType: r.client_type,
+    clientId: r.client_id,
+    produit: r.produit,
+    montant: Number(r.montant),
+    devise: r.devise,
+    simulee: r.simulee,
+    detail: r.detail,
   }));
 }

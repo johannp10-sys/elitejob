@@ -12,9 +12,13 @@
 -- 3. Droits : aucune fonction exécutable par public, anon ou authenticated, y compris les
 --    fonctions créées plus tard (privilège par défaut global, pas seulement par schéma).
 -- 4. Agrégateur de démonstration : seul le super-administrateur l'associe à un pays.
+--    Un paiement qui ne rend pas le service (palier déjà atteint, révélation impossible) ne crée
+--    pas de fourniture : il apparaît aussi comme « paiement sans service ».
 -- 5. Frais réels répartis sur les lignes d'une commande : la somme égale le relevé.
 -- 6. Révélation du quota idempotente même en cas d'appels simultanés.
--- 7. Codes pays normalisés dans les fonctions d'administration ; index manquants.
+-- 7. Codes pays et agrégateur normalisés dans les fonctions d'administration ; index manquants.
+-- 8. Un gestionnaire ne peut pas faire passer un pays sur l'agrégateur de démonstration en
+--    désactivant ou en reléguant l'agrégateur réel (super-administrateur seul).
 -- ============================================================================
 
 create table anomalies_paiement (
@@ -22,7 +26,7 @@ create table anomalies_paiement (
   commande_id     uuid references commandes(id),
   transaction_id  uuid not null references transactions(id),
   nature          text not null check (nature in
-                    ('palier_deja_depasse', 'revelation_deja_faite', 'profil_non_visible', 'quota_introuvable')),
+                    ('palier_deja_depasse', 'delta_perime', 'revelation_deja_faite', 'profil_non_visible', 'quota_introuvable')),
   detail          jsonb not null default '{}'::jsonb,
   created_at      timestamptz not null default now()
 );
@@ -34,6 +38,8 @@ create index idx_anomalies_paiement_transaction on anomalies_paiement (transacti
 
 create trigger trg_immuable_anomalies_paiement before update or delete on anomalies_paiement
   for each row execute function fn_immuable();
+create trigger trg_truncate_anomalies_paiement before truncate on anomalies_paiement
+  for each statement execute function fn_immuable();
 
 -- ----------------------------------------------------------------------------
 -- Activation à la confirmation (anonymat, palier, quota)
@@ -45,18 +51,22 @@ language plpgsql as $$
 declare
   t transactions%rowtype;
   v_palier_pays text; v_quota integer; v_illimite boolean; v_palier_actuel text;
+  v_livre boolean := true;  -- faux si ce paiement ne rend pas le service : pas de fourniture
 begin
   select * into t from transactions where id = p_transaction;
-  insert into fournitures_service (produit, candidat_id, entreprise_id, transaction_id)
-  values (t.produit, t.candidat_id, t.entreprise_id, t.id);
 
   if fn_palier_rank(t.produit) is not null then
     -- Le delta a été calculé à la commande depuis palier_avant. Si le palier payé a changé
     -- entre-temps (autre commande confirmée avant), le paiement est pris mais signalé.
     select palier_paye into v_palier_actuel from candidats where id = t.candidat_id for update;
     if v_palier_actuel is distinct from t.palier_avant then
+      -- Palier déjà atteint ou dépassé : rien n'est rendu. Sinon la montée est appliquée mais
+      -- le delta payé a été calculé sur un palier périmé (trop-perçu).
+      if v_palier_actuel is not null and fn_palier_rank(v_palier_actuel) >= fn_palier_rank(t.produit) then
+        v_livre := false;
+      end if;
       insert into anomalies_paiement (commande_id, transaction_id, nature, detail)
-      values (t.commande_id, t.id, 'palier_deja_depasse',
+      values (t.commande_id, t.id, case when v_livre then 'delta_perime' else 'palier_deja_depasse' end,
               jsonb_build_object('palier_commande', t.produit, 'palier_avant_commande', t.palier_avant,
                                  'palier_a_la_confirmation', v_palier_actuel));
     end if;
@@ -73,21 +83,24 @@ begin
       -- quota du même abonnement dans un autre palier, et on le signale. Sans aucun quota connu,
       -- l'abonnement n'est pas créé : l'anomalie attend la décision de l'administrateur.
       select g.quota_cv_30j, g.quota_illimite into v_quota, v_illimite
-        from grille_tarifaire g where g.produit = t.produit order by (g.devise = t.devise) desc, g.palier_pays limit 1;
+        from grille_tarifaire g where g.produit = t.produit and g.devise = t.devise order by g.palier_pays limit 1;
       insert into anomalies_paiement (commande_id, transaction_id, nature, detail)
       values (t.commande_id, t.id, 'quota_introuvable',
               jsonb_build_object('produit', t.produit, 'palier_pays', v_palier_pays, 'devise', t.devise,
                                  'quota_repris', v_quota, 'illimite_repris', v_illimite));
       if v_quota is null and not coalesce(v_illimite, false) then
-        return;
+        v_livre := false;
       end if;
     end if;
-    insert into abonnements_recruteurs (entreprise_id, pays, niveau, transaction_id, debut, fin, quota_cv, quota_illimite)
-    values (t.entreprise_id, t.pays, t.produit, t.id, now(), now() + interval '30 days',
-            case when coalesce(v_illimite, false) then null else v_quota end, coalesce(v_illimite, false));
+    if v_livre then
+      insert into abonnements_recruteurs (entreprise_id, pays, niveau, transaction_id, debut, fin, quota_cv, quota_illimite)
+      values (t.entreprise_id, t.pays, t.produit, t.id, now(), now() + interval '30 days',
+              case when coalesce(v_illimite, false) then null else v_quota end, coalesce(v_illimite, false));
+    end if;
   elsif t.produit = 'revelation_profil' then
     -- Anonymat : la visibilité est revérifiée à la confirmation (le profil a pu être rétrogradé).
     if not exists (select 1 from candidats where id = t.cible_candidat_id and visible_recruteur) then
+      v_livre := false;
       insert into anomalies_paiement (commande_id, transaction_id, nature, detail)
       values (t.commande_id, t.id, 'profil_non_visible', jsonb_build_object('candidat_id', t.cible_candidat_id));
     else
@@ -95,10 +108,18 @@ begin
       values (t.entreprise_id, t.cible_candidat_id, t.id)
       on conflict (entreprise_id, candidat_id) do nothing;
       if not found then
+        v_livre := false;
         insert into anomalies_paiement (commande_id, transaction_id, nature, detail)
         values (t.commande_id, t.id, 'revelation_deja_faite', jsonb_build_object('candidat_id', t.cible_candidat_id));
       end if;
     end if;
+  end if;
+
+  -- Fourniture : seulement si ce paiement a réellement rendu le service ; sinon le paiement
+  -- apparaît aussi dans les contrôles « paiement sans service » en plus de l'anomalie.
+  if v_livre then
+    insert into fournitures_service (produit, candidat_id, entreprise_id, transaction_id)
+    values (t.produit, t.candidat_id, t.entreprise_id, t.id);
   end if;
 end;
 $$;
@@ -195,6 +216,44 @@ $$;
 -- Administration : agrégateur de démonstration, codes pays normalisés
 -- ----------------------------------------------------------------------------
 
+-- Après un changement d'agrégateur : si l'un des pays touchés passe (ou reste) sur un agrégateur
+-- de démonstration, seul le super-administrateur peut l'avoir voulu. Appelée APRÈS la
+-- modification : une exception annule tout.
+create or replace function fn_exiger_super_admin_si_demo(p_acteur uuid, p_pays text[])
+returns void
+language plpgsql stable as $$
+begin
+  if exists (select 1 from unnest(p_pays) x(pays)
+               join agregateurs a on a.code = fn_agregateur_actif_pour_pays(x.pays)
+              where a.mode = 'demo') then
+    perform fn_exiger_super_admin(p_acteur);
+  end if;
+end;
+$$;
+
+create or replace function fn_admin_changer_actif_agregateur(p_acteur uuid, p_code text, p_actif boolean)
+returns void
+language plpgsql as $$
+declare v agregateurs%rowtype;
+begin
+  perform fn_exiger_droit(p_acteur, 'agregateurs.gerer');
+  p_code := lower(btrim(p_code));
+  select * into v from agregateurs where code = p_code;
+  if not found then
+    raise exception 'Agrégateur inconnu : %', p_code;
+  end if;
+  if p_actif and v.mode = 'demo' then
+    perform fn_exiger_super_admin(p_acteur);
+  end if;
+  update agregateurs set actif = p_actif where code = p_code;
+  perform fn_exiger_super_admin_si_demo(p_acteur,
+    array(select ap.pays from agregateurs_pays ap where ap.agregateur = p_code));
+  insert into journal_admin (acteur_id, action, detail)
+  values (p_acteur, case when p_actif then 'agregateur_active' else 'agregateur_desactive' end,
+          jsonb_build_object('code', p_code, 'mode', v.mode));
+end;
+$$;
+
 create or replace function fn_admin_associer_agregateur_pays(
   p_acteur uuid, p_agregateur text, p_pays text, p_priorite integer, p_actif boolean)
 returns void
@@ -216,6 +275,7 @@ begin
   insert into agregateurs_pays (agregateur, pays, priorite, actif)
   values (p_agregateur, p_pays, coalesce(p_priorite, 1), coalesce(p_actif, true))
   on conflict (agregateur, pays) do update set priorite = excluded.priorite, actif = excluded.actif;
+  perform fn_exiger_super_admin_si_demo(p_acteur, array[p_pays]);
   insert into journal_admin (acteur_id, action, detail)
   values (p_acteur, 'agregateur_pays_defini',
           jsonb_build_object('agregateur', p_agregateur, 'pays', p_pays, 'priorite', coalesce(p_priorite, 1), 'actif', coalesce(p_actif, true)));
@@ -230,6 +290,10 @@ declare v pays%rowtype;
 begin
   perform fn_exiger_droit(p_acteur, 'pays.gerer');
   p_code := upper(btrim(p_code));
+  p_palier := lower(btrim(p_palier));
+  if p_devise is null or btrim(p_devise) = '' then
+    raise exception 'Devise obligatoire pour %', p_code;
+  end if;
   select * into v from pays where code = p_code;
   if not found then
     raise exception 'Pays inconnu : %', p_code;
@@ -314,8 +378,10 @@ begin
     select 'abonnements_expirant_7j', null, count(*), null
       from abonnements_recruteurs a where a.fin > now() and a.fin <= now() + interval '7 days'
     union all
-    select 'anomalies_paiement', null, count(*), null
-      from anomalies_paiement x where x.created_at >= p_debut and x.created_at < p_fin;
+    select case when t.simulee then 'anomalies_paiement_simulees' else 'anomalies_paiement' end, null, count(*), null
+      from anomalies_paiement x join transactions t on t.id = x.transaction_id
+     where x.created_at >= p_debut and x.created_at < p_fin
+     group by t.simulee;
 end;
 $$;
 
@@ -368,7 +434,17 @@ begin
   end loop;
 
   execute 'revoke execute on all functions in schema public from public';
+  -- Global (sans IN SCHEMA) : vaut pour les fonctions créées plus tard par le rôle qui exécute
+  -- les migrations, puis par postgres et supabase_admin quand ils existent (dashboard).
   execute 'alter default privileges revoke execute on functions from public';
+  begin
+    execute 'alter default privileges for role postgres revoke execute on functions from public';
+  exception when undefined_object or insufficient_privilege then null;  -- rôle absent ou non autorisé
+  end;
+  begin
+    execute 'alter default privileges for role supabase_admin revoke execute on functions from public';
+  exception when undefined_object or insufficient_privilege then null;
+  end;
   if exists (select 1 from pg_roles where rolname = 'anon') then
     execute 'revoke all on all tables in schema public from anon, authenticated';
     execute 'revoke all on all functions in schema public from anon, authenticated';
