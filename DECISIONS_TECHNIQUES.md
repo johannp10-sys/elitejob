@@ -323,7 +323,7 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 - Tout est marqué simulé par la base : exclu des revenus réels ; la console montre les paiements simulés à part (`paiements_simules_reussis`, `paiements_simules_en_attente`).
 - Garde-fous : refus si la base contient un vrai client, une transaction réelle, un agrégateur réel actif ou un compte d'administration (la production a son super-administrateur) ; refus s'il est déjà chargé ; un seul bloc (tout ou rien). Adresses `@elitejob.example`, entreprises « (démo) », noms inventés.
 - L'agrégateur « demo » reste actif sur la base de démonstration, avec la priorité la plus basse.
-- **Où et comment purger** : les paiements, abonnements et journaux sont ineffaçables (verrous de la base). Choix posé au fondateur le 10/12/2026 : base de démonstration séparée (recommandé, purge = remise à zéro de cette base) ou production avec une migration de purge limitée aux lignes simulées.
+- **Où et comment purger — décision du fondateur (10/12/2026) : base de démonstration séparée** (2e projet Supabase). La production ne reçoit jamais de données fictives et garde tous ses verrous. Purge = remise à zéro de la base de démo (`supabase db reset --db-url`), procédure dans `supabase/demo/LISEZMOI.md`. Le projet lié par la CLI reste la production : les commandes de démo passent toujours par `--db-url`.
 
 ## DT-020 — Commandes, confirmation par l'agrégateur et activation des services (08/12/2026)
 
