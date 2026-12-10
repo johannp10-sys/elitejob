@@ -295,7 +295,7 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 
 **État** : décision prise, rien de codé. Le consentement séparé actuel reste en place jusqu'à la migration. Lié à DT-011 et au TODO de la ligne 79 (CGU non modélisées).
 
-## DT-018 — Agrégateur de paiement : Chariow pour le MVP, changement possible ensuite (06/11/2026)
+## DT-018 — Agrégateur de paiement : Chariow pour le MVP (abandonné le 10/12/2026), changement possible ensuite (06/11/2026)
 
 > **Mise à jour du 10/12/2026 — Chariow abandonné (décision du fondateur).** La documentation officielle montre que Chariow vend des produits à prix fixe, un seul produit par paiement, sans montant libre : incompatible avec le panier et le palier en delta. L'agrégateur réel **n'est pas encore choisi** ; la plateforme reste neutre (interface unique, un adaptateur par agrégateur). Condition pour le futur agrégateur : accepter un montant fixé par la plateforme. L'adaptateur Chariow (coquille vide) est archivé dans `archive/`. Le texte ci-dessous est conservé pour l'historique.
 
@@ -325,7 +325,7 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 - Un panier = une **commande** = une référence et un paiement chez l'agrégateur ; chaque ligne reste une transaction (un produit, un montant, une fourniture). Le rapprochement se fait par commande ; les frais réels sont répartis entre les lignes au prorata.
 - La facture est calculée **par la base** (`fn_creer_commande`) : prix lus dans `grille_tarifaire` du palier du pays de facturation (`tariff_country`, sinon pays de résidence déclaré), palier en delta, un seul palier et un seul abonnement par commande, produits gratuits refusés.
 - **La plateforme ne voit que ce que l'agrégateur confirme** (précision du fondateur, 08/12/2026) : une commande n'a que deux statuts, « en attente » et « réussie ». Elle n'expire jamais côté plateforme ; seule la confirmation d'un paiement réussi (`fn_confirmer_paiement`, appelée après vérification de la signature, montant et devise contrôlés, idempotente) la fait passer à « réussie ». Toute autre notification est ignorée. Un paiement réussi le reste.
-- **Notification sans statut** (constat sur la documentation CinetPay, 08/12/2026) : certains agrégateurs ne mettent pas le statut dans leur notification. L'adaptateur renvoie alors un simple avis authentifié ; l'Agent #17 interroge l'agrégateur (`lireStatut`) et ne retient que sa réponse. Une référence inconnue de l'agrégateur ne confirme rien.
+- **Notification sans statut** (constat sur la documentation CinetPay, 08/12/2026) : certains agrégateurs ne mettent pas le statut dans leur notification. L'adaptateur renvoie alors un simple avis authentifié ; l'Agent #17 interroge l'agrégateur (`lireStatut`) et ne retient que sa réponse. Une référence inconnue de l'agrégateur ne confirme rien et la notification est rejetée ; si l'agrégateur ne répond pas, l'erreur est temporaire (il renverra sa notification).
 - Les services ne s'activent qu'à cette confirmation : fourniture enregistrée, `palier_paye` relevé (jamais abaissé), abonnement de 30 jours avec quota figé, révélation payée.
 - Les révélations du quota d'abonnement sont tracées dans `revelations_profil`, à part des fournitures payées.
 - Console : tableau de bord et fil d'activité en lecture seule (droit `console.lire`), sans données personnelles ; temps réel par interrogation du fil depuis le dernier événement, Supabase Realtime quand l'écran sera construit.

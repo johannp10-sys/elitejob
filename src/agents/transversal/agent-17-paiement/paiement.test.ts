@@ -7,7 +7,9 @@ import type { Facture, StatutCommande } from '../agent-21-supabase';
 import {
   AgregateurSimule,
   ENTETE_SIGNATURE,
+  AgregateurNonConfigure,
   NotificationRejetee,
+  StatutIndisponible,
   ouvrirPaiement,
   preparerFacture,
   recevoirNotification,
@@ -85,7 +87,7 @@ test('notification falsifiée ou non signée : rejetée, rien n\'est activé', a
   const falsifie = corpsBrut.replace(String(f.montantTotal), '1');
   await assert.rejects(() => recevoirNotification(deps, 'demo', falsifie, { [ENTETE_SIGNATURE]: demo.signer(corpsBrut) }), NotificationRejetee);
   await assert.rejects(() => recevoirNotification(deps, 'demo', corpsBrut, {}), NotificationRejetee);
-  await assert.rejects(() => recevoirNotification(deps, 'inconnu', corpsBrut, {}), /Aucun adaptateur/);
+  await assert.rejects(() => recevoirNotification(deps, 'inconnu', corpsBrut, {}), AgregateurNonConfigure);
   const s = await db.query<{ statut: string }>(`select statut from commandes where id = $1`, [f.commandeId]);
   assert.equal(s.rows[0].statut, 'en_attente');
 });
@@ -104,7 +106,17 @@ test('notification sans statut (type CinetPay) : la plateforme interroge l\'agr�
   assert.equal(n.rows.length, 2);
   // Référence inconnue de l'agrégateur : rien n'est confirmé.
   const inconnue = demo.notifierSansStatut('EJ-INCONNUE');
-  assert.equal(await recevoirNotification(deps, 'demo', inconnue.corpsBrut, inconnue.entetes), 'en_attente');
+  await assert.rejects(() => recevoirNotification(deps, 'demo', inconnue.corpsBrut, inconnue.entetes), NotificationRejetee);
+  // Agrégateur injoignable : erreur temporaire, l'agrégateur renverra sa notification.
+  const panne = new AgregateurSimule({ secret: 'secret-de-test-assez-long' });
+  panne.lireStatut = async () => { throw new Error('délai dépassé'); };
+  const avis = panne.notifierSansStatut(f.referencePaiement);
+  await assert.rejects(() => recevoirNotification({ ...deps, agregateurs: { demo: panne } }, 'demo', avis.corpsBrut, avis.entetes), StatutIndisponible);
+});
+
+test('notification signée pour une commande que la plateforme ne connaît pas : rejet définitif', async () => {
+  const { corpsBrut, entetes } = demo.notifier({ reference: 'EJ-AUTRE-ENVIRONNEMENT', statut: 'reussi', montant: 100, devise: 'XOF' });
+  await assert.rejects(() => recevoirNotification(deps, 'demo', corpsBrut, entetes), NotificationRejetee);
 });
 
 test('relance : statut lu chez l\'agrégateur quand la notification s\'est perdue', async () => {
@@ -115,7 +127,7 @@ test('relance : statut lu chez l\'agrégateur quand la notification s\'est perdu
 
 test('agrégateur sans adaptateur refusé ; secret de démonstration obligatoire', async () => {
   const f = await factureCv();
-  await assert.rejects(() => ouvrirPaiement(deps, { ...f, agregateur: 'inconnu' }), /Aucun adaptateur/);
+  await assert.rejects(() => ouvrirPaiement(deps, { ...f, agregateur: 'inconnu' }), AgregateurNonConfigure);
   assert.throws(() => new AgregateurSimule({ secret: 'court' }), /trop court/);
   await assert.rejects(() => preparerFacture(deps, { lignes: [{ produit: 'cv_personnalise' }] }), /candidat OU une entreprise/);
 });

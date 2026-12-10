@@ -1,4 +1,5 @@
 import type { Facture, LigneDemandee, StatutCommande, StatutPaiement } from '../agent-21-supabase';
+import { AgregateurNonConfigure } from './agregateur';
 import type { Agregateur, NotificationPaiement } from './agregateur';
 
 // Agent #17 — Paiement.
@@ -35,10 +36,21 @@ export class NotificationRejetee extends Error {
   }
 }
 
+/**
+ * L'agrégateur n'a pas pu répondre (réseau, service indisponible) : rien n'est décidé.
+ * La route du webhook répond par une erreur temporaire pour que l'agrégateur renvoie sa notification.
+ */
+export class StatutIndisponible extends Error {
+  constructor(code: string, cause: unknown) {
+    super(`Statut indisponible chez l'agrégateur ${code}`, { cause });
+    this.name = 'StatutIndisponible';
+  }
+}
+
 function adaptateur(deps: DependancesPaiement, code: string): Agregateur {
   const a = deps.agregateurs[code];
   if (!a) {
-    throw new Error(`Aucun adaptateur pour l'agrégateur ${code}`);
+    throw new AgregateurNonConfigure(code, 'aucun adaptateur dans le code');
   }
   return a;
 }
@@ -80,6 +92,8 @@ export async function ouvrirPaiement(
  * réussi change la commande : les autres notifications la laissent en attente.
  * Si la notification ne porte pas le statut (CinetPay), la plateforme interroge l'agrégateur et
  * ne retient que sa réponse ; une référence qu'il ne connaît pas ne confirme rien.
+ * Erreurs : `NotificationRejetee` (définitive, ne pas réessayer), `StatutIndisponible`
+ * (temporaire, l'agrégateur doit renvoyer), `AgregateurNonConfigure` (aucun adaptateur).
  */
 export async function recevoirNotification(
   deps: DependancesPaiement,
@@ -94,22 +108,34 @@ export async function recevoirNotification(
   }
   let notification: NotificationPaiement;
   if (recue.statut === undefined) {
-    const lue = await agregateur.lireStatut(recue.reference);
+    let lue: NotificationPaiement | null;
+    try {
+      lue = await agregateur.lireStatut(recue.reference);
+    } catch (e) {
+      throw new StatutIndisponible(codeAgregateur, e);
+    }
     if (!lue || lue.reference !== recue.reference) {
-      return 'en_attente';
+      throw new NotificationRejetee(`référence ${recue.reference} inconnue de l'agrégateur`);
     }
     notification = lue;
   } else {
     notification = recue;
   }
-  return deps.depot.confirmerPaiement({
-    agregateur: codeAgregateur,
-    reference: notification.reference,
-    statut: notification.statut,
-    montant: notification.montant,
-    devise: notification.devise,
-    moyenPaiement: notification.moyenPaiement,
-  });
+  try {
+    return await deps.depot.confirmerPaiement({
+      agregateur: codeAgregateur,
+      reference: notification.reference,
+      statut: notification.statut,
+      montant: notification.montant,
+      devise: notification.devise,
+      moyenPaiement: notification.moyenPaiement,
+    });
+  } catch (e) {
+    if (e instanceof Error && e.message.includes('Commande inconnue')) {
+      throw new NotificationRejetee(`aucune commande pour la référence ${notification.reference}`);
+    }
+    throw e;
+  }
 }
 
 /** Relance : interroge l'agrégateur quand une notification ne serait pas arrivée. */
