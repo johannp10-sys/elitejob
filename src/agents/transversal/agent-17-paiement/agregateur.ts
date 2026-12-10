@@ -1,7 +1,7 @@
 import type { StatutPaiement } from '../agent-21-supabase';
 
 // Interface d'agrégateur unique (DT-018). L'Agent #17 ne connaît que cette interface ;
-// chaque agrégateur (démonstration, Chariow, plus tard CinetPay ou LigdiCash) est un
+// chaque agrégateur (démonstration aujourd'hui ; l'agrégateur réel n'est pas encore choisi) est un
 // adaptateur séparé. Changer d'agrégateur = écrire un adaptateur et changer un réglage
 // en base (agrégateur actif du pays), sans toucher au reste.
 // La plateforme n'encaisse jamais : l'agrégateur ouvre sa page de paiement (choix du

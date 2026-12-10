@@ -5,8 +5,6 @@ import { creerBaseDeTest, insererCandidat } from '../../../test-support/base-de-
 import { mapFacture } from '../agent-21-supabase';
 import type { Facture, StatutCommande } from '../agent-21-supabase';
 import {
-  AgregateurChariow,
-  AgregateurNonConfigure,
   AgregateurSimule,
   ENTETE_SIGNATURE,
   NotificationRejetee,
@@ -54,7 +52,7 @@ before(async () => {
   candidat = await insererCandidat(db, 1);
   await db.query(`update candidats set consentement_non_remboursement = true, pays_residence_declare = 'CI' where id = $1`, [candidat]);
   demo = new AgregateurSimule({ secret: 'secret-de-test-assez-long' });
-  deps = { depot: depotSurBase(db), agregateurs: { demo, chariow: new AgregateurChariow() } };
+  deps = { depot: depotSurBase(db), agregateurs: { demo } };
 });
 after(async () => { await db.close(); });
 
@@ -87,7 +85,7 @@ test('notification falsifiée ou non signée : rejetée, rien n\'est activé', a
   const falsifie = corpsBrut.replace(String(f.montantTotal), '1');
   await assert.rejects(() => recevoirNotification(deps, 'demo', falsifie, { [ENTETE_SIGNATURE]: demo.signer(corpsBrut) }), NotificationRejetee);
   await assert.rejects(() => recevoirNotification(deps, 'demo', corpsBrut, {}), NotificationRejetee);
-  await assert.rejects(() => recevoirNotification(deps, 'chariow', corpsBrut, {}), NotificationRejetee);
+  await assert.rejects(() => recevoirNotification(deps, 'inconnu', corpsBrut, {}), /Aucun adaptateur/);
   const s = await db.query<{ statut: string }>(`select statut from commandes where id = $1`, [f.commandeId]);
   assert.equal(s.rows[0].statut, 'en_attente');
 });
@@ -115,9 +113,9 @@ test('relance : statut lu chez l\'agrégateur quand la notification s\'est perdu
   assert.equal(await relancerStatut(deps, f), 'reussi');
 });
 
-test('Chariow : coquille tant que l\'API n\'est pas confirmée ; secret de démonstration obligatoire', async () => {
+test('agrégateur sans adaptateur refusé ; secret de démonstration obligatoire', async () => {
   const f = await factureCv();
-  await assert.rejects(() => ouvrirPaiement(deps, { ...f, agregateur: 'chariow' }), AgregateurNonConfigure);
+  await assert.rejects(() => ouvrirPaiement(deps, { ...f, agregateur: 'inconnu' }), /Aucun adaptateur/);
   assert.throws(() => new AgregateurSimule({ secret: 'court' }), /trop court/);
   await assert.rejects(() => preparerFacture(deps, { lignes: [{ produit: 'cv_personnalise' }] }), /candidat OU une entreprise/);
 });

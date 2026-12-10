@@ -297,6 +297,8 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 
 ## DT-018 — Agrégateur de paiement : Chariow pour le MVP, changement possible ensuite (06/11/2026)
 
+> **Mise à jour du 10/12/2026 — Chariow abandonné (décision du fondateur).** La documentation officielle montre que Chariow vend des produits à prix fixe, un seul produit par paiement, sans montant libre : incompatible avec le panier et le palier en delta. L'agrégateur réel **n'est pas encore choisi** ; la plateforme reste neutre (interface unique, un adaptateur par agrégateur). Condition pour le futur agrégateur : accepter un montant fixé par la plateforme. L'adaptateur Chariow (coquille vide) est archivé dans `archive/`. Le texte ci-dessous est conservé pour l'historique.
+
 **Décision du fondateur (nom corrigé : Chariow, avec un « w »).** Le MVP, qui sert à **faire une démonstration** puis à formaliser la structure avant la production, utilise **Chariow**, qui accepte les structures non formalisées (la structure juridique d'EliteJob n'est pas encore formalisée). **Dès la formalisation, bascule vers un autre agrégateur** : CinetPay ou LigdiCash (déjà cités). La plateforme doit **garder la liberté de changer d'agrégateur**, voire d'en utiliser plusieurs (par pays), sans refonte.
 
 **Conséquences d'architecture (à respecter dans l'Agent #17)**

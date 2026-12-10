@@ -32,7 +32,7 @@ flowchart TB
   OCI["OCI Ampere — Agent 24 sourcing d'offres (⬜ DT-003, DT-007)"]
   DB[("Supabase eu-west-1<br/>Postgres, RLS sans policy (DT-004)")]
   IA["DeepSeek texte et Vision"]
-  PAY["Agrégateur(s) de paiement<br/>(🔒 Chariow pour le MVP, interchangeable : CinetPay ou LigdiCash ensuite)"]
+  PAY["Agrégateur(s) de paiement<br/>(🔒 non encore choisi, interchangeable : CinetPay, LigdiCash…)"]
   COM["E-mail, SMS, messagerie interne (🟡 simulés)"]
 
   CAND --> WEB
@@ -110,7 +110,7 @@ flowchart LR
 | Matching | #9 scoring, #10 matching (≤ 50 candidats scorés, DT-001/010), #11, #12 | ✅ ; scoreur IA réel prêt, non branché |
 | Transversal | #21 accès base, #19 consentement non-remboursement, #22 DeepSeek (refus par défaut, DT-011/012) | ✅ / 🟡 |
 | Communication | #16 notifications (e-mails et messages simulés) | 🟡 |
-| Paiement | #17 : facture calculée par la base (grille, palier en delta), page de paiement de l'agrégateur, notification signée, activation des services ; adaptateur de démonstration codé, adaptateur Chariow en coquille (DT-018, DT-020) | 🟡 codé, migration non poussée |
+| Paiement | #17 : facture calculée par la base (grille, palier en delta), page de paiement de l'agrégateur, notification signée, activation des services ; adaptateur de démonstration codé, agrégateur réel non choisi (DT-018, DT-020) | 🟡 codé, migration non poussée |
 | À construire | #5, #6, #7 (filtre de commentaires), #8/8a/8b (analyse CV, diagnostic gratuit), #13/#14 chatbots, #15 rédaction, #18 analytics, #20 supervision, #24 sourcing (OCI), #25 marketing, #26a/b Pack RH et simulation d'entretien | ⬜ |
 
 ⚠️ Tant que le filtre de commentaires (#7) est un bouchon qui laisse tout passer, aucun commentaire de recruteur ne doit atteindre un vrai candidat.
@@ -263,10 +263,10 @@ Contrôle fait le 06/11/2026 sur la vraie base : anon et authenticated ne lisent
 ## 7. Prochaines briques (ordre proposé)
 1. ✅ Envoi des 6 migrations dans Supabase et création du super-administrateur (faits le 06/11/2026).
 2. Lot 2 Finance : ✅ phases 1 à 4 écrites et testées (pays, agrégateurs, barème, devises, états) ; ✅ phase 5 (Agent #17, commandes, console, 08/12/2026) ; ⬜ phase 6 (jeu de données fictives) ; relecture SQL avant tout envoi.
-3. Adaptateur Chariow réel, dès que l'API est confirmée (montant variable, signature des webhooks, environnement de test).
+3. Adaptateur de l'agrégateur réel, dès qu'il est choisi (montant fixé par la plateforme, signature des notifications, environnement de test).
 4. Passerelle et authentification AWS (acteur vérifié, double authentification), puis écran de la console.
 5. Agents #6, #7, #8, #15 et suivants ; branchement de l'IA (#22) après la clause CGU.
 6. Revue de sécurité complète en fin de projet (décision du fondateur).
 
 ## 8. Points ouverts
-Voir `QUESTIONS.md` : agrégateur du MVP : Chariow (DT-018), puis CinetPay ou LigdiCash à la formalisation ; devise du Nigeria, paiement « expiré » devenant « réussi », double authentification, durée de conservation des journaux, utilisateurs inclus de Bronze à Diamant, conception de l'API Platinium.
+Voir `QUESTIONS.md` : agrégateur réel à choisir (Chariow abandonné, DT-018) ; devise du Nigeria, paiement « expiré » devenant « réussi », double authentification, durée de conservation des journaux, utilisateurs inclus de Bronze à Diamant, conception de l'API Platinium.

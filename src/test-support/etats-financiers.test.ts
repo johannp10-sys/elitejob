@@ -39,11 +39,11 @@ before(async () => {
   entreprise = (await db.query<{ id: string }>(
     `insert into entreprises (nom, consentement_non_remboursement) values ('Société Test SA', true) returning id`)).rows[0].id;
 
-  await db.query(`insert into agregateurs (code, nom, mode) values ('chariow', 'Chariow', 'reel')`);
+  await db.query(`insert into agregateurs (code, nom, mode) values ('agregateur_reel', 'Agrégateur réel', 'reel')`);
   await db.query(`select fn_admin_ajouter_pays($1, 'NG', 'Nigeria', 'NGN', null, '+234')`, [fondateur]);
-  await db.query(`insert into agregateurs_pays (agregateur, pays) values ('chariow', 'NG')`);
+  await db.query(`insert into agregateurs_pays (agregateur, pays) values ('agregateur_reel', 'NG')`);
   await db.query(`insert into baremes_frais (agregateur, moyen_paiement, devise, taux_pct, montant_fixe, valide_depuis)
-                  values ('chariow', 'wave', 'XOF', 2, 25, '2026-01-01T00:00:00Z'), ('chariow', '*', 'XOF', 3, 0, '2026-01-01T00:00:00Z')`);
+                  values ('agregateur_reel', 'wave', 'XOF', 2, 25, '2026-01-01T00:00:00Z'), ('agregateur_reel', '*', 'XOF', 3, 0, '2026-01-01T00:00:00Z')`);
 
   const tx = (client: { candidat?: string; entreprise?: string }, type: string, produit: string, montant: number, pays: string,
              agregateur: string, moyen: string | null, statut: string, ref: string, quantite = 1) =>
@@ -52,15 +52,15 @@ before(async () => {
        values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
       [client.candidat ?? null, client.entreprise ?? null, type, produit, montant, pays, agregateur, moyen, statut, ref, quantite]);
 
-  await tx({ candidat: candidatA }, 'redaction', 'cv_personnalise', 4900, 'CI', 'chariow', 'wave', 'reussi', 'T1');
-  await tx({ candidat: candidatB }, 'redaction', 'cv_personnalise', 4900, 'CI', 'chariow', 'orange_money', 'reussi', 'T2');
-  await tx({ candidat: candidatA }, 'redaction', 'lettre_motivation', 3900, 'SN', 'chariow', null, 'reussi', 'T3');
-  await tx({ entreprise }, 'analyse_multi_cv', 'analyse_multi_cv', 36000, 'CI', 'chariow', 'visa', 'reussi', 'T4', 30);
-  await tx({ candidat: candidatB }, 'redaction', 'cv_personnalise', 4900, 'CI', 'chariow', 'wave', 'en_attente', 'T5');
+  await tx({ candidat: candidatA }, 'redaction', 'cv_personnalise', 4900, 'CI', 'agregateur_reel', 'wave', 'reussi', 'T1');
+  await tx({ candidat: candidatB }, 'redaction', 'cv_personnalise', 4900, 'CI', 'agregateur_reel', 'orange_money', 'reussi', 'T2');
+  await tx({ candidat: candidatA }, 'redaction', 'lettre_motivation', 3900, 'SN', 'agregateur_reel', null, 'reussi', 'T3');
+  await tx({ entreprise }, 'analyse_multi_cv', 'analyse_multi_cv', 36000, 'CI', 'agregateur_reel', 'visa', 'reussi', 'T4', 30);
+  await tx({ candidat: candidatB }, 'redaction', 'cv_personnalise', 4900, 'CI', 'agregateur_reel', 'wave', 'en_attente', 'T5');
   await tx({ candidat: candidatA }, 'redaction', 'cv_personnalise', 4900, 'CI', 'demo', 'wave', 'reussi', 'T6');
-  await tx({ candidat: candidatA }, 'redaction', 'cv_personnalise', 5000, 'NG', 'chariow', 'card', 'reussi', 'T7');
+  await tx({ candidat: candidatA }, 'redaction', 'cv_personnalise', 5000, 'NG', 'agregateur_reel', 'card', 'reussi', 'T7');
   await db.query(`insert into releves_agregateur (agregateur, reference_paiement, date_paiement, montant_brut, frais, montant_net, statut, devise)
-                  values ('chariow', 'T2', now(), 4900, 150, 4750, 'reussi', 'XOF')`);
+                  values ('agregateur_reel', 'T2', now(), 4900, 150, 4750, 'reussi', 'XOF')`);
 });
 after(async () => { await db.close(); });
 
@@ -112,7 +112,7 @@ test('transactions simulées : exclues des revenus réels, visibles à part', as
 
 test('barème datée : une version future ne change pas un paiement passé ; une version passée s\'applique', async () => {
   await db.query(`insert into baremes_frais (agregateur, moyen_paiement, devise, taux_pct, montant_fixe, valide_depuis)
-                  values ('chariow', '*', 'XOF', 10, 0, '2099-01-01T00:00:00Z')`);
+                  values ('agregateur_reel', '*', 'XOF', 10, 0, '2099-01-01T00:00:00Z')`);
   const lettre = (await revenus(`, array['SN']`))[0];
   assert.equal(num(lettre.frais), 117);                               // inchangé
 });
@@ -143,9 +143,9 @@ test('liste des paiements : un ou plusieurs pays et services, nom du client, fra
 
 test('versements : ce que l\'agrégateur doit remettre, comparé au versé, par devise', async () => {
   await db.query(`insert into versements_agregateur (agregateur, reference_versement, date_versement, periode_debut, periode_fin, montant, devise)
-                  values ('chariow', 'V1', now(), now() - interval '1 day', now() + interval '1 day', 9000, 'XOF')`);
+                  values ('agregateur_reel', 'V1', now(), now() - interval '1 day', now() + interval '1 day', 9000, 'XOF')`);
   const s = await db.query<{ agregateur: string; devise: string; brut: string; frais: string; net_attendu: string; verse: string; ecart: string; nb_sans_bareme: string }>(
-    `select * from fn_admin_synthese_versements($1, ${DEBUT}, ${FIN}, 'chariow')`, [compta]);
+    `select * from fn_admin_synthese_versements($1, ${DEBUT}, ${FIN}, 'agregateur_reel')`, [compta]);
   const parDevise = Object.fromEntries(s.rows.map((r) => [r.devise, r]));
   const xof = parDevise['XOF'];
   assert.deepEqual([num(xof.brut), num(xof.frais), num(xof.net_attendu), num(xof.verse), num(xof.ecart)],

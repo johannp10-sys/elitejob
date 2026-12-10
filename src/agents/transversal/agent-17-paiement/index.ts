@@ -12,7 +12,6 @@ import type { Agregateur, NotificationPaiement } from './agregateur';
 export type { Agregateur, AvisPaiement, DemandePaiement, NotificationPaiement, PaiementOuvert } from './agregateur';
 export { AgregateurNonConfigure } from './agregateur';
 export { AgregateurSimule, ENTETE_SIGNATURE } from './adaptateur-simule';
-export { AgregateurChariow } from './adaptateur-chariow';
 
 /** Accès base nécessaires à l'Agent #17 (fournis par l'Agent #21 en production, simulés en test). */
 export interface DepotPaiements {
