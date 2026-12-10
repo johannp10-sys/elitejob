@@ -614,9 +614,10 @@ begin
      where c.statut = 'reussi' and c.confirmee_le >= p_debut and c.confirmee_le < p_fin
      group by c.simulee, c.devise
     union all
-    select 'paiements_en_attente', c.devise, count(*), sum(c.montant_total)
-      from commandes c where c.statut = 'en_attente' and not c.simulee
-     group by c.devise
+    select case when c.simulee then 'paiements_simules_en_attente' else 'paiements_en_attente' end, c.devise,
+           count(*), sum(c.montant_total)
+      from commandes c where c.statut = 'en_attente'
+     group by c.simulee, c.devise
     union all
     select 'abonnements_actifs', null, count(*), null
       from abonnements_recruteurs a where a.debut <= now() and a.fin > now()

@@ -63,6 +63,8 @@ test('tout est simulé : revenus réels à zéro, la console montre les paiement
     const ind = new Map(tableau.rows.map((r) => [r.indicateur, Number(r.nombre)]));
     assert.ok((ind.get('paiements_simules_reussis') ?? 0) >= 20);
     assert.equal(ind.get('paiements_reussis') ?? 0, 0);
+    assert.ok((ind.get('paiements_simules_en_attente') ?? 0) >= 3);
+    assert.equal(ind.get('paiements_en_attente') ?? 0, 0);
     assert.equal(ind.get('inscriptions_candidats'), 30);
     const fil = await db.query(`select * from fn_admin_fil_activite($1, now() - interval '1 day', 20)`, [admin]);
     assert.equal(fil.rows.length, 20);
@@ -83,8 +85,15 @@ test('les montants suivent la grille : aucun prix écrit dans le script', async 
         join grille_tarifaire g on g.produit = t.produit and g.palier_pays = p.palier_pays
        where t.produit = 'certif_entreprise' and t.montant_du <> g.prix`);
     assert.equal(ecarts, 0);
-    assert.equal(/\b\d{4,}\b/.test(SCRIPT.replace(/--.*$/gm, '').replace(/'[^']*'/g, "''")), false,
-      'aucun nombre de 4 chiffres ou plus (montant) hors commentaires et textes');
+    // Produits hors palier candidat (le palier est payé en delta) : montant = prix de la grille.
+    const hors = await compter(db, `
+      select count(*) as n from transactions t
+        join pays p on p.code = t.pays
+        join grille_tarifaire g on g.produit = t.produit and g.palier_pays = p.palier_pays
+       where t.produit not in ('bronze', 'argent', 'or', 'diamant') and t.montant_du <> g.prix * t.quantite`);
+    assert.equal(hors, 0);
+    assert.equal(/\b\d+00\b/.test(SCRIPT.replace(/--.*$/gm, '').replace(/'[^']*'/g, "''").replace(/\b1000\)?/g, '')), false,
+      'aucun montant (nombre rond) hors commentaires, textes et priorité de l\'agrégateur');
   } finally {
     await db.close();
   }
@@ -104,5 +113,14 @@ test('refus : déjà chargées, ou base contenant un vrai client', async () => {
     assert.equal(await compter(prod, `select count(*) as n from entreprises`), 0, 'rien n\'a été écrit');
   } finally {
     await prod.close();
+  }
+  // Base de production d'aujourd'hui : aucun client, mais un super-administrateur.
+  const vide = await creerBaseDeTest();
+  try {
+    await superAdmin(vide);
+    await assert.rejects(() => vide.exec(SCRIPT), /vrais clients/);
+    assert.equal(await compter(vide, `select count(*) as n from candidats`), 0);
+  } finally {
+    await vide.close();
   }
 });

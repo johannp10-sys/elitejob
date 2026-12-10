@@ -11,12 +11,17 @@
 --
 -- Garde-fous :
 -- - refusé si la base contient un vrai client (candidat ou entreprise non fictif), une
---   transaction réelle, ou un agrégateur réel actif ;
+--   transaction réelle, un agrégateur réel actif, ou un compte d'administration (la base de
+--   production a son super-administrateur depuis le 06/11/2026). Sur la base de
+--   démonstration, le super-administrateur se crée donc APRÈS ce script ;
 -- - refusé s'il a déjà été chargé ;
 -- - tout passe par l'agrégateur « demo » : commandes et transactions marquées simulées
 --   par la base, donc exclues des revenus réels ;
 -- - adresses en @elitejob.example (domaine réservé, aucun courriel ne part), entreprises
 --   suffixées « (démo) » ; noms inventés ;
+-- - l'agrégateur « demo » est activé directement (aucun administrateur n'existe encore pour
+--   le journaliser) et reste actif pour les démonstrations en direct, avec la priorité la
+--   plus basse : un agrégateur réel ajouté plus tard passe toujours devant ;
 -- - un seul bloc : tout est écrit, ou rien.
 --
 -- Lancement (base de démonstration) : psql "<connexion>" -f supabase/demo/donnees_fictives.sql
@@ -45,7 +50,9 @@ begin
   -- -------------------------------------------------------------- garde-fous
   if exists (select 1 from candidats where email is null or email not like '%@elitejob.example')
      or exists (select 1 from entreprises where nom not like '%(démo)')
-     or exists (select 1 from transactions where not simulee) then
+     or exists (select 1 from transactions where not simulee)
+     or exists (select 1 from utilisateurs_plateforme)
+     or exists (select 1 from journal_admin) then
     raise exception 'Base contenant de vrais clients ou paiements : données fictives refusées (base de démonstration uniquement)';
   end if;
   if exists (select 1 from candidats where email like '%@elitejob.example') then
@@ -58,9 +65,9 @@ begin
 
   -- ------------------------------------------- agrégateur de démonstration
   update agregateurs set actif = true where code = 'demo' and not actif;
-  insert into agregateurs_pays (agregateur, pays)
-    select 'demo', code from pays where code = any (c_pays)
-  on conflict (agregateur, pays) do update set actif = true;
+  insert into agregateurs_pays (agregateur, pays, priorite)
+    select 'demo', code, 1000 from pays where code = any (c_pays)
+  on conflict (agregateur, pays) do update set actif = true, priorite = excluded.priorite;
 
   -- --------------------------------------------------------------- candidats
   for v_i in 1 .. 30 loop
@@ -134,12 +141,12 @@ begin
   for v_i in 1 .. 10 loop
     insert into entreprises (nom, type_structure, tariff_country, certifiee,
                              consentement_non_remboursement, consentement_non_remboursement_le)
-    values (c_entreprises[v_i] || ' (démo)', 'sarl_sa', c_pays[1 + (v_i - 1) % 5], true, true, now())
+    values (c_entreprises[v_i] || ' (démo)', 'sarl_sa', c_pays[1 + (v_i - 1) % 5], v_i <= 8, true, now())
     returning id into v_id;
     v_entreprises := v_entreprises || v_id;
 
     -- Certification de l'entreprise et abonnement dans le même panier ; les deux
-    -- dernières restent en attente de confirmation.
+    -- dernières restent en attente de confirmation (et ne sont donc pas certifiées).
     v_cmd := fn_creer_commande(null, v_id,
                jsonb_build_array(jsonb_build_object('produit', 'certif_entreprise'),
                                  jsonb_build_object('produit', c_abos[1 + (v_i - 1) % 5])),

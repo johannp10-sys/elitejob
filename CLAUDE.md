@@ -45,8 +45,9 @@ Le fondateur consulte un conseiller (Claude Cowork) qui lit ce dossier. Pour év
   Migrations : le jeton est dans la variable Windows utilisateur `SUPABASE_ACCESS_TOKEN` ; les sessions déjà ouvertes
   ne la voient pas → en PowerShell, `$env:SUPABASE_ACCESS_TOKEN = [Environment]::GetEnvironmentVariable('SUPABASE_ACCESS_TOKEN','User')`
   puis `npx supabase migration list` / `npx supabase db push`. Ne jamais afficher ni demander le jeton dans le chat.
-- **Prochaines étapes** : grille de prix confirmée le 26/09 (§3) → remplir `grille_tarifaire`, puis Agent #17 (paiement en delta) ; puis #8/#8a/#8b,
-  #22, #24 (cadence DT-007), #13/#14, #7, #25/#26.
+- **Prochaines étapes** (plan détaillé : `ARCHITECTURE.md` §7, mis à jour le 10/12/2026) : grille remplie et Agent #17 codé (lot 2, phases 1 à 5) ;
+  phase 6 (données fictives, DT-019) codée → relecture SQL du lot 2 → envoi dans Supabase avec accord → adaptateur de l'agrégateur réel une fois choisi →
+  authentification AWS et écran de la console → #8/#8a/#8b, #22, #24 (cadence DT-007), #13/#14, #7, #25/#26.
 
 ## 1. Vision & positionnement
 
