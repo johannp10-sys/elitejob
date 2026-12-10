@@ -257,12 +257,13 @@ Offre → pré-filtrage SQL (normalisé, DT-001) → ≤ 50 candidats scorés pa
 | 20261107030000 | lot 2 : devise, quantité, transactions simulées | ⬜ à pousser |
 | 20261107040000 | lot 2 : états financiers | ⬜ à pousser |
 | 20261208010000 | lot 2 phase 5 : commandes, confirmation par l'agrégateur, abonnements, révélations, console | ⬜ à pousser |
+| 20261210010000 | lot 2 : corrections de la relecture SQL (anonymat à la confirmation, anomalies de paiement, droits d'exécution, frais, index) | ⬜ à pousser |
 
 Contrôle fait le 06/11/2026 sur la vraie base : anon et authenticated ne lisent ni les transactions ni les vues et ne peuvent pas appeler les fonctions d administration ; seul service_role y accède. **Super-administrateur créé le 06/11/2026** (`fn_creer_super_admin`) : Johann MOUTOME, fondateur et promoteur, manager@elitejob.online. Aucune connexion branchée pour l instant.
 
 ## 7. Prochaines briques (ordre proposé)
 1. ✅ Envoi des 6 migrations dans Supabase et création du super-administrateur (faits le 06/11/2026).
-2. Lot 2 Finance : ✅ phases 1 à 4 écrites et testées (pays, agrégateurs, barème, devises, états) ; ✅ phase 5 (Agent #17, commandes, console, 08/12/2026) ; ✅ phase 6 (jeu de données fictives, script `supabase/demo/donnees_fictives.sql`, pas une migration, DT-019 ; base de démonstration séparée, procédure `supabase/demo/LISEZMOI.md`) ; ⬜ relecture SQL avant tout envoi.
+2. Lot 2 Finance : ✅ phases 1 à 4 écrites et testées (pays, agrégateurs, barème, devises, états) ; ✅ phase 5 (Agent #17, commandes, console, 08/12/2026) ; ✅ phase 6 (jeu de données fictives, script `supabase/demo/donnees_fictives.sql`, pas une migration, DT-019 ; base de démonstration séparée, procédure `supabase/demo/LISEZMOI.md`) ; ✅ relecture SQL (10/12/2026, migration `20261210010000`) ; ⬜ envoi avec accord du fondateur.
 3. Adaptateur de l'agrégateur réel, dès qu'il est choisi (montant fixé par la plateforme, signature des notifications, environnement de test).
 4. Passerelle et authentification AWS (acteur vérifié, double authentification), puis écran de la console.
 5. Agents #6, #7, #8, #15 et suivants ; branchement de l'IA (#22) après la clause CGU.
