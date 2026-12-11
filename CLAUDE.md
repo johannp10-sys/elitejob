@@ -46,7 +46,7 @@ Le fondateur consulte un conseiller (Claude Cowork) qui lit ce dossier. Pour év
   ne la voient pas → en PowerShell, `$env:SUPABASE_ACCESS_TOKEN = [Environment]::GetEnvironmentVariable('SUPABASE_ACCESS_TOKEN','User')`
   puis `npx supabase migration list` / `npx supabase db push`. Ne jamais afficher ni demander le jeton dans le chat.
 - **Prochaines étapes** (plan détaillé : `ARCHITECTURE.md` §7, mis à jour le 10/12/2026) : grille remplie et Agent #17 codé (lot 2, phases 1 à 5) ;
-  phase 6 (données fictives, DT-019) codée → relecture SQL du lot 2 faite (migration `20261210010000`) → envoi dans Supabase avec accord → adaptateur de l'agrégateur réel une fois choisi →
+  phase 6 (données fictives, DT-019) codée → relecture SQL du lot 2 faite (migration `20261210010000`) → avoirs codés (migration `20261211010000`, DT-021) → envoi dans Supabase avec accord → adaptateur de l'agrégateur réel une fois choisi →
   authentification AWS et écran de la console → #8/#8a/#8b, #22, #24 (cadence DT-007), #13/#14, #7, #25/#26.
 
 ## 1. Vision & positionnement
@@ -176,7 +176,7 @@ sensibles (pièce d'identité, casier) autorisant l'analyse IA. **Non modélisé
 9. Statut `purgee` des offres : sémantique à préciser (suppression physique vs marquage) quand #24 sera construit ; heure fixe de la session #24 à choisir.
 10. `palier_paye` est écrit à la confirmation du paiement (`fn_activer_ligne`, DT-020) ; migrations non poussées (`20261208010000` puis corrections de la relecture SQL `20261210010000`, qui ajoute la table `anomalies_paiement`).
 11. Hypothèses financières du pitch non validées (prix moyen d'abonnement, conversion, régie publicitaire, « sourcing au succès », marché resserré vs large).
-12. **Anomalies de paiement** (relecture SQL, 10/12/2026) : traitement d'un paiement confirmé dont le service n'a pas pu être rendu (palier déjà atteint, révélation impossible, trop-perçu sur un delta périmé) : avoir, geste commercial ou rien — **décision du fondateur**.
+12. ~~Anomalies de paiement~~ — **tranché le 11/12/2026 (DT-021)** : avoir automatique de 12 mois, utilisable sur tout service, jamais remboursé ; jamais d'avoir pour un échec ou un rejet de certification. Reste à planifier la tâche quotidienne `fn_expirer_avoirs` et l'affichage des avoirs (espace client, console).
 
 ## 8. Procédure de travail
 
