@@ -32,7 +32,7 @@ flowchart TB
   OCI["OCI Ampere — Agent 24 sourcing d'offres (⬜ DT-003, DT-007)"]
   DB[("Supabase eu-west-1<br/>Postgres, RLS sans policy (DT-004)")]
   IA["DeepSeek texte et Vision"]
-  PAY["Agrégateur(s) de paiement<br/>(🔒 Chariow pour le MVP, interchangeable : CinetPay ou LigdiCash ensuite)"]
+  PAY["Agrégateur(s) de paiement<br/>(🔒 non encore choisi, interchangeable : CinetPay, LigdiCash…)"]
   COM["E-mail, SMS, messagerie interne (🟡 simulés)"]
 
   CAND --> WEB
@@ -110,7 +110,8 @@ flowchart LR
 | Matching | #9 scoring, #10 matching (≤ 50 candidats scorés, DT-001/010), #11, #12 | ✅ ; scoreur IA réel prêt, non branché |
 | Transversal | #21 accès base, #19 consentement non-remboursement, #22 DeepSeek (refus par défaut, DT-011/012) | ✅ / 🟡 |
 | Communication | #16 notifications (e-mails et messages simulés) | 🟡 |
-| À construire | #5, #6, #7 (filtre de commentaires), #8/8a/8b (analyse CV, diagnostic gratuit), #13/#14 chatbots, #15 rédaction, **#17 paiement**, #18 analytics, #20 supervision, #24 sourcing (OCI), #25 marketing, #26a/b Pack RH et simulation d'entretien | ⬜ |
+| Paiement | #17 : facture calculée par la base (grille, palier en delta), page de paiement de l'agrégateur, notification signée, activation des services ; adaptateur de démonstration codé, agrégateur réel non choisi (DT-018, DT-020) | 🟡 codé, migration non poussée |
+| À construire | #5, #6, #7 (filtre de commentaires), #8/8a/8b (analyse CV, diagnostic gratuit), #13/#14 chatbots, #15 rédaction, #18 analytics, #20 supervision, #24 sourcing (OCI), #25 marketing, #26a/b Pack RH et simulation d'entretien | ⬜ |
 
 ⚠️ Tant que le filtre de commentaires (#7) est un bouchon qui laisse tout passer, aucun commentaire de recruteur ne doit atteindre un vrai candidat.
 
@@ -137,6 +138,10 @@ flowchart TB
     historique_prix
   end
   subgraph FIN["Finance"]
+    commandes
+    commandes_evenements
+    abonnements_recruteurs
+    revelations_profil
     transactions
     transactions_evenements
     fournitures_service
@@ -156,6 +161,12 @@ flowchart TB
   entreprises --> comptes_recruteurs
   comptes_recruteurs --> reactions_profil
   candidats --> reactions_profil
+  candidats --> commandes
+  entreprises --> commandes
+  commandes --> transactions
+  commandes --> commandes_evenements
+  transactions --> abonnements_recruteurs
+  abonnements_recruteurs --> revelations_profil
   candidats --> transactions
   entreprises --> transactions
   transactions --> transactions_evenements
@@ -171,28 +182,34 @@ flowchart TB
 
 **Lot 2 Finance (migrations écrites le 07/11/2026, NON poussées en base)** : `pays` (devise, palier, état en préparation / ouvert / fermé, remplace toutes les listes de pays codées en dur), `agregateurs` (dont « demo », simulé et inactif par défaut), `agregateurs_pays`, `baremes_frais` (versionné par date, vide au départ). Devise, quantité et indicateur « simulée » sur les transactions ; états : revenus par service (brut, frais réels ou estimés, net attendu), synthèse des versements.
 
+**Phase 5 (migration `20261208010000`, écrite le 08/12/2026, NON poussée)** : `commandes` (un panier = un paiement chez l'agrégateur, une transaction par ligne), `commandes_evenements`, `abonnements_recruteurs` (30 jours, quota figé à la souscription), `revelations_profil` (au titre du quota OU payée). Statuts d'une commande : en attente ou réussie, jamais expirée ; seule la confirmation de l'agrégateur la change (`fn_confirmer_paiement`, idempotente, montant et devise contrôlés, DT-020) ; activation des services à la confirmation ; console : `fn_admin_tableau_de_bord`, `fn_admin_fil_activite` (droit `console.lire`).
+
 Vues financières (droits de l'appelant) : `v_ecarts_rapprochement`, `v_paiements_sans_service`, `v_services_sans_paiement_valide`.
 
 **Garde-fous en base** : transactions non supprimables, champs financiers figés, statut définitif ; journaux, historiques et relevés en ajout seul ; super-administrateur unique, jamais supprimé ni désactivé ; une fourniture par transaction ; cohérence de la grille vérifiée à la fin de la transaction ; accès réservé au `service_role`.
 
 ## 4. Flux principaux
 
-### Paiement et fourniture de service
+### Paiement et fourniture de service (DT-020)
 ```mermaid
 sequenceDiagram
-  participant C as Client
-  participant B as Backend (Agent 17, ⬜)
+  participant C as Client inscrit
+  participant B as Backend (Agent 17)
   participant P as Agrégateur
   participant D as Base
-  C->>B: choisit un service
-  B->>D: lit le prix (grille_tarifaire) et crée la transaction en_attente
-  B->>P: demande de paiement (référence unique)
-  P-->>B: confirmation signée
-  B->>D: statut reussi (référence et agrégateur obligatoires)
-  B->>D: enregistre la fourniture (une par transaction)
-  D-->>C: service activé
-  P-->>D: relevés et versements importés
-  D->>D: rapprochement, écarts, contrôle du versement
+  C->>B: choisit ses services (panier)
+  B->>D: fn_creer_commande : prix lus dans la grille, palier en delta, commande en_attente
+  D-->>C: facture (lignes et total)
+  C->>B: valide le panier
+  B->>P: ouvre le paiement (référence de la commande, montant)
+  C->>P: choisit le moyen (Orange, Moov, Wave...), numéro, code OTP
+  P-->>B: notification signée (client, montant, statut)
+  B->>B: vérifie la signature (adaptateur)
+  B->>D: fn_confirmer_paiement : montant et devise contrôlés, statut reussi
+  D->>D: active chaque ligne (fourniture, palier payé, abonnement, révélation)
+  D-->>C: services activés
+  P-->>D: plus tard : relevés et versement groupé (3 jours à 1 semaine)
+  D->>D: rapprochement par commande, écarts, contrôle du versement
 ```
 Services offerts : possibles uniquement par le super-administrateur, motif obligatoire, comptés à part.
 
@@ -210,6 +227,7 @@ Offre → pré-filtrage SQL (normalisé, DT-001) → ≤ 50 candidats scorés pa
 | Prix | prix, quotas, tranches, utilisateurs inclus ; historique | `prix.modifier`, `prix.lire`, `historique.lire` | ✅ |
 | Finance | état des paiements ; **ce que chaque service rapporte (brut, frais, net attendu, versé, écart)** ; liste des paiements filtrable ; services offerts ; écarts ; contrôle des versements ; transactions simulées à part | `finance.lire`, `finance.rapprocher` | ✅ |
 | Pays, agrégateurs, barème de frais, devises | ajouter un pays (ouverture contrôlée), plusieurs agrégateurs, frais saisis plus tard, devises | `pays.gerer`, `agregateurs.gerer`, `frais.gerer` | ✅ couche serveur (non poussée) |
+| Tableau de bord et fil d'activité | inscriptions, paiements (confirmés, en attente de confirmation), abonnements actifs ou qui expirent ; fil des événements depuis le dernier reçu (temps réel par interrogation ; Supabase Realtime à l'arrivée de l'écran) | `console.lire` | ✅ couche serveur (non poussée) ; maquette validée le 08/12/2026 |
 | Journaux | consultation en lecture seule | `journaux.lire` | ⬜ |
 | Entreprises, candidats, modération, CGU, réglages des agents | voir QUESTIONS.md Q-005 | à définir | ⬜ |
 
@@ -221,7 +239,7 @@ Offre → pré-filtrage SQL (normalisé, DT-001) → ≤ 50 candidats scorés pa
 | Agent #24 sourcing | OCI Ampere (sessions de 3 à 4 h), lundi et jeudi à heure fixe | ⬜ |
 | Base | Supabase eu-west-1, projet « Elite Job » (plan gratuit, restauré le 06/11/2026 après mise en pause) | ✅ 11 migrations en base (poussées le 06/11/2026), droits des rôles vérifiés |
 | Code | GitHub, dépôt privé `johannp10-sys/elitejob`, branche `main` | ✅ à jour |
-| Tests | `npm test` : 156 tests sur Postgres en mémoire (PGlite) qui rejoue toutes les migrations ; `tsc` et `eslint` propres | ✅ |
+| Tests | `npm test` : 201 tests sur Postgres en mémoire (PGlite) qui rejoue toutes les migrations ; `tsc` et `eslint` propres | ✅ |
 | IA | DeepSeek via Agent #22 uniquement ; clause CGU requise (DT-011) | 🟡 non branchée |
 
 ### Migrations
@@ -238,16 +256,17 @@ Offre → pré-filtrage SQL (normalisé, DT-001) → ≤ 50 candidats scorés pa
 | 20261107020000 | lot 2 : agrégateurs et barème de frais | ⬜ à pousser |
 | 20261107030000 | lot 2 : devise, quantité, transactions simulées | ⬜ à pousser |
 | 20261107040000 | lot 2 : états financiers | ⬜ à pousser |
+| 20261208010000 | lot 2 phase 5 : commandes, confirmation par l'agrégateur, abonnements, révélations, console | ⬜ à pousser |
 
 Contrôle fait le 06/11/2026 sur la vraie base : anon et authenticated ne lisent ni les transactions ni les vues et ne peuvent pas appeler les fonctions d administration ; seul service_role y accède. **Super-administrateur créé le 06/11/2026** (`fn_creer_super_admin`) : Johann MOUTOME, fondateur et promoteur, manager@elitejob.online. Aucune connexion branchée pour l instant.
 
 ## 7. Prochaines briques (ordre proposé)
 1. ✅ Envoi des 6 migrations dans Supabase et création du super-administrateur (faits le 06/11/2026).
-2. Lot 2 Finance : ✅ phases 1 à 4 écrites et testées (pays, agrégateurs, barème, devises, états) ; ⬜ phase 5 (Agent #17 avec interface d'agrégateur et adaptateur de démonstration) et phase 6 (jeu de données fictives) ; relecture SQL avant tout envoi.
-3. Agent #17 (paiement) : lit la grille, crée les transactions, confirme par signature de l'agrégateur.
+2. Lot 2 Finance : ✅ phases 1 à 4 écrites et testées (pays, agrégateurs, barème, devises, états) ; ✅ phase 5 (Agent #17, commandes, console, 08/12/2026) ; ⬜ phase 6 (jeu de données fictives) ; relecture SQL avant tout envoi.
+3. Adaptateur de l'agrégateur réel, dès qu'il est choisi (montant fixé par la plateforme, signature des notifications, environnement de test).
 4. Passerelle et authentification AWS (acteur vérifié, double authentification), puis écran de la console.
 5. Agents #6, #7, #8, #15 et suivants ; branchement de l'IA (#22) après la clause CGU.
 6. Revue de sécurité complète en fin de projet (décision du fondateur).
 
 ## 8. Points ouverts
-Voir `QUESTIONS.md` : agrégateur du MVP : Chariow (DT-018), puis CinetPay ou LigdiCash à la formalisation ; devise du Nigeria, paiement « expiré » devenant « réussi », double authentification, durée de conservation des journaux, utilisateurs inclus de Bronze à Diamant, conception de l'API Platinium.
+Voir `QUESTIONS.md` : agrégateur réel à choisir (Chariow abandonné, DT-018) ; devise du Nigeria, paiement « expiré » devenant « réussi », double authentification, durée de conservation des journaux, utilisateurs inclus de Bronze à Diamant, conception de l'API Platinium.
