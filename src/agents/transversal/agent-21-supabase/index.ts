@@ -73,6 +73,9 @@ export type {
   EvenementActivite,
   NatureAnomaliePaiement,
   AnomaliePaiement,
+  OrigineAvoir,
+  Avoir,
+  AvoirConsole,
 } from './paiements';
 export {
   LIBELLES_STATUT_COMMANDE,
@@ -84,4 +87,8 @@ export {
   lireTableauDeBord,
   lireFilActivite,
   lireAnomaliesPaiement,
+  lireAvoirsClient,
+  lireAvoirsConsole,
+  emettreAvoirGeste,
+  expirerAvoirs,
 } from './paiements';

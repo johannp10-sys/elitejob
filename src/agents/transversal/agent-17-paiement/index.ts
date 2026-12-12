@@ -9,6 +9,9 @@ import type { Agregateur, NotificationPaiement } from './agregateur';
 // 3. L'agrégateur notifie la plateforme : la notification est authentifiée (signature), puis la
 //    base confirme la commande et active chaque service. Rien n'est activé sans cette confirmation.
 // La plateforme n'encaisse jamais ; l'agrégateur verse plus tard, par lots (rapprochement).
+// Avoirs (DT-021) : la base déduit d'office les avoirs du client à la facture. S'ils couvrent
+// tout, la commande est réglée sans l'agrégateur et les services sont déjà actifs ; sinon le
+// client paie le complément (montantTotal) chez l'agrégateur.
 
 export type { Agregateur, AvisPaiement, DemandePaiement, NotificationPaiement, PaiementOuvert } from './agregateur';
 export { AgregateurNonConfigure } from './agregateur';
@@ -73,6 +76,9 @@ export async function ouvrirPaiement(
   facture: Facture,
   moyenPaiement?: string
 ): Promise<{ urlPaiement: string }> {
+  if (facture.montantTotal === 0) {
+    throw new Error(`La commande ${facture.referencePaiement} est entièrement réglée par avoir : rien à payer`);
+  }
   if (facture.statut !== 'en_attente') {
     throw new Error(`La commande ${facture.referencePaiement} n'est plus payable (${facture.statut})`);
   }

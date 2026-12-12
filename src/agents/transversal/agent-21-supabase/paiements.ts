@@ -23,7 +23,10 @@ export interface LigneDemandee {
 
 export interface LigneFacture {
   produit: string;
+  /** Prix de la ligne (delta pour un palier), part réglée par avoir comprise. */
   montant: number;
+  /** Part de la ligne réglée par avoir (DT-021). */
+  montantAvoir: number;
   palierAvant: string | null;
   cibleCandidatId: string | null;
 }
@@ -35,8 +38,42 @@ export interface Facture {
   statut: StatutCommande;
   pays: string;
   devise: string;
+  /** Montant à payer chez l'agrégateur (0 si les avoirs du client couvrent tout). */
   montantTotal: number;
+  /** Part réglée par les avoirs du client, déduite d'office (DT-021). */
+  montantAvoir: number;
   lignes: LigneFacture[];
+}
+
+/** Origine d'un avoir : paiement dont le service n'a pas pu être rendu, ou geste commercial. */
+export type OrigineAvoir = NatureAnomaliePaiement | 'geste_commercial';
+
+/** Avoir d'un client : 12 mois, utilisable sur tout service, jamais converti en argent (DT-021). */
+export interface Avoir {
+  avoirId: string;
+  numero: string;
+  origine: OrigineAvoir;
+  devise: string;
+  montant: number;
+  solde: number;
+  expireLe: string;
+  creeLe: string;
+}
+
+export interface AvoirConsole {
+  numero: string;
+  horodatage: string;
+  origine: OrigineAvoir;
+  clientType: 'candidat' | 'recruteur';
+  clientId: string;
+  pays: string;
+  devise: string;
+  montant: number;
+  solde: number;
+  expireLe: string;
+  simulee: boolean;
+  motif: string | null;
+  referenceOrigine: string | null;
 }
 
 export interface IndicateurConsole {
@@ -107,8 +144,10 @@ interface LigneCommandeRow {
   pays: string;
   devise: string;
   montant_total: number | string;
+  montant_avoir: number | string;
   ligne_produit: string;
   ligne_montant: number | string;
+  ligne_montant_avoir: number | string;
   palier_avant: string | null;
   cible_candidat_id: string | null;
 }
@@ -126,9 +165,11 @@ export function mapFacture(rows: LigneCommandeRow[]): Facture {
     pays: t.pays,
     devise: t.devise,
     montantTotal: Number(t.montant_total),
+    montantAvoir: Number(t.montant_avoir),
     lignes: rows.map((r) => ({
       produit: r.ligne_produit,
       montant: Number(r.ligne_montant),
+      montantAvoir: Number(r.ligne_montant_avoir),
       palierAvant: r.palier_avant,
       cibleCandidatId: r.cible_candidat_id,
     })),
@@ -211,4 +252,64 @@ export async function lireAnomaliesPaiement(input: { acteurId: string; limite?: 
     simulee: r.simulee,
     detail: r.detail,
   }));
+}
+
+/** Avoirs d'un client, les plus récents d'abord (espace client). */
+export async function lireAvoirsClient(input: { candidatId?: string; entrepriseId?: string }): Promise<Avoir[]> {
+  const rows = await appeler<{
+    avoir_id: string; numero: string; origine: OrigineAvoir; devise: string; montant: number | string;
+    solde: number | string; expire_le: string; created_at: string;
+  }[]>('fn_avoirs_client', { p_candidat: input.candidatId ?? null, p_entreprise: input.entrepriseId ?? null });
+  return rows.map((r) => ({
+    avoirId: r.avoir_id,
+    numero: r.numero,
+    origine: r.origine,
+    devise: r.devise,
+    montant: Number(r.montant),
+    solde: Number(r.solde),
+    expireLe: r.expire_le,
+    creeLe: r.created_at,
+  }));
+}
+
+/** Console : avoirs émis, les plus récents d'abord (droit console.lire). */
+export async function lireAvoirsConsole(input: { acteurId: string; limite?: number }): Promise<AvoirConsole[]> {
+  const rows = await appeler<{
+    numero: string; horodatage: string; origine: OrigineAvoir; client_type: AvoirConsole['clientType']; client_id: string;
+    pays: string; devise: string; montant: number | string; solde: number | string; expire_le: string; simulee: boolean;
+    motif: string | null; reference_origine: string | null;
+  }[]>('fn_admin_avoirs', { p_acteur: input.acteurId, p_limite: input.limite ?? 100 });
+  return rows.map((r) => ({
+    numero: r.numero,
+    horodatage: r.horodatage,
+    origine: r.origine,
+    clientType: r.client_type,
+    clientId: r.client_id,
+    pays: r.pays,
+    devise: r.devise,
+    montant: Number(r.montant),
+    solde: Number(r.solde),
+    expireLe: r.expire_le,
+    simulee: r.simulee,
+    motif: r.motif,
+    referenceOrigine: r.reference_origine,
+  }));
+}
+
+/** Geste commercial (droit avoirs.emettre, motif de 5 caractères au moins). */
+export async function emettreAvoirGeste(input: {
+  acteurId: string; candidatId?: string; entrepriseId?: string; montant: number; motif: string;
+}): Promise<string> {
+  return appeler<string>('fn_admin_emettre_avoir', {
+    p_acteur: input.acteurId,
+    p_candidat: input.candidatId ?? null,
+    p_entreprise: input.entrepriseId ?? null,
+    p_montant: input.montant,
+    p_motif: input.motif,
+  });
+}
+
+/** Tâche quotidienne : éteint le solde des avoirs échus ; renvoie le nombre d'avoirs éteints. */
+export async function expirerAvoirs(): Promise<number> {
+  return Number(await appeler<number | string>('fn_expirer_avoirs', {}));
 }

@@ -335,7 +335,7 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 - Un panier = une **commande** = une référence et un paiement chez l'agrégateur ; chaque ligne reste une transaction (un produit, un montant, une fourniture). Le rapprochement se fait par commande ; les frais réels sont répartis entre les lignes au prorata.
 - La facture est calculée **par la base** (`fn_creer_commande`) : prix lus dans `grille_tarifaire` du palier du pays de facturation (`tariff_country`, sinon pays de résidence déclaré), palier en delta, un seul palier et un seul abonnement par commande, produits gratuits refusés.
 - **La plateforme ne voit que ce que l'agrégateur confirme** (précision du fondateur, 08/12/2026) : une commande n'a que deux statuts, « en attente » et « réussie ». Elle n'expire jamais côté plateforme ; seule la confirmation d'un paiement réussi (`fn_confirmer_paiement`, appelée après vérification de la signature, montant et devise contrôlés, idempotente) la fait passer à « réussie ». Toute autre notification est ignorée. Un paiement réussi le reste.
-- **Anomalies de paiement** (relecture SQL, 10/12/2026) : un paiement confirmé par l'agrégateur n'est jamais refusé, l'argent étant pris. Quand l'activation n'a plus de sens (palier déjà dépassé par une autre commande, révélation déjà faite, profil devenu invisible, quota disparu de la grille), elle est consignée dans `anomalies_paiement` et comptée dans la console. Anonymat : la visibilité du profil est revérifiée à la confirmation ; un profil devenu invisible n'est jamais révélé. Le traitement des anomalies (avoir, geste commercial) reste une décision du fondateur.
+- **Anomalies de paiement** (relecture SQL, 10/12/2026) : un paiement confirmé par l'agrégateur n'est jamais refusé, l'argent étant pris. Quand l'activation n'a plus de sens (palier déjà dépassé par une autre commande, révélation déjà faite, profil devenu invisible, quota disparu de la grille), elle est consignée dans `anomalies_paiement` et comptée dans la console. Anonymat : la visibilité du profil est revérifiée à la confirmation ; un profil devenu invisible n'est jamais révélé. Traitement des anomalies : avoir automatique (DT-021, 11/12/2026).
 - **Notification sans statut** (constat sur la documentation CinetPay, 08/12/2026) : certains agrégateurs ne mettent pas le statut dans leur notification. L'adaptateur renvoie alors un simple avis authentifié ; l'Agent #17 interroge l'agrégateur (`lireStatut`) et ne retient que sa réponse. Une référence inconnue de l'agrégateur ne confirme rien et la notification est rejetée ; si l'agrégateur ne répond pas, l'erreur est temporaire (il renverra sa notification).
 - Les services ne s'activent qu'à cette confirmation : fourniture enregistrée, `palier_paye` relevé (jamais abaissé), abonnement de 30 jours avec quota figé, révélation payée.
 - Les révélations du quota d'abonnement sont tracées dans `revelations_profil`, à part des fournitures payées.
@@ -344,6 +344,25 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 **Raisonnement :** une ligne par produit garde les états par service exacts ; une référence par commande correspond à ce que l'agrégateur voit ; la base reste la seule source des prix et des règles.
 
 **Ce qui ferait revenir sur cette décision :** un agrégateur qui ne sait pas notifier un montant variable par commande, ou qui impose une référence par produit.
+
+## DT-021 — Avoirs : paiement d'un service déjà acquis ou impossible à rendre (11/12/2026)
+
+**Statut :** obligatoire (décisions du fondateur dans la conversation du 11/12/2026). Migration `20261211010000`, non poussée.
+
+**Constat :** un paiement confirmé par l'agrégateur n'est jamais refusé (l'argent est pris). Quand le service n'a plus de sens (anomalies de paiement, relecture SQL du 10/12/2026), le client avait payé pour rien.
+
+**Décision :**
+- Une certification n'est **jamais remboursable** et ne donne **jamais droit à un avoir** en cas d'échec ou de rejet : le client paie un processus de demande de certification, dont le résultat peut être positif ou négatif.
+- L'avoir naît quand un client paie un service déjà acquis ou impossible à rendre, par exemple déjà certifié il paie encore la même certification par erreur : on encaisse, le montant devient un avoir. Cas couverts : `palier_deja_depasse` (montant payé), `delta_perime` (trop-perçu seul), `revelation_deja_faite`, `profil_non_visible`, `quota_introuvable` sans quota repris (montant payé).
+- Émission **automatique**, sans intervention humaine (projet piloté par l'IA). Un geste commercial manuel reste possible (droit `avoirs.emettre`, motif obligatoire).
+- Validité **12 mois**. Nominatif, jamais converti en argent. Utilisable sur **n'importe quel service** ; déduit d'office à la facture (le plus proche de l'échéance d'abord). S'il couvre tout, la commande est réglée sans l'agrégateur et les services s'activent tout de suite ; sinon le client paie le complément chez l'agrégateur.
+- Un avoir né d'un paiement simulé (agrégateur de démonstration) ne paie jamais un service réel.
+- Tables `avoirs` et `avoirs_mouvements` en ajout seul (numéro `AV-AAAA-NNNNNN`, échéance posée par la base) ; solde calculé, jamais négatif ; `fn_expirer_avoirs` éteint les soldes échus (tâche quotidienne à planifier).
+- Comptabilité : l'avoir est une dette envers le client jusqu'à utilisation ou échéance. Le chiffre d'affaires reste l'argent réellement encaissé (`fn_transactions_financieres` : brut = part encaissée) ; le rapprochement ignore les commandes réglées entièrement par avoir. Console : avoirs émis, utilisés, expirés, en cours (`fn_admin_tableau_de_bord`), liste (`fn_admin_avoirs`).
+
+**Raisonnement :** respecte le non-remboursement universel tout en ne gardant pas l'argent d'un service non rendu ; tout reste en base (règles et montants), sans prix en dur.
+
+**Ce qui ferait revenir sur cette décision :** une exigence légale locale de remboursement en argent (revue des CGU par un conseil juridique, DT-011), ou un traitement comptable différent demandé par le comptable (facture d'avoir, TVA).
 
 ## Modèle d'entrée pour les futures décisions
 

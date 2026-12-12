@@ -131,3 +131,21 @@ test('agrégateur sans adaptateur refusé ; secret de démonstration obligatoire
   assert.throws(() => new AgregateurSimule({ secret: 'court' }), /trop court/);
   await assert.rejects(() => preparerFacture(deps, { lignes: [{ produit: 'cv_personnalise' }] }), /candidat OU une entreprise/);
 });
+
+test('avoir qui couvre tout : facture réglée, aucune page de paiement ouverte', async () => {
+  const c = await insererCandidat(db, 2);
+  await db.query(`update candidats set consentement_non_remboursement = true, pays_residence_declare = 'CI' where id = $1`, [c]);
+  // Même palier payé deux fois par erreur : le second paiement devient un avoir.
+  const a = await preparerFacture(deps, { candidatId: c, lignes: [{ produit: 'or' }] });
+  const b = await preparerFacture(deps, { candidatId: c, lignes: [{ produit: 'or' }] });
+  for (const f of [a, b]) {
+    const { corpsBrut, entetes } = demo.notifier({ reference: f.referencePaiement, statut: 'reussi', montant: f.montantTotal, devise: f.devise });
+    await recevoirNotification(deps, 'demo', corpsBrut, entetes);
+  }
+  const cv = await preparerFacture(deps, { candidatId: c, lignes: [{ produit: 'cv_personnalise' }] });
+  assert.equal(cv.statut, 'reussi');
+  assert.equal(cv.montantTotal, 0);
+  assert.equal(cv.montantAvoir, cv.lignes[0].montant);
+  assert.equal(cv.lignes[0].montantAvoir, cv.lignes[0].montant);
+  await assert.rejects(() => ouvrirPaiement(deps, cv), /réglée par avoir/);
+});
