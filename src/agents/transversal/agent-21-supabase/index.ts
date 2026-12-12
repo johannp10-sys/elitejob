@@ -71,6 +71,8 @@ export type {
   Facture,
   IndicateurConsole,
   EvenementActivite,
+  NatureAnomaliePaiement,
+  AnomaliePaiement,
 } from './paiements';
 export {
   LIBELLES_STATUT_COMMANDE,
@@ -81,4 +83,5 @@ export {
   revelerProfilQuota,
   lireTableauDeBord,
   lireFilActivite,
+  lireAnomaliesPaiement,
 } from './paiements';
