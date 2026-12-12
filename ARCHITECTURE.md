@@ -262,7 +262,7 @@ Contrôle fait le 06/11/2026 sur la vraie base : anon et authenticated ne lisent
 
 ## 7. Prochaines briques (ordre proposé)
 1. ✅ Envoi des 6 migrations dans Supabase et création du super-administrateur (faits le 06/11/2026).
-2. Lot 2 Finance : ✅ phases 1 à 4 écrites et testées (pays, agrégateurs, barème, devises, états) ; ✅ phase 5 (Agent #17, commandes, console, 08/12/2026) ; ⬜ phase 6 (jeu de données fictives) ; relecture SQL avant tout envoi.
+2. Lot 2 Finance : ✅ phases 1 à 4 écrites et testées (pays, agrégateurs, barème, devises, états) ; ✅ phase 5 (Agent #17, commandes, console, 08/12/2026) ; ✅ phase 6 (jeu de données fictives, script `supabase/demo/donnees_fictives.sql`, pas une migration, DT-019 ; base de démonstration séparée, procédure `supabase/demo/LISEZMOI.md`) ; ⬜ relecture SQL avant tout envoi.
 3. Adaptateur de l'agrégateur réel, dès qu'il est choisi (montant fixé par la plateforme, signature des notifications, environnement de test).
 4. Passerelle et authentification AWS (acteur vérifié, double authentification), puis écran de la console.
 5. Agents #6, #7, #8, #15 et suivants ; branchement de l'IA (#22) après la clause CGU.

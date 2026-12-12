@@ -315,6 +315,16 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 
 **État** : décision prise ; rien de codé (Agent #17 non construit). Lié à DT-005 (accès base) et au lot 2 Finance.
 
+## DT-019 — Jeu de données fictives pour la démonstration (10/12/2026)
+
+**Décision du fondateur (10/12/2026)** : un jeu de données fictives sert aux démonstrations (agrégateur qui visite la plateforme avant de signer, console qui « vit »). C'est un **script séparé** (`supabase/demo/donnees_fictives.sql`), **jamais une migration**.
+
+- 30 candidats (5 pays, 4 paliers), 10 entreprises, une cinquantaine de commandes, abonnements, révélations (quota et payées). Tout passe par les vraies fonctions : facture calculée par la base (prix de la grille, palier en delta), confirmation par l'agrégateur « demo ». Aucun montant dans le script.
+- Tout est marqué simulé par la base : exclu des revenus réels ; la console montre les paiements simulés à part (`paiements_simules_reussis`, `paiements_simules_en_attente`).
+- Garde-fous : refus si la base contient un vrai client, une transaction réelle, un agrégateur réel actif ou un compte d'administration (la production a son super-administrateur) ; refus s'il est déjà chargé ; un seul bloc (tout ou rien). Adresses `@elitejob.example`, entreprises « (démo) », noms inventés.
+- L'agrégateur « demo » reste actif sur la base de démonstration, avec la priorité la plus basse.
+- **Où et comment purger — décision du fondateur (10/12/2026) : base de démonstration séparée** (2e projet Supabase). La production ne reçoit jamais de données fictives et garde tous ses verrous. Purge = remise à zéro de la base de démo (`supabase db reset --db-url`), procédure dans `supabase/demo/LISEZMOI.md`. Le projet lié par la CLI reste la production : les commandes de démo passent toujours par `--db-url`.
+
 ## DT-020 — Commandes, confirmation par l'agrégateur et activation des services (08/12/2026)
 
 **Statut :** obligatoire (décisions du fondateur dans la conversation du 08/12/2026).
