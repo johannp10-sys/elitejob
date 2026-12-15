@@ -266,9 +266,9 @@ Contrôle fait le 06/11/2026 sur la vraie base : anon et authenticated ne lisent
 1. ✅ Envoi des 6 migrations dans Supabase et création du super-administrateur (faits le 06/11/2026).
 2. Lot 2 Finance : ✅ phases 1 à 6, relecture SQL et avoirs (migrations `20261107…` à `20261211010000`) ; ⬜ envoi avec accord du fondateur.
 3. Adaptateur de l'agrégateur réel, dès qu'il est choisi (comparatif du 15/12 : InTouch en tête, PayDunya en second, CinetPay à éviter).
-4. **Routeur de modèles IA dans l'Agent #22** (DT-022 proposée) : deepseek-flash par défaut, deepseek-v4-pro pour la rédaction et le juridique, Kimi K3 en secours, bascule automatique, journal des coûts, routes modifiables depuis la console.
-5. **Agent #19 Juridique** avec sa base dédiée (schéma `juridique`) : traçabilité des acceptations de CGU (débloque #22), clause IA, CGU par pays d'après les 5 lois, contrat recruteur ; relecture par un juriste local avant usage réel.
-6. **Certification réelle des candidats** (N1 à N4 : brancher les vérificateurs IA déjà écrits de #1 à #4, extracteur du CV, capture et stockage des pièces, SMS et email), puis **#8** analyse de CV (#8a, #8b), puis **#7** anti-fraude, puis **#6** certification des recruteurs, #15, #13/#14, #24, #26, #5, #18, #20.
+4. **Routeur de modèles IA dans l'Agent #22** (DT-022 proposée) : deepseek-flash par défaut, deepseek-v4-pro pour la rédaction et le juridique, Kimi K3 en secours, bascule automatique, journal des coûts, routes modifiables depuis la console. **Avec l'enregistrement de l'acceptation des CGU à l'inscription** (versions + `acceptations_cgu`, DT-017), que #22 lit pour lever son verrou.
+5. **Certification réelle des candidats** (N1 à N4 : brancher les vérificateurs IA déjà écrits de #1 à #4, extracteur du CV, capture et stockage des pièces, SMS et email), puis **#8** analyse de CV (#8a, #8b), puis **#7** anti-fraude, puis **#6** certification des recruteurs, #15, #13/#14, #24, #26, #5, #18, #20.
+6. **Agent #19 Juridique** avec sa base dédiée (schéma `juridique`), avant la mise en ligne (DT-017) : CGU par pays d'après les 5 lois, versions et mises à jour, contrat recruteur, veille juridique ; relecture par un juriste local.
 7. Passerelle et authentification AWS (acteur vérifié, double authentification), puis écran de la console.
 8. **#25 Marketing en dernier**, sous-traitable à l'agence IA du fondateur.
 9. Revue de sécurité complète en fin de projet (décision du fondateur).

@@ -31,8 +31,8 @@ Le candidat paie un palier (Bronze N1, Argent N2, Or N3, Diamant N4) ; il n'est 
 | N4 Diamant | #4 | casier judiciaire : identité d'abord, puis vierge exigé (DT-013, DT-014) | codé ; **lecture IA simulée** |
 | Pipeline | #23 | enchaîne N1 à N4, plafonne au palier payé, gère la correction (gratuite ou 1 000 F) | codé et testé |
 
-**Ce qui manque pour une certification réelle** : (1) la clause IA des CGU acceptée et tracée (#19), qui lève le verrou de
-#22 ; (2) le routeur de #22 ; (3) brancher les vérificateurs réels déjà écrits à la place des bouchons ; (4) l'extracteur
+**Ce qui manque pour une certification réelle** : (1) l'enregistrement de l'acceptation des CGU à l'inscription (version,
+date, IP), que #22 lit pour lever son verrou ; (2) le routeur de #22 ; (3) brancher les vérificateurs réels déjà écrits à la place des bouchons ; (4) l'extracteur
 PDF/Word du CV, l'écran de capture de la pièce et le stockage des images ; (5) le fournisseur SMS et email ; (6) le
 paiement réel du palier (#17 + agrégateur). La certification des **recruteurs** (#6 : RCCM, IFU, signataire) n'est pas commencée.
 
@@ -86,8 +86,10 @@ fondateur sur son ordinateur, pas en production** : les pièces d'identité et c
 - Rédiger les **CGU de chaque pays** d'après le texte réel des 5 lois (CI ARTCI, SN CDP, ML APDP, BF CIL, NE HAPDP),
   avec les sources tracées (document ou adresse, date de lecture).
 - Rédiger la **clause d'analyse IA et de transfert** des données vers les fournisseurs d'IA.
-- Tenir la **traçabilité des acceptations** (version des CGU, variante pays, horodatage UTC, IP, consentement séparé
-  pour les données sensibles). C'est elle qui **débloque l'Agent #22**.
+- Gérer les **versions des CGU** (variante pays, notification par email via #16, préavis, acceptation tacite, DT-017).
+- Précision du 15/12/2026 (fondateur : « les CGU sont validées à l'inscription ») : **l'acceptation se fait à
+  l'inscription**, condition de création du compte (DT-017). Ce n'est donc **pas #19 qui débloque #22** : il suffit
+  d'enregistrer cette acceptation à l'inscription (table `acceptations_cgu`, voir §6 étape 1) et que #22 la lise.
 - Rédiger le **contrat de protection des données** signé par le recruteur.
 - Répondre aux autres agents : « ce traitement est-il couvert par les CGU acceptées ? », avec les articles cités.
 - Déjà codé : le consentement de non-remboursement.
@@ -109,7 +111,7 @@ sera proposée, relue (`ecc:database-reviewer`) et testée sur PGlite d'abord.
 | `juridique.articles` | chaque article découpé : source, numéro, texte, domaine (consentement, transfert, durée de conservation, données sensibles…) | colonne de recherche plein texte en français, générée |
 | `juridique.regles` | règle de conformité tirée d'un ou plusieurs articles : pays, domaine, énoncé, articles cités, statut (`proposee`, `relue_juriste`, `retiree`), relu par, relu le | seules les règles `relue_juriste` servent en production |
 | `juridique.modeles_documents` | CGU, contrat recruteur, politique de confidentialité : type, pays, version, texte, règles et articles cités, statut (`brouillon`, `relu`, `publie`, `retire`) | une version publiée ne se modifie plus ; on en crée une nouvelle |
-| `juridique.acceptations` | qui a accepté quel document : utilisateur, document et version, pays, horodatage UTC, IP, consentements séparés (analyse IA, données sensibles) | **verrou de #22** ; une ligne ne se supprime pas |
+| *(hors schéma `juridique`)* `acceptations_cgu` | qui a accepté quelle version des CGU à l'inscription : utilisateur, version, pays, horodatage UTC, IP | **créée avec l'inscription (étape 1)**, lue par #22 ; une ligne ne se supprime pas |
 | `juridique.verifications` | chaque question posée à #19 par un agent : demandeur, question, réponse, règles et articles cités, modèle utilisé, date | historique consultable dans la console |
 | `juridique.recherches` | cache des recherches : requête, pays, résultats, sources avec adresse et date de lecture, date d'expiration | évite de refaire la même recherche ; une recherche expirée est refaite |
 
@@ -140,14 +142,17 @@ Contact. Ces textes seront repris par l'Agent #19 et relus par un juriste.
 
 ## 6. Ordre de travail
 
-1. **Routeur IA dans #22** (routes, bascule, journal des coûts).
-2. **#19 Juridique** avec sa base `juridique` : traçabilité des acceptations, clause IA, CGU par pays, contrat recruteur.
-   Il débloque toute l'IA.
-3. **Certification réelle des candidats** : brancher les vérificateurs IA déjà écrits de #1 à #4 sur le routeur,
+1. **Routeur IA dans #22** (routes, bascule, journal des coûts) **et enregistrement de l'acceptation des CGU à
+   l'inscription** (table des versions des CGU + table `acceptations_cgu`, dans la même transaction que la création du
+   compte, DT-017). #22 vérifie cette acceptation : c'est ce qui lève son verrou, sans attendre #19.
+2. **Certification réelle des candidats** : brancher les vérificateurs IA déjà écrits de #1 à #4 sur le routeur,
    extracteur PDF/Word du CV, écran de capture et stockage des pièces, fournisseur SMS et email.
-4. **#8 Analyse de CV** (#8a extraction, #8b diagnostic gratuit).
-5. **#7 Anti-fraude** (indispensable avant tout commentaire de recruteur livré à un candidat).
-6. **#6 Certification des recruteurs**, puis les autres agents (#15, #13/#14, #24, #26, #5, #18, #20).
+3. **#8 Analyse de CV** (#8a extraction, #8b diagnostic gratuit).
+4. **#7 Anti-fraude** (indispensable avant tout commentaire de recruteur livré à un candidat).
+5. **#6 Certification des recruteurs**, puis les autres agents (#15, #13/#14, #24, #26, #5, #18, #20).
+6. **#19 Juridique** avec sa base `juridique`, **avant la mise en ligne** (calendrier du fondateur, DT-017) : CGU par
+   pays d'après les 5 lois, versions et mises à jour, contrat de protection des données des recruteurs, veille
+   juridique, réponses aux autres agents ; relecture par un juriste local.
 7. **#25 Marketing en dernier**, sous-traitable à l'agence IA du fondateur.
 
 En parallèle, dès que le fondateur le décide : envoi du lot 2 Finance dans Supabase, adaptateur de l'agrégateur choisi.
