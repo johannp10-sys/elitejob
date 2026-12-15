@@ -90,7 +90,8 @@ fondateur sur son ordinateur, pas en production** : les pièces d'identité et c
 - Précision du 15/12/2026 (fondateur : « les CGU sont validées à l'inscription ») : **l'acceptation se fait à
   l'inscription**, condition de création du compte (DT-017). Ce n'est donc **pas #19 qui débloque #22** : il suffit
   d'enregistrer cette acceptation à l'inscription (table `acceptations_cgu`, voir §6 étape 1) et que #22 la lise.
-- Rédiger le **contrat de protection des données** signé par le recruteur.
+- Rédiger, **dans les CGU des recruteurs**, leurs engagements sur l'usage des données des candidats (fondateur, 15/12/2026 :
+  « tout ça doit être dans les CGU » ; pas de contrat séparé, conforme à DT-017).
 - Répondre aux autres agents : « ce traitement est-il couvert par les CGU acceptées ? », avec les articles cités.
 - Déjà codé : le consentement de non-remboursement.
 
@@ -110,7 +111,7 @@ sera proposée, relue (`ecc:database-reviewer`) et testée sur PGlite d'abord.
 | `juridique.sources` | un texte officiel : pays, autorité, titre, référence (ex. loi n°2008-12), version, date de publication, adresse ou fichier d'origine, date de lecture, empreinte SHA-256 du texte | une nouvelle version d'une loi = une nouvelle ligne, l'ancienne est gardée |
 | `juridique.articles` | chaque article découpé : source, numéro, texte, domaine (consentement, transfert, durée de conservation, données sensibles…) | colonne de recherche plein texte en français, générée |
 | `juridique.regles` | règle de conformité tirée d'un ou plusieurs articles : pays, domaine, énoncé, articles cités, statut (`proposee`, `relue_juriste`, `retiree`), relu par, relu le | seules les règles `relue_juriste` servent en production |
-| `juridique.modeles_documents` | CGU, contrat recruteur, politique de confidentialité : type, pays, version, texte, règles et articles cités, statut (`brouillon`, `relu`, `publie`, `retire`) | une version publiée ne se modifie plus ; on en crée une nouvelle |
+| `juridique.modeles_documents` | CGU (candidats et recruteurs), politique de confidentialité : type, pays, version, texte, règles et articles cités, statut (`brouillon`, `relu`, `publie`, `retire`) | une version publiée ne se modifie plus ; on en crée une nouvelle |
 | *(hors schéma `juridique`)* `acceptations_cgu` | qui a accepté quelle version des CGU à l'inscription : utilisateur, version, pays, horodatage UTC, IP | **créée avec l'inscription (étape 1)**, lue par #22 ; une ligne ne se supprime pas |
 | `juridique.verifications` | chaque question posée à #19 par un agent : demandeur, question, réponse, règles et articles cités, modèle utilisé, date | historique consultable dans la console |
 | `juridique.recherches` | cache des recherches : requête, pays, résultats, sources avec adresse et date de lecture, date d'expiration | évite de refaire la même recherche ; une recherche expirée est refaite |
@@ -151,7 +152,7 @@ Contact. Ces textes seront repris par l'Agent #19 et relus par un juriste.
 4. **#7 Anti-fraude** (indispensable avant tout commentaire de recruteur livré à un candidat).
 5. **#6 Certification des recruteurs**, puis les autres agents (#15, #13/#14, #24, #26, #5, #18, #20).
 6. **#19 Juridique** avec sa base `juridique`, **avant la mise en ligne** (calendrier du fondateur, DT-017) : CGU par
-   pays d'après les 5 lois, versions et mises à jour, contrat de protection des données des recruteurs, veille
+   pays d'après les 5 lois, versions et mises à jour (engagements des recruteurs inclus dans leurs CGU), veille
    juridique, réponses aux autres agents ; relecture par un juriste local.
 7. **#25 Marketing en dernier**, sous-traitable à l'agence IA du fondateur.
 

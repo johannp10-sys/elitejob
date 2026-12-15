@@ -102,7 +102,7 @@ Valeurs initiales confirmées par le fondateur le 26/09/2026 (source : `CLAUDE_8
 ### Entreprises / recruteurs
 - Certification entreprise : 24 900 F (palier 1) / ~15 900 F (palier 2). Révélation hors quota : 5 000 F/profil.
 - ~~Abonnements `abonnement_bas` / `abonnement_haut` : 48 900 à 399 900 F/mois~~ — **périmé** : 5 abonnements (Bronze, Argent, Or, Diamant, Platinium) dans `GRILLE_TARIFAIRE_A_VALIDER.md`, un abonnement par pays (un RCCM par pays).
-- Contrat de protection des données candidats signé par le recruteur vérifié (#19) ; CNIB du créateur croisée avec le signataire extrait par #6.
+- Engagements de protection des données candidats du recruteur : **clauses de ses CGU**, acceptées à l'inscription (fondateur, 15/12/2026 ; pas de contrat séparé, DT-017) ; CNIB du créateur croisée avec le signataire extrait par #6.
 - Les projections financières du pitch (~45 Md FCFA sur 3 ans) reposent sur l'**ancienne grille** et des hypothèses « à confirmer » : ne pas les réutiliser.
 
 ## 4. Les agents (29 identifiants ; ✅ = codé dans ce dossier ; 🟡 = squelette/minimal)
@@ -129,7 +129,7 @@ Valeurs initiales confirmées par le fondateur le 26/09/2026 (source : `CLAUDE_8
 | 24 | Sourcing d'Offres | Service OCI ; 25 secteurs / 13 types de contrat prévus ; cadence DT-007 ; capacité d'extraction web réutilisée par #26b — non construit |
 | 17 | 🟡 Paiement | **Codé le 08/12/2026 (DT-020, migration `20261208010000` non poussée)** : commande (panier) facturée par la base (grille, palier en delta), page de paiement de l'agrégateur, notification signée, confirmation idempotente (la plateforme ne voit que ce que l'agrégateur confirme : une commande n'expire jamais), activation des services (palier payé, abonnement, révélation). Adaptateur de démonstration codé ; **agrégateur réel non choisi** (Chariow abandonné le 10/12/2026, DT-018) : il suffira d'écrire son adaptateur. Notifications avec ou sans statut gérées (sans statut : la plateforme interroge l'agrégateur) |
 | 18 | Analytics | Compteurs vues/likes/favoris (#12), satisfaction, log des désactivations IFU — non construit |
-| 19 | 🟡 Juridique & Conformité | Consentement non-remboursement codé. **Mandat (DT-011)** : rédiger lui-même les CGU par pays d'après le texte réel des 5 lois (base de connaissance par pays/domaine, sources tracées), y compris la clause d'analyse IA/transfert vers DeepSeek ; revue par un conseil juridique local avant production. Table de traçabilité des CGU (version + variante pays), témoignages, contrat recruteur : non modélisés |
+| 19 | 🟡 Juridique & Conformité | Consentement non-remboursement codé. **Mandat (DT-011)** : rédiger lui-même les CGU par pays d'après le texte réel des 5 lois (base de connaissance par pays/domaine, sources tracées), y compris la clause d'analyse IA/transfert vers DeepSeek ; revue par un conseil juridique local avant production. Table de traçabilité des CGU (version + variante pays), témoignages : non modélisés ; engagements des recruteurs sur les données : clauses de leurs CGU (15/12/2026) |
 | 20 | Supervision & Auto-Scaling | Distingue Lambda (auto-scalable) et OCI (capacité fixe) ; #25 et #26a priorité Basse, #26b Moyenne — non construit |
 | 21 | ✅ Supabase | Seul accès DB |
 | 22 | 🟡 DeepSeek Orchestrateur | Point de passage unique de tout appel IA (DT-012). Codé : client, prompts versionnés, journal d'usage, **refus par défaut** (clause CGU non branchée), vérificateurs #1-#4 et scoreur réels **non branchés** (bouchons toujours actifs). Reste : cache FAQ #13/#14, files d'attente, journal persisté, URL signées Storage |
@@ -165,7 +165,7 @@ sensibles (pièce d'identité, casier) autorisant l'analyse IA. **Non modélisé
 3. Seuil de compatibilité des recommandations (70 % proposé, non bloquant), cooldown marketing (2 semaines), signataires multiples.
 4. Agrégateur de paiement ; valeurs de `transactions.statut` / `moyen_paiement`.
 5. **CGU** : table de traçabilité (version + variante pays), texte des CGU par pays (rédigé par Agent #19 d'après les lois
-   réelles), clause d'analyse IA/transfert transfrontalier vers DeepSeek, contrat de protection des données recruteur :
+   réelles), clause d'analyse IA/transfert transfrontalier vers DeepSeek, engagements des recruteurs sur les données (dans leurs CGU) :
    à modéliser/produire, puis revue par un conseil juridique local (DT-011). **Bloque tout usage réel de l'Agent #22.**
 6. **Doublons de recommandation** : aucune table ne mémorise les offres déjà recommandées (non bloquant).
 7. **Agent #7** : tant qu'il n'existe pas, aucun commentaire recruteur ne doit atteindre un vrai candidat (§0).
