@@ -45,9 +45,8 @@ Le fondateur consulte un conseiller (Claude Cowork) qui lit ce dossier. Pour év
   Migrations : le jeton est dans la variable Windows utilisateur `SUPABASE_ACCESS_TOKEN` ; les sessions déjà ouvertes
   ne la voient pas → en PowerShell, `$env:SUPABASE_ACCESS_TOKEN = [Environment]::GetEnvironmentVariable('SUPABASE_ACCESS_TOKEN','User')`
   puis `npx supabase migration list` / `npx supabase db push`. Ne jamais afficher ni demander le jeton dans le chat.
-- **Prochaines étapes** (plan détaillé : `ARCHITECTURE.md` §7, mis à jour le 10/12/2026) : grille remplie et Agent #17 codé (lot 2, phases 1 à 5) ;
-  phase 6 (données fictives, DT-019) codée → relecture SQL du lot 2 faite (migration `20261210010000`) → avoirs codés (migration `20261211010000`, DT-021) → envoi dans Supabase avec accord → adaptateur de l'agrégateur réel une fois choisi →
-  authentification AWS et écran de la console → #8/#8a/#8b, #22, #24 (cadence DT-007), #13/#14, #7, #25/#26.
+- **Prochaines étapes** (plan : `ARCHITECTURE.md` §7 et détail `PLAN_RELANCE.md`, mis à jour le 15/12/2026) : envoi du lot 2 Finance avec accord → adaptateur de l'agrégateur choisi (InTouch en tête) →
+  routeur de modèles IA dans #22 (DT-022 proposée) → #19 Juridique avec sa base `juridique` (débloque #22) → #8/#8a/#8b → #7 → autres agents → #25 en dernier.
 
 ## 1. Vision & positionnement
 

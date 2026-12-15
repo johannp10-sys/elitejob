@@ -364,6 +364,18 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 
 **Ce qui ferait revenir sur cette décision :** une exigence légale locale de remboursement en argent (revue des CGU par un conseil juridique, DT-011), ou un traitement comptable différent demandé par le comptable (facture d'avoir, TVA).
 
+## DT-022 — Routeur de modèles IA dans l'Agent #22 (proposée le 15/12/2026)
+
+**Statut :** proposé — à confirmer par le fondateur.
+
+**Constat :** le fondateur veut utiliser plusieurs modèles (« deepseek 4 FLASH, 1 pro, kimi k3 et deepseek harness pour orchestrer tous les agents »). #22 n'a aujourd'hui que deux réglages fixes, tous deux sur `deepseek-flash`.
+
+**Décision :** #22 devient un routeur : chaque agent demande une tâche, une table des routes en base (modifiable depuis la console) choisit le modèle principal et le secours ; bascule automatique, jamais de validation par défaut en cas d'échec ; journal des coûts. `deepseek-flash` par défaut, `deepseek-v4-pro` pour la rédaction (#15, #26b, #19) et les cas douteux de #7, Kimi K3 en secours. L'orchestration des agents reste dans le code (#23). DeepSeek Harness n'est pas utilisé en production. Détail : `PLAN_RELANCE.md` §2.
+
+**Raisonnement :** un seul point de passage garde le verrou CGU (DT-011) et la règle des clés (DT-012) ; changer de modèle devient un réglage, pas du code ; le secours évite qu'une panne d'un fournisseur bloque la plateforme. Harness est un outil de bureau en préversion sans audit : inadapté aux pièces d'identité et casiers.
+
+**Ce qui ferait revenir sur cette décision :** un fournisseur qui ne lit pas les images ou change de prix fortement ; Kimi impossible à payer sans WeChat/Alipay ; un audit de sécurité publié pour Harness.
+
 ## Modèle d'entrée pour les futures décisions
 
 ```

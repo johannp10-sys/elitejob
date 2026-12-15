@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tarifs — Elite Job</title>
+<meta name="description" content="Tarifs Elite Job : certification des candidats, services de rédaction, abonnements recruteurs. Prix en FCFA, TTC.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <a class="logo" href="index.html">ELITE<span>JOB</span></a>
+  <nav><a href="tarifs.html">Tarifs</a><a href="cgu.html">CGU et CGV</a><a href="mentions-legales.html">Mentions légales</a></nav>
+</header>
+<main>
+  <h1>Nos tarifs</h1>
+  <p class="chapo">Prix en francs CFA (FCFA). Le tarif dépend du pays figé sur votre profil (pays de votre pièce officielle), jamais du pays de votre moyen de paiement.</p>
+
+  <div class="onglets" role="group" aria-label="Choisir le groupe de pays">
+    <button type="button" data-palier="palier_1" aria-pressed="true">Côte d'Ivoire, Sénégal</button>
+    <button type="button" data-palier="palier_2" aria-pressed="false">Burkina Faso, Mali, Niger</button>
+  </div>
+
+  <div id="erreur" class="note alerte" hidden>Les tarifs sont momentanément indisponibles. Merci de réessayer dans quelques instants.</div>
+
+  <section>
+    <h2>Candidats : certification</h2>
+    <p>Chaque palier certifie un niveau de votre dossier. Si vous montez de palier, vous ne payez que la différence avec le palier déjà payé. Les profils Or et Diamant sont visibles des recruteurs, de façon anonyme.</p>
+    <div class="cartes" id="certifs"></div>
+  </section>
+
+  <section>
+    <h2>Candidats : services</h2>
+    <table><thead><tr><th>Service</th><th style="text-align:right">Prix</th></tr></thead><tbody id="services"></tbody></table>
+  </section>
+
+  <section>
+    <h2>Entreprises et recruteurs</h2>
+    <table><thead><tr><th>Service</th><th style="text-align:right">Prix</th></tr></thead><tbody id="entreprises"></tbody></table>
+    <h3>Abonnements mensuels (30 jours, un abonnement par pays)</h3>
+    <p>La recherche de profils est illimitée à tous les niveaux. Le niveau fixe le nombre de profils que vous pouvez révéler.</p>
+    <table><thead><tr><th>Niveau</th><th>Inclus</th><th style="text-align:right">Prix / mois</th></tr></thead><tbody id="abonnements"></tbody></table>
+    <h3>Analyse de plusieurs CV</h3>
+    <p>Le prix par CV de la tranche s'applique à tout le lot. Inclus dans l'abonnement Platinium.</p>
+    <table><thead><tr><th>Volume</th><th style="text-align:right">Prix par CV</th></tr></thead><tbody id="multicv"></tbody></table>
+  </section>
+
+  <section>
+    <h2>Bon à savoir</h2>
+    <ul>
+      <li>Avant tout paiement, vous acceptez la règle de non-remboursement décrite dans nos <a href="cgu.html#non-remboursement">conditions générales</a>.</li>
+      <li>Une certification paie l'examen de votre dossier. Le résultat peut être positif ou négatif, et un résultat négatif ne donne lieu ni à remboursement ni à avoir.</li>
+      <li>Si vous payez un service que vous aviez déjà ou qui ne peut pas être rendu, le montant devient un avoir valable 12 mois sur tous nos services.</li>
+      <li>Les prix peuvent évoluer. Le prix applicable est celui affiché au moment de votre commande.</li>
+    </ul>
+    <p class="note">Mise à jour des prix : <span id="maj">—</span></p>
+  </section>
+</main>
+<footer>
+  <a href="tarifs.html">Tarifs</a> · <a href="cgu.html">CGU et CGV</a> · <a href="mentions-legales.html">Mentions légales</a>
+  <p>© <span id="annee"></span> Elite Job</p>
+</footer>
+<script>
+// En production, remplacer SOURCE par l'adresse de l'API qui lit la table grille_tarifaire.
+const SOURCE = 'tarifs.json';
+let grille = null, palier = 'palier_1';
+const fmt = n => n === 0 ? 'Gratuit' : n.toLocaleString('fr-FR').replace(/ | /g, ' ') + ' FCFA';
+function el(tag, cls, txt){ const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; }
+function ligne(cells){ const tr = el('tr'); cells.forEach(([t, c]) => tr.appendChild(el('td', c, t))); return tr; }
+function remplir(){
+  const certifs = document.getElementById('certifs'); certifs.replaceChildren();
+  grille.candidats_certification.forEach(p => {
+    const c = el('div', 'carte'); c.append(el('div', 'nom', p.nom), el('div', 'montant', fmt(p[palier])), el('div', 'detail', p.detail)); certifs.appendChild(c);
+  });
+  const s = document.getElementById('services'); s.replaceChildren();
+  grille.candidats_services.forEach(p => s.appendChild(ligne([[p.nom], [fmt(p.prix), 'prix']])));
+  const e = document.getElementById('entreprises'); e.replaceChildren();
+  grille.entreprises_services.forEach(p => e.appendChild(ligne([[p.nom], [fmt(p[palier]), 'prix']])));
+  const a = document.getElementById('abonnements'); a.replaceChildren();
+  grille.abonnements.forEach(p => a.appendChild(ligne([[p.nom], [p.quota], [fmt(p[palier]), 'prix']])));
+  const m = document.getElementById('multicv'); m.replaceChildren();
+  grille.analyse_multi_cv.forEach(p => m.appendChild(ligne([[p.tranche], [fmt(p.prix_par_cv), 'prix']])));
+  document.getElementById('maj').textContent = new Date(grille.mis_a_jour).toLocaleDateString('fr-FR');
+}
+document.querySelectorAll('.onglets button').forEach(b => b.addEventListener('click', () => {
+  palier = b.dataset.palier;
+  document.querySelectorAll('.onglets button').forEach(x => x.setAttribute('aria-pressed', x === b));
+  if (grille) remplir();
+}));
+document.getElementById('annee').textContent = new Date().getFullYear();
+fetch(SOURCE, {cache: 'no-store'}).then(r => { if (!r.ok) throw 0; return r.json(); })
+  .then(g => { grille = g; remplir(); })
+  .catch(() => { document.getElementById('erreur').hidden = false; });
+</script>
+</body>
+</html>

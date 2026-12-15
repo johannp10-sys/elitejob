@@ -1,0 +1,141 @@
+# Elite Job — Plan de relance (15/12/2026)
+
+> Demande du fondateur (15/12/2026) : « faut relancer le projet elite job », puis « fais une mise à jour du plan
+> et tu mets tout sur GitHub ». Ce document **ne code aucun agent et ne crée rien en base** : il fixe l'état réel,
+> l'architecture IA proposée et l'ordre de travail. Le plan court reste `ARCHITECTURE.md` §7 (mis à jour en même
+> temps) ; ce fichier en donne le détail. Décision correspondante : DT-022 (proposée).
+
+## 1. État réel des agents (compté dans `src/agents`, 15/12/2026)
+
+26 numéros d'agents (#1 à #26) ; `BACKEND_SPEC.md` en liste 29 identifiants avec #1a, #8a/#8b, #26a/#26b.
+
+| État | Nombre | Agents |
+|---|---|---|
+| Codés et testés | 10 | #1 (avec #1a), #2, #3, #4, #23 (certification) · #9, #10, #11, #12 (matching) · #21 (accès base) |
+| Codés en partie | 4 | #16 Notification · #17 Paiement (agrégateur réel à brancher) · #19 Juridique (consentement de non-remboursement seul) · #22 DeepSeek (codé, refuse tout appel tant que la clause IA des CGU n'est pas branchée) |
+| Pas commencés | 12 | #5, #6, #7, #8 (+8a/8b), #13, #14, #15, #18, #20, #24, #25, #26 (26a/26b) |
+
+Soit **14 des 26 numéros touchés, dont 4 inachevés**. Les bouchons listés dans `CLAUDE.md` §0 sont toujours actifs
+(OCR, scoring IA, SMS, email, filtre des commentaires #7 qui laisse tout passer).
+
+## 2. Routeur de modèles IA (dans l'Agent #22)
+
+### Principe
+- Chaque agent demande une **tâche** à #22 (ex. « lire une CNI », « rédiger une CGU ») ; #22 choisit le modèle.
+  Aucun agent ne connaît le fournisseur. La règle DT-012 (adresses et clés d'API seulement dans #22) s'étend à Kimi.
+- **Table des routes en base**, modifiable depuis la console du super-administrateur (comme la grille tarifaire) :
+  tâche → modèle principal, modèle de secours, budget, réglages. Historique de chaque changement.
+- **Bascule** : si le modèle principal échoue (erreur, délai, réponse invalide), #22 réessaie une fois, puis passe
+  au secours. Si tout échoue, la tâche reste **en attente** : rien n'est jamais validé par défaut.
+- **Journal des coûts** : chaque appel enregistre la tâche, le modèle, les jetons, le coût estimé et l'agent appelant.
+- **Verrou CGU conservé** (DT-011) : tant que la clause d'analyse IA n'est pas acceptée et tracée, #22 refuse.
+- **Orchestration** : l'enchaînement des agents reste dans le code (#23 le fait déjà pour la certification),
+  pas dans un outil externe.
+
+### Modèles (vérifié sur les pages officielles le 15/12/2026, prix susceptibles de changer)
+
+| Modèle | Usage | Remarque |
+|---|---|---|
+| `deepseek-flash` | **par défaut**, gros volume | seul des trois à lire les images ; 0,15 $ / 0,60 $ par million de jetons (entrée / sortie) hors pointe |
+| `deepseek-v4-pro` | rédaction et raisonnement | pas de lecture d'images ; 0,66 $ / 1,98 $ hors pointe |
+| `kimi-k3` / `kimi-k3.1-pro` | **secours** | sortie 4 à 8 fois plus chère que Pro (prix lus chez un intermédiaire, les prix officiels n'ont pas pu être lus) ; recharge directe par WeChat ou Alipay seulement, sinon intermédiaire par carte (carte prépayée non vérifiée) |
+
+**Heures de pointe DeepSeek** : de 01 h à 04 h et de 06 h à 10 h UTC en semaine, **prix doublés**.
+Les traitements de masse (#24 sourcing, analyses en lot) se planifient hors de ces heures.
+
+**DeepSeek Harness** : outil de bureau et web local, en préversion, sans audit de sécurité. **Utilisable par le
+fondateur sur son ordinateur, pas en production** : les pièces d'identité et casiers des candidats ne passent pas par lui.
+
+### Routes proposées
+
+| Tâches | Principal | Secours |
+|---|---|---|
+| Lecture de pièces et documents (#1, #1a, #2, #3, #4, #6) | deepseek-flash | kimi-k3 (si sa lecture d'images est confirmée) |
+| Analyse de CV et diagnostic (#8, #8a, #8b), score (#10), tri des offres (#24), chatbots (#13, #14), rapports (#16), conseils gratuits (#26a), filtre des commentaires (#7) | deepseek-flash | deepseek-v4-pro |
+| Rédaction payante (#15), simulation d'entretien (#26b), textes juridiques (#19), cas douteux de fraude (#7) | deepseek-v4-pro | kimi-k3.1-pro |
+| Paiement (#17), statistiques (#18), supervision (#20) | aucune IA | — |
+| Marketing (#25) | sous-traitable à l'agence IA du fondateur si elle fonctionne bien ; en dernier | — |
+
+### Changements à faire dans #22
+1. Table des routes et table du journal des coûts (migration à proposer, relue avant `db push`).
+2. Un client par fournisseur : DeepSeek et Kimi utilisent le même format d'API, seules l'adresse et la clé changent.
+3. Appels possibles hors candidat (recruteur, plateforme, #19).
+4. CGU et politique de confidentialité : nommer chaque fournisseur d'IA et son pays (DeepSeek et Moonshot/Kimi : Chine).
+
+## 3. Agent #19 Juridique & Conformité
+
+### Ce qu'il doit faire (DT-011, `CLAUDE.md` §4)
+- Rédiger les **CGU de chaque pays** d'après le texte réel des 5 lois (CI ARTCI, SN CDP, ML APDP, BF CIL, NE HAPDP),
+  avec les sources tracées (document ou adresse, date de lecture).
+- Rédiger la **clause d'analyse IA et de transfert** des données vers les fournisseurs d'IA.
+- Tenir la **traçabilité des acceptations** (version des CGU, variante pays, horodatage UTC, IP, consentement séparé
+  pour les données sensibles). C'est elle qui **débloque l'Agent #22**.
+- Rédiger le **contrat de protection des données** signé par le recruteur.
+- Répondre aux autres agents : « ce traitement est-il couvert par les CGU acceptées ? », avec les articles cités.
+- Déjà codé : le consentement de non-remboursement.
+
+**Modèles** : deepseek-flash pour lire et découper les textes de loi ; deepseek-v4-pro pour rédiger et raisonner ;
+kimi-k3.1-pro en secours. **Tout texte produit est un brouillon tant qu'un juriste local ne l'a pas relu**
+(DT-011 ; la décision de garder cette relecture reste en attente dans `A_VOIR_PLUS_TARD.md`, recommandation : la garder).
+
+### Base de données dédiée (demande du fondateur, 15/12/2026 : « il intervient beaucoup, il faut préparer une petite base »)
+
+**Où** : dans le projet Supabase d'Elite Job (`gksmswmadsuxcznapwbh`), dans un **schéma séparé `juridique`**.
+Mêmes règles que le reste : RLS activé sans policy, accès uniquement par l'Agent #21 (DT-005), pays lus dans la
+table `pays` (aucune liste de pays codée en dur). **Rien n'est créé avant l'accord du fondateur** ; la migration
+sera proposée, relue (`ecc:database-reviewer`) et testée sur PGlite d'abord.
+
+| Table | Contenu | Points clés |
+|---|---|---|
+| `juridique.sources` | un texte officiel : pays, autorité, titre, référence (ex. loi n°2008-12), version, date de publication, adresse ou fichier d'origine, date de lecture, empreinte SHA-256 du texte | une nouvelle version d'une loi = une nouvelle ligne, l'ancienne est gardée |
+| `juridique.articles` | chaque article découpé : source, numéro, texte, domaine (consentement, transfert, durée de conservation, données sensibles…) | colonne de recherche plein texte en français, générée |
+| `juridique.regles` | règle de conformité tirée d'un ou plusieurs articles : pays, domaine, énoncé, articles cités, statut (`proposee`, `relue_juriste`, `retiree`), relu par, relu le | seules les règles `relue_juriste` servent en production |
+| `juridique.modeles_documents` | CGU, contrat recruteur, politique de confidentialité : type, pays, version, texte, règles et articles cités, statut (`brouillon`, `relu`, `publie`, `retire`) | une version publiée ne se modifie plus ; on en crée une nouvelle |
+| `juridique.acceptations` | qui a accepté quel document : utilisateur, document et version, pays, horodatage UTC, IP, consentements séparés (analyse IA, données sensibles) | **verrou de #22** ; une ligne ne se supprime pas |
+| `juridique.verifications` | chaque question posée à #19 par un agent : demandeur, question, réponse, règles et articles cités, modèle utilisé, date | historique consultable dans la console |
+| `juridique.recherches` | cache des recherches : requête, pays, résultats, sources avec adresse et date de lecture, date d'expiration | évite de refaire la même recherche ; une recherche expirée est refaite |
+
+**Comment #19 interroge sa base**
+1. **Recherche plein texte en français** (PostgreSQL : texte sans accents + `to_tsvector('french', …)`, index GIN).
+   Suffit au départ : 5 lois, quelques centaines d'articles.
+2. Les articles trouvés sont donnés à deepseek-v4-pro, qui doit **citer ses articles** ; une réponse sans citation est rejetée.
+3. **Recherche par le sens (vectorielle, `pgvector`)** : plus tard, seulement si la recherche plein texte ne suffit pas.
+   DeepSeek ne propose pas de modèle d'« embeddings » à notre connaissance (à vérifier) ; il faudrait un petit modèle
+   séparé, ce qui ajoute un fournisseur à déclarer dans les CGU.
+4. **Recherches web** (nouvelle version d'une loi, décision d'une autorité) : faites par #19 seulement sur des sites
+   officiels, enregistrées dans `recherches` avec l'adresse et la date ; jamais appliquées sans relecture.
+
+## 4. Agrégateur de paiement
+
+Comparatif complet : `docs/comparatif-agregateurs.md` (15/12/2026).
+- **InTouch en tête** : agréé BCEAO au BF, ML, TG et GB (liste au 31/01/2026), agrément annoncé au SN et en CI par la presse.
+- **PayDunya en second** : 6 pays, entité agréée en CI et au SN.
+- **CinetPay à éviter pour l'instant** : cyberattaque de septembre 2025, versements bloqués des mois chez certains partenaires, litige en cours.
+- Aucun des trois ne publie ses frais officiels : à demander. Message aux agrégateurs : **pas encore** (fondateur, 15/12).
+
+## 5. Pages exigées par l'audit de l'agrégateur
+
+Brouillons dans `site-audit/` (couleurs du `DESIGN_SYSTEM.md`) : `tarifs.html` (+ `tarifs.json`, montants indicatifs à
+remplacer par une lecture de `grille_tarifaire`), `cgu.html`, `mentions-legales.html`. Champs `[À COMPLÉTER]` :
+informations de la société (attendue au Burkina Faso). Restent à faire : Confidentialité, Non-remboursement et avoirs,
+Contact. Ces textes seront repris par l'Agent #19 et relus par un juriste.
+
+## 6. Ordre de travail
+
+1. **Routeur IA dans #22** (routes, bascule, journal des coûts).
+2. **#19 Juridique** avec sa base `juridique` : traçabilité des acceptations, clause IA, CGU par pays, contrat recruteur.
+   Il débloque toute l'IA.
+3. **#8 Analyse de CV** (#8a extraction, #8b diagnostic gratuit).
+4. **#7 Anti-fraude** (indispensable avant tout commentaire de recruteur livré à un candidat).
+5. Les autres agents (#6, #15, #13/#14, #24, #26, #5, #18, #20).
+6. **#25 Marketing en dernier**, sous-traitable à l'agence IA du fondateur.
+
+En parallèle, dès que le fondateur le décide : envoi du lot 2 Finance dans Supabase, adaptateur de l'agrégateur choisi.
+Chaque étape : plan, tests d'abord, relecture, accord du fondateur avant tout `db push`.
+
+## Sources (lues le 15/12/2026)
+- https://api-docs.deepseek.com/quick_start/pricing
+- https://www.deepseek.com/en/harness/
+- https://platform.kimi.ai/docs/pricing/chat
+- https://platform.kimi.ai/docs/guide/account-and-payments
+- https://openrouter.ai/moonshotai/kimi-k3/pricing
