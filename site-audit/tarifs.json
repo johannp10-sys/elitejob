@@ -1,0 +1,43 @@
+{
+  "_avertissement": "FICHIER D'EXEMPLE. En production, la page lit la table grille_tarifaire via l'API (jamais de prix recopié). Montants indicatifs tirés de GRILLE_TARIFAIRE_A_VALIDER.md, modifiables par l'administrateur.",
+  "devise": "FCFA",
+  "mis_a_jour": "2026-12-15",
+  "paliers_pays": {
+    "palier_1": {"libelle": "Côte d'Ivoire, Sénégal", "pays": ["CI","SN"]},
+    "palier_2": {"libelle": "Burkina Faso, Mali, Niger", "pays": ["BF","ML","NE"]}
+  },
+  "candidats_certification": [
+    {"nom": "Bronze", "detail": "Niveau 1 : identité vérifiée", "palier_1": 4900, "palier_2": 2900},
+    {"nom": "Argent", "detail": "Niveau 2 : diplômes vérifiés", "palier_1": 9900, "palier_2": 5900},
+    {"nom": "Or", "detail": "Niveau 3 : expériences vérifiées, visible des recruteurs", "palier_1": 16900, "palier_2": 10900},
+    {"nom": "Diamant", "detail": "Niveau 4 : intégrité vérifiée, visible des recruteurs", "palier_1": 19900, "palier_2": 13900}
+  ],
+  "candidats_services": [
+    {"nom": "Diagnostic CV", "prix": 0},
+    {"nom": "Conseils RH personnalisés", "prix": 0},
+    {"nom": "Correction de cohérence du dossier", "prix": 1000},
+    {"nom": "Mail au recruteur", "prix": 2900},
+    {"nom": "Lettre de motivation", "prix": 3900},
+    {"nom": "CV personnalisé", "prix": 4900},
+    {"nom": "Pack complet (CV, lettre et mail)", "prix": 9900},
+    {"nom": "Simulation d'entretien par IA", "prix": 14900}
+  ],
+  "entreprises_services": [
+    {"nom": "Certification de l'entreprise", "palier_1": 24900, "palier_2": 15900},
+    {"nom": "Révélation d'un profil hors quota", "palier_1": 5000, "palier_2": 5000}
+  ],
+  "abonnements": [
+    {"nom": "Bronze", "quota": "50 profils révélés / 30 jours", "palier_1": 199000, "palier_2": 119000},
+    {"nom": "Argent", "quota": "100 profils révélés / 30 jours", "palier_1": 299000, "palier_2": 179000},
+    {"nom": "Or", "quota": "150 profils révélés / 30 jours", "palier_1": 349000, "palier_2": 209000},
+    {"nom": "Diamant", "quota": "250 profils révélés / 30 jours", "palier_1": 449000, "palier_2": 269000},
+    {"nom": "Platinium", "quota": "Révélations illimitées, analyse multi-CV illimitée, accès API, 2 utilisateurs", "palier_1": 1900000, "palier_2": 1900000}
+  ],
+  "analyse_multi_cv": [
+    {"tranche": "1 à 5 CV", "prix_par_cv": 2000},
+    {"tranche": "6 à 20 CV", "prix_par_cv": 1500},
+    {"tranche": "21 à 50 CV", "prix_par_cv": 1200},
+    {"tranche": "51 à 100 CV", "prix_par_cv": 1000},
+    {"tranche": "101 à 500 CV", "prix_par_cv": 800}
+  ]
+}

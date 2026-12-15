@@ -11,6 +11,7 @@
   et l'auditent avant d'ouvrir le compte marchand. Pages à prévoir : Tarifs (lus dans la grille, jamais recopiés),
   CGU/CGV, Mentions légales, Confidentialité, Non-remboursement et avoirs, Contact. Liées à l'étape 3 du plan
   (adaptateur de l'agrégateur réel). Le site actuel `elitejob.online` est une vitrine d'une page (dépôt `elitejob-site`).
+  **15/12/2026** : brouillons Tarifs, CGU et Mentions légales dans `site-audit/` ; restent Confidentialité, Non-remboursement et avoirs, Contact.
 - **Textes juridiques = travail de l'Agent #19** (12/12/2026, fondateur). Selon DT-011 : rédigés par l'agent lui-même,
   par pays, d'après le texte réel des 5 lois (ARTCI, CDP, APDP, CIL, HAPDP), sources tracées. L'Agent #19 n'est pas
   encore construit (seul le consentement de non-remboursement est codé).

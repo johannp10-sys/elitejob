@@ -262,13 +262,16 @@ Offre → pré-filtrage SQL (normalisé, DT-001) → ≤ 50 candidats scorés pa
 
 Contrôle fait le 06/11/2026 sur la vraie base : anon et authenticated ne lisent ni les transactions ni les vues et ne peuvent pas appeler les fonctions d administration ; seul service_role y accède. **Super-administrateur créé le 06/11/2026** (`fn_creer_super_admin`) : Johann MOUTOME, fondateur et promoteur, manager@elitejob.online. Aucune connexion branchée pour l instant.
 
-## 7. Prochaines briques (ordre proposé)
+## 7. Prochaines briques (ordre proposé, mis à jour le 15/12/2026 — détail : `PLAN_RELANCE.md`)
 1. ✅ Envoi des 6 migrations dans Supabase et création du super-administrateur (faits le 06/11/2026).
-2. Lot 2 Finance : ✅ phases 1 à 4 écrites et testées (pays, agrégateurs, barème, devises, états) ; ✅ phase 5 (Agent #17, commandes, console, 08/12/2026) ; ✅ phase 6 (jeu de données fictives, script `supabase/demo/donnees_fictives.sql`, pas une migration, DT-019 ; base de démonstration séparée, procédure `supabase/demo/LISEZMOI.md`) ; ✅ relecture SQL (10/12/2026, migration `20261210010000`) ; ✅ avoirs (11/12/2026, migration `20261211010000`, DT-021) ; ⬜ envoi avec accord du fondateur.
-3. Adaptateur de l'agrégateur réel, dès qu'il est choisi (montant fixé par la plateforme, signature des notifications, environnement de test).
-4. Passerelle et authentification AWS (acteur vérifié, double authentification), puis écran de la console.
-5. Agents #6, #7, #8, #15 et suivants ; branchement de l'IA (#22) après la clause CGU.
-6. Revue de sécurité complète en fin de projet (décision du fondateur).
+2. Lot 2 Finance : ✅ phases 1 à 6, relecture SQL et avoirs (migrations `20261107…` à `20261211010000`) ; ⬜ envoi avec accord du fondateur.
+3. Adaptateur de l'agrégateur réel, dès qu'il est choisi (comparatif du 15/12 : InTouch en tête, PayDunya en second, CinetPay à éviter).
+4. **Routeur de modèles IA dans l'Agent #22** (DT-022 proposée) : deepseek-flash par défaut, deepseek-v4-pro pour la rédaction et le juridique, Kimi K3 en secours, bascule automatique, journal des coûts, routes modifiables depuis la console. **Avec l'enregistrement de l'acceptation des CGU à l'inscription** (versions + `acceptations_cgu`, DT-017), que #22 lit pour lever son verrou.
+5. **Certification réelle des candidats** (N1 à N4 : brancher les vérificateurs IA déjà écrits de #1 à #4, extracteur du CV, capture et stockage des pièces, SMS et email), puis **#8** analyse de CV (#8a, #8b), puis **#7** anti-fraude, puis **#6** certification des recruteurs, #15, #13/#14, #24, #26, #5, #18, #20.
+6. **Agent #19 Juridique** avec sa base dédiée (schéma `juridique`), avant la mise en ligne (DT-017) : CGU par pays d'après les 5 lois, versions et mises à jour, engagements des recruteurs sur les données des candidats (dans leurs CGU, pas de contrat séparé), veille juridique ; relecture par un juriste local.
+7. Passerelle et authentification AWS (acteur vérifié, double authentification), puis écran de la console.
+8. **#25 Marketing en dernier**, sous-traitable à l'agence IA du fondateur.
+9. Revue de sécurité complète en fin de projet (décision du fondateur).
 
 ## 8. Points ouverts
 Voir `QUESTIONS.md` : agrégateur réel à choisir (Chariow abandonné, DT-018) ; devise du Nigeria, paiement « expiré » devenant « réussi », double authentification, durée de conservation des journaux, utilisateurs inclus de Bronze à Diamant, conception de l'API Platinium.
