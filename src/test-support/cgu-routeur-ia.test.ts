@@ -212,3 +212,27 @@ test('journal des appels IA : coût estimé (doublé aux heures de pointe), ajou
     assert.ok(!noms.includes(interdit), interdit);
   }
 });
+
+test('acceptation directe d\'une version pas encore en vigueur : refusée', async () => {
+  const future = await publier(admin, { version: 'bf-futur', pays: 'BF', enVigueurLe: '2099-01-01T00:00:00Z' });
+  const version = (await db.query<{ id: string }>(`select (fn_version_cgu_en_vigueur('candidat', 'BF')).id as id`)).rows[0].id;
+  const candidat = await creerCompte(version, 40);
+  await assert.rejects(
+    () =>
+      db.query(`insert into acceptations_cgu (candidat_id, version_id, adresse_ip) values ($1, $2, '1.2.3.4')`, [
+        candidat,
+        future,
+      ]),
+    /pas encore en vigueur/
+  );
+});
+
+test('routes IA : une modification sans changement n\'ajoute rien à l\'historique', async () => {
+  const avant = (await db.query<{ n: number }>(`select count(*)::int as n from historique_routes_ia`)).rows[0].n;
+  await db.query(
+    `select fn_admin_modifier_route_ia($1, 'reponse-faq', 'simple', 'deepseek-flash', null, null, 500, 30000, true)`,
+    [admin]
+  );
+  const apres = (await db.query<{ n: number }>(`select count(*)::int as n from historique_routes_ia`)).rows[0].n;
+  assert.equal(apres, avant);
+});

@@ -104,11 +104,16 @@ create index idx_acceptations_cgu_version on acceptations_cgu (version_id);
 create or replace function fn_acceptations_cgu_avant_insertion()
 returns trigger
 language plpgsql as $$
-declare v_public text;
+declare
+  v_public  text;
+  v_vigueur timestamptz;
 begin
-  select public into v_public from versions_cgu where id = new.version_id;
+  select public, en_vigueur_le into v_public, v_vigueur from versions_cgu where id = new.version_id;
   if v_public is null then
     raise exception 'Version des CGU inconnue';
+  end if;
+  if v_vigueur > now() then
+    raise exception 'Cette version des CGU n''est pas encore en vigueur';
   end if;
   if (new.candidat_id is not null and v_public <> 'candidat')
      or (new.compte_recruteur_id is not null and v_public <> 'recruteur') then
@@ -282,6 +287,9 @@ create or replace function fn_routes_ia_historiser()
 returns trigger
 language plpgsql as $$
 begin
+  if (to_jsonb(old) - 'updated_at') = (to_jsonb(new) - 'updated_at') then
+    return null;  -- rien n'a changé : pas de ligne d'historique
+  end if;
   insert into historique_routes_ia (tache, ancien, nouveau, modifie_par)
   values (new.tache, to_jsonb(old) - 'updated_at', to_jsonb(new) - 'updated_at',
           nullif(current_setting('app.admin_id', true), '')::uuid);

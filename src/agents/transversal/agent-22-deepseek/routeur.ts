@@ -165,7 +165,9 @@ export async function executerTacheIA(
         dureeMs: Date.now() - debut,
       });
       return issue === 'ok' ? { issue, resultat: resultat! } : { issue, resultat: resultat ?? undefined };
-    } catch {
+    } catch (erreur) {
+      // Seul le type d'erreur est affiché : jamais de contenu ni de clé.
+      console.error(`[IA] appel en échec (${demande.tache}, ${modele}, ${role}) : ${erreur instanceof Error ? erreur.name : 'inconnue'}`);
       await journaliser({ modele, role, resultat: 'erreur', jetonsEntree: 0, jetonsSortie: 0, dureeMs: Date.now() - debut });
       return { issue: 'erreur' };
     }
