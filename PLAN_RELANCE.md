@@ -61,8 +61,25 @@ paiement réel du palier (#17 + agrégateur). La certification des **recruteurs*
 **Heures de pointe DeepSeek** : de 01 h à 04 h et de 06 h à 10 h UTC en semaine, **prix doublés**.
 Les traitements de masse (#24 sourcing, analyses en lot) se planifient hors de ces heures.
 
-**DeepSeek Harness** : outil de bureau et web local, en préversion, sans audit de sécurité. **Utilisable par le
-fondateur sur son ordinateur, pas en production** : les pièces d'identité et casiers des candidats ne passent pas par lui.
+**Orchestration maison (choix du fondateur, 16/12/2026)** : #23 et le routeur de #22 pilotent les sous-agents, tous
+sur `deepseek-flash` (V4.1 Flash) sauf les tâches difficiles. Idées reprises de DeepSeek Harness : sous-tâches en
+parallèle avec un plafond, profondeur limitée, délai par appel, réponse en JSON vérifiée contre un schéma. L'IA n'a ni
+terminal ni accès aux fichiers. **DeepSeek Harness** (alpha, sous-agents avec terminal et accès aux fichiers) n'est
+pas utilisé en production ; il pourra être testé plus tard sur #24 (OCI, sans pièces sensibles).
+
+**Routage selon la difficulté (demande du fondateur, 16/12/2026)** : chaque route porte un niveau.
+- *Simple* (extraction, tri, résumé, FAQ) : Flash.
+- *Moyen* (lecture de pièces, analyse de CV, score) : Flash ; si la réponse est incomplète, invalide ou donnée comme
+  peu sûre, **une escalade** vers Pro (texte seulement : Pro ne lit pas les images, un document image reste sur Flash
+  et part en vérification humaine si le doute persiste).
+- *Difficile* (rédaction payante, simulation d'entretien, juridique, fraude douteuse) : Pro directement.
+Ordre de grandeur : une analyse de CV sur Flash (environ 3 000 jetons lus, 1 000 écrits) coûte environ 0,001 $,
+soit moins de 1 F CFA.
+
+**Version gratuite** : l'API officielle de DeepSeek n'a pas d'offre gratuite (crédit prépayé). Les modèles gratuits
+d'intermédiaires sont d'anciennes versions, sans garantie de disponibilité ni sur l'usage des données : **jamais pour
+les données des candidats ou des recruteurs**. Le routeur accepte n'importe quel modèle dans sa table : une version
+gratuite pourra servir plus tard à des tâches sans données personnelles si le fondateur le souhaite.
 
 ### Routes proposées
 
@@ -165,3 +182,33 @@ Chaque étape : plan, tests d'abord, relecture, accord du fondateur avant tout `
 - https://platform.kimi.ai/docs/pricing/chat
 - https://platform.kimi.ai/docs/guide/account-and-payments
 - https://openrouter.ai/moonshotai/kimi-k3/pricing
+
+## 7. Étape 1 en détail : routeur IA + acceptation des CGU (validé le 16/12/2026)
+
+### Base (une migration, relue par le fondateur et par la relecture SQL avant tout `db push`)
+1. `versions_cgu` : public (candidat ou recruteur), pays (table `pays`, vide = commune), numéro de version, empreinte
+   du texte, date d'effet, clause d'analyse IA (oui/non). Une version ne se modifie jamais.
+2. `acceptations_cgu` : utilisateur, version acceptée, horodatage UTC, IP, appareil. Aucune ligne ne se modifie ni
+   ne se supprime.
+3. `fn_creer_compte_candidat` : crée le compte et l'acceptation dans la même transaction ; refus sans acceptation de
+   la version en vigueur (DT-017). Même chose ensuite pour les recruteurs.
+4. `routes_ia` (tâche, niveau de difficulté, modèle principal, modèle d'escalade, modèle de secours, plafond de
+   jetons, délai) et son historique, modifiables depuis la console.
+5. `journal_appels_ia` : tâche, modèle, agent appelant, jetons, coût estimé, durée, résultat (ok, escalade, secours,
+   échec). Jamais le contenu des documents.
+RLS activé sans policy, accès par #21 seulement (DT-005).
+
+### Code
+6. #21 : version en vigueur, création du compte, lecture de l'acceptation.
+7. #22 : vérificateur de consentement branché sur `acceptations_cgu` ; sans ligne, refus comme aujourd'hui.
+8. #22 routeur : `executerTacheIA` lit la route, appelle le modèle de départ, escalade une fois si la réponse est
+   insuffisante, réessaie puis passe au secours en cas d'erreur ; si tout échoue, la tâche reste en attente.
+9. Orchestration maison : sous-tâches en parallèle plafonnées, délai, JSON vérifié, profondeur limitée ; #23 s'en sert
+   pour les niveaux 1 à 4.
+
+### Tests d'abord (PGlite)
+Pas de compte sans acceptation ; une acceptation ne se supprime pas ; #22 refuse sans acceptation et accepte avec ;
+escalade et bascule ; tâche en attente si tout échoue ; plafond de parallélisme ; journal sans contenu de document.
+
+### Hors de cette étape
+Branchement réel de la certification (étape 2), texte définitif des CGU (#19), crédits Kimi.

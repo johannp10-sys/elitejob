@@ -46,7 +46,7 @@ Le fondateur consulte un conseiller (Claude Cowork) qui lit ce dossier. Pour év
   ne la voient pas → en PowerShell, `$env:SUPABASE_ACCESS_TOKEN = [Environment]::GetEnvironmentVariable('SUPABASE_ACCESS_TOKEN','User')`
   puis `npx supabase migration list` / `npx supabase db push`. Ne jamais afficher ni demander le jeton dans le chat.
 - **Prochaines étapes** (plan : `ARCHITECTURE.md` §7 et détail `PLAN_RELANCE.md`, mis à jour le 15/12/2026) : envoi du lot 2 Finance avec accord → adaptateur de l'agrégateur choisi (InTouch en tête) →
-  routeur de modèles IA dans #22 (DT-022 proposée) + enregistrement de l'acceptation des CGU à l'inscription (DT-017, lève le verrou de #22) → certification réelle des candidats N1-N4 (brancher les vérificateurs de #1 à #4) → #8/#8a/#8b → #7 → #6 et autres agents → #19 Juridique avec sa base `juridique`, avant la mise en ligne → #25 en dernier.
+  routeur de modèles IA dans #22 (DT-022 : orchestration maison choisie le 16/12/2026, routage selon la difficulté ; détail `PLAN_RELANCE.md` §7) + enregistrement de l'acceptation des CGU à l'inscription (DT-017, lève le verrou de #22) → certification réelle des candidats N1-N4 (brancher les vérificateurs de #1 à #4) → #8/#8a/#8b → #7 → #6 et autres agents → #19 Juridique avec sa base `juridique`, avant la mise en ligne → #25 en dernier.
 
 ## 1. Vision & positionnement
 
