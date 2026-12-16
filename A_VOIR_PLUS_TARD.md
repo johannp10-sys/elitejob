@@ -39,6 +39,21 @@
 - **Informations société pour les pages d'audit** : raison sociale, RCCM, IFU, adresse, e-mail et téléphone publics,
   à fournir par le fondateur une fois la structure créée.
 
+## Étape 1 (CGU et routeur IA, 16/12/2026)
+
+- **Purge des candidats (CV gardé 2 ans) et acceptations des CGU** (16/12/2026). Une acceptation des CGU est en ajout
+  seul et bloque la suppression du candidat (`on delete restrict`). Quand la purge sera codée : décider si la preuve
+  d'acceptation est gardée sans le lien vers la personne, ou supprimée avec elle (question pour l'Agent #19 et le juriste).
+- **Garantie en base « aucun candidat sans acceptation »** (16/12/2026). Aujourd'hui seule `fn_creer_compte_candidat`
+  crée un compte (et le verrou de #22 refuse l'IA sans acceptation). Un déclencheur différé l'imposerait à toute
+  insertion, mais casse les 20+ tests qui insèrent un candidat directement : à faire en adaptant ces tests.
+- **Acceptation des CGU par les recruteurs** (16/12/2026). La table la prévoit (`compte_recruteur_id`), la fonction de
+  création de compte recruteur viendra avec l'Agent #6.
+- **Kimi K3 en secours** (16/12/2026). Pas de route de secours chez un autre fournisseur tant que le nom exact du modèle,
+  l'adresse de l'API et sa politique de données ne sont pas vérifiés ; la colonne `modele_secours` est prête.
+- **Seuil de confiance de l'escalade** (16/12/2026) : 0,7 par défaut, à ajuster après les premiers vrais essais.
+- **Bascule des vérificateurs #1 à #4 et du scoreur sur le routeur** : étape 2 du plan.
+
 ## Décisions en attente
 
 - **DT-011, point 3** (12/12/2026) : garder ou retirer la relecture des textes juridiques par un conseil local avant

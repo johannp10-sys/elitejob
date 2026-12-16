@@ -26,6 +26,10 @@ export interface ParametresAppel {
   messages: MessageDeepSeek[];
   jsonMode?: boolean;
   temperature?: number;
+  /** Plafond de jetons de sortie (route IA). */
+  maxJetons?: number;
+  /** Délai maximal de l'appel, en millisecondes (route IA) ; sinon celui de la configuration. */
+  delaiMs?: number;
 }
 
 export interface ReponseDeepSeek {
@@ -75,6 +79,7 @@ export async function appelerChatCompletion(
     model: parametres.model,
     messages: parametres.messages,
     temperature: parametres.temperature ?? 0,
+    ...(parametres.maxJetons ? { max_tokens: parametres.maxJetons } : {}),
     ...(parametres.jsonMode ? { response_format: { type: 'json_object' } } : {}),
   });
 
@@ -93,7 +98,7 @@ export async function appelerChatCompletion(
           Authorization: `Bearer ${config.apiKey}`,
         },
         body: corps,
-        signal: AbortSignal.timeout(config.timeoutMs),
+        signal: AbortSignal.timeout(parametres.delaiMs ?? config.timeoutMs),
       });
 
       if (STATUTS_RETENTABLES.has(reponse.status)) {

@@ -27,9 +27,10 @@ Le fondateur consulte un conseiller (Claude Cowork) qui lit ce dossier. Pour év
   la base distante n'a pas ces colonnes alors que le code (Agent #21 `getCandidat`) les lit.
 - **Agents codés** : #21 (accès base), #19 (consentement non-remboursement seulement), #1 à #4 + #23 (certification),
   #16 (minimal : emails de suspension/correction, message interne recommandation), #9, #10, #11, #12 (Matching).
-- **Qualité** : `npm run typecheck`, `npm run lint`, `npm test` (120 tests, `tsx --test`, base PGlite qui rejoue les
+- **Qualité** : `npm run typecheck`, `npm run lint`, `npm test` (252 tests le 16/12/2026, `tsx --test`, base PGlite qui rejoue les
   vraies migrations) — tous verts. Barrières ESLint : `@supabase/supabase-js` importable uniquement par
   `agent-21-supabase/client.ts` (DT-005) ; URL et clé de l'API DeepSeek uniquement dans `agent-22-deepseek/client.ts` (DT-012).
+- **Étape 1 codée le 16/12/2026 (DT-017, DT-022), migration `20261216010000_cgu_routeur_ia.sql` NON poussée** (branche `claude/etape1-routeur-cgu`) : versions et acceptations des CGU (empreinte SHA-256, IP, horodatage serveur, ajout seul), `fn_creer_compte_candidat` (candidat + acceptation de la version en vigueur, ensemble ou rien), `fn_analyse_ia_autorisee`, `modeles_ia`, `routes_ia` (difficulté, escalade, secours, historique), `journal_appels_ia` (coût estimé, aucun contenu). Code : #21 `cgu-ia.ts`, #22 `routeur.ts` (`executerTacheIA`), `orchestration.ts` (`executerEnParallele`), `creerVerificateurConsentementCgu`. Les vérificateurs #1-#4 passent encore par l'ancien chemin : bascule sur le routeur à l'étape 2.
 - **Agent #22 (DT-012)** : codé mais **non branché**. Refus par défaut tant que la clause CGU d'analyse IA n'est pas
   vérifiable (DT-011). Jamais de clé API dans le chat : le fondateur définit lui-même `DEEPSEEK_API_KEY`.
   Toute question juridique se règle au niveau des CGU (DT-011), jamais par un consentement propre à un agent ;
@@ -132,7 +133,7 @@ Valeurs initiales confirmées par le fondateur le 26/09/2026 (source : `CLAUDE_8
 | 19 | 🟡 Juridique & Conformité | Consentement non-remboursement codé. **Mandat (DT-011)** : rédiger lui-même les CGU par pays d'après le texte réel des 5 lois (base de connaissance par pays/domaine, sources tracées), y compris la clause d'analyse IA/transfert vers DeepSeek ; revue par un conseil juridique local avant production. Table de traçabilité des CGU (version + variante pays), témoignages : non modélisés ; engagements des recruteurs sur les données : clauses de leurs CGU (15/12/2026) |
 | 20 | Supervision & Auto-Scaling | Distingue Lambda (auto-scalable) et OCI (capacité fixe) ; #25 et #26a priorité Basse, #26b Moyenne — non construit |
 | 21 | ✅ Supabase | Seul accès DB |
-| 22 | 🟡 DeepSeek Orchestrateur | Point de passage unique de tout appel IA (DT-012). Codé : client, prompts versionnés, journal d'usage, **refus par défaut** (clause CGU non branchée), vérificateurs #1-#4 et scoreur réels **non branchés** (bouchons toujours actifs). Reste : cache FAQ #13/#14, files d'attente, journal persisté, URL signées Storage |
+| 22 | 🟡 DeepSeek Orchestrateur | Point de passage unique de tout appel IA (DT-012). Codé : client, prompts versionnés, **routeur IA par tâche** (DT-022 : route en base, escalade Flash→Pro une fois, secours, images seulement vers un modèle qui les lit, journal en base sans contenu, « en attente » en cas de doute) et **orchestration en parallèle** (16/12/2026, migration non poussée), vérificateur de consentement branché sur les acceptations des CGU (refus par défaut conservé pour l'ancien chemin), vérificateurs #1-#4 et scoreur réels **non branchés** (bouchons toujours actifs). Reste : cache FAQ #13/#14, files d'attente, journal persisté, URL signées Storage |
 | 27 | (futur) Veille légale + expansion pays | Idée du fondateur (DT-011) : non conçu, non urgent |
 | 25 | Marketing & Activation | Ciblage interne ; l'envoi passe par #16 ; max 1 sollicitation / 2 semaines / candidat |
 | 26a | Pack RH — modules gratuits | Conseils d'entretien personnalisés, produit d'appel — non construit |

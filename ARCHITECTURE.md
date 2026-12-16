@@ -108,7 +108,7 @@ flowchart LR
 |---|---|---|
 | Certification (niveaux 1 à 4) | #1, #1a, #2, #3, #4, orchestrés par #23 | ✅ codés ; vérificateurs IA réels prêts mais non branchés (bouchons actifs) |
 | Matching | #9 scoring, #10 matching (≤ 50 candidats scorés, DT-001/010), #11, #12 | ✅ ; scoreur IA réel prêt, non branché |
-| Transversal | #21 accès base, #19 consentement non-remboursement, #22 DeepSeek (refus par défaut, DT-011/012) | ✅ / 🟡 |
+| Transversal | #21 accès base, #19 consentement non-remboursement, #22 DeepSeek (routeur IA par tâche et orchestration en parallèle codés le 16/12/2026 ; verrou levé seulement par une acceptation des CGU avec clause IA, DT-011/012/017/022) | ✅ / 🟡 |
 | Communication | #16 notifications (e-mails et messages simulés) | 🟡 |
 | Paiement | #17 : facture calculée par la base (grille, palier en delta), page de paiement de l'agrégateur, notification signée, activation des services ; adaptateur de démonstration codé, agrégateur réel non choisi (DT-018, DT-020) | 🟡 codé, migration non poussée |
 | À construire | #5, #6, #7 (filtre de commentaires), #8/8a/8b (analyse CV, diagnostic gratuit), #13/#14 chatbots, #15 rédaction, #18 analytics, #20 supervision, #24 sourcing (OCI), #25 marketing, #26a/b Pack RH et simulation d'entretien | ⬜ |
@@ -239,7 +239,7 @@ Offre → pré-filtrage SQL (normalisé, DT-001) → ≤ 50 candidats scorés pa
 | Agent #24 sourcing | OCI Ampere (sessions de 3 à 4 h), lundi et jeudi à heure fixe | ⬜ |
 | Base | Supabase eu-west-1, projet « Elite Job » (plan gratuit, restauré le 06/11/2026 après mise en pause) | ✅ 11 migrations en base (poussées le 06/11/2026), droits des rôles vérifiés |
 | Code | GitHub, dépôt privé `johannp10-sys/elitejob`, branche `main` | ✅ à jour |
-| Tests | `npm test` : 201 tests sur Postgres en mémoire (PGlite) qui rejoue toutes les migrations ; `tsc` et `eslint` propres | ✅ |
+| Tests | `npm test` : 252 tests sur Postgres en mémoire (PGlite) qui rejoue toutes les migrations ; `tsc` et `eslint` propres | ✅ |
 | IA | DeepSeek via Agent #22 uniquement ; clause CGU requise (DT-011) | 🟡 non branchée |
 
 ### Migrations
@@ -259,6 +259,7 @@ Offre → pré-filtrage SQL (normalisé, DT-001) → ≤ 50 candidats scorés pa
 | 20261208010000 | lot 2 phase 5 : commandes, confirmation par l'agrégateur, abonnements, révélations, console | ⬜ à pousser |
 | 20261210010000 | lot 2 : corrections de la relecture SQL (anonymat à la confirmation, anomalies de paiement, droits d'exécution, frais, index) | ⬜ à pousser |
 | 20261211010000 | avoirs (DT-021) : émission automatique sur anomalie, 12 mois, déduits d'office à la facture, complément chez l'agrégateur, console et états financiers | ⬜ à pousser |
+| 20261216010000 | étape 1 (DT-017, DT-022) : versions et acceptations des CGU, création de compte candidat liée aux CGU en vigueur, autorisation d'analyse IA, modèles et routes IA (historique), journal des appels IA sans contenu | ⬜ à pousser (relecture du fondateur d'abord) |
 
 Contrôle fait le 06/11/2026 sur la vraie base : anon et authenticated ne lisent ni les transactions ni les vues et ne peuvent pas appeler les fonctions d administration ; seul service_role y accède. **Super-administrateur créé le 06/11/2026** (`fn_creer_super_admin`) : Johann MOUTOME, fondateur et promoteur, manager@elitejob.online. Aucune connexion branchée pour l instant.
 
@@ -266,7 +267,7 @@ Contrôle fait le 06/11/2026 sur la vraie base : anon et authenticated ne lisent
 1. ✅ Envoi des 6 migrations dans Supabase et création du super-administrateur (faits le 06/11/2026).
 2. Lot 2 Finance : ✅ phases 1 à 6, relecture SQL et avoirs (migrations `20261107…` à `20261211010000`) ; ⬜ envoi avec accord du fondateur.
 3. Adaptateur de l'agrégateur réel, dès qu'il est choisi (comparatif du 15/12 : InTouch en tête, PayDunya en second, CinetPay à éviter).
-4. **Routeur de modèles IA dans l'Agent #22** (DT-022, orchestration maison choisie le 16/12/2026) : routage selon la difficulté de la tâche (Flash, escalade vers Pro si la réponse est insuffisante), deepseek-flash par défaut, deepseek-v4-pro pour la rédaction et le juridique, Kimi K3 en secours, bascule automatique, journal des coûts, routes modifiables depuis la console. **Avec l'enregistrement de l'acceptation des CGU à l'inscription** (versions + `acceptations_cgu`, DT-017), que #22 lit pour lever son verrou.
+4. 🟡 **Codé le 16/12/2026, migration non poussée** (branche `claude/etape1-routeur-cgu`). **Routeur de modèles IA dans l'Agent #22** (DT-022, orchestration maison choisie le 16/12/2026) : routage selon la difficulté de la tâche (Flash, escalade vers Pro si la réponse est insuffisante), deepseek-flash par défaut, deepseek-v4-pro pour la rédaction et le juridique, Kimi K3 en secours, bascule automatique, journal des coûts, routes modifiables depuis la console. **Avec l'enregistrement de l'acceptation des CGU à l'inscription** (versions + `acceptations_cgu`, DT-017), que #22 lit pour lever son verrou.
 5. **Certification réelle des candidats** (N1 à N4 : brancher les vérificateurs IA déjà écrits de #1 à #4, extracteur du CV, capture et stockage des pièces, SMS et email), puis **#8** analyse de CV (#8a, #8b), puis **#7** anti-fraude, puis **#6** certification des recruteurs, #15, #13/#14, #24, #26, #5, #18, #20.
 6. **Agent #19 Juridique** avec sa base dédiée (schéma `juridique`), avant la mise en ligne (DT-017) : CGU par pays d'après les 5 lois, versions et mises à jour, engagements des recruteurs sur les données des candidats (dans leurs CGU, pas de contrat séparé), veille juridique ; relecture par un juriste local.
 7. Passerelle et authentification AWS (acteur vérifié, double authentification), puis écran de la console.

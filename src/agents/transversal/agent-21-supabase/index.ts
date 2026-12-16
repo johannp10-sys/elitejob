@@ -92,3 +92,23 @@ export {
   emettreAvoirGeste,
   expirerAvoirs,
 } from './paiements';
+
+export type {
+  PublicCgu,
+  VersionCgu,
+  InscriptionCandidat,
+  DifficulteIA,
+  RoleAppelIA,
+  ResultatAppelIA,
+  RouteIA,
+  AppelIAJournalise,
+} from './cgu-ia';
+export {
+  lireVersionCguEnVigueur,
+  publierVersionCgu,
+  creerCompteCandidat,
+  analyseIAAutorisee,
+  lireRouteIA,
+  enregistrerAppelIA,
+  modifierRouteIA,
+} from './cgu-ia';

@@ -4,7 +4,13 @@ import { getSupabaseClient } from './client';
 // des droits ; les droits sont vérifiés dans la base (fonctions fn_admin_*), jamais ici.
 // Toute modification de prix prend effet immédiatement et est tracée dans historique_prix.
 
-export type DroitPlateforme = 'prix.lire' | 'prix.modifier' | 'historique.lire';
+export type DroitPlateforme =
+  | 'prix.lire'
+  | 'prix.modifier'
+  | 'historique.lire'
+  | 'cgu.publier'
+  | 'ia.routes.modifier'
+  | 'ia.journal.lire';
 
 export interface HistoriquePrix {
   id: string;

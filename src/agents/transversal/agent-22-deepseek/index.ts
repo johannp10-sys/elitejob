@@ -18,6 +18,7 @@ export {
 export {
   ConsentementAnalyseIAAbsentError,
   verificateurConsentementRefusParDefaut,
+  creerVerificateurConsentementCgu,
   type VerificateurConsentementAnalyseIA,
 } from './consentement-cgu';
 export {
@@ -32,14 +33,31 @@ export {
   type PromptVersionne,
 } from './prompts';
 
+export {
+  executerTacheIA,
+  reponseSuffisanteParDefaut,
+  SEUIL_CONFIANCE_PAR_DEFAUT,
+  type DemandeTacheIA,
+  type ResultatTacheIA,
+  type RaisonEnAttente,
+  type DependancesRouteurIA,
+  type RouteIARouteur,
+  type ContenuTacheIA,
+} from './routeur';
+export { executerEnParallele, DelaiTacheDepasseError, type ResultatParallele } from './orchestration';
+export { dependancesRouteurIAParDefaut } from './routeur-par-defaut';
+
 // Agent #22 — point de passage unique de tout appel IA. Trois garanties :
 //  1. refus par défaut tant que le consentement (clause CGU) n'est pas vérifié ;
 //  2. prompts versionnés + journal d'usage (tokens, durée) SANS donnée personnelle
 //     ni contenu de document ;
 //  3. échec explicite si l'API est indisponible ou répond de façon inexploitable
 //     (on ne pénalise jamais un candidat pour une panne technique).
-// TODO : persister le journal d'usage (aucune table pour l'instant), cache FAQ
-// des chatbots #13/#14, files d'attente.
+// Routeur IA (DT-022) : `executerTacheIA` choisit le modèle selon la route de la
+// tâche en base (difficulté, escalade, secours) et journalise en base sans contenu.
+// `analyserDocumentIA` / `interrogerTexteIA` restent en place pour les vérificateurs
+// actuels, qui seront basculés sur le routeur à l'étape 2.
+// TODO : cache FAQ des chatbots #13/#14, files d'attente.
 
 export interface UsageIA {
   promptId: string;
