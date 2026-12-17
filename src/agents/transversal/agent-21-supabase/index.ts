@@ -154,3 +154,5 @@ export {
   lireCompetencesProfil,
 } from './pack-rh';
 export type { QuestionSimulation, ReponseSimulation, Simulation } from './pack-rh';
+export { lireStatistiquesCandidat, lireTableauDeBordBrut } from './statistiques';
+export type { StatistiquesCandidatBrutes } from './statistiques';

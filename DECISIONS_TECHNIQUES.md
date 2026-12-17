@@ -470,6 +470,15 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 - **Migration (proposition de schéma, non poussée)** : `20261217040000_pack_rh.sql` (table `simulations_entretien`, contrôle du droit, fonction d'ajout de réponse, route `conseils-entretien`).
 - **Reste** : lecture d'un lien d'offre externe (capacité de #24), écrans, limite d'usage des conseils gratuits.
 
+## DT-031 — Statistiques (Agent #18) : agrégées par la base, sans identité ni IA (17/12/2026)
+
+- **Candidat** : `fn_statistiques_candidat(candidat, depuis)` compte vues, likes, favoris, commentaires livrables (statut `ok` seulement) et le nombre de recruteurs distincts. Jamais l'identité d'un recruteur (règle d'anonymat dans les deux sens). Périodes : jour, semaine, 30 jours, tout.
+- **Fondateur** : `fn_tableau_de_bord(début, fin)` rend un objet : candidats (total, nouveaux, visibles, par palier validé), entreprises (certifiées, IFU désactivé), recettes réussies par type, appels IA (échecs, coût estimé par tâche), désactivations et réactivations IFU, réactions. Stocks lus à l'instant, flux sur la période.
+- **Historique IFU** : table `historique_ifu` remplie par un trigger sur `entreprises.ifu_statut` (ajout seul ; supprimée avec l'entreprise lors d'une purge).
+- **Pas d'IA** (PLAN_RELANCE §7) : #18 ne lit que des nombres.
+- **Hypothèse** : la satisfaction n'est pas mesurée tant qu'aucune note n'existe.
+- **Migration (proposition, non poussée)** : `20261217050000_statistiques.sql`.
+
 ## Modèle d'entrée pour les futures décisions
 
 ```

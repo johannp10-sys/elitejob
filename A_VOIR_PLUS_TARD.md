@@ -135,6 +135,12 @@
 - Lecture d'un lien d'offre externe pour la simulation (capacité d'extraction de #24).
 - Écrans : conseils, déroulé de la simulation (une question à la fois), rapport final téléchargeable.
 
+## Statistiques (17/12/2026, DT-031)
+
+- Satisfaction (#18) : aucune donnée encore ; prévoir une note après une rédaction, une simulation ou une embauche signalée.
+- Écrans : compteurs sur l'espace candidat, tableau de bord dans la console du fondateur.
+- Recettes : `montant_du` est compté tel quel ; vérifier à la mise en ligne la part réglée par avoir (`montant_avoir`).
+
 ## Décisions en attente
 
 - **DT-011, point 3** (12/12/2026) : garder ou retirer la relecture des textes juridiques par un conseil local avant
