@@ -144,3 +144,13 @@ export type { ProduitRedaction, Redaction } from './redactions';
 
 export { lireFichesAideValidees, noterQuestionOuverte, lirePrixParPalier } from './faq';
 export type { FicheAide, PublicAide, PalierPays } from './faq';
+
+export {
+  fournitureSimulationDisponible,
+  creerSimulation,
+  lireSimulation,
+  ajouterReponseSimulation,
+  terminerSimulation,
+  lireCompetencesProfil,
+} from './pack-rh';
+export type { QuestionSimulation, ReponseSimulation, Simulation } from './pack-rh';

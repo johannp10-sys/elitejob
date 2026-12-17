@@ -458,6 +458,18 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 - **Migration (proposition de schéma, non poussée)** : `20261217030000_faq_chatbots.sql`.
 - **Reste** : écran de l'assistant, console (valider les fiches, lire les questions ouvertes).
 
+## DT-030 — Pack RH (Agents #26a et #26b) : conseils gratuits sans conservation, simulation payante une session par paiement (17/12/2026)
+
+- **#26a, conseils d'entretien gratuits** (`pack-rh/agent-26a-conseils`) : pour un poste (offre connue ou intitulé saisi), 5 conseils, 5 questions probables, 3 points à préparer. Entrée : secteurs et compétences du profil seulement (ni CV ni identité) ; tâche `conseils-entretien` (Flash, nouvelle) ; clause IA des CGU vérifiée ; rien n'est conservé.
+- **#26b, simulation d'entretien payante** (`pack-rh/agent-26b-simulation`) :
+  - démarrage seulement contre une fourniture `simulation_entretien` non encore utilisée ; 6 questions générées d'après le poste et le CV (tâche `simulation-entretien`, Pro, déjà en base) ; la session est alors créée ; panne ou réponse peu sûre : rien n'est créé ni consommé ;
+  - réponses une à une, ajoutées en base de façon atomique (`fn_ajouter_reponse_simulation` : propriétaire, session en cours, pas plus de réponses que de questions) ;
+  - à la dernière réponse : note de chaque réponse sur 10, points forts, à améliorer, réponse conseillée, note globale sur 100, synthèse et 3 priorités ; évaluation incomplète ou IA indisponible : la session reste en cours et s'évalue plus tard ; une session terminée n'est plus modifiable (supprimable pour la purge).
+  - **repli manuel** : sans offre connue (lien illisible, offre hors plateforme), le candidat saisit l'intitulé et la description du poste.
+- **Hypothèses** : 6 questions par session ; pas de limite d'usage de #26a codée (à poser à l'exposition de l'écran).
+- **Migration (proposition de schéma, non poussée)** : `20261217040000_pack_rh.sql` (table `simulations_entretien`, contrôle du droit, fonction d'ajout de réponse, route `conseils-entretien`).
+- **Reste** : lecture d'un lien d'offre externe (capacité de #24), écrans, limite d'usage des conseils gratuits.
+
 ## Modèle d'entrée pour les futures décisions
 
 ```

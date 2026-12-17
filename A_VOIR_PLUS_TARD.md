@@ -129,6 +129,12 @@
 - Écran de l'assistant (bulle d'aide sur le site candidat et recruteur).
 - Rapprochement des questions : racine grossière (5 premières lettres) ; à affiner d'après les vraies questions.
 
+## Pack RH (17/12/2026, DT-030)
+
+- Limite d'usage des conseils gratuits (#26a) par candidat et par jour, pour maîtriser le coût IA.
+- Lecture d'un lien d'offre externe pour la simulation (capacité d'extraction de #24).
+- Écrans : conseils, déroulé de la simulation (une question à la fois), rapport final téléchargeable.
+
 ## Décisions en attente
 
 - **DT-011, point 3** (12/12/2026) : garder ou retirer la relecture des textes juridiques par un conseil local avant
