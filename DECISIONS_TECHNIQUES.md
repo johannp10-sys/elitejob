@@ -444,6 +444,20 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 - **Migration (proposition de schéma, non poussée)** : `20261217020000_redactions.sql` (table `redactions`, trigger de contrôle du droit, route `redaction-mail`).
 - **Reste** : correction de cohérence à 1 000 F (flux `corrections_cv`), export PDF/Word, écran candidat.
 
+## DT-029 — Aide en ligne (Agents #13 et #14) : réponses tirées des seules fiches validées par le fondateur (17/12/2026)
+
+- **Contexte** : un assistant qui répond aux candidats et aux recruteurs engage la plateforme (prix, remboursement, délais). Il ne doit rien promettre que le fondateur n'a pas écrit.
+- **Décision** : moteur commun `communication/aide-en-ligne` (`repondreQuestion`), appelé par #13 (`repondreCandidat`) et #14 (`repondreRecruteur`) :
+  1. fiches d'aide en base (`faq_entrees`), publiées seulement au statut `valide`, avec qui a validé et quand ;
+  2. question très proche d'une fiche (80 % de ses mots retrouvés, nettement devant la suivante) : la fiche est rendue telle quelle, **sans IA** (c'est le cache prévu pour #22 : gratuit, instantané, stable) ;
+  3. sinon : l'IA (tâche `reponse-faq`, Flash, déjà en base) reformule à partir des 5 fiches les plus proches ; réponse écartée si elle cite un montant, une fiche inconnue ou si sa confiance est sous 0,7 ;
+  4. sinon, ou IA indisponible : « pas encore de réponse sûre », et la question est notée dans `faq_questions_ouvertes`, coordonnées masquées et sans identifiant de personne, pour compléter l'aide.
+- **Prix** : jamais écrits dans une fiche ; le repère `{{prix:<produit>}}` affiche le prix de la grille du palier du visiteur s'il est connu, sinon les deux paliers, sinon « le prix affiché au moment du paiement ».
+- L'assistant ne lit ni ne modifie aucun compte et ne dit rien d'un candidat (aucune donnée de candidat envoyée à l'IA, donc pas de clause CGU à vérifier ; coordonnées masquées avant envoi).
+- **Contenu** : 14 fiches en brouillon dans `docs/FAQ_A_VALIDER.md`, à corriger et valider par le fondateur (promesses aux clients).
+- **Migration (proposition de schéma, non poussée)** : `20261217030000_faq_chatbots.sql`.
+- **Reste** : écran de l'assistant, console (valider les fiches, lire les questions ouvertes).
+
 ## Modèle d'entrée pour les futures décisions
 
 ```

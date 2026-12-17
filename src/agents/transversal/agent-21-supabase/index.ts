@@ -141,3 +141,6 @@ export {
   lireRedactionsCandidat,
 } from './redactions';
 export type { ProduitRedaction, Redaction } from './redactions';
+
+export { lireFichesAideValidees, noterQuestionOuverte, lirePrixParPalier } from './faq';
+export type { FicheAide, PublicAide, PalierPays } from './faq';

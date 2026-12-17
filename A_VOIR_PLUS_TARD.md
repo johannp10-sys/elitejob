@@ -122,6 +122,13 @@
 - Écran candidat : choisir le document, l'offre, puis télécharger.
 - Retouche gratuite après livraison : à décider (aujourd'hui, une rédaction par paiement).
 
+## Aide en ligne (17/12/2026, DT-029)
+
+- Valider les fiches de `docs/FAQ_A_VALIDER.md` (fondateur), puis les charger en base.
+- Console : créer, valider, retirer une fiche ; lire les questions ouvertes (droit à créer).
+- Écran de l'assistant (bulle d'aide sur le site candidat et recruteur).
+- Rapprochement des questions : racine grossière (5 premières lettres) ; à affiner d'après les vraies questions.
+
 ## Décisions en attente
 
 - **DT-011, point 3** (12/12/2026) : garder ou retirer la relecture des textes juridiques par un conseil local avant
