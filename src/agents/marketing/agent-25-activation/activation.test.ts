@@ -46,7 +46,7 @@ test('#25 : brouillon accepté, montant ou lien refusés, SMS trop long refusé'
   assert.equal(creees.length, 1, 'aucun brouillon enregistré pour un message refusé');
 });
 
-test('#25 : seule une campagne validée part ; accord retiré ignoré ; lien de désabonnement joint', async () => {
+test('#25 : seule une campagne validée part ; désabonné ignoré ; lien de désabonnement joint', async () => {
   const brouillon: CampagneActivation = { id: 'c-1', segment: 'sans_palier', canal: 'email', sujet: 'Bonjour', message: 'Découvrez la certification.', statut: 'brouillon' };
   await assert.rejects(() => executerCampagne('c-1', { lire: async () => brouillon }), /validée/);
 
@@ -102,24 +102,30 @@ test('#25 : la fonction Lambda aiguille /api/desabonnement', async () => {
   assert.equal(r.statusCode, 204);
 });
 
-test('#25 (base) : accord, segments, délai entre deux messages, campagne validée', async () => {
+test('#25 (base) : CGU acceptées, désabonnement, segments, délai entre deux messages, campagne validée', async () => {
   const db = await creerBaseDeTest();
   const avec = await insererCandidat(db, 1);
   const sans = await insererCandidat(db, 2);
   const retire = await insererCandidat(db, 3);
   const visible = await insererCandidat(db, 4, { palierPaye: 'or', palierValide: 'or' });
   await db.query(`update candidats set email_verifie = true, created_at = now() - interval '10 days'`);
-  for (const id of [avec, retire, visible]) await db.query(`select fn_noter_consentement_marketing($1, true, 'inscription')`, [id]);
+  const admin = (await db.query<{ id: string }>(`insert into utilisateurs_plateforme (email, nom) values ('admin@example.test', 'Admin') returning id`)).rows[0].id;
+  const version = (await db.query<{ id: string }>(
+    `insert into versions_cgu (public, version, empreinte_texte, clause_analyse_ia, publiee_par) values ('candidat', '1', $1, true, $2) returning id`,
+    ['a'.repeat(64), admin])).rows[0].id;
+  // CGU acceptées à l'inscription : les messages sont prévus, sans accord séparé.
+  for (const id of [avec, retire, visible]) {
+    await db.query(`insert into acceptations_cgu (candidat_id, version_id, adresse_ip) values ($1, $2, '127.0.0.1')`, [id, version]);
+  }
   await db.query(`select fn_noter_consentement_marketing($1, false, 'lien_desabonnement')`, [retire]);
   void sans;
 
   const cibles = async (segment: string) =>
     (await db.query<{ candidat_id: string }>(`select candidat_id from fn_cibles_activation($1, 'email', 14, 500)`, [segment])).rows.map((r) => r.candidat_id);
-  assert.deepEqual(await cibles('sans_palier'), [avec], 'sans accord ou accord retiré : jamais ciblé');
+  assert.deepEqual(await cibles('sans_palier'), [avec], 'CGU non acceptées ou désabonné : jamais ciblé');
   assert.deepEqual(await cibles('non_visible'), []);
   assert.deepEqual((await db.query(`select 1 from fn_cibles_activation('sans_palier', 'sms', 14, 500)`)).rows, [], 'téléphone non vérifié');
 
-  const admin = (await db.query<{ id: string }>(`insert into utilisateurs_plateforme (email, nom) values ('admin@example.test', 'Admin') returning id`)).rows[0].id;
   const camp = async () => (await db.query<{ id: string }>(
     `insert into campagnes_activation (segment, canal, sujet, message) values ('sans_palier', 'email', 'Bonjour', 'Découvrez la certification Elite Job.') returning id`)).rows[0].id;
   const c1 = await camp();

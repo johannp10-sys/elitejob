@@ -27,8 +27,9 @@ import {
 import { signerJeton } from '../../../shared/jetons';
 import { urlPubliqueElitejob } from '../../../shared/configuration';
 
-// Agent #25 — Marketing & Activation (DT-036). Relance des candidats inscrits, par segment, avec
-// leur accord seulement (Q-013), au plus une sollicitation par candidat sur 14 jours (à valider).
+// Agent #25 — Marketing & Activation (DT-036). Relance des candidats inscrits qui se sont arrêtés
+// en chemin, par segment. Ces messages sont prévus par les CGU acceptées à l'inscription (pas d'accord
+// séparé) ; le candidat peut les refuser par le lien de désabonnement. Au plus un message sur 14 jours.
 // Chaque message est rédigé en brouillon (IA Flash, ou à la main), validé par un administrateur,
 // puis envoyé par #16 avec un lien de désabonnement. Les réseaux sociaux sont confiés à l'agence
 // IA du fondateur : cet agent ne publie rien en ligne.
@@ -122,7 +123,7 @@ export interface BilanCampagne {
 async function envoyer(c: CampagneActivation, cible: CibleActivation, lien: string, deps: DependancesActivation): Promise<void> {
   if (c.canal === 'email') {
     await (deps.email ?? envoyeurEmailParDefaut()).envoyer(cible.email, c.sujet ?? 'Elite Job',
-      `${c.message}\n\nVous recevez ce message car vous avez accepté les messages d'Elite Job. ` +
+      `${c.message}\n\nVous recevez ce message car vous êtes inscrit sur Elite Job. ` +
       `Pour ne plus les recevoir : ${lien}`);
   } else if (c.canal === 'sms') {
     await (deps.sms ?? envoyeurSmsParDefaut()).envoyer(cible.telephone, `${c.message} Stop : ${lien}`);

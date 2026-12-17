@@ -4,9 +4,11 @@
 --
 -- Relances des candidats inscrits (ciblage interne). Les réseaux sociaux sont
 -- confiés à l'agence IA du fondateur ; rien ici ne publie en ligne.
--- 1. consentements_marketing : accord (ou retrait) du candidat pour recevoir
---    des messages de la plateforme ; ajout seul, le dernier fait foi.
---    Sans accord : aucun message (hypothèse Q-013, case non cochée par défaut).
+-- 1. Les messages de la plateforme sont prévus par les CGU acceptées à
+--    l'inscription (décision du fondateur, 17/12/2026) : pas d'accord séparé.
+--    consentements_marketing ne note que les retraits (lien de désabonnement,
+--    espace candidat) et un éventuel retour ; ajout seul, le dernier fait foi.
+--    Sans ligne : le candidat reçoit les messages s'il a accepté les CGU.
 -- 2. campagnes_activation : un message par segment et par canal, rédigé en
 --    brouillon, validé par un administrateur avant tout envoi.
 -- 3. sollicitations : chaque message envoyé (ajout seul). Au plus une
@@ -49,7 +51,7 @@ set search_path = public, pg_temp as $$
   select coalesce((
     select c.accepte from consentements_marketing c
      where c.candidat_id = p_candidat order by c.created_at desc, c.id desc limit 1
-  ), false)
+  ), exists (select 1 from acceptations_cgu a where a.candidat_id = p_candidat))
 $$;
 
 -- ----------------------------------------------------------------------------
@@ -161,7 +163,7 @@ create trigger trg_sollicitations_immuable before update on sollicitations
 create trigger trg_sollicitations_sans_vidage before truncate on sollicitations
   for each statement execute function fn_immuable();
 
--- Candidats du segment qui ont donné leur accord, joignables par ce canal
+-- Candidats du segment qui ont accepté les CGU et ne se sont pas désabonnés, joignables par ce canal
 -- (adresse ou numéro vérifié) et non sollicités depuis p_delai_jours.
 create or replace function fn_cibles_activation(p_segment text, p_canal text, p_delai_jours integer default 14, p_limite integer default 500)
 returns table (candidat_id uuid, email text, telephone text)

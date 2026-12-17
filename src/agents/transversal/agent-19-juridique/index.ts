@@ -263,6 +263,7 @@ const EXIGENCES: Record<TypeDocumentJuridique, string[]> = {
     "Le CV et les pièces sont conservés au plus 2 ans.",
     "Le profil reste anonyme pour les recruteurs jusqu'à sa révélation ; le candidat ne contacte jamais un recruteur en premier.",
     "La pièce d'identité et le casier judiciaire sont des données sensibles, traitées seulement pour la certification.",
+    "En s'inscrivant, le candidat accepte de recevoir des messages de la plateforme (rappels pour compléter son profil ou sa certification, conseils) au plus une fois toutes les deux semaines ; il peut les refuser à tout moment par le lien présent dans chaque message, sans effet sur son compte.",
   ],
   cgu_recruteur: [
     ...EXIGENCES_COMMUNES,

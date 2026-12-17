@@ -172,7 +172,7 @@
 
 ## Activation des candidats (17/12/2026, DT-036)
 
-- Écran d'inscription : case d'accord séparée (selon Q-013), enregistrée par `noterConsentementMarketing(…, 'inscription')` ; choix modifiable dans l'espace candidat.
+- Espace candidat : bouton pour refuser ou reprendre ces messages (`noterConsentementMarketing(…, 'espace_candidat')`).
 - Console : rédaction ou génération du brouillon, relecture, validation, annulation, bilan d'envoi.
 - Envoi programmé (tâche planifiée) et heure d'envoi adaptée au pays.
 - Un SMS avec le lien de désabonnement dépasse 160 caractères (deux SMS facturés) : envisager un lien court servi par Elite Job.

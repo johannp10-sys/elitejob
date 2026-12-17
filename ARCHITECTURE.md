@@ -123,7 +123,7 @@ flowchart LR
 | Présence des employeurs | #5 : employeur certifié sur EliteJob, sinon recherche web publique + jugement IA ; indicateur sans effet sur N3 (DT-033, Q-011) | 🟡 codé, source de recherche à choisir |
 | Recherche d'offres | #24 : flux RSS/Atom autorisés, offres connues écartées avant l'IA, tri IA contrôlé par le code (25 secteurs, 13 types de contrat), purge à chaque session (DT-034, Q-012) | 🟡 codé, sources à choisir, migration à relire |
 | Juridique | #19 : base `juridique` séparée (lois découpées en articles, règles relues par un juriste, brouillons de CGU et de confidentialité, journal des questions), réponses aux agents et brouillons toujours fondés sur des articles cités (DT-035) | 🟡 codé, lois à importer, juriste à désigner |
-| Activation | #25 : relances internes des candidats par segment, avec leur accord seulement, 1 message / 14 jours au plus, campagne validée par un administrateur, lien de désabonnement (DT-036, Q-013) | 🟡 codé, migration à relire |
+| Activation | #25 : relances internes des candidats par segment, prévues par les CGU acceptées à l'inscription, 1 message / 14 jours au plus, campagne validée par un administrateur, lien de désabonnement (DT-036) | 🟡 codé, migration à relire |
 
 ⚠️ Tant que le filtre de commentaires (#7) est un bouchon qui laisse tout passer, aucun commentaire de recruteur ne doit atteindre un vrai candidat.
 
