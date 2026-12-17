@@ -74,6 +74,15 @@
 - **Alertes `npm audit` sur les outils de développement** (17/12/2026) : eslint et ses dépendances (cross-spawn,
   semver), non embarqués dans la plateforme. Mettre à jour ces outils lors d'un prochain lot.
 
+## Envoi SMS et email (17/12/2026)
+
+- Niger : l'API SMS d'Orange n'y est pas proposée ; prévoir un second fournisseur pour ce pays.
+- Orange : les SMS vers les autres réseaux (Moov, Telecel…) demandent une mise sur liste blanche ; le nom d'expéditeur « Elite Job » doit être validé par Orange.
+- Brevo : authentifier le domaine d'envoi (SPF, DKIM) avant les vrais envois, sinon les emails tombent en indésirables.
+- `ELITEJOB_URL_PUBLIQUE` : à régler quand le site aura son adresse définitive (obligatoire en production).
+- Vrai canal WhatsApp : aucun fournisseur choisi ; le code part par SMS sur le même numéro.
+- Suivi des envois (accusés de réception Orange, rebonds Brevo) : non branché.
+
 ## Décisions en attente
 
 - **DT-011, point 3** (12/12/2026) : garder ou retirer la relecture des textes juridiques par un conseil local avant

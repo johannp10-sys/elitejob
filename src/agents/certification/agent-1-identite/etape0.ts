@@ -15,8 +15,9 @@ import {
   appliquerChangementContact,
   type VerificationContact,
 } from '../../transversal/agent-21-supabase';
-import { EnvoyeurSms, envoyeurSmsSimule } from './sms';
-import { EnvoyeurEmail, envoyeurEmailSimule } from './email';
+import { EnvoyeurSms, envoyeurSmsNiveau1ParDefaut } from './sms';
+import { EnvoyeurEmail, envoyeurEmailNiveau1ParDefaut } from './email';
+import { urlPubliqueElitejob } from '../../../shared/configuration';
 
 // Étape 0 (Agent #1) : vérification téléphone/email avant toute autre étape
 // de certification. Cf. BACKEND_SPEC.md §4 : code SMS 5 chiffres, expiration
@@ -63,8 +64,8 @@ function genererCodeSms(): string {
 
 // Envoie un code à 5 chiffres au numéro donné (téléphone ou WhatsApp). Le code est
 // lié à ce numéro précis (`cible`).
-// TODO : pour le canal WhatsApp, envoyer réellement via WhatsApp (fournisseur non
-// choisi) ; l'envoi passe pour l'instant par l'abstraction SMS simulée.
+// Le canal WhatsApp reçoit pour l'instant son code par SMS sur ce même numéro (aucun
+// fournisseur WhatsApp choisi).
 async function demarrerVerificationNumero(
   candidatId: string,
   canal: 'telephone' | 'whatsapp',
@@ -79,14 +80,14 @@ async function demarrerVerificationNumero(
   await creerVerificationContact({ candidatId, canal, valeur: code, cible: numero, expireLe });
   await envoyeur.envoyer(
     numero,
-    `Elite Job — votre code de vérification : ${code} (valide 2 minutes)`
+    `Elite Job : votre code de vérification est ${code} (valable 2 minutes)`
   );
 }
 
 export function demarrerVerificationTelephone(
   candidatId: string,
   telephone: string,
-  envoyeur: EnvoyeurSms = envoyeurSmsSimule
+  envoyeur: EnvoyeurSms = envoyeurSmsNiveau1ParDefaut()
 ): Promise<void> {
   return demarrerVerificationNumero(candidatId, 'telephone', telephone, envoyeur);
 }
@@ -94,7 +95,7 @@ export function demarrerVerificationTelephone(
 export function demarrerVerificationWhatsapp(
   candidatId: string,
   numeroWhatsapp: string,
-  envoyeur: EnvoyeurSms = envoyeurSmsSimule
+  envoyeur: EnvoyeurSms = envoyeurSmsNiveau1ParDefaut()
 ): Promise<void> {
   return demarrerVerificationNumero(candidatId, 'whatsapp', numeroWhatsapp, envoyeur);
 }
@@ -158,7 +159,7 @@ export function confirmerCodeWhatsapp(candidatId: string, code: string): Promise
 export async function demarrerVerificationEmail(
   candidatId: string,
   email: string,
-  envoyeur: EnvoyeurEmail = envoyeurEmailSimule
+  envoyeur: EnvoyeurEmail = envoyeurEmailNiveau1ParDefaut()
 ): Promise<void> {
   await invaliderVerificationsPrecedentes(candidatId, 'email');
 
@@ -168,7 +169,7 @@ export async function demarrerVerificationEmail(
   await creerVerificationContact({ candidatId, canal: 'email', valeur: token, cible: email, expireLe });
   await envoyeur.envoyer(
     email,
-    `Confirmez votre email Elite Job : https://elitejob.example/verifier-email?token=${token}`
+    `Confirmez votre email Elite Job : ${urlPubliqueElitejob()}/verifier-email?token=${token}`
   );
 }
 

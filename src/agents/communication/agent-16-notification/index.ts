@@ -1,8 +1,10 @@
-import { EnvoyeurEmail, envoyeurEmailSimule } from './email';
+import type { EnvoyeurEmail } from './email';
+import { envoyeurEmailParDefaut } from './fournisseurs';
 import { EnvoyeurMessageInterne, envoyeurMessageInterneSimule } from './messagerie';
 
 export type { EnvoyeurEmail } from './email';
 export { envoyeurEmailSimule } from './email';
+export * from './fournisseurs';
 export type { EnvoyeurMessageInterne } from './messagerie';
 export { envoyeurMessageInterneSimule } from './messagerie';
 
@@ -53,7 +55,7 @@ export interface NotificationSuspensionNiveau {
 // Le candidat peut resoumettre à tout moment.
 export async function notifierSuspensionNiveau(
   input: NotificationSuspensionNiveau,
-  envoyeur: EnvoyeurEmail = envoyeurEmailSimule
+  envoyeur: EnvoyeurEmail = envoyeurEmailParDefaut()
 ): Promise<void> {
   const delaiHeures = Math.max(
     0,
@@ -81,7 +83,7 @@ export interface NotificationRecapturePiece {
 // Aucune suspension, aucun frais.
 export async function notifierRecapturePiece(
   input: NotificationRecapturePiece,
-  envoyeur: EnvoyeurEmail = envoyeurEmailSimule
+  envoyeur: EnvoyeurEmail = envoyeurEmailParDefaut()
 ): Promise<void> {
   await envoyeur.envoyer(
     input.email,
@@ -106,7 +108,7 @@ export interface NotificationRapportCv {
 // s'il n'y a que des fautes, le niveau 1 est validé et la correction est seulement proposée.
 export async function notifierRapportCv(
   input: NotificationRapportCv,
-  envoyeur: EnvoyeurEmail = envoyeurEmailSimule
+  envoyeur: EnvoyeurEmail = envoyeurEmailParDefaut()
 ): Promise<void> {
   const bloquant = input.ecarts.length > 0;
   const lignes = (titre: string, items: string[]) =>
@@ -134,7 +136,7 @@ export interface NotificationCvIllisible {
 
 export async function notifierCvIllisible(
   input: NotificationCvIllisible,
-  envoyeur: EnvoyeurEmail = envoyeurEmailSimule
+  envoyeur: EnvoyeurEmail = envoyeurEmailParDefaut()
 ): Promise<void> {
   await envoyeur.envoyer(
     input.email,
@@ -152,7 +154,7 @@ export interface NotificationCorrectionCivilite {
 // Information seulement : la civilité de l'inscription a été alignée sur la pièce d'identité.
 export async function notifierCorrectionCivilite(
   input: NotificationCorrectionCivilite,
-  envoyeur: EnvoyeurEmail = envoyeurEmailSimule
+  envoyeur: EnvoyeurEmail = envoyeurEmailParDefaut()
 ): Promise<void> {
   const libelle = { mr: 'M.', mlle: 'Mlle', mme: 'Mme' }[input.civilite];
   await envoyeur.envoyer(
@@ -187,7 +189,7 @@ export interface NotificationChoixCorrection {
 // notification DT-006.
 export async function notifierChoixCorrection(
   input: NotificationChoixCorrection,
-  envoyeur: EnvoyeurEmail = envoyeurEmailSimule
+  envoyeur: EnvoyeurEmail = envoyeurEmailParDefaut()
 ): Promise<void> {
   const libelle = LIBELLE_CHAMP[input.champCorrige] ?? 'un champ';
 
@@ -212,7 +214,7 @@ export interface NotificationCorrectionAppliquee {
 // le document corrigé et revérifié.
 export async function notifierCorrectionAppliquee(
   input: NotificationCorrectionAppliquee,
-  envoyeur: EnvoyeurEmail = envoyeurEmailSimule
+  envoyeur: EnvoyeurEmail = envoyeurEmailParDefaut()
 ): Promise<void> {
   await envoyeur.envoyer(
     input.email,

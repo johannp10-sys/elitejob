@@ -376,6 +376,18 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 
 **Ce qui ferait revenir sur cette décision :** un fournisseur qui ne lit pas les images ou change de prix fortement ; Kimi impossible à payer sans WeChat/Alipay ; un audit de sécurité publié pour Harness.
 
+## DT-023 — Fournisseurs SMS et email : Orange et Brevo (17/12/2026)
+
+**Statut :** obligatoire (choix du fondateur le 17/12/2026 : « ok codons », après comparaison).
+
+**Constat :** l'étape 0 (#1) et les notifications (#16) envoyaient leurs SMS et emails en simulation. Twilio coûte environ 150 F (BF) à 290 F (CI) le SMS ; les prix SMS de Brevo et de CinetPay ne sont pas publics.
+
+**Décision :** SMS par l'API SMS d'Orange (developer.orange.com : 7 à 35 F le SMS, forfait payé en crédit de communication ou Orange Money, un forfait par pays, nom d'expéditeur à faire valider) ; emails par l'API transactionnelle de Brevo (gratuite jusqu'à 300 emails par jour). Code dans `agent-16-notification/fournisseurs/`, seul endroit qui connaît leurs adresses et le nom de leurs secrets (barrière ESLint). Les pays ouverts aux SMS sont une variable du serveur (`ORANGE_SMS_INDICATIFS`), jamais une liste dans le code. Sans réglage : simulation en développement, refus en production (un code ne passe jamais pour envoyé). Le canal WhatsApp reçoit son code par SMS en attendant un fournisseur WhatsApp.
+
+**Raisonnement :** payable sans carte bancaire (exigence du fondateur), tarif local bas, société européenne pour les emails ; les adaptateurs sont petits, un autre fournisseur s'ajoute sans toucher à la logique métier.
+
+**Ce qui ferait revenir sur cette décision :** Orange ne livre pas les autres réseaux (liste blanche refusée) ou pas le Niger ; volume d'emails au-delà de l'offre gratuite ; délivrabilité mauvaise en pratique.
+
 ## Modèle d'entrée pour les futures décisions
 
 ```

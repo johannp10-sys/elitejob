@@ -10,6 +10,32 @@ const SUPABASE_IMPORT_MESSAGE =
   "a le droit d'importer @supabase/supabase-js (Agent #21, point de passage " +
   "unique vers la base). Passez par '../agent-21-supabase' à la place.";
 
+const REGLES_DEEPSEEK = [
+  {
+    selector: 'Literal[value=/deepseek\\.com/]',
+    message:
+      "URL DeepSeek interdite ici : seul src/agents/transversal/agent-22-deepseek/client.ts " +
+      "appelle l'API (Agent #22, point de passage unique de tout appel IA).",
+  },
+  {
+    selector: "Literal[value='DEEPSEEK_API_KEY']",
+    message: 'La clé API DeepSeek ne se lit que dans agent-22-deepseek/client.ts (Agent #22).',
+  },
+];
+
+const REGLES_SMS_EMAIL = [
+  {
+    selector: 'Literal[value=/api\\.orange\\.com|api\\.brevo\\.com/]',
+    message:
+      'Adresse des API SMS/email interdite ici : seuls les fournisseurs de ' +
+      "l'Agent #16 (agent-16-notification/fournisseurs) envoient des SMS et des emails.",
+  },
+  {
+    selector: "Literal[value=/^(BREVO_API_KEY|ORANGE_SMS_CLIENT_SECRET|ORANGE_SMS_CLIENT_ID)$/]",
+    message: 'Les secrets Orange et Brevo ne se lisent que dans agent-16-notification/fournisseurs.',
+  },
+];
+
 export default tseslint.config(
   {
     ignores: ['dist/**', 'node_modules/**'],
@@ -38,30 +64,24 @@ export default tseslint.config(
     },
   },
   // Même principe pour l'IA (DT-012) : seul agent-22-deepseek/client.ts connaît
-  // l'URL de l'API DeepSeek et le nom de la variable de la clé API.
+  // l'URL de l'API DeepSeek et le nom de la variable de la clé API. Et pour les SMS et
+  // emails (17/12/2026) : seuls les fournisseurs de l'Agent #16 connaissent les adresses
+  // des API Orange et Brevo et le nom des variables de leurs secrets.
   {
     rules: {
-      'no-restricted-syntax': [
-        'error',
-        {
-          selector: 'Literal[value=/deepseek\\.com/]',
-          message:
-            "URL DeepSeek interdite ici : seul src/agents/transversal/agent-22-deepseek/client.ts " +
-            "appelle l'API (Agent #22, point de passage unique de tout appel IA).",
-        },
-        {
-          selector: "Literal[value='DEEPSEEK_API_KEY']",
-          message:
-            'La clé API DeepSeek ne se lit que dans agent-22-deepseek/client.ts (Agent #22).',
-        },
-      ],
+      'no-restricted-syntax': ['error', ...REGLES_DEEPSEEK, ...REGLES_SMS_EMAIL],
     },
   },
   {
-    files: [
-      'src/agents/transversal/agent-22-deepseek/client.ts',
-      'src/**/*.test.ts',
-    ],
+    files: ['src/agents/transversal/agent-22-deepseek/client.ts'],
+    rules: { 'no-restricted-syntax': ['error', ...REGLES_SMS_EMAIL] },
+  },
+  {
+    files: ['src/agents/communication/agent-16-notification/fournisseurs/*.ts'],
+    rules: { 'no-restricted-syntax': ['error', ...REGLES_DEEPSEEK] },
+  },
+  {
+    files: ['src/**/*.test.ts'],
     rules: {
       'no-restricted-syntax': 'off',
     },
