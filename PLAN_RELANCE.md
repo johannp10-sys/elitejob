@@ -165,7 +165,7 @@ Contact. Ces textes seront repris par l'Agent #19 et validés par le fondateur.
    compte, DT-017). #22 vérifie cette acceptation : c'est ce qui lève son verrou, sans attendre #19.
 2. **Certification réelle des candidats** : ~~brancher les vérificateurs IA déjà écrits de #1 à #4 sur le routeur~~ (fait le 17/12/2026),
    ~~URL signées Storage, extracteur PDF/Word du CV, stockage des pièces~~ (faits le 17/12/2026), ~~écran de capture~~ (fait le 17/12/2026), ~~fournisseur SMS et email~~ (codé le 17/12/2026).
-3. ~~**#8 Analyse de CV** (#8a extraction, #8b diagnostic gratuit)~~ (codé le 17/12/2026, DT-025 ; route IA à pousser).
+3. ~~**#8 Analyse de CV** (#8a extraction, #8b diagnostic gratuit)~~ (codé le 17/12/2026, DT-025 ; route IA en base le 17/12/2026).
 4. ~~**#7 Anti-fraude** (indispensable avant tout commentaire de recruteur livré à un candidat)~~ (filtre des commentaires codé le 17/12/2026, DT-026 ; falsifications de documents et console de relecture à faire).
 5. ✅ **#6 Certification des recruteurs** (codée le 17/12/2026, DT-027 ; IFU vérifié en ligne par pays, DT-037), puis ✅ #15 rédaction payante (17/12/2026, DT-028), puis ✅ #13/#14 aide en ligne (17/12/2026, DT-029), puis ✅ #26 Pack RH (17/12/2026, DT-030), puis ✅ #18 statistiques (17/12/2026, DT-031), puis ✅ #20 supervision (17/12/2026, DT-032), puis ✅ #5 présence des employeurs (17/12/2026, DT-033), puis ✅ #24 recherche d'offres (17/12/2026, DT-034 ; sites d'offres par pays, DT-038).
 6. ✅ **#19 Juridique** avec sa base `juridique` (codé le 17/12/2026, DT-035 ; reste : importer les 5 lois, validation par le fondateur), **avant la mise en ligne** (calendrier du fondateur, DT-017) : CGU par

@@ -253,7 +253,7 @@ Le lien avec le diagnostic gratuit de l'Agent #8b (Diagnostic CV) est réglé pa
 **Branché (accord du fondateur, 25/09/2026)** : Agent #1 (Certif N1 Identité) expose `verifierIdentiteParCapture` ; Agent #23 (QAPS Pipeline) reçoit `dossierPieceIdentite` (capture guidée) à la place de l'ancien `documentCni`, lit l'identité déclarée en base et la fournit à l'Agent #4 (Certif N4 Intégrité) seulement une fois le niveau 1 validé (l'ancien paramètre `identiteCni` disparaît). États : `conforme` → niveau 1 validé (+ repli `tariff_country`) ; `recapture` → `en_attente` + email de nouvelle capture, gratuit, sans suspension ; `incoherente` → `suspendu` non corrigible (resoumission possible, l'identité d'inscription restant modifiable avant validation) ; lecture IA indisponible (CGU non vérifiables) → `en_attente`, sans pénalité. **Le niveau 1 ne confirme encore que le téléphone et la pièce : la confirmation du CV (DT-015, points 1 à 5) reste à coder.** **B3 (fondateur : oui)** : une erreur d'identité après validation du niveau 1 ne se corrige pas en modifiant un champ ; la procédure d'exception passe par une **nouvelle capture d'une pièce à jour** (non codée : elle demandera de lever le verrou d'identité de façon contrôlée).
 Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer après essais réels sur des cartes d'exemple ; les CNI des 5 pays n'ont pas toutes une MRZ (à vérifier) ; précision de l'OCR sur ces cartes inconnue ; l'origine des images (capture guidée) ne peut pas être prouvée côté serveur ; emplacement de stockage des images (Supabase Storage proposé) ; interface de capture (navigateur mobile ou application) ; branchement sur l'Agent #1 et l'Agent #23 (accord attendu).
 
-**Schéma** (migration non poussée) : colonnes `nom`, `prenoms`, `date_naissance`, `lieu_naissance`, `nationalite`, `numero_whatsapp` sur `candidats`, toutes `NOT NULL` (table vide) ; **`genre`** (`feminin` | `masculin`) et **`statut_matrimonial`** (`celibataire` | `marie` | `veuf` | `divorce`, valeurs neutres, l'affichage s'accorde avec le genre) `NOT NULL`, en listes de choix fermées ; **`nom_epouse`** optionnel, accepté seulement si le genre est féminin et le statut non célibataire (confirmé par le fondateur le 25/09/2026 : un nom d'épouse est impossible pour une célibataire) ; contraintes : champs d'identité non vides, date de naissance ≥ 1900, téléphone et WhatsApp au format E.164 (BACKEND_SPEC §2 l'exigeait pour le téléphone sans le contrôler) ; pas de liste de pays sur la nationalité (DT-011). **Verrou d'identité** (trigger, même principe que `tariff_country`) : dès que le niveau 1 est validé, nom, prénoms, date et lieu de naissance, nationalité, genre et nom d'épouse ne sont plus modifiables (le statut matrimonial reste modifiable : il peut changer dans la vie) — sans cela, une identité pourrait être changée pour coïncider avec le casier d'un tiers.
+**Schéma** (migration en base le 17/12/2026) : colonnes `nom`, `prenoms`, `date_naissance`, `lieu_naissance`, `nationalite`, `numero_whatsapp` sur `candidats`, toutes `NOT NULL` (table vide) ; **`genre`** (`feminin` | `masculin`) et **`statut_matrimonial`** (`celibataire` | `marie` | `veuf` | `divorce`, valeurs neutres, l'affichage s'accorde avec le genre) `NOT NULL`, en listes de choix fermées ; **`nom_epouse`** optionnel, accepté seulement si le genre est féminin et le statut non célibataire (confirmé par le fondateur le 25/09/2026 : un nom d'épouse est impossible pour une célibataire) ; contraintes : champs d'identité non vides, date de naissance ≥ 1900, téléphone et WhatsApp au format E.164 (BACKEND_SPEC §2 l'exigeait pour le téléphone sans le contrôler) ; pas de liste de pays sur la nationalité (DT-011). **Verrou d'identité** (trigger, même principe que `tariff_country`) : dès que le niveau 1 est validé, nom, prénoms, date et lieu de naissance, nationalité, genre et nom d'épouse ne sont plus modifiables (le statut matrimonial reste modifiable : il peut changer dans la vie) — sans cela, une identité pourrait être changée pour coïncider avec le casier d'un tiers.
 
 **Nationalité (fondateur, 25/09/2026)** : **code pays** (ISO 3166-1 alpha-2, ex. `CI`, `SN`, `BF`), choisi dans une liste à l'inscription ; la migration ne contrôle que le format (deux lettres majuscules), sans liste de pays en dur (DT-011).
 
@@ -347,7 +347,7 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 
 ## DT-021 — Avoirs : paiement d'un service déjà acquis ou impossible à rendre (11/12/2026)
 
-**Statut :** obligatoire (décisions du fondateur dans la conversation du 11/12/2026). Migration `20261211010000`, non poussée.
+**Statut :** obligatoire (décisions du fondateur dans la conversation du 11/12/2026). Migration `20261211010000`, en base le 17/12/2026.
 
 **Constat :** un paiement confirmé par l'agrégateur n'est jamais refusé (l'argent est pris). Quand le service n'a plus de sens (anomalies de paiement, relecture SQL du 10/12/2026), le client avait payé pour rien.
 
@@ -415,7 +415,7 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
   2. **l'IA** (tâche `filtre-commentaire`, texte du recruteur seul, aucune donnée de candidat, donc pas de clause CGU candidat à vérifier) : contact déguisé, propos insultants, discriminatoires, sexuels ou menaçants, demande d'argent = `bloque` ; confiance sous 0,8 = `en_attente_validation`.
 - IA indisponible, route absente, réponse inexploitable : `en_attente_validation` (relecture humaine), **jamais `ok` par défaut**.
 - **Reste** : console de relecture des commentaires en attente ; livraison au candidat des seuls commentaires `ok` ; détection des falsifications de documents (autre volet de #7).
-- **Migration** : route `filtre-commentaire` dans `20261217010000_routes_ia_cv_commentaires.sql` (non poussée ; d'ici là tout commentaire part en relecture humaine).
+- **Migration** : route `filtre-commentaire` dans `20261217010000_routes_ia_cv_commentaires.sql` (en base le 17/12/2026 ; d'ici là tout commentaire part en relecture humaine).
 
 ## DT-027 — Certification des recruteurs (Agent #6) : documents lus par l'IA, contrôlés par le code, IFU vérifié en ligne avant certification (17/12/2026)
 
@@ -428,7 +428,7 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 - **Statuts** : écart = `a_corriger` avec tous les motifs (le recruteur corrige et renvoie, comme pour les candidats) ; document conforme = `en_attente` de la vérification de l'IFU en ligne ; IFU `actif` en ligne = `certifiee` ; `desactive` = `a_corriger`. Panne IA ou route absente = `en_attente`. **Rien n'est certifié par défaut.**
 - `certifierEtEnregistrerEntreprise` écrit RCCM, IFU, forme, signataire, statut IFU et `certifiee` sur la fiche `entreprises` (colonnes existantes, aucune migration de schéma) ; le pays (`tariff_country`) n'est écrit qu'une fois l'entreprise certifiée, une seule fois (trigger de verrouillage).
 - **Hypothèses** : le vérificateur d'IFU en ligne est branchable par pays ; aucun n'est écrit (pas de service public d'API connu à ce jour), donc sans lui une entreprise reste `en_attente` (question au fondateur, `QUESTIONS.md` Q-010). L'identité du recruteur est fournie par l'appelant (pas de colonnes d'identité dans `comptes_recruteurs`). **Remplacé par DT-037 (17/12/2026).**
-- **Migration** : routes `analyse-rccm` et `analyse-ifu` ajoutées à `20261217010000_routes_ia_cv_commentaires.sql` (non poussée, 4 lignes de route au total).
+- **Migration** : routes `analyse-rccm` et `analyse-ifu` ajoutées à `20261217010000_routes_ia_cv_commentaires.sql` (en base le 17/12/2026, 4 lignes de route au total).
 
 ## DT-028 — Rédaction payante (Agent #15) : un document par paiement, à partir du CV seul, sans rien inventer (17/12/2026)
 
@@ -441,7 +441,7 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
   - **anonymat** : pas de lettre ni de mail pour une offre publiée sur la plateforme (le recruteur contacte le premier) ; possibles pour une offre externe (#24) ou une candidature spontanée ;
   - **livraison** : texte enregistré dans `redactions`, une ligne par fourniture et par document ; jamais modifié, supprimable (purge des données, CGU 2 ans).
 - **Hypothèses** : texte brut livré (mise en page PDF/Word plus tard) ; une seule rédaction par paiement, sans retouche gratuite (à confirmer par le fondateur si une retouche doit être offerte).
-- **Migration (proposition de schéma, non poussée)** : `20261217020000_redactions.sql` (table `redactions`, trigger de contrôle du droit, route `redaction-mail`).
+- **Migration (proposition de schéma, en base le 17/12/2026)** : `20261217020000_redactions.sql` (table `redactions`, trigger de contrôle du droit, route `redaction-mail`).
 - **Reste** : correction de cohérence à 1 000 F (flux `corrections_cv`), export PDF/Word, écran candidat.
 
 ## DT-029 — Aide en ligne (Agents #13 et #14) : réponses tirées des seules fiches validées par le fondateur (17/12/2026)
@@ -455,7 +455,7 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 - **Prix** : jamais écrits dans une fiche ; le repère `{{prix:<produit>}}` affiche le prix de la grille du palier du visiteur s'il est connu, sinon les deux paliers, sinon « le prix affiché au moment du paiement ».
 - L'assistant ne lit ni ne modifie aucun compte et ne dit rien d'un candidat (aucune donnée de candidat envoyée à l'IA, donc pas de clause CGU à vérifier ; coordonnées masquées avant envoi).
 - **Contenu** : 14 fiches en brouillon dans `docs/FAQ_A_VALIDER.md`, à corriger et valider par le fondateur (promesses aux clients).
-- **Migration (proposition de schéma, non poussée)** : `20261217030000_faq_chatbots.sql`.
+- **Migration (proposition de schéma, en base le 17/12/2026)** : `20261217030000_faq_chatbots.sql`.
 - **Reste** : écran de l'assistant, console (valider les fiches, lire les questions ouvertes).
 
 ## DT-030 — Pack RH (Agents #26a et #26b) : conseils gratuits sans conservation, simulation payante une session par paiement (17/12/2026)
@@ -467,7 +467,7 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
   - à la dernière réponse : note de chaque réponse sur 10, points forts, à améliorer, réponse conseillée, note globale sur 100, synthèse et 3 priorités ; évaluation incomplète ou IA indisponible : la session reste en cours et s'évalue plus tard ; une session terminée n'est plus modifiable (supprimable pour la purge).
   - **repli manuel** : sans offre connue (lien illisible, offre hors plateforme), le candidat saisit l'intitulé et la description du poste.
 - **Hypothèses** : 6 questions par session ; pas de limite d'usage de #26a codée (à poser à l'exposition de l'écran).
-- **Migration (proposition de schéma, non poussée)** : `20261217040000_pack_rh.sql` (table `simulations_entretien`, contrôle du droit, fonction d'ajout de réponse, route `conseils-entretien`).
+- **Migration (proposition de schéma, en base le 17/12/2026)** : `20261217040000_pack_rh.sql` (table `simulations_entretien`, contrôle du droit, fonction d'ajout de réponse, route `conseils-entretien`).
 - **Reste** : lecture d'un lien d'offre externe (capacité de #24), écrans, limite d'usage des conseils gratuits.
 
 ## DT-031 — Statistiques (Agent #18) : agrégées par la base, sans identité ni IA (17/12/2026)
@@ -477,7 +477,7 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 - **Historique IFU** : table `historique_ifu` remplie par un trigger sur `entreprises.ifu_statut` (ajout seul ; supprimée avec l'entreprise lors d'une purge).
 - **Pas d'IA** (PLAN_RELANCE §7) : #18 ne lit que des nombres.
 - **Hypothèse** : la satisfaction n'est pas mesurée tant qu'aucune note n'existe.
-- **Migration (proposition, non poussée)** : `20261217050000_statistiques.sql`.
+- **Migration (proposition, en base le 17/12/2026)** : `20261217050000_statistiques.sql`.
 
 ## DT-032 — Supervision (Agent #20) : santé IA, plafond du jour et priorités (17/12/2026)
 
@@ -496,7 +496,7 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 - **Données** : seul le nom de l'entreprise et le pays partent ; jamais une donnée du candidat (pas de contrôle de consentement nécessaire).
 - **Hypothèse (Q-011)** : indicateur seulement ; un employeur introuvable n'invalide pas N3 (beaucoup de petites entreprises de la zone n'ont aucune présence en ligne). **Confirmé par le fondateur (DT-039).**
 - **Source de recherche** : non choisie (compte et coût éventuel à décider par le fondateur, Q-011) ; sans source, le résultat est « non vérifiée ». **Remplacé par DT-039 : Tavily.**
-- **Migration** : fonction et route ajoutées à `20261217050000_statistiques.sql` (non poussée).
+- **Migration** : fonction et route ajoutées à `20261217050000_statistiques.sql` (en base le 17/12/2026).
 
 ## DT-034 — Agent #24 : sourcing d'offres par flux autorisés, rangées par l'IA, purge à chaque session (17/12/2026)
 
@@ -506,7 +506,7 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 - **Référentiel** : 25 secteurs et 13 types de contrat dans `referentiel_offres` (liste proposée, `docs/CATEGORIES_OFFRES_A_VALIDER.md`), modifiables sans code.
 - **Purge** : `fn_purger_offres` supprime physiquement, à chaque session, les offres dont la date limite est passée, celles marquées expirées ou purgées, et les offres collectées sans date publiées il y a plus de 90 jours (hypothèse). Les rédactions (#15) et simulations (#26b) qui citaient une offre gardent leur contenu ; seul le lien vers l'offre est effacé (`on delete set null`, seul changement permis sur ces tables en ajout seul).
 - **Durée** : une session s'arrête proprement après 3 h 30 (« interrompue ») ; une source en panne n'arrête pas les autres ; le journal `sessions_sourcing` ne garde que des nombres.
-- **Migration** : `20261217060000_sourcing.sql` (non poussée) ; `20261217020000` et `20261217040000` ajustées (`on delete set null`), elles aussi non poussées.
+- **Migration** : `20261217060000_sourcing.sql` (en base le 17/12/2026) ; `20261217020000` et `20261217040000` ajustées (`on delete set null`), elles aussi en base le 17/12/2026s.
 
 ## DT-035 — Agent #19 : base juridique séparée, réponses et brouillons fondés sur des articles cités (17/12/2026)
 
@@ -515,7 +515,7 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 - **Réponses aux agents** (`repondreQuestionJuridique`) : articles les plus proches de la question (dernière version de chaque texte) et règles validées, lecture IA « analyse-juridique » (Pro) ; une réponse sans article cité parmi ceux fournis est refusée (« sans réponse ») ; doute = en attente ; la réponse reste « à valider par le fondateur » tant qu'aucune règle validée ne la fonde. Courriels et téléphones retirés de la question.
 - **Brouillons** (`redigerBrouillonDocument`) : lecture IA « redaction-juridique » (Pro) avec les articles, les règles validées et les exigences de la plateforme (CGU acceptées à l'inscription, analyse IA hors du pays, non-remboursement et avoirs, aucun prix écrit, pas de garantie d'embauche, CV gardé 2 ans, anonymat, engagements des recruteurs) ; chaque section indique ses fondements ; montant écrit par l'IA remplacé par un renvoi à la grille ; aucune section fondée = rien d'enregistré. Tout document reste un brouillon jusqu'à sa validation par le fondateur (DT-011, décision du 17/12/2026 : pas d'avocat).
 - **Pas encore** : recherches web de nouvelles versions des lois (source à choisir, comme Q-011) ; passage d'un document publié vers `versions_cgu` (étape 1) depuis la console. Source : Tavily (DT-039).
-- **Migration** : `20261217070000_juridique.sql` (non poussée) ; routes `classement-articles` (Flash → Pro) et `redaction-juridique` (Pro).
+- **Migration** : `20261217070000_juridique.sql` (en base le 17/12/2026) ; routes `classement-articles` (Flash → Pro) et `redaction-juridique` (Pro).
 
 ## DT-036 — Agent #25 : relances des candidats avec leur accord, campagnes validées, désabonnement (17/12/2026)
 
@@ -526,7 +526,7 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 - **Envoi** : par #16 (email Brevo, SMS Orange, message interne). Chaque envoi est noté avant de partir, sous verrou du candidat (`fn_noter_sollicitation`) : accord retiré ou message récent = ignoré ; une seule fois par campagne. Chaque message porte un lien de désabonnement signé (90 jours, usage `desabonnement-marketing`).
 - **Désabonnement** : page `web/desabonnement.html` ; le lien seul ne désabonne pas (des messageries ouvrent les liens toutes seules) : le candidat appuie sur un bouton qui appelle `POST /api/desabonnement` (même fonction Lambda que l'envoi des pièces).
 - **Pas encore** : console (rédaction, relecture et validation des campagnes), envoi programmé.
-- **Migration** : `20261217080000_activation.sql` (non poussée) ; route `message-activation` (Flash → Pro).
+- **Migration** : `20261217080000_activation.sql` (en base le 17/12/2026) ; route `message-activation` (Flash → Pro).
 
 ## DT-037 — Agent #6 : vérification de l'IFU en ligne sur le site officiel de chaque pays (17/12/2026)
 
@@ -536,7 +536,7 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 - **Contrôle** : le code remplit le formulaire de la page avec le numéro (GET ou POST, cookies gardés, aucune sortie des domaines officiels) ; une page avec test anti-robot n'est pas forcée. L'IA (Flash, route `verification-ifu`) lit la page de résultat ; le code exige que les chiffres de l'IFU figurent dans la page et compare la dénomination.
 - **Effets** : IFU trouvé, actif et même dénomination = certifiée ; introuvable, radié ou autre dénomination = `a_corriger` ; aucun service en ligne pour le pays = certifiée sur documents contrôlés, avec nouvelle vérification chaque mois ; site injoignable ou réponse douteuse = `en_attente` (jamais certifiée par défaut).
 - **Limite connue** : les sites officiels n'ont pas pu être ouverts depuis l'environnement de développement ; si une page exige JavaScript, il faudra un adaptateur pour ce pays (`A_VOIR_PLUS_TARD.md`).
-- **Migration** : `20261217090000_verification_ifu.sql` (non poussée).
+- **Migration** : `20261217090000_verification_ifu.sql` (en base le 17/12/2026).
 
 ## DT-038 — Agent #24 : base de sites d'offres par pays, découverte par l'orchestrateur, robots.txt respecté (17/12/2026)
 
@@ -545,7 +545,7 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 - **Découverte** : à chaque session, pour un pays qui a moins de 5 sources, recherche web (3 requêtes), réseaux sociaux exclus, domaines déjà connus écartés ; l'IA (Flash, `decouverte-sources-offres`) choisit parmi les résultats numérotés ; les sites retenus entrent « à vérifier ».
 - **Robots.txt** : lu avant toute lecture ; un site qui l'interdit passe `refusee_robots` et n'est jamais lu ; robots.txt absent (4xx) = autorisé ; panne = on réessaie à la session suivante.
 - **Lecture** : flux RSS/Atom s'il existe (déclaré ou annoncé par la page) ; sinon liens de la page d'accueil (même site, https, 300 au plus), l'IA (`extraction-offres-page`) désigne les liens d'offres par leur numéro, puis chaque page d'offre est lue et passe par le tri habituel (`tri-offre`, DT-034).
-- **Migration** : `20261217060000_sourcing.sql` (non poussée), mise à jour.
+- **Migration** : `20261217060000_sourcing.sql` (en base le 17/12/2026), mise à jour.
 
 ## DT-039 — Recherche web : Tavily, partagée par #5 et #24 (17/12/2026)
 
