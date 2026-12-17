@@ -430,6 +430,20 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 - **Hypothèses** : le vérificateur d'IFU en ligne est branchable par pays ; aucun n'est écrit (pas de service public d'API connu à ce jour), donc sans lui une entreprise reste `en_attente` (question au fondateur, `QUESTIONS.md` Q-010). L'identité du recruteur est fournie par l'appelant (pas de colonnes d'identité dans `comptes_recruteurs`).
 - **Migration** : routes `analyse-rccm` et `analyse-ifu` ajoutées à `20261217010000_routes_ia_cv_commentaires.sql` (non poussée, 4 lignes de route au total).
 
+## DT-028 — Rédaction payante (Agent #15) : un document par paiement, à partir du CV seul, sans rien inventer (17/12/2026)
+
+- **Contexte** : produits payants `cv_personnalise`, `lettre_motivation`, `mail_recruteur` et `pack_complet` (les trois), déjà dans la grille et activés par #17 sous forme de fourniture de service (`fournitures_service`). Rien ne les rédigeait.
+- **Décision** : `communication/agent-15-redaction`, `redigerDocument` :
+  - **droit** : une fourniture du produit (ou du pack) pas encore utilisée pour ce document ; sinon `non_paye` et rien n'est lu ni envoyé à l'IA ;
+  - **source unique** : le texte du CV déposé (et l'offre visée) ; tâches `redaction-cv`, `redaction-lettre` (Pro, déjà en base) et `redaction-mail` (Flash puis Pro, nouvelle) ; clause IA des CGU vérifiée par le routeur ;
+  - **rien d'inventé** : consigne au modèle, et contrôle par le code : un employeur ou un établissement absent du CV rend la rédaction `en_attente` (rien n'est consommé) ;
+  - **identité** : le modèle n'écrit ni nom ni contact ; le code ajoute l'en-tête du CV et la signature depuis la fiche du candidat ;
+  - **anonymat** : pas de lettre ni de mail pour une offre publiée sur la plateforme (le recruteur contacte le premier) ; possibles pour une offre externe (#24) ou une candidature spontanée ;
+  - **livraison** : texte enregistré dans `redactions`, une ligne par fourniture et par document ; jamais modifié, supprimable (purge des données, CGU 2 ans).
+- **Hypothèses** : texte brut livré (mise en page PDF/Word plus tard) ; une seule rédaction par paiement, sans retouche gratuite (à confirmer par le fondateur si une retouche doit être offerte).
+- **Migration (proposition de schéma, non poussée)** : `20261217020000_redactions.sql` (table `redactions`, trigger de contrôle du droit, route `redaction-mail`).
+- **Reste** : correction de cohérence à 1 000 F (flux `corrections_cv`), export PDF/Word, écran candidat.
+
 ## Modèle d'entrée pour les futures décisions
 
 ```

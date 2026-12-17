@@ -134,3 +134,10 @@ export {
   preparerDepotPiece,
   lirePieceDeposee,
 } from './pieces';
+
+export {
+  fournitureRedactionDisponible,
+  enregistrerRedaction,
+  lireRedactionsCandidat,
+} from './redactions';
+export type { ProduitRedaction, Redaction } from './redactions';

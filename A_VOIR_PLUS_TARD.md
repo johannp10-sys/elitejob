@@ -115,6 +115,13 @@
 - Acceptation des CGU recruteurs à l'inscription (DT-017) : non modélisée.
 - Écran d'envoi des documents de l'entreprise (comme `web/depot-pieces.html`).
 
+## Rédaction payante (17/12/2026, DT-028)
+
+- Correction de cohérence à 1 000 F (`corrections_cv`, statut `en_attente_correction`) : qui corrige (le candidat ou #15) et comment, à préciser.
+- Export du document rédigé en PDF ou Word, à la charte (navy, or, Inter).
+- Écran candidat : choisir le document, l'offre, puis télécharger.
+- Retouche gratuite après livraison : à décider (aujourd'hui, une rédaction par paiement).
+
 ## Décisions en attente
 
 - **DT-011, point 3** (12/12/2026) : garder ou retirer la relecture des textes juridiques par un conseil local avant
