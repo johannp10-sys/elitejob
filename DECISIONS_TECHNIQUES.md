@@ -517,6 +517,17 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 - **Pas encore** : recherches web de nouvelles versions des lois (source à choisir, comme Q-011) ; passage d'un document publié vers `versions_cgu` (étape 1) depuis la console.
 - **Migration** : `20261217070000_juridique.sql` (non poussée) ; routes `classement-articles` (Flash → Pro) et `redaction-juridique` (Pro).
 
+## DT-036 — Agent #25 : relances des candidats avec leur accord, campagnes validées, désabonnement (17/12/2026)
+
+- **Périmètre** : relances internes des candidats inscrits (ciblage interne, CLAUDE.md §4). Les réseaux sociaux sont confiés à l'agence IA du fondateur ; #25 ne publie rien en ligne.
+- **Accord** : aucun message sans accord du candidat (`consentements_marketing`, ajout seul, le dernier fait foi, aucun accord = non). Hypothèse retenue en attendant Q-013 : case séparée, non cochée par défaut, à l'inscription ; retrait possible à tout moment (espace candidat, lien de désabonnement). Les messages liés au compte (vérification, paiement, certification) ne sont pas concernés.
+- **Segments** : profil incomplet (score < 50), inscrit depuis plus de 7 jours sans palier, certification payée mais non achevée, certifié Bronze ou Argent (pas encore visible). Ciblage par la base (`fn_cibles_activation`) : accord, adresse ou numéro vérifié, aucun message depuis 14 jours (cadence de CLAUDE.md §4, à valider), 500 au plus par campagne.
+- **Campagne** : brouillon rédigé par l'IA (Flash, « message-activation »), contrôlé par le code (ni montant, ni lien, ni courriel, ni téléphone, ni promesse d'embauche ; 160 caractères pour un SMS) ; texte refusé = rien d'enregistré. Envoi seulement après validation par un administrateur actif ; le texte est figé dès la validation ; une campagne envoyée ne change plus.
+- **Envoi** : par #16 (email Brevo, SMS Orange, message interne). Chaque envoi est noté avant de partir, sous verrou du candidat (`fn_noter_sollicitation`) : accord retiré ou message récent = ignoré ; une seule fois par campagne. Chaque message porte un lien de désabonnement signé (90 jours, usage `desabonnement-marketing`).
+- **Désabonnement** : page `web/desabonnement.html` ; le lien seul ne désabonne pas (des messageries ouvrent les liens toutes seules) : le candidat appuie sur un bouton qui appelle `POST /api/desabonnement` (même fonction Lambda que l'envoi des pièces).
+- **Pas encore** : case d'accord dans l'écran d'inscription, console (rédaction, relecture et validation des campagnes), envoi programmé.
+- **Migration** : `20261217080000_activation.sql` (non poussée) ; route `message-activation` (Flash → Pro).
+
 ## Modèle d'entrée pour les futures décisions
 
 ```

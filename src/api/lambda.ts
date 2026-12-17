@@ -1,4 +1,5 @@
 import { traiterRequeteDepot } from './depot-pieces';
+import { traiterRequeteDesabonnement } from './desabonnement';
 
 // Adaptateur AWS Lambda (DT-003) pour une adresse de fonction (Function URL) ou une API HTTP
 // d'API Gateway (format 2.0). Une Function URL est préférable ici : la certification peut prendre
@@ -44,5 +45,7 @@ export async function versReponseLambda(reponse: Response): Promise<ReponseHttpL
 }
 
 export async function handler(evenement: EvenementHttpLambda): Promise<ReponseHttpLambda> {
-  return versReponseLambda(await traiterRequeteDepot(await versRequete(evenement)));
+  const requete = await versRequete(evenement);
+  const traiter = new URL(requete.url).pathname.startsWith('/api/desabonnement') ? traiterRequeteDesabonnement : traiterRequeteDepot;
+  return versReponseLambda(await traiter(requete));
 }

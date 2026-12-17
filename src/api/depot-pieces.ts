@@ -23,6 +23,7 @@ import { notifierLienDepotPieces } from '../agents/communication/agent-16-notifi
 import { dimensionsImage } from '../shared/dimensions-image';
 import { JetonInvalideError, signerJeton, verifierJeton } from '../shared/jetons';
 import { urlPubliqueElitejob } from '../shared/configuration';
+import { avecCors, json } from './http';
 
 // Écran d'envoi des pièces (DT-024) : deux routes appelées par web/depot-pieces.html.
 //  1. POST /api/depot-pieces/preparer : le serveur donne, pour chaque pièce, un lien d'envoi
@@ -78,12 +79,6 @@ export async function envoyerLienDepotPieces(candidatId: string): Promise<void> 
   await notifierLienDepotPieces({ email: candidat.email, lien, expireLe });
 }
 
-function json(statut: number, corps: unknown): Response {
-  return new Response(JSON.stringify(corps), {
-    status: statut,
-    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
-  });
-}
 
 function objet(v: unknown, quoi: string): Record<string, unknown> {
   if (!v || typeof v !== 'object' || Array.isArray(v)) throw new RequeteInvalideError(`${quoi} : objet attendu`);
@@ -225,21 +220,6 @@ async function soumettre(
   });
 }
 
-function avecCors(reponse: Response, origine: string | null): Response {
-  let autorisee: string | null = null;
-  try {
-    autorisee = urlPubliqueElitejob();
-  } catch {
-    autorisee = null;
-  }
-  if (origine && autorisee && origine === autorisee) {
-    reponse.headers.set('Access-Control-Allow-Origin', autorisee);
-    reponse.headers.set('Access-Control-Allow-Headers', 'Authorization, Content-Type');
-    reponse.headers.set('Access-Control-Allow-Methods', 'POST, OPTIONS');
-    reponse.headers.set('Vary', 'Origin');
-  }
-  return reponse;
-}
 
 /** Point d'entrée des deux routes (requête et réponse au format standard du Web). */
 export async function traiterRequeteDepot(requete: Request, dependances: DependancesDepot = {}): Promise<Response> {

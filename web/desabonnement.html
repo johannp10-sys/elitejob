@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' https://*.lambda-url.af-south-1.on.aws; form-action 'none'; base-uri 'none'">
+<!-- Adresse de l'API : vide = même site que cette page ; sinon l'adresse de la fonction Lambda (af-south-1). -->
+<meta name="elitejob-api" content="">
+<title>Ne plus recevoir nos messages · Elite Job</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="desabonnement.js"></script>
+</head>
+<body>
+<header><a class="logo" href="./">Elite<span>Job</span></a></header>
+<main>
+  <h1>Ne plus recevoir nos messages</h1>
+  <p class="chapo">Vous ne recevrez plus nos conseils pour compléter votre profil. Les messages liés à votre compte (vérification, paiement, certification) continuent d'arriver.</p>
+  <div id="erreur-lien" class="message erreur" hidden>Ce lien n'est pas valable. Vous pouvez aussi refuser nos messages depuis votre espace candidat.</div>
+  <div id="message" class="message" hidden></div>
+  <button type="button" id="confirmer" class="action" hidden>Je ne veux plus recevoir ces messages</button>
+</main>
+<footer>Elite Job</footer>
+</body>
+</html>

@@ -185,3 +185,13 @@ export type {
   RegleJuridique,
   TypeDocumentJuridique,
 } from './juridique';
+export {
+  noterConsentementMarketing,
+  creerCampagneActivation,
+  lireCampagneActivation,
+  validerCampagneActivation,
+  ciblesActivation,
+  noterSollicitation,
+  cloturerCampagneActivation,
+} from './activation';
+export type { SegmentActivation, CanalActivation, CampagneActivation, CibleActivation } from './activation';

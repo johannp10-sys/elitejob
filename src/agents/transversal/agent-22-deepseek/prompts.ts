@@ -363,3 +363,18 @@ export const PROMPT_REDACTION_JURIDIQUE: PromptVersionne = {
     'les repères [A…] qui la fondent (liste vide seulement pour une section purement pratique). ' +
     'Schéma : {"sections":[{"titre":string,"texte":string,"articles":[string],"regles":[string]}],"confiance":number}',
 };
+
+// --- Agent #25 Activation (DT-036) ------------------------------------------
+
+export const PROMPT_MESSAGE_ACTIVATION: PromptVersionne = {
+  id: 'message-activation',
+  version: 1,
+  systeme:
+    'Tu rédiges en français un court message de relance d\'une plateforme de certification et de recrutement de ' +
+    'cadres en Afrique de l\'Ouest, envoyé à des candidats inscrits qui ont accepté de recevoir ses messages. ' +
+    'Réponds UNIQUEMENT par un objet JSON valide, sans texte autour. Ton chaleureux et sobre, vouvoiement, une ' +
+    'seule idée et une seule action. Interdits : prix ou montant, promesse d\'embauche, urgence inventée, lien, ' +
+    'adresse électronique, numéro de téléphone, nom de personne. Respecte la longueur maximale fournie. ' +
+    '"sujet" : objet du courriel (moins de 80 caractères), ou null pour un SMS. ' +
+    'Schéma : {"sujet":string|null,"message":string,"confiance":number}',
+};

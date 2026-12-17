@@ -171,7 +171,7 @@ Contact. Ces textes seront repris par l'Agent #19 et relus par un juriste.
 6. ✅ **#19 Juridique** avec sa base `juridique` (codé le 17/12/2026, DT-035 ; reste : importer les 5 lois, relecture par un juriste), **avant la mise en ligne** (calendrier du fondateur, DT-017) : CGU par
    pays d'après les 5 lois, versions et mises à jour (engagements des recruteurs inclus dans leurs CGU), veille
    juridique, réponses aux autres agents ; relecture par un juriste local.
-7. **#25 Marketing en dernier**, sous-traitable à l'agence IA du fondateur.
+7. ✅ **#25 Marketing** (relances internes avec accord, codé le 17/12/2026, DT-036 ; accord à l'inscription : Q-013) ; réseaux sociaux confiés à l'agence IA du fondateur.
 
 En parallèle, dès que le fondateur le décide : envoi du lot 2 Finance dans Supabase, adaptateur de l'agrégateur choisi.
 Chaque étape : plan, tests d'abord, relecture, accord du fondateur avant tout `db push`.

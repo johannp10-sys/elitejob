@@ -123,7 +123,7 @@ flowchart LR
 | Présence des employeurs | #5 : employeur certifié sur EliteJob, sinon recherche web publique + jugement IA ; indicateur sans effet sur N3 (DT-033, Q-011) | 🟡 codé, source de recherche à choisir |
 | Recherche d'offres | #24 : flux RSS/Atom autorisés, offres connues écartées avant l'IA, tri IA contrôlé par le code (25 secteurs, 13 types de contrat), purge à chaque session (DT-034, Q-012) | 🟡 codé, sources à choisir, migration à relire |
 | Juridique | #19 : base `juridique` séparée (lois découpées en articles, règles relues par un juriste, brouillons de CGU et de confidentialité, journal des questions), réponses aux agents et brouillons toujours fondés sur des articles cités (DT-035) | 🟡 codé, lois à importer, juriste à désigner |
-| À construire | #25 marketing | ⬜ |
+| Activation | #25 : relances internes des candidats par segment, avec leur accord seulement, 1 message / 14 jours au plus, campagne validée par un administrateur, lien de désabonnement (DT-036, Q-013) | 🟡 codé, migration à relire |
 
 ⚠️ Tant que le filtre de commentaires (#7) est un bouchon qui laisse tout passer, aucun commentaire de recruteur ne doit atteindre un vrai candidat.
 
@@ -283,7 +283,7 @@ Contrôle fait le 06/11/2026 sur la vraie base : anon et authenticated ne lisent
 5. **Certification réelle des candidats** (N1 à N4 : ✅ vérificateurs IA de #1 à #4 branchés sur le routeur le 17/12/2026 ; ✅ stockage privé des pièces, liens temporaires et lecture des CV PDF/Word le 17/12/2026 ; ✅ envoi SMS (Orange) et email (Brevo) le 17/12/2026 ; ✅ écran d'envoi des pièces le 17/12/2026, DT-024 ; reste : mise en ligne), puis ✅ **#8** analyse de CV (#8a, #8b, 17/12/2026, DT-025 ; route IA à pousser), puis ✅ **#7** filtre des commentaires (17/12/2026, DT-026), puis ✅ **#6** certification des recruteurs (17/12/2026, DT-027 ; vérification de l'IFU en ligne à décider), ✅ #15 rédaction payante (17/12/2026, DT-028), ✅ #13/#14 aide en ligne (17/12/2026, DT-029), ✅ #26 Pack RH (17/12/2026, DT-030), ✅ #18 statistiques (17/12/2026, DT-031), ✅ #20 supervision (17/12/2026, DT-032), ✅ #5 présence des employeurs (17/12/2026, DT-033), ✅ #24 recherche d'offres (17/12/2026, DT-034).
 6. ✅ **Agent #19 Juridique** avec sa base dédiée (schéma `juridique`), codé le 17/12/2026 (DT-035) ; à finir avant la mise en ligne (DT-017) : CGU par pays d'après les 5 lois, versions et mises à jour, engagements des recruteurs sur les données des candidats (dans leurs CGU, pas de contrat séparé), veille juridique ; relecture par un juriste local.
 7. Passerelle et authentification AWS (acteur vérifié, double authentification), puis écran de la console.
-8. **#25 Marketing en dernier**, sous-traitable à l'agence IA du fondateur.
+8. ✅ **#25 Marketing** (relances internes, 17/12/2026, DT-036) ; réseaux sociaux confiés à l'agence IA du fondateur.
 9. Revue de sécurité complète en fin de projet (décision du fondateur).
 
 ## 8. Points ouverts

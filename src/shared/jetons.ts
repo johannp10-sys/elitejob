@@ -6,7 +6,7 @@ import { ConfigurationManquanteError, estEnProduction } from './configuration';
 // secret du serveur (ELITEJOB_SECRET_JETONS, 32 caractères au moins, défini par le fondateur).
 // Premier usage (17/12/2026, DT-024) : le lien de dépôt des pièces envoyé au candidat.
 
-export type UsageJeton = 'depot-pieces';
+export type UsageJeton = 'depot-pieces' | 'desabonnement-marketing';
 
 export class JetonInvalideError extends Error {}
 

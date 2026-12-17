@@ -170,6 +170,13 @@
 - Recherches web de nouvelles versions des lois : table de cache et source à choisir (même question que Q-011).
 - Découpage : une ligne du corps commençant par « Article 5 de la présente loi… » serait prise pour un nouvel article ; vérifier chaque import.
 
+## Activation des candidats (17/12/2026, DT-036)
+
+- Écran d'inscription : case d'accord séparée (selon Q-013), enregistrée par `noterConsentementMarketing(…, 'inscription')` ; choix modifiable dans l'espace candidat.
+- Console : rédaction ou génération du brouillon, relecture, validation, annulation, bilan d'envoi.
+- Envoi programmé (tâche planifiée) et heure d'envoi adaptée au pays.
+- Un SMS avec le lien de désabonnement dépasse 160 caractères (deux SMS facturés) : envisager un lien court servi par Elite Job.
+
 ## Décisions en attente
 
 - **DT-011, point 3** (12/12/2026) : garder ou retirer la relecture des textes juridiques par un conseil local avant

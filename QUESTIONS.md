@@ -120,3 +120,10 @@
 - **Recommandation de Claude Code** : A pour 2 ou 3 sites que vous connaissez, puis C quand la plateforme aura des recruteurs. Rien n'est activé sans votre accord.
 - **Bloquant ?** non
 - **Décision fondateur requise ?** oui
+
+### Q-013 — Relances des candidats (Agent #25) : comment recueillir leur accord, et à quel rythme ?
+- **Contexte** : #25 est codé (DT-036). Il n'écrit qu'aux candidats qui ont donné leur accord, au plus une fois tous les 14 jours, avec un lien pour se désabonner. Il faut décider comment l'accord est demandé.
+- **Options** : A) case séparée, non cochée par défaut, à l'inscription (le candidat choisit) ; B) case cochée par défaut ; C) accord inclus dans les CGU.
+- **Recommandation de Claude Code** : A, et garder 14 jours entre deux messages. B et C sont fragiles au regard des 5 lois sur les données personnelles (accord libre et explicite) ; à confirmer par le juriste.
+- **Bloquant ?** non (aucun message ne part sans accord)
+- **Décision fondateur requise ?** oui
