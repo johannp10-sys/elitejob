@@ -44,3 +44,32 @@ export async function lireTableauDeBordBrut(debut: Date, fin: Date): Promise<Rec
   if (error) throw error;
   return (data ?? {}) as Record<string, unknown>;
 }
+
+// Santé des appels IA par tâche (Agent #20, DT-032).
+export interface SanteTacheIA {
+  tache: string;
+  appels: number;
+  echecs: number;
+  dureeMoyenneMs: number;
+  coutEstimeUsd: number;
+}
+
+interface SanteRow {
+  tache: string;
+  appels: number | string;
+  echecs: number | string;
+  duree_moyenne_ms: number | string | null;
+  cout_estime_usd: number | string | null;
+}
+
+export async function lireSanteIA(depuis: Date): Promise<SanteTacheIA[]> {
+  const { data, error } = await getSupabaseClient().rpc('fn_sante_ia', { p_depuis: depuis.toISOString() });
+  if (error) throw error;
+  return ((data as SanteRow[] | null) ?? []).map((r) => ({
+    tache: r.tache,
+    appels: Number(r.appels),
+    echecs: Number(r.echecs),
+    dureeMoyenneMs: Number(r.duree_moyenne_ms ?? 0),
+    coutEstimeUsd: Number(r.cout_estime_usd ?? 0),
+  }));
+}

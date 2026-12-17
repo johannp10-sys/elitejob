@@ -183,3 +183,31 @@ begin
   return v_resultat;
 end;
 $$;
+
+-- ----------------------------------------------------------------------------
+-- 4. Santé des appels IA (Agent #20, DT-032)
+-- ----------------------------------------------------------------------------
+-- Par tâche, depuis p_depuis : nombre d'appels, échecs (erreur ou réponse
+-- insuffisante), durée moyenne et coût estimé. Aucun contenu.
+
+create or replace function fn_sante_ia(p_depuis timestamptz)
+returns table (
+  tache text,
+  appels bigint,
+  echecs bigint,
+  duree_moyenne_ms numeric,
+  cout_estime_usd numeric
+)
+language sql stable
+set search_path = public, pg_temp
+as $$
+  select tache,
+         count(*),
+         count(*) filter (where resultat <> 'ok'),
+         round(avg(duree_ms)),
+         coalesce(sum(cout_estime_usd), 0)
+  from journal_appels_ia
+  where appele_le >= p_depuis
+  group by tache
+  order by tache;
+$$;

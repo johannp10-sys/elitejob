@@ -23,3 +23,12 @@ export function urlPubliqueElitejob(): string {
   if (url.protocol !== 'https:') throw new ConfigurationManquanteError('ELITEJOB_URL_PUBLIQUE doit être en https');
   return url.origin;
 }
+
+/**
+ * Plafond de dépense IA par jour, en dollars (variable ELITEJOB_PLAFOND_IA_JOUR_USD,
+ * fixée par le fondateur). Absent ou invalide : pas de plafond.
+ */
+export function plafondIAJourUsd(env: Record<string, string | undefined> = process.env): number | null {
+  const valeur = Number(env.ELITEJOB_PLAFOND_IA_JOUR_USD?.trim());
+  return Number.isFinite(valeur) && valeur > 0 ? valeur : null;
+}

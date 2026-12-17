@@ -479,6 +479,15 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 - **Hypothèse** : la satisfaction n'est pas mesurée tant qu'aucune note n'existe.
 - **Migration (proposition, non poussée)** : `20261217050000_statistiques.sql`.
 
+## DT-032 — Supervision (Agent #20) : santé IA, plafond du jour et priorités (17/12/2026)
+
+- **Santé** : `fn_sante_ia(depuis)` (migration `20261217050000`) agrège le journal des appels IA par tâche (appels, échecs, durée moyenne, coût). #20 lit la dernière heure et le jour en cours (UTC).
+- **États** : `normal` ; `degrade` si une tâche dépasse 30 % d'échecs sur au moins 5 appels ; `surcharge` si plus de 50 % des appels échouent (au moins 10) ou si le plafond de dépense du jour est atteint. Seuils = hypothèses, à revoir avec le trafic.
+- **Plafond** : variable du serveur `ELITEJOB_PLAFOND_IA_JOUR_USD`, fixée par le fondateur ; absente = pas de plafond.
+- **Priorités** : haute (certification #1-#4, #23, #6, #7, #16, #17, #19, #21, #22), moyenne (#8, #9-#15, #24, #26b), basse (#5, #18, #25, #26a). Admission : en état dégradé, les tâches basses attendent ; en surcharge, seules les hautes passent. Une tâche refusée reste « en attente », jamais perdue.
+- **Hébergement** : Lambda partout, OCI pour #24 seulement (DT-003).
+- **Reste** : brancher l'admission dans le routeur, alerte au fondateur.
+
 ## Modèle d'entrée pour les futures décisions
 
 ```
