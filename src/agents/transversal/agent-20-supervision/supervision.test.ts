@@ -83,3 +83,39 @@ test('#20 (base) : santé lue dans le journal des appels IA, heure et jour', asy
     await db.close();
   }
 });
+
+test('#20 : admission branchée dans le routeur, mise en cache, panne de supervision sans effet', async () => {
+  const { creerAdmissionAvecCache } = await import('.');
+  const { executerTacheIA } = await import('../agent-22-deepseek/routeur');
+  const { creerRouteurDeTest } = await import('../agent-22-deepseek/routeur-de-test');
+  const { PROMPT_CONSEILS_ENTRETIEN } = await import('../agent-22-deepseek/prompts');
+
+  let lectures = 0;
+  let instant = new Date('2026-12-17T12:00:00Z');
+  const admission = creerAdmissionAvecCache({
+    maintenant: () => instant,
+    plafondJourUsd: null,
+    lireSante: async () => { lectures++; return [t('conseils-entretien', 10, 5)]; },
+  });
+  assert.equal(await admission('#26a'), false);
+  assert.equal(await admission('#1'), true);
+  assert.equal(lectures, 2); // heure + jour, une seule évaluation
+  instant = new Date('2026-12-17T12:06:00Z');
+  await admission('#1');
+  assert.equal(lectures, 4);
+
+  // Journal illisible : la plateforme reste ouverte.
+  const aveugle = creerAdmissionAvecCache({ plafondJourUsd: null, lireSante: async () => { throw new Error('fonction absente'); } });
+  assert.equal(await aveugle('#26a'), true);
+
+  const routeur = creerRouteurDeTest([{ conseils: ['Préparer des exemples'] }]);
+  const demande = {
+    tache: 'conseils-entretien', agent: '#26a', candidatId: null,
+    prompt: PROMPT_CONSEILS_ENTRETIEN, contenu: { texte: 'Poste : chef de chantier' },
+  };
+  const refuse = await executerTacheIA(demande, { ...routeur.deps, admission: async () => false });
+  assert.equal(refuse.statut === 'en_attente' && refuse.raison, 'plateforme_chargee');
+  const panne = await executerTacheIA(demande, { ...routeur.deps, admission: async () => { throw new Error('base injoignable'); } });
+  assert.equal(panne.statut, 'ok');
+  assert.equal(routeur.appels.length, 1);
+});

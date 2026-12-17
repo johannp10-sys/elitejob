@@ -48,6 +48,11 @@ export interface DependancesRouteurIA {
   consentement: VerificateurConsentementAnalyseIA;
   appeler: (parametres: ParametresAppel) => Promise<ReponseDeepSeek>;
   journaliser: (appel: AppelJournalise) => Promise<void>;
+  /**
+   * Supervision (#20, DT-032) : la tâche de cet agent peut-elle partir maintenant ?
+   * Absente : toujours oui. Une erreur de la supervision ne bloque jamais l'appel.
+   */
+  admission?: (agent: string) => Promise<boolean>;
 }
 
 export type ContenuTacheIA = { texte: string } | { imageUrl: string; consigne?: string };
@@ -70,7 +75,8 @@ export type RaisonEnAttente =
   | 'consentement_absent'
   | 'aucun_modele'
   | 'ia_indisponible'
-  | 'reponse_insuffisante';
+  | 'reponse_insuffisante'
+  | 'plateforme_chargee';
 
 export type ResultatTacheIA =
   | { statut: 'ok'; resultat: Record<string, unknown>; modele: string; role: RoleAppel }
@@ -111,6 +117,11 @@ export async function executerTacheIA(
   const route = await deps.lireRoute(demande.tache);
   if (!route) return { statut: 'en_attente', raison: 'route_absente' };
   if (!route.active) return { statut: 'en_attente', raison: 'route_inactive' };
+
+  if (deps.admission) {
+    const admise = await deps.admission(demande.agent).catch(() => true);
+    if (!admise) return { statut: 'en_attente', raison: 'plateforme_chargee' };
+  }
 
   if (demande.candidatId !== null && !(await deps.consentement.analyseIAAutorisee(demande.candidatId))) {
     return { statut: 'en_attente', raison: 'consentement_absent' };

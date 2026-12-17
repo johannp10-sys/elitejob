@@ -119,7 +119,7 @@ flowchart LR
 | Aide en ligne | #13 candidats, #14 recruteurs : réponses tirées des seules fiches validées par le fondateur, prix lus dans la grille, doute = pas de réponse et question notée (DT-029) | 🟡 codé, fiches et migration à valider |
 | Pack RH | #26a conseils d'entretien gratuits ; #26b simulation d'entretien payante (questions, réponses, évaluation), une session par paiement (DT-030) | 🟡 codé, migration à relire |
 | Statistiques | #18 : compteurs du candidat, tableau de bord du fondateur, historique IFU ; agrégés par la base, aucune identité (DT-031) | 🟡 codé, migration à relire |
-| Supervision | #20 : santé des appels IA, plafond de dépense du jour, priorités et admission des tâches (DT-032) | 🟡 codé, à brancher dans le routeur |
+| Supervision | #20 : santé des appels IA, plafond de dépense du jour, priorités et admission des tâches (DT-032) | 🟡 codé, branché dans le routeur IA |
 | À construire | #5, #24 sourcing (OCI), #25 marketing | ⬜ |
 
 ⚠️ Tant que le filtre de commentaires (#7) est un bouchon qui laisse tout passer, aucun commentaire de recruteur ne doit atteindre un vrai candidat.

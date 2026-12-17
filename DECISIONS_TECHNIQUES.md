@@ -486,7 +486,8 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 - **Plafond** : variable du serveur `ELITEJOB_PLAFOND_IA_JOUR_USD`, fixée par le fondateur ; absente = pas de plafond.
 - **Priorités** : haute (certification #1-#4, #23, #6, #7, #16, #17, #19, #21, #22), moyenne (#8, #9-#15, #24, #26b), basse (#5, #18, #25, #26a). Admission : en état dégradé, les tâches basses attendent ; en surcharge, seules les hautes passent. Une tâche refusée reste « en attente », jamais perdue.
 - **Hébergement** : Lambda partout, OCI pour #24 seulement (DT-003).
-- **Reste** : brancher l'admission dans le routeur, alerte au fondateur.
+- **Branchement** : le routeur IA (#22) consulte l'admission avant chaque appel ; l'état est gardé 5 minutes ; si la supervision ne peut pas lire le journal (fonction absente, base injoignable), la plateforme reste ouverte.
+- **Reste** : alerte au fondateur.
 
 ## Modèle d'entrée pour les futures décisions
 

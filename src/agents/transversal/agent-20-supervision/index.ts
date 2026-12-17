@@ -116,3 +116,26 @@ export function admettre(agent: string, etat: EtatPlateforme): boolean {
   if (etat === 'degrade') return p !== 'basse';
   return p === 'haute';
 }
+
+// État de santé gardé 5 minutes en mémoire : le journal n'est pas relu à chaque appel IA.
+// Si la supervision ne peut pas lire le journal, l'état retenu est « normal » (elle ne
+// bloque jamais la plateforme) et la lecture est retentée au bout de 5 minutes.
+const DUREE_CACHE_MS = 5 * 60 * 1000;
+
+export function creerAdmissionAvecCache(
+  deps: DependancesSupervision = {},
+  dureeMs = DUREE_CACHE_MS
+): (agent: string) => Promise<boolean> {
+  let cache: { etat: EtatPlateforme; lu: number } | null = null;
+  return async (agent) => {
+    const maintenant = (deps.maintenant ?? (() => new Date()))().getTime();
+    if (!cache || maintenant - cache.lu > dureeMs) {
+      const etat = await evaluerSante(deps).then((s) => s.etat, (): EtatPlateforme => 'normal');
+      cache = { etat, lu: maintenant };
+    }
+    return admettre(agent, cache.etat);
+  };
+}
+
+/** Admission du routeur IA en production (lecture du journal au plus toutes les 5 minutes). */
+export const admissionAvecCache = creerAdmissionAvecCache();

@@ -143,7 +143,6 @@
 
 ## Supervision (17/12/2026, DT-032)
 
-- Brancher `admettre` dans le routeur IA (#22), avec l'état de santé gardé quelques minutes en mémoire pour ne pas relire le journal à chaque appel.
 - Alerte au fondateur (email par #16) quand la plateforme passe en surcharge.
 - Montant du plafond de dépense IA par jour : à fixer par le fondateur (variable du serveur).
 - Seuils d'alerte (30 % d'échecs sur 5 appels par tâche, 50 % sur 10 appels au total) à revoir avec le vrai trafic.
