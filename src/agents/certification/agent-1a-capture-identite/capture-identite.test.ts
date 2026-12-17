@@ -16,12 +16,8 @@ import {
   type LectureVisuelle,
   type LecteurPieceIdentite,
 } from './index';
-import {
-  ConsentementAnalyseIAAbsentError,
-  dependancesAgent22ParDefaut,
-  type DependancesAgent22,
-} from '../../transversal/agent-22-deepseek';
-import type { ParametresAppel } from '../../transversal/agent-22-deepseek/client';
+import { ConsentementAnalyseIAAbsentError } from '../../transversal/agent-22-deepseek';
+import { creerRouteurDeTest } from '../../transversal/agent-22-deepseek/routeur-de-test';
 
 const MAINTENANT = new Date('2026-09-25T00:00:00Z');
 
@@ -234,31 +230,20 @@ test('aucun lecteur branché : erreur explicite (jamais de lecture inventée)', 
 });
 
 // --- Lecteur IA (DeepSeek Vision via l'Agent #22) -------------------------------
-function depsIA(reponses: unknown[], consentement = true): { deps: DependancesAgent22; appels: ParametresAppel[] } {
-  const appels: ParametresAppel[] = [];
-  let i = 0;
-  return {
-    appels,
-    deps: {
-      ...dependancesAgent22ParDefaut({}),
-      consentement: { analyseIAAutorisee: async () => consentement },
-      appeler: async (p) => {
-        appels.push(p);
-        return { contenu: JSON.stringify(reponses[i++]), usage: { promptTokens: 1, completionTokens: 1 } };
-      },
-      journal: { enregistrer: () => undefined },
-    },
-  };
+function depsIA(reponses: unknown[], consentement = true) {
+  return creerRouteurDeTest(reponses, { autorise: consentement });
 }
 
 const RECTO_IA = { lisible: true, confiance: 0.93, lignesMrz: null, nom: 'OUEDRAOGO', prenoms: 'Safiatou', dateNaissance: '1990-04-12', lieuNaissance: 'Ouagadougou', sexe: 'F', suspicionFalsification: false, motif: null };
 const VERSO_IA = { lisible: true, confiance: 0.9, lignesMrz: MRZ_OUEDRAOGO, nom: null, prenoms: null, dateNaissance: null, lieuNaissance: null, sexe: null, suspicionFalsification: false, motif: null };
 
 test('lecteur IA : recto et verso lus séparément puis fusionnés (MRZ du verso, lieu de naissance du recto)', async () => {
-  const { deps, appels } = depsIA([RECTO_IA, VERSO_IA]);
+  const { deps, appels, taches, journal } = depsIA([RECTO_IA, VERSO_IA]);
   const l = await creerLecteurPieceIdentiteIA('candidat-1', deps).lire(CNI);
 
   assert.equal(appels.length, 2);
+  assert.deepEqual(taches, ['analyse-piece-identite', 'analyse-piece-identite']);
+  assert.ok(journal.every((j) => j.agent === '#1a'));
   assert.equal(l.lieuNaissance, 'Ouagadougou');
   assert.deepEqual(l.lignesMrz, MRZ_OUEDRAOGO);
   assert.equal(l.confiance, 0.9, 'la confiance de la fusion est la plus basse');
@@ -277,8 +262,13 @@ test('lecteur IA : lectures contradictoires entre recto et verso → non lisible
 test('lecteur IA : sans consentement CGU, refus — aucune image n\'est envoyée', async () => {
   const { deps, appels } = depsIA([RECTO_IA], false);
   await assert.rejects(() => creerLecteurPieceIdentiteIA('c', deps).lire(PASSEPORT), ConsentementAnalyseIAAbsentError);
-  await assert.rejects(() => creerLecteurPieceIdentiteIA('c').lire(PASSEPORT), ConsentementAnalyseIAAbsentError);
   assert.equal(appels.length, 0);
+});
+
+test('lecteur IA : confiance basse → lecture rendue (nouvelle capture décidée par #1a, pas par le routeur)', async () => {
+  const { deps } = depsIA([{ ...RECTO_IA, confiance: 0.3 }]);
+  const l = await creerLecteurPieceIdentiteIA('c', deps).lire(PASSEPORT);
+  assert.equal(l.confiance, 0.3);
 });
 
 test('lecteur IA : confiance absente ou hors bornes ramenée dans [0, 1]', async () => {

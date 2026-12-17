@@ -8,16 +8,6 @@ import {
   type ConfigDeepSeek,
   type ParametresAppel,
 } from './client';
-import {
-  analyserDocumentIA,
-  interrogerTexteIA,
-  dependancesAgent22ParDefaut,
-  ConsentementAnalyseIAAbsentError,
-  PROMPT_CNI,
-  PROMPT_COMPATIBILITE,
-  type DependancesAgent22,
-  type UsageIA,
-} from './index';
 
 const CLE = 'sk-secret-TEST-123';
 const CONFIG: ConfigDeepSeek = {
@@ -125,80 +115,4 @@ test('client : clé absente — erreur explicite, aucun appel réseau', async ()
   assert.throws(() => chargerConfigDeepSeek({ DEEPSEEK_API_KEY: '   ' }), DeepSeekNonConfigureError);
   const config = chargerConfigDeepSeek({ DEEPSEEK_API_KEY: CLE, DEEPSEEK_BASE_URL: 'https://x.test/' });
   assert.equal(config.baseUrl, 'https://x.test');
-});
-
-function depsDeTest(consent: boolean, contenu: string): {
-  deps: DependancesAgent22;
-  appels: ParametresAppel[];
-  usages: UsageIA[];
-} {
-  const appels: ParametresAppel[] = [];
-  const usages: UsageIA[] = [];
-  return {
-    appels,
-    usages,
-    deps: {
-      ...dependancesAgent22ParDefaut({ DEEPSEEK_MODEL_TEXTE: 'modele-texte', DEEPSEEK_MODEL_VISION: 'modele-vision' }),
-      consentement: { analyseIAAutorisee: async () => consent },
-      appeler: async (p) => {
-        appels.push(p);
-        return { contenu, usage: { promptTokens: 10, completionTokens: 5 } };
-      },
-      journal: { enregistrer: (u) => usages.push(u) },
-    },
-  };
-}
-
-test('REFUS PAR DÉFAUT : sans consentement branché, aucun appel IA n\'est émis', async () => {
-  const { deps, appels } = depsDeTest(false, '{}');
-  const defaut: DependancesAgent22 = {
-    ...dependancesAgent22ParDefaut({}),
-    appeler: deps.appeler,
-    journal: deps.journal,
-  };
-
-  await assert.rejects(
-    () => analyserDocumentIA({ candidatId: 'c1', prompt: PROMPT_CNI, imageUrl: 'https://s.test/a.jpg' }, defaut),
-    ConsentementAnalyseIAAbsentError
-  );
-  await assert.rejects(
-    () => interrogerTexteIA({ candidatId: 'c1', prompt: PROMPT_COMPATIBILITE, texte: 't' }, defaut),
-    ConsentementAnalyseIAAbsentError
-  );
-  assert.equal(appels.length, 0);
-});
-
-test('consentement accordé : appel émis avec le bon modèle et une image', async () => {
-  const { deps, appels } = depsDeTest(true, '{"lisible":true}');
-  const r = await analyserDocumentIA({ candidatId: 'c1', prompt: PROMPT_CNI, imageUrl: 'https://s.test/a.jpg' }, deps);
-  assert.deepEqual(r, { lisible: true });
-  assert.equal(appels[0].model, 'modele-vision');
-  assert.equal(appels[0].messages[0].role, 'system');
-
-  await interrogerTexteIA({ candidatId: 'c1', prompt: PROMPT_COMPATIBILITE, texte: 't' }, deps);
-  assert.equal(appels[1].model, 'modele-texte');
-});
-
-test('journal d\'usage : tokens et prompt versionné, aucune donnée personnelle ni contenu', async () => {
-  const { deps, usages } = depsDeTest(true, '{}');
-  await analyserDocumentIA({ candidatId: 'candidat-secret', prompt: PROMPT_CNI, imageUrl: 'https://s.test/secret.jpg' }, deps);
-
-  assert.equal(usages.length, 1);
-  assert.deepEqual(Object.keys(usages[0]).sort(), [
-    'completionTokens', 'dureeMs', 'modele', 'promptId', 'promptTokens', 'promptVersion',
-  ]);
-  assert.equal(usages[0].promptId, 'analyse-cni');
-  assert.equal(usages[0].promptVersion, 1);
-  const brut = JSON.stringify(usages);
-  assert.ok(!brut.includes('candidat-secret') && !brut.includes('secret.jpg'));
-});
-
-test('réponse IA inexploitable (non JSON, tableau) : erreur explicite', async () => {
-  for (const contenu of ['pas du json', '[1,2]', '"texte"']) {
-    const { deps } = depsDeTest(true, contenu);
-    await assert.rejects(
-      () => analyserDocumentIA({ candidatId: 'c', prompt: PROMPT_CNI, imageUrl: 'https://s.test/a.jpg' }, deps),
-      AnalyseIAIndisponibleError
-    );
-  }
 });

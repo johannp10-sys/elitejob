@@ -12,7 +12,7 @@ import {
   type EcartCv,
   type LecteurCv,
 } from './cv';
-import { ConsentementAnalyseIAAbsentError } from '../../transversal/agent-22-deepseek';
+import { estAnalyseIAEnAttente } from '../../transversal/agent-22-deepseek';
 import type { DossierPieceIdentite, LecteurPieceIdentite } from '../agent-1a-capture-identite';
 
 // Niveau 1 complet (DT-015) : téléphone + pièce d'identité + confirmation du CV.
@@ -73,11 +73,11 @@ async function confirmerCv(
   try {
     lecture = await cv.lecteur.lire(cv.document);
   } catch (erreur) {
-    if (erreur instanceof ConsentementAnalyseIAAbsentError || erreur instanceof ExtracteurCvNonConfigureError) {
+    if (estAnalyseIAEnAttente(erreur) || erreur instanceof ExtracteurCvNonConfigureError) {
       return {
         ...commun,
         statut: 'en_attente',
-        motifBlocage: 'Lecture du CV indisponible pour le moment (analyse IA non autorisée ou non configurée)',
+        motifBlocage: 'Lecture du CV indisponible pour le moment (analyse IA non autorisée, non configurée ou non concluante)',
       };
     }
     throw erreur; // panne technique : on ne pénalise pas le candidat

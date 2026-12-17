@@ -17,9 +17,14 @@ import {
   type DossierPieceIdentite,
   type LecteurPieceIdentite,
 } from '../agent-1a-capture-identite';
-import { verifierDiplome, DonneesCvPourDiplome } from '../agent-2-diplomes';
-import { verifierExperience, DonneesCvPourExperience } from '../agent-3-experience';
-import { verifierIntegrite, niveau4DefinitivementRejete } from '../agent-4-integrite';
+import { verifierDiplome, DonneesCvPourDiplome, type VerificateurDiplome } from '../agent-2-diplomes';
+import { verifierExperience, DonneesCvPourExperience, type VerificateurAttestation } from '../agent-3-experience';
+import { verifierIntegrite, niveau4DefinitivementRejete, type VerificateurCasier } from '../agent-4-integrite';
+import {
+  creerVerificateurAttestationIA,
+  creerVerificateurCasierIA,
+  creerVerificateurDiplomeIA,
+} from '../verificateurs-ia';
 import {
   notifierSuspensionNiveau,
   notifierChoixCorrection,
@@ -69,12 +74,17 @@ export interface ResultatOrchestrationCertification {
   palierValideActuel: PalierCandidat | null;
 }
 
+// Lecteurs et vérificateurs, créés pour un candidat donné. Par défaut (étape 2, 17/12/2026) :
+// les lectures réelles par le routeur IA de l'Agent #22 (une tâche par type de document).
+// Sans la clause d'analyse IA acceptée (CGU), ou si l'IA ne peut pas conclure, le niveau
+// reste `en_attente` : aucune image ne part, aucun candidat n'est pénalisé. Les tests
+// injectent des lecteurs simulés.
 export interface DependancesOrchestrateur {
-  // Lecteur de pièce d'identité, créé pour un candidat donné. Par défaut : DeepSeek
-  // Vision via l'Agent #22, qui refuse tant que la clause CGU n'est pas vérifiable.
-  lecteurPieceIdentite?: (candidatId: string) => LecteurPieceIdentite;
-  // Lecteur de CV (texte extrait du PDF/Word, lu par DeepSeek via l'Agent #22).
-  lecteurCv?: (candidatId: string) => LecteurCv;
+  lecteurPieceIdentite?: (candidatId: string) => LecteurPieceIdentite; // #1a
+  lecteurCv?: (candidatId: string) => LecteurCv; // #1 (texte extrait du PDF/Word)
+  verificateurDiplome?: (candidatId: string) => VerificateurDiplome; // #2
+  verificateurAttestation?: (candidatId: string) => VerificateurAttestation; // #3
+  verificateurCasier?: (candidatId: string) => VerificateurCasier; // #4
 }
 
 // Agent #23 — orchestrateur du pipeline de certification (#1 -> #2 -> #3 -> #4).
@@ -132,7 +142,8 @@ export async function traiterUploadDocuments(
   if (input.documentDiplome) {
     const resultatNiveau2 = await verifierDiplome(
       input.documentDiplome,
-      input.donneesCvPourDiplome ?? {}
+      input.donneesCvPourDiplome ?? {},
+      (dependances.verificateurDiplome ?? creerVerificateurDiplomeIA)(input.candidatId)
     );
     resultats.push(resultatNiveau2);
     await traiterResultatNiveau(input.candidatId, candidat.email, resultatNiveau2);
@@ -141,7 +152,8 @@ export async function traiterUploadDocuments(
   if (input.documentAttestationTravail) {
     resultatNiveau3 = await verifierExperience(
       input.documentAttestationTravail,
-      input.donneesCvPourExperience ?? {}
+      input.donneesCvPourExperience ?? {},
+      (dependances.verificateurAttestation ?? creerVerificateurAttestationIA)(input.candidatId)
     );
     resultats.push(resultatNiveau3);
     await traiterResultatNiveau(input.candidatId, candidat.email, resultatNiveau3);
@@ -172,7 +184,8 @@ export async function traiterUploadDocuments(
               dateNaissance: candidat.dateNaissance,
               lieuNaissance: candidat.lieuNaissance,
             }
-          : null
+          : null,
+        (dependances.verificateurCasier ?? creerVerificateurCasierIA)(input.candidatId)
       );
       resultats.push(resultatNiveau4);
       await traiterResultatNiveau(input.candidatId, candidat.email, resultatNiveau4);
@@ -323,7 +336,8 @@ export async function confirmerPaiementEtCorriger(
   correctionId: string,
   documentCorrige: DocumentSoumis,
   donneesCvCorrigees: DonneesCvPourDiplome & DonneesCvPourExperience,
-  transactionId?: string
+  transactionId?: string,
+  dependances: DependancesOrchestrateur = {}
 ): Promise<ResultatOrchestrationCertification> {
   const correction = await getCorrectionCv(correctionId);
 
@@ -347,7 +361,7 @@ export async function confirmerPaiementEtCorriger(
           donneesCvPourExperience: donneesCvCorrigees,
         };
 
-  return traiterUploadDocuments(inputRelance);
+  return traiterUploadDocuments(inputRelance, dependances);
 }
 
 // --- Calculs -----------------------------------------------------------

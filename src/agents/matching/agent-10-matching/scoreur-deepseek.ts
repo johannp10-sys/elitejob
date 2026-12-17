@@ -1,21 +1,24 @@
 import {
-  dependancesAgent22ParDefaut,
-  interrogerTexteIA,
+  dependancesRouteurIAParDefaut,
+  obtenirResultatTacheIA,
   PROMPT_COMPATIBILITE,
-  AnalyseIAIndisponibleError,
-  type DependancesAgent22,
+  type DependancesRouteurIA,
 } from '../../transversal/agent-22-deepseek';
 import type { ScoreurCompatibilite } from './scoreur-ia';
 
-// Scoreur de compatibilité réel (via Agent #22). NON branché par défaut :
-// Agent #10 continue d'utiliser le scoreur simulé tant que celui-ci n'est pas
-// injecté. Même injecté, l'Agent #22 refuse tant que le consentement CGU n'est
-// pas branché (DT-012). Ne transmet que des données non identifiantes
-// (compétences, séniorité, description d'offre).
+// Scoreur de compatibilité réel : tâche « score-compatibilite » du routeur IA de l'Agent
+// #22 (Flash, escalade vers Pro si le score est absent ou invalide). NON branché par
+// défaut : l'Agent #10 utilise le scoreur simulé tant que celui-ci n'est pas injecté.
+// Sans la clause d'analyse IA acceptée (CGU) par le candidat, rien ne part. Ne transmet
+// que des données non identifiantes (compétences, séniorité, description d'offre).
 const LONGUEUR_MAX_DESCRIPTION = 2000;
 
+function scoreValide(r: Record<string, unknown>): boolean {
+  return typeof r.score === 'number' && Number.isFinite(r.score);
+}
+
 export function creerScoreurCompatibiliteIA(
-  deps: DependancesAgent22 = dependancesAgent22ParDefaut()
+  deps: DependancesRouteurIA = dependancesRouteurIAParDefaut()
 ): ScoreurCompatibilite {
   return {
     async scorer(offre, candidat) {
@@ -25,15 +28,20 @@ export function creerScoreurCompatibiliteIA(
         `PROFIL : compétences = ${candidat.competences.join(', ') || 'aucune'} ; ` +
         `séniorité = ${candidat.niveauSeniorite ?? 'inconnue'}`;
 
-      const r = await interrogerTexteIA(
-        { candidatId: candidat.candidatId, prompt: PROMPT_COMPATIBILITE, texte },
+      // Score absent ou invalide : le routeur escalade, puis laisse la tâche en attente
+      // (TacheIAEnAttenteError) — jamais un score inventé.
+      const r = await obtenirResultatTacheIA(
+        {
+          tache: 'score-compatibilite',
+          agent: '#10',
+          candidatId: candidat.candidatId,
+          prompt: PROMPT_COMPATIBILITE,
+          contenu: { texte },
+          suffisant: scoreValide,
+        },
         deps
       );
-
-      if (typeof r.score !== 'number' || Number.isNaN(r.score)) {
-        throw new AnalyseIAIndisponibleError('Score de compatibilité absent ou invalide');
-      }
-      return Math.min(100, Math.max(0, Math.round(r.score)));
+      return Math.min(100, Math.max(0, Math.round(r.score as number)));
     },
   };
 }

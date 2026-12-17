@@ -1,6 +1,7 @@
 import type { DocumentSoumis, ResultatVerificationNiveau } from '../types';
 import { datesIncoherentes, textesIncoherents } from '../coherence';
 import { DUREE_SUSPENSION_MS } from '../constants';
+import { lireOuAttendre } from '../attente-ia';
 import {
   VerificateurAttestation,
   verificateurAttestationSimule,
@@ -49,7 +50,9 @@ export async function verifierExperience(
   donneesCv: DonneesCvPourExperience,
   verificateur: VerificateurAttestation = verificateurAttestationSimule
 ): Promise<ResultatVerificationNiveau> {
-  const resultat = await verificateur.verifier(documentAttestation);
+  const lecture = await lireOuAttendre(3, () => verificateur.verifier(documentAttestation));
+  if (!lecture.ok) return lecture.resultat;
+  const resultat = lecture.valeur;
 
   if (!resultat.valide) {
     // Document manquant / non authentique : jamais corrigible (DT-006 seul).

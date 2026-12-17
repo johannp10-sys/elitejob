@@ -106,8 +106,8 @@ flowchart LR
 
 | Domaine | Agents | État |
 |---|---|---|
-| Certification (niveaux 1 à 4) | #1, #1a, #2, #3, #4, orchestrés par #23 | ✅ codés ; vérificateurs IA réels prêts mais non branchés (bouchons actifs) |
-| Matching | #9 scoring, #10 matching (≤ 50 candidats scorés, DT-001/010), #11, #12 | ✅ ; scoreur IA réel prêt, non branché |
+| Certification (niveaux 1 à 4) | #1, #1a, #2, #3, #4, orchestrés par #23 | ✅ codés ; vérificateurs IA réels branchés par le routeur le 17/12/2026 (niveau en attente tant que l'IA ne peut pas conclure) |
+| Matching | #9 scoring, #10 matching (≤ 50 candidats scorés, DT-001/010), #11, #12 | ✅ ; scoreur IA réel prêt (passe par le routeur), non branché dans #10 |
 | Transversal | #21 accès base, #19 consentement non-remboursement, #22 DeepSeek (routeur IA par tâche et orchestration en parallèle codés le 16/12/2026 ; verrou levé seulement par une acceptation des CGU avec clause IA, DT-011/012/017/022) | ✅ / 🟡 |
 | Communication | #16 notifications (e-mails et messages simulés) | 🟡 |
 | Paiement | #17 : facture calculée par la base (grille, palier en delta), page de paiement de l'agrégateur, notification signée, activation des services ; adaptateur de démonstration codé, agrégateur réel non choisi (DT-018, DT-020) | 🟡 codé, migration en base |
@@ -239,8 +239,8 @@ Offre → pré-filtrage SQL (normalisé, DT-001) → ≤ 50 candidats scorés pa
 | Agent #24 sourcing | OCI Ampere (sessions de 3 à 4 h), lundi et jeudi à heure fixe | ⬜ |
 | Base | Supabase eu-west-1, projet « Elite Job » (plan gratuit, restauré le 06/11/2026 après mise en pause) | ✅ 19 migrations en base (11 le 06/11/2026, 8 le 17/12/2026 après une nouvelle mise en pause), droits des rôles vérifiés le 06/11/2026 |
 | Code | GitHub, dépôt privé `johannp10-sys/elitejob`, branche `main` | ✅ à jour |
-| Tests | `npm test` : 252 tests sur Postgres en mémoire (PGlite) qui rejoue toutes les migrations ; `tsc` et `eslint` propres | ✅ |
-| IA | DeepSeek via Agent #22 uniquement ; clause CGU requise (DT-011) | 🟡 non branchée |
+| Tests | `npm test` : 261 tests sur Postgres en mémoire (PGlite) qui rejoue toutes les migrations ; `tsc` et `eslint` propres | ✅ |
+| IA | DeepSeek via le routeur de l'Agent #22 uniquement ; clause CGU requise (DT-011) | 🟡 branchée sur la certification (17/12/2026), clé `DEEPSEEK_API_KEY` à définir par le fondateur |
 
 ### Migrations
 | Fichier | Contenu | En base |
@@ -268,7 +268,7 @@ Contrôle fait le 06/11/2026 sur la vraie base : anon et authenticated ne lisent
 2. Lot 2 Finance : ✅ phases 1 à 6, relecture SQL et avoirs (migrations `20261107…` à `20261211010000`) ; ✅ envoyées en base le 17/12/2026.
 3. Adaptateur de l'agrégateur réel, dès qu'il est choisi (comparatif du 15/12 : InTouch en tête, PayDunya en second, CinetPay à éviter).
 4. ✅ **Codé le 16/12/2026, migration en base le 17/12/2026** (branche `claude/etape1-routeur-cgu`). **Routeur de modèles IA dans l'Agent #22** (DT-022, orchestration maison choisie le 16/12/2026) : routage selon la difficulté de la tâche (Flash, escalade vers Pro si la réponse est insuffisante), deepseek-flash par défaut, deepseek-v4-pro pour la rédaction et le juridique, Kimi K3 en secours, bascule automatique, journal des coûts, routes modifiables depuis la console. **Avec l'enregistrement de l'acceptation des CGU à l'inscription** (versions + `acceptations_cgu`, DT-017), que #22 lit pour lever son verrou.
-5. **Certification réelle des candidats** (N1 à N4 : brancher les vérificateurs IA déjà écrits de #1 à #4, extracteur du CV, capture et stockage des pièces, SMS et email), puis **#8** analyse de CV (#8a, #8b), puis **#7** anti-fraude, puis **#6** certification des recruteurs, #15, #13/#14, #24, #26, #5, #18, #20.
+5. **Certification réelle des candidats** (N1 à N4 : ✅ vérificateurs IA de #1 à #4 branchés sur le routeur le 17/12/2026 ; reste : URL signées et stockage des pièces, extracteur du CV, écran de capture, SMS et email), puis **#8** analyse de CV (#8a, #8b), puis **#7** anti-fraude, puis **#6** certification des recruteurs, #15, #13/#14, #24, #26, #5, #18, #20.
 6. **Agent #19 Juridique** avec sa base dédiée (schéma `juridique`), avant la mise en ligne (DT-017) : CGU par pays d'après les 5 lois, versions et mises à jour, engagements des recruteurs sur les données des candidats (dans leurs CGU, pas de contrat séparé), veille juridique ; relecture par un juriste local.
 7. Passerelle et authentification AWS (acteur vérifié, double authentification), puis écran de la console.
 8. **#25 Marketing en dernier**, sous-traitable à l'agence IA du fondateur.

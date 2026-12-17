@@ -1,14 +1,16 @@
 import {
-  dependancesAgent22ParDefaut,
-  interrogerTexteIA,
+  dependancesRouteurIAParDefaut,
+  lisibiliteRenseignee,
+  obtenirResultatTacheIA,
   PROMPT_CV,
-  type DependancesAgent22,
+  type DependancesRouteurIA,
 } from '../../transversal/agent-22-deepseek';
 import { normaliserTexte } from '../../../shared/normalisation';
 import type { DocumentSoumis, RapportCv } from '../types';
 
 // Confirmation du CV au niveau 1 (DT-015, règles A1 à A5). Le CV arrive en PDF ou Word
-// (upload) ; son texte est extrait localement puis lu par DeepSeek via l'Agent #22.
+// (upload) ; son texte est extrait localement puis lu par la tâche « analyse-cv-niveau1 »
+// du routeur IA de l'Agent #22 (Flash, escalade vers Pro si la réponse est inexploitable).
 // Cette lecture sera remplacée par l'Agent #8a (extraction structurée) quand il existera,
 // pour ne pas avoir deux moteurs (DT-016).
 
@@ -57,14 +59,24 @@ function liste(v: unknown): string[] {
 export function creerLecteurCvIA(
   candidatId: string,
   extracteur: ExtracteurTexteCv = extracteurTexteNonConfigure,
-  deps: DependancesAgent22 = dependancesAgent22ParDefaut()
+  deps: DependancesRouteurIA = dependancesRouteurIAParDefaut()
 ): LecteurCv {
   return {
     async lire(document) {
       const contenu = await extracteur.extraire(document);
       if (contenu.trim() === '') return { lisible: false, telephones: [], fautes: [] };
 
-      const r = await interrogerTexteIA({ candidatId, prompt: PROMPT_CV, texte: contenu }, deps);
+      const r = await obtenirResultatTacheIA(
+        {
+          tache: 'analyse-cv-niveau1',
+          agent: '#1',
+          candidatId,
+          prompt: PROMPT_CV,
+          contenu: { texte: contenu },
+          suffisant: lisibiliteRenseignee,
+        },
+        deps
+      );
       return {
         lisible: r.lisible === true,
         nomComplet: texte(r.nomComplet),

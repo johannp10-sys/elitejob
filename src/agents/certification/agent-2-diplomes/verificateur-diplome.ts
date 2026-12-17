@@ -15,10 +15,9 @@ export interface VerificateurDiplome {
   verifier(document: DocumentSoumis): Promise<ResultatVerificationDiplome>;
 }
 
-// Bouchon simulé : l'authenticité et l'extraction (établissement, dates,
-// niveau) doivent passer par Agent #22 (DeepSeek Vision/OCR), qui n'existe
-// pas encore. Même principe que le bouchon CNI d'Agent #1.
-// TODO : brancher Agent #22 ici quand il sera construit.
+// Bouchon simulé, réservé aux tests. La lecture réelle (routeur IA de l'Agent #22,
+// tâche « analyse-diplome ») est dans certification/verificateurs-ia.ts et branchée
+// par défaut dans l'Agent #23 depuis le 17/12/2026.
 export const verificateurDiplomeSimule: VerificateurDiplome = {
   async verifier(document) {
     if (!document.url) {

@@ -32,7 +32,9 @@ export interface VerificateurCasier {
   lireContenu(document: DocumentSoumis): Promise<LectureContenuCasier>;
 }
 
-// Bouchon simulé (lecture réelle via Agent #22 : certification/verificateurs-ia.ts).
+// Bouchon simulé, réservé aux tests (lecture réelle par le routeur IA de l'Agent #22,
+// tâches « casier-identite » et « casier-contenu » : certification/verificateurs-ia.ts,
+// branchée par défaut dans l'Agent #23 depuis le 17/12/2026).
 // Sans OCR, aucune identité n'est lue : par défaut l'étape d'identité échoue
 // (fermé par défaut). Les tests injectent une identité via cette fabrique.
 export function creerVerificateurCasierSimule(

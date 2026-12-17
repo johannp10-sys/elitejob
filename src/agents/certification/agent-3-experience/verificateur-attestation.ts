@@ -19,8 +19,9 @@ export interface VerificateurAttestation {
   verifier(document: DocumentSoumis): Promise<ResultatVerificationAttestation>;
 }
 
-// Bouchon simulé : même principe que le diplôme (#2) et la CNI (#1).
-// TODO : brancher Agent #22 ici quand il sera construit.
+// Bouchon simulé, réservé aux tests. La lecture réelle (routeur IA de l'Agent #22,
+// tâche « analyse-attestation-travail ») est dans certification/verificateurs-ia.ts et
+// branchée par défaut dans l'Agent #23 depuis le 17/12/2026.
 export const verificateurAttestationSimule: VerificateurAttestation = {
   async verifier(document) {
     if (!document.url) {
