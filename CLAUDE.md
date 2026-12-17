@@ -18,19 +18,17 @@ Le fondateur consulte un conseiller (Claude Cowork) qui lit ce dossier. Pour év
 
 - **Dossier de travail : `C:\dev\elitejob-claude`.** Le dossier OneDrive (`Documents\elite job\claude`) ne contient
   que des documents de référence et un `CLAUDE.md` de redirection ; les shells n'y écrivent pas de façon fiable.
-- **Base Supabase** (projet `gksmswmadsuxcznapwbh`, eu-west-1, DT-004) : **4 migrations poussées, local = remote**
-  (`init_schema`, `certification_pipeline`, `corrections_cv`, `matching`) — 11 tables, toutes vides (aucune donnée,
-  `grille_tarifaire` incluse). `supabase db diff` est inutilisable (exige Docker, non installé) : vérifier
-  l'alignement par `supabase migration list` + `supabase db push --dry-run`.
-- **Migration écrite, NON poussée** : `20260925010000_identite_candidats.sql` (identité, genre, statut matrimonial, nom d'épouse
-  optionnel et WhatsApp à l'inscription, verrou d'identité après niveau 1, format E.164, âge ≥ 18 ans, civilité Mr/Mlle/Mme déduite de la pièce (« epse »), statut matrimonial déclaré non vérifié — DT-015). À relire par le fondateur avant `db push` ; en attendant,
-  la base distante n'a pas ces colonnes alors que le code (Agent #21 `getCandidat`) les lit.
+- **Base Supabase** (projet `gksmswmadsuxcznapwbh`, eu-west-1, DT-004, plan gratuit) : **19 migrations poussées, local = remote**
+  (les 11 premières le 06/11/2026, les 8 suivantes — lot 2 Finance, avoirs, étape 1 CGU/routeur IA — le 17/12/2026). Base sans
+  données clients (`grille_tarifaire` vide). `supabase db diff` est inutilisable (exige Docker, non installé) : vérifier
+  l'alignement par `npx supabase migration list --remote` + `npx supabase db push --remote --dry-run`.
+  ⚠️ Le plan gratuit met le projet en pause après quelques jours sans activité : le relancer par « Resume project » (gratuit) dans le tableau de bord avant tout envoi.
 - **Agents codés** : #21 (accès base), #19 (consentement non-remboursement seulement), #1 à #4 + #23 (certification),
   #16 (minimal : emails de suspension/correction, message interne recommandation), #9, #10, #11, #12 (Matching).
 - **Qualité** : `npm run typecheck`, `npm run lint`, `npm test` (252 tests le 16/12/2026, `tsx --test`, base PGlite qui rejoue les
   vraies migrations) — tous verts. Barrières ESLint : `@supabase/supabase-js` importable uniquement par
   `agent-21-supabase/client.ts` (DT-005) ; URL et clé de l'API DeepSeek uniquement dans `agent-22-deepseek/client.ts` (DT-012).
-- **Étape 1 codée le 16/12/2026 (DT-017, DT-022), migration `20261216010000_cgu_routeur_ia.sql` NON poussée** (branche `claude/etape1-routeur-cgu`) : versions et acceptations des CGU (empreinte SHA-256, IP, horodatage serveur, ajout seul), `fn_creer_compte_candidat` (candidat + acceptation de la version en vigueur, ensemble ou rien), `fn_analyse_ia_autorisee`, `modeles_ia`, `routes_ia` (difficulté, escalade, secours, historique), `journal_appels_ia` (coût estimé, aucun contenu). Code : #21 `cgu-ia.ts`, #22 `routeur.ts` (`executerTacheIA`), `orchestration.ts` (`executerEnParallele`), `creerVerificateurConsentementCgu`. Les vérificateurs #1-#4 passent encore par l'ancien chemin : bascule sur le routeur à l'étape 2.
+- **Étape 1 codée le 16/12/2026 (DT-017, DT-022), migration `20261216010000_cgu_routeur_ia.sql` poussée le 17/12/2026** (branche `claude/etape1-routeur-cgu`) : versions et acceptations des CGU (empreinte SHA-256, IP, horodatage serveur, ajout seul), `fn_creer_compte_candidat` (candidat + acceptation de la version en vigueur, ensemble ou rien), `fn_analyse_ia_autorisee`, `modeles_ia`, `routes_ia` (difficulté, escalade, secours, historique), `journal_appels_ia` (coût estimé, aucun contenu). Code : #21 `cgu-ia.ts`, #22 `routeur.ts` (`executerTacheIA`), `orchestration.ts` (`executerEnParallele`), `creerVerificateurConsentementCgu`. Les vérificateurs #1-#4 passent encore par l'ancien chemin : bascule sur le routeur à l'étape 2.
 - **Agent #22 (DT-012)** : codé mais **non branché**. Refus par défaut tant que la clause CGU d'analyse IA n'est pas
   vérifiable (DT-011). Jamais de clé API dans le chat : le fondateur définit lui-même `DEEPSEEK_API_KEY`.
   Toute question juridique se règle au niveau des CGU (DT-011), jamais par un consentement propre à un agent ;
@@ -43,10 +41,11 @@ Le fondateur consulte un conseiller (Claude Cowork) qui lit ce dossier. Pour év
 - **⚠️ Règle de sécurité** : tant que le filtre de commentaires est un bouchon, **aucun commentaire de recruteur
   ne doit être livré à un vrai candidat** (fuite de contact = rupture de l'anonymat).
 - **Commandes** (depuis `C:\dev\elitejob-claude`) : `npm run typecheck` · `npm run lint` · `npm test`.
-  Migrations : le jeton est dans la variable Windows utilisateur `SUPABASE_ACCESS_TOKEN` ; les sessions déjà ouvertes
-  ne la voient pas → en PowerShell, `$env:SUPABASE_ACCESS_TOKEN = [Environment]::GetEnvironmentVariable('SUPABASE_ACCESS_TOKEN','User')`
-  puis `npx supabase migration list` / `npx supabase db push`. Ne jamais afficher ni demander le jeton dans le chat.
-- **Prochaines étapes** (plan : `ARCHITECTURE.md` §7 et détail `PLAN_RELANCE.md`, mis à jour le 15/12/2026) : envoi du lot 2 Finance avec accord → adaptateur de l'agrégateur choisi (InTouch en tête) →
+  Migrations : connexion par `npx supabase login` (navigateur, code de vérification de 8 caractères), puis
+  `npx supabase migration list --remote` / `npx supabase db push --remote` (sans `--remote`, le CLI vise une base locale).
+  L'ancienne variable Windows `SUPABASE_ACCESS_TOKEN` a été supprimée le 17/12/2026 (jeton invalide, elle passait avant la connexion).
+  Ne jamais afficher ni demander de jeton dans le chat.
+- **Prochaines étapes** (plan : `ARCHITECTURE.md` §7 et détail `PLAN_RELANCE.md`, mis à jour le 15/12/2026) : ~~envoi du lot 2 Finance~~ (fait le 17/12/2026) → adaptateur de l'agrégateur choisi (InTouch en tête) →
   routeur de modèles IA dans #22 (DT-022 : orchestration maison choisie le 16/12/2026, routage selon la difficulté ; détail `PLAN_RELANCE.md` §7) + enregistrement de l'acceptation des CGU à l'inscription (DT-017, lève le verrou de #22) → certification réelle des candidats N1-N4 (brancher les vérificateurs de #1 à #4) → #8/#8a/#8b → #7 → #6 et autres agents → #19 Juridique avec sa base `juridique`, avant la mise en ligne → #25 en dernier.
 
 ## 1. Vision & positionnement
@@ -128,12 +127,12 @@ Valeurs initiales confirmées par le fondateur le 26/09/2026 (source : `CLAUDE_8
 | 15 | Rédaction (payant) | CV, lettre, mail, pack, correction 1 000 F — non construit |
 | 16 | 🟡 Notification | Prévu : rapports PDF de non-validation, confirmations de palier, exécution des campagnes de #25. Codé : emails simulés (suspension, choix de correction, confirmation) + message interne simulé ; rapports PDF non faits |
 | 24 | Sourcing d'Offres | Service OCI ; 25 secteurs / 13 types de contrat prévus ; cadence DT-007 ; capacité d'extraction web réutilisée par #26b — non construit |
-| 17 | 🟡 Paiement | **Codé le 08/12/2026 (DT-020, migration `20261208010000` non poussée)** : commande (panier) facturée par la base (grille, palier en delta), page de paiement de l'agrégateur, notification signée, confirmation idempotente (la plateforme ne voit que ce que l'agrégateur confirme : une commande n'expire jamais), activation des services (palier payé, abonnement, révélation). Adaptateur de démonstration codé ; **agrégateur réel non choisi** (Chariow abandonné le 10/12/2026, DT-018) : il suffira d'écrire son adaptateur. Notifications avec ou sans statut gérées (sans statut : la plateforme interroge l'agrégateur) |
+| 17 | 🟡 Paiement | **Codé le 08/12/2026 (DT-020, migration `20261208010000` poussée le 17/12/2026)** : commande (panier) facturée par la base (grille, palier en delta), page de paiement de l'agrégateur, notification signée, confirmation idempotente (la plateforme ne voit que ce que l'agrégateur confirme : une commande n'expire jamais), activation des services (palier payé, abonnement, révélation). Adaptateur de démonstration codé ; **agrégateur réel non choisi** (Chariow abandonné le 10/12/2026, DT-018) : il suffira d'écrire son adaptateur. Notifications avec ou sans statut gérées (sans statut : la plateforme interroge l'agrégateur) |
 | 18 | Analytics | Compteurs vues/likes/favoris (#12), satisfaction, log des désactivations IFU — non construit |
 | 19 | 🟡 Juridique & Conformité | Consentement non-remboursement codé. **Mandat (DT-011)** : rédiger lui-même les CGU par pays d'après le texte réel des 5 lois (base de connaissance par pays/domaine, sources tracées), y compris la clause d'analyse IA/transfert vers DeepSeek ; revue par un conseil juridique local avant production. Table de traçabilité des CGU (version + variante pays), témoignages : non modélisés ; engagements des recruteurs sur les données : clauses de leurs CGU (15/12/2026) |
 | 20 | Supervision & Auto-Scaling | Distingue Lambda (auto-scalable) et OCI (capacité fixe) ; #25 et #26a priorité Basse, #26b Moyenne — non construit |
 | 21 | ✅ Supabase | Seul accès DB |
-| 22 | 🟡 DeepSeek Orchestrateur | Point de passage unique de tout appel IA (DT-012). Codé : client, prompts versionnés, **routeur IA par tâche** (DT-022 : route en base, escalade Flash→Pro une fois, secours, images seulement vers un modèle qui les lit, journal en base sans contenu, « en attente » en cas de doute) et **orchestration en parallèle** (16/12/2026, migration non poussée), vérificateur de consentement branché sur les acceptations des CGU (refus par défaut conservé pour l'ancien chemin), vérificateurs #1-#4 et scoreur réels **non branchés** (bouchons toujours actifs). Reste : cache FAQ #13/#14, files d'attente, journal persisté, URL signées Storage |
+| 22 | 🟡 DeepSeek Orchestrateur | Point de passage unique de tout appel IA (DT-012). Codé : client, prompts versionnés, **routeur IA par tâche** (DT-022 : route en base, escalade Flash→Pro une fois, secours, images seulement vers un modèle qui les lit, journal en base sans contenu, « en attente » en cas de doute) et **orchestration en parallèle** (16/12/2026, migration poussée le 17/12/2026), vérificateur de consentement branché sur les acceptations des CGU (refus par défaut conservé pour l'ancien chemin), vérificateurs #1-#4 et scoreur réels **non branchés** (bouchons toujours actifs). Reste : cache FAQ #13/#14, files d'attente, journal persisté, URL signées Storage |
 | 27 | (futur) Veille légale + expansion pays | Idée du fondateur (DT-011) : non conçu, non urgent |
 | 25 | Marketing & Activation | Ciblage interne ; l'envoi passe par #16 ; max 1 sollicitation / 2 semaines / candidat |
 | 26a | Pack RH — modules gratuits | Conseils d'entretien personnalisés, produit d'appel — non construit |
@@ -174,7 +173,7 @@ sensibles (pièce d'identité, casier) autorisant l'analyse IA. **Non modélisé
    (dégradé mais sûr) ; index GIN absents sur `localisations_norm` et `pays_cibles` (perf, si le volume grossit) ;
    comparaison approximative (`pg_trgm`) non incluse ; secteurs/types de contrat en texte libre alors qu'#24 prévoit 25 / 13 catégories.
 9. Statut `purgee` des offres : sémantique à préciser (suppression physique vs marquage) quand #24 sera construit ; heure fixe de la session #24 à choisir.
-10. `palier_paye` est écrit à la confirmation du paiement (`fn_activer_ligne`, DT-020) ; migrations non poussées (`20261208010000` puis corrections de la relecture SQL `20261210010000`, qui ajoute la table `anomalies_paiement`).
+10. `palier_paye` est écrit à la confirmation du paiement (`fn_activer_ligne`, DT-020) ; migrations poussées le 17/12/2026 (`20261208010000` puis corrections de la relecture SQL `20261210010000`, qui ajoute la table `anomalies_paiement`).
 11. Hypothèses financières du pitch non validées (prix moyen d'abonnement, conversion, régie publicitaire, « sourcing au succès », marché resserré vs large).
 12. ~~Anomalies de paiement~~ — **tranché le 11/12/2026 (DT-021)** : avoir automatique de 12 mois, utilisable sur tout service, jamais remboursé ; jamais d'avoir pour un échec ou un rejet de certification. Reste à planifier la tâche quotidienne `fn_expirer_avoirs` et l'affichage des avoirs (espace client, console).
 
