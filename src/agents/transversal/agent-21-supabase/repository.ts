@@ -67,3 +67,48 @@ export async function enregistrerConsentementEntreprise(
     throw error;
   }
 }
+
+export interface VerificationEntreprisePersistee {
+  rccm?: string;
+  ifu?: string;
+  typeStructure?: 'sarl_sa' | 'individuelle';
+  signataire?: string;
+  ifuStatut?: 'actif' | 'desactive';
+  certifiee: boolean;
+}
+
+// Résultat de l'Agent #6. Le pays du registre (palier tarifaire) s'écrit à part, une seule fois
+// (`commiterTariffCountryEntrepriseSiAbsent`) : le trigger fn_lock_tariff_country refuse ensuite
+// tout changement.
+export async function enregistrerVerificationEntreprise(
+  entrepriseId: string,
+  v: VerificationEntreprisePersistee
+): Promise<void> {
+  const maj: Record<string, unknown> = { certifiee: v.certifiee };
+  if (v.rccm) maj.rccm = v.rccm;
+  if (v.ifu) maj.ifu = v.ifu;
+  if (v.typeStructure) maj.type_structure = v.typeStructure;
+  if (v.signataire) maj.nom_signataire_extrait = v.signataire;
+  if (v.ifuStatut) {
+    maj.ifu_statut = v.ifuStatut;
+    maj.ifu_derniere_verif = new Date().toISOString();
+  }
+  const { error } = await getSupabaseClient().from('entreprises').update(maj).eq('id', entrepriseId);
+  if (error) {
+    throw error;
+  }
+}
+
+export async function commiterTariffCountryEntrepriseSiAbsent(
+  entrepriseId: string,
+  pays: string
+): Promise<void> {
+  const { error } = await getSupabaseClient()
+    .from('entreprises')
+    .update({ tariff_country: pays })
+    .eq('id', entrepriseId)
+    .is('tariff_country', null);
+  if (error) {
+    throw error;
+  }
+}

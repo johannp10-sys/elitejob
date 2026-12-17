@@ -107,6 +107,14 @@
 - Volet « falsifications de documents » de l'Agent #7 : à concevoir (aujourd'hui, les vérificateurs #1 à #4 signalent les indices visibles).
 - Ajuster la liste des mots bloqués d'après les vrais commentaires (faux blocages).
 
+## Certification des recruteurs (17/12/2026, DT-027)
+
+- Colonnes d'identité du recruteur (nom, prénoms, lien vers sa pièce lue par #1a) dans `comptes_recruteurs` : proposition de schéma à faire au fondateur.
+- Vérificateurs d'IFU en ligne, un par pays (Burkina, Côte d'Ivoire, Sénégal, Mali, Niger), si un service le permet ; sinon confirmation par un administrateur (droit à créer).
+- Revérification mensuelle de l'IFU (`ifu_derniere_verif`) : tâche planifiée à écrire.
+- Acceptation des CGU recruteurs à l'inscription (DT-017) : non modélisée.
+- Écran d'envoi des documents de l'entreprise (comme `web/depot-pieces.html`).
+
 ## Décisions en attente
 
 - **DT-011, point 3** (12/12/2026) : garder ou retirer la relecture des textes juridiques par un conseil local avant

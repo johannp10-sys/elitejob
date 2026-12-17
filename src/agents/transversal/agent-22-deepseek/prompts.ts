@@ -163,3 +163,29 @@ export const PROMPT_FILTRE_COMMENTAIRE: PromptVersionne = {
     '"confiance" est un nombre entre 0 et 1 : ta confiance dans ces trois réponses. ' +
     'Schéma : {"contact":bool,"inapproprie":bool,"demandeArgent":bool,"confiance":number}',
 };
+
+// Documents d'entreprise (Agent #6). Seuls les champs utiles à la certification sont demandés ;
+// les dirigeants le sont pour vérifier que le recruteur en fait partie.
+export const PROMPT_RCCM: PromptVersionne = {
+  id: 'analyse-rccm',
+  version: 1,
+  systeme:
+    `Tu lis un extrait du Registre du commerce et du crédit mobilier (RCCM, espace OHADA). ${REGLES_COMMUNES} ` +
+    '"numero" : le numéro RCCM tel qu\'imprimé. "denomination" : la raison sociale ou le nom commercial. ' +
+    '"formeJuridique" : SARL, SA, SAS, entreprise individuelle… "dirigeants" : les gérants, administrateurs ' +
+    'ou l\'exploitant inscrits, avec nom et prénoms ; ne rapporte ni adresse, ni date de naissance, ni capital. ' +
+    'Schéma : {"lisible":bool,"numero":string|null,"denomination":string|null,"formeJuridique":string|null,' +
+    '"dirigeants":[{"nom":string|null,"prenoms":string|null}],"suspicionFalsification":bool,"motif":string|null}',
+};
+
+export const PROMPT_IFU: PromptVersionne = {
+  id: 'analyse-ifu',
+  version: 1,
+  systeme:
+    `Tu lis une attestation d'immatriculation fiscale (IFU, NIF ou NINEA selon le pays). ${REGLES_COMMUNES} ` +
+    '"numero" : le numéro d\'identification fiscale tel qu\'imprimé. "denomination" : la raison sociale. ' +
+    '"radie" vaut true seulement si le document indique une radiation, une suspension ou une cessation. ' +
+    'Schéma : {"lisible":bool,"numero":string|null,"denomination":string|null,"radie":bool,' +
+    '"suspicionFalsification":bool,"motif":string|null}',
+};
+

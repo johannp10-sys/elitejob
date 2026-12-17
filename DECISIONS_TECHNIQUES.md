@@ -417,6 +417,19 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 - **Reste** : console de relecture des commentaires en attente ; livraison au candidat des seuls commentaires `ok` ; détection des falsifications de documents (autre volet de #7).
 - **Migration** : route `filtre-commentaire` dans `20261217010000_routes_ia_cv_commentaires.sql` (non poussée ; d'ici là tout commentaire part en relecture humaine).
 
+## DT-027 — Certification des recruteurs (Agent #6) : documents lus par l'IA, contrôlés par le code, IFU vérifié en ligne avant certification (17/12/2026)
+
+- **Contexte** : un recruteur ne voit des candidats qu'une fois son entreprise certifiée (RCCM, IFU, signataire). Le pays du registre fixe aussi le palier tarifaire de l'entreprise (règle n° 4).
+- **Décision** : `verification/agent-6-certif-recruteur`. `certifierEntreprise` lit la photo de l'extrait RCCM puis celle de l'attestation IFU (tâches `analyse-rccm`, `analyse-ifu`, Flash seul car ce sont des images ; documents d'entreprise, aucune donnée de candidat), puis le code contrôle :
+  - numéro RCCM au format OHADA (`BF-OUA-2019-B-123`), pays du registre parmi les 5 pays, forme déduite de la lettre (A = entreprise individuelle) ;
+  - même dénomination sur les deux documents et à l'inscription (forme juridique et accents ignorés) ;
+  - IFU présent et non radié ; indices de falsification signalés par la lecture ;
+  - recruteur (nom exact et premier prénom, lus sur sa pièce par #1a) parmi les dirigeants inscrits au RCCM : c'est le signataire extrait.
+- **Statuts** : écart = `a_corriger` avec tous les motifs (le recruteur corrige et renvoie, comme pour les candidats) ; document conforme = `en_attente` de la vérification de l'IFU en ligne ; IFU `actif` en ligne = `certifiee` ; `desactive` = `a_corriger`. Panne IA ou route absente = `en_attente`. **Rien n'est certifié par défaut.**
+- `certifierEtEnregistrerEntreprise` écrit RCCM, IFU, forme, signataire, statut IFU et `certifiee` sur la fiche `entreprises` (colonnes existantes, aucune migration de schéma) ; le pays (`tariff_country`) n'est écrit qu'une fois l'entreprise certifiée, une seule fois (trigger de verrouillage).
+- **Hypothèses** : le vérificateur d'IFU en ligne est branchable par pays ; aucun n'est écrit (pas de service public d'API connu à ce jour), donc sans lui une entreprise reste `en_attente` (question au fondateur, `QUESTIONS.md` Q-010). L'identité du recruteur est fournie par l'appelant (pas de colonnes d'identité dans `comptes_recruteurs`).
+- **Migration** : routes `analyse-rccm` et `analyse-ifu` ajoutées à `20261217010000_routes_ia_cv_commentaires.sql` (non poussée, 4 lignes de route au total).
+
 ## Modèle d'entrée pour les futures décisions
 
 ```

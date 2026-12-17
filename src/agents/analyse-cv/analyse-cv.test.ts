@@ -217,6 +217,13 @@ test('migration : routes « analyse-cv » et « filtre-commentaire » en texte s
         modele_escalade: 'deepseek-v4-pro',
       });
     }
+    const images = await db.query<{ tache: string; avec_image: boolean; modele_escalade: string | null }>(
+      `select tache, avec_image, modele_escalade from routes_ia where tache in ('analyse-rccm', 'analyse-ifu') order by tache`
+    );
+    assert.deepEqual(images.rows, [
+      { tache: 'analyse-ifu', avec_image: true, modele_escalade: null },
+      { tache: 'analyse-rccm', avec_image: true, modele_escalade: null },
+    ]);
   } finally {
     await db.close();
   }

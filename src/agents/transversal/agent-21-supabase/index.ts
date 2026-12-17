@@ -9,7 +9,10 @@ export {
   enregistrerConsentementCandidat,
   getConsentementEntreprise,
   enregistrerConsentementEntreprise,
+  enregistrerVerificationEntreprise,
+  commiterTariffCountryEntrepriseSiAbsent,
 } from './repository';
+export type { VerificationEntreprisePersistee } from './repository';
 
 export type { Candidat } from './candidats';
 export {
