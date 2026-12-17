@@ -202,3 +202,53 @@ test('#19 (base) : import versionné, recherche plein texte, règles, documents 
     await db.close();
   }
 });
+
+test('#19 : manifeste des lois — chaque loi lisible est classée article par article, sans domaine inconnu', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { developperClassement } = await import('.');
+  const m = JSON.parse(readFileSync('juridique/lois/manifeste.json', 'utf8')) as { lois: import('.').LoiDuManifeste[] };
+  assert.deepEqual(m.lois.map((l) => l.pays).sort(), ['BF', 'CI', 'ML', 'NE', 'SN']);
+  for (const loi of m.lois) {
+    if (loi.classement && loi.articlesAttendus) {
+      const c = developperClassement(loi.classement, loi.articlesAttendus);
+      assert.equal(Object.keys(c).length, loi.articlesAttendus, loi.pays);
+    }
+    if (loi.lisible) assert.match(loi.url ?? '', /^https:\/\//);
+    else assert.ok(loi.remarque, `${loi.pays} : raison attendue`);
+  }
+  assert.throws(() => developperClassement({ '1-2': ['autre'] }, 3), /Article 3 sans classement/);
+  assert.throws(() => developperClassement({ '1': ['inventé'] }, 1), /Domaines invalides/);
+  assert.throws(() => developperClassement({ '1-2': ['autre'], '2': ['transfert'] }, 2), /classé deux fois/);
+});
+
+test('#19 : chargement des lois — intitulés recollés, nombre d\'articles vérifié, scan non chargé, fichier fourni', async () => {
+  const { importerLois, normaliserTexteDeLoi } = await import('.');
+  assert.equal(normaliserTexteDeLoi('fin du texte. Article 2 : Objet. Voir l\'article 3 de la loi.'),
+    'fin du texte.\nArticle 2 : Objet. Voir l\'article 3 de la loi.');
+  const texte = 'LOI\nArticle premier : Objet de la loi. Article 2 : Au sens de la présente loi, on entend par donnée sensible…\nArticle 3 : Le transfert est encadré.';
+  const lire = (async () => new Response(texte)) as typeof fetch;
+  const importes: { pays: string; domaines: string[][] }[] = [];
+  const deps = {
+    lire,
+    importer: async (s: { pays: string }, a: { domaines: string[] }[]) => {
+      importes.push({ pays: s.pays, domaines: a.map((x) => x.domaines) });
+      return { sourceId: `s-${s.pays}`, version: 1, nouveau: true };
+    },
+  };
+  const loi = (pays: string, attendus: number, lisible = true) => ({
+    pays, autorite: 'X', titre: 'Loi', reference: `Loi ${pays}`, datePublication: null,
+    url: 'https://officiel.test/loi.pdf', lisible, remarque: lisible ? undefined : 'scan', articlesAttendus: attendus,
+    classement: { '1': ['autre'], '2': ['definitions', 'donnees_sensibles'], ...(attendus >= 3 ? { '3': ['transfert'] } : {}) },
+  });
+  const bilans = await importerLois(
+    [loi('SN', 3), loi('BF', 2), loi('CI', 3, false), loi('ML', 3, false)],
+    { ML: { texte, nom: 'loi mali.txt' } },
+    deps);
+  assert.deepEqual(bilans.map((b) => b.statut), ['importee', 'non_importee', 'non_importee', 'importee']);
+  assert.match((bilans[1] as { raison: string }).raison, /3 articles lus au lieu de 2/);
+  assert.equal((bilans[2] as { raison: string }).raison, 'scan');
+  assert.deepEqual(importes.map((i) => i.pays), ['SN', 'ML']);
+  assert.deepEqual(importes[0].domaines, [['autre'], ['definitions', 'donnees_sensibles'], ['transfert']]);
+  const sn = bilans[0];
+  assert.ok(sn.statut === 'importee' && sn.nonClasses === 0 && sn.articles === 3);
+});

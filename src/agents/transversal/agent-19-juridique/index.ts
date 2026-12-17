@@ -23,6 +23,14 @@ import {
 import { decouperEnArticles } from './decoupage';
 
 export { decouperEnArticles, type ArticleDecoupe } from './decoupage';
+export {
+  developperClassement,
+  importerLois,
+  lireTexteOfficiel,
+  normaliserTexteDeLoi,
+  type BilanLoi,
+  type LoiDuManifeste,
+} from './lois';
 
 // Agent #19 — Juridique & Conformité (DT-011, DT-035). Sa petite base (schéma `juridique`) :
 // textes officiels découpés en articles, règles validées par le fondateur, brouillons de CGU et de
@@ -89,6 +97,10 @@ export interface TexteDeLoi {
   /** Adresse https du texte officiel, ou « fichier:nom » pour un fichier fourni. */
   origine: string;
   texte: string;
+  /** Domaines déjà connus, par numéro d'article (« 1 », « 12 bis »). Fourni : aucun appel IA. */
+  classement?: Record<string, Domaine[]>;
+  /** Nombre d'articles du texte officiel : un découpage différent arrête l'import (texte mal lu). */
+  articlesAttendus?: number;
 }
 
 export interface BilanImport {
@@ -106,13 +118,22 @@ export async function importerTexteDeLoi(t: TexteDeLoi, deps: DependancesJuridiq
   const texte = t.texte.replace(/\r\n?/g, '\n').trim();
   const articles = decouperEnArticles(texte);
   if (articles.length === 0) throw new Error('Aucun article trouvé dans le texte');
+  if (t.articlesAttendus !== undefined && articles.length !== t.articlesAttendus) {
+    throw new Error(`${articles.length} articles lus au lieu de ${t.articlesAttendus} : texte mal lu, rien n'est importé`);
+  }
+  const classement = t.classement;
   const empreinte = createHash('sha256').update(texte, 'utf8').digest('hex');
 
   const r = await (deps.importer ?? importerSourceJuridique)(
     { pays: t.pays, autorite: t.autorite, titre: t.titre, reference: t.reference, datePublication: t.datePublication, origine: t.origine, empreinteSha256: empreinte },
-    articles.map((a) => ({ ...a, domaines: [] }))
+    articles.map((a) => ({ ...a, domaines: classement ? domainesValides(classement[a.numero]) : [] }))
   );
   if (!r.nouveau) return { ...r, articles: articles.length, nonClasses: 0 };
+  if (classement) {
+    // Classement fourni avec le texte : pas d'IA ; un article sans domaine pourra être reclassé plus tard.
+    const nonClasses = articles.filter((a) => domainesValides(classement[a.numero]).length === 0).length;
+    return { ...r, articles: articles.length, nonClasses };
+  }
 
   const enBase = await (deps.articlesDeSource ?? lireArticlesDeSource)(r.sourceId);
   const nonClasses = await classerArticles(enBase, deps);

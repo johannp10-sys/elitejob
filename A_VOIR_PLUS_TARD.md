@@ -169,6 +169,8 @@
 - Console : relecture des règles, cycle de vie des documents, passage d'un document publié vers `versions_cgu` (empreinte, clause IA) pour l'acceptation à l'inscription.
 - Recherches web de nouvelles versions des lois : table de cache ; source : Tavily (DT-039).
 - Découpage : une ligne du corps commençant par « Article 5 de la présente loi… » serait prise pour un nouvel article ; vérifier chaque import.
+- Textes des lois (17/12/2026) : Côte d'Ivoire, seul le Journal officiel scanné est en ligne ; Mali et Niger (loi 2022-59 modifiée par la loi 2023-31), aucun texte officiel numérique trouvé. À charger depuis un fichier texte, ou lecture du scan par l'IA à prévoir. Vérifier si la loi malienne a été modifiée depuis 2013.
+- Classement des articles fait à la main d'après la structure des textes (manifeste) : l'agent pourra reclasser un article.
 
 ## Activation des candidats (17/12/2026, DT-036)
 
@@ -179,7 +181,5 @@
 
 ## Décisions en attente
 
-- **DT-011, point 3** (12/12/2026) : garder ou retirer la relecture des textes juridiques par un conseil local avant
-  la mise en production réelle. Recommandation : la garder, avant les vrais paiements seulement (l'audit de
-  l'agrégateur n'est pas bloqué). **Décision du fondateur.**
+- ~~**DT-011, point 3** : relecture par un conseil local~~ — **tranché le 17/12/2026** : pas d'avocat, validation par le fondateur.
 - **Traitement des anomalies de paiement** (10/12/2026) : voir `CLAUDE.md` §7 point 12 et DT-021 (avoirs).
