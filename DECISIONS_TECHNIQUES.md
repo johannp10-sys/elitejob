@@ -164,12 +164,12 @@ Un appel API DeepSeek par paire candidat×offre est **infaisable dès l'Année 1
 **Décision** :
 1. **Un seul niveau** : toute question juridique se règle dans les **CGU** acceptées à l'inscription, jamais par un consentement propre à un agent. Le consentement à l'analyse IA est une **clause des CGU**, vérifiée via une **table de traçabilité des CGU** (version + variante pays) — à modéliser ; aucune table de consentement séparée.
 2. **Rôle d'Agent #19** : proposer lui-même le texte des CGU de chaque pays (pas au fondateur de le rédiger), **fondé sur le texte réel** des 5 lois (ARTCI, CDP, APDP, CIL, HAPDP), pas sur une génération générique. Objectif : « avoir le droit de notre côté ». Sa base de connaissance est organisée par pays et par domaine, avec sources tracées (URL ou document fourni, date de récupération) ; les textes sont ingérés par recherche web et/ou documents fournis.
-3. **Revue humaine finale obligatoire** par un conseil juridique local avant toute mise en production réelle — en particulier pour le transfert transfrontalier vers DeepSeek.
+3. **Validation finale par le fondateur** des CGU et documents rédigés par l'Agent #19 avant toute publication (décision du fondateur, 17/12/2026 : pas de relecture par un avocat ou un conseil juridique extérieur).
 4. **Vision long terme** : les 5 pays actuels sont une phase pilote ; le projet vise toute la zone francophone d'Afrique. Prévoir un futur **Agent #27** (veille légale + expansion pays) — non conçu, non urgent. **Ne pas rigidifier davantage** les contraintes SQL qui codent en dur la liste des pays (les `CHECK` existants restent, sans en ajouter de nouveaux de ce type).
 
 **Raisonnement** : une clause unique, versionnée et traçable est vérifiable et auditable ; des consentements éparpillés ne le sont pas.
 
-**Ce qui ferait revenir sur cette décision** : avis du conseil juridique local exigeant un consentement distinct pour certains traitements (ex. données sensibles ou transfert transfrontalier).
+**Ce qui ferait revenir sur cette décision** : une loi d'un pays (lue par l'Agent #19) exigeant un consentement distinct pour certains traitements (ex. données sensibles ou transfert transfrontalier).
 
 ---
 
@@ -195,7 +195,7 @@ Un appel API DeepSeek par paire candidat×offre est **infaisable dès l'Année 1
 
 **Point ouvert** : ~~statut suspendu ou rejeté~~ — tranché par DT-014 (une mention avérée = `rejete`, définitif).
 
-**Ce qui ferait revenir sur cette décision** : avis du conseil juridique local sur l'usage du casier dans chaque pays (revue prévue par DT-011).
+**Ce qui ferait revenir sur cette décision** : texte de loi d'un pays (Agent #19) limitant l'usage du casier.
 
 ---
 
@@ -216,7 +216,7 @@ Un appel API DeepSeek par paire candidat×offre est **infaisable dès l'Année 1
 
 **Choix faits par Claude Code, à confirmer** : document illisible ou suspect de falsification à l'étape 1 → traité comme l'identité non confirmée (resoumission possible) ; contenu illisible après identité confirmée → `en_attente` (échec technique, relance sur le même document), jamais `rejete` ni `suspendu` ; aucune notification n'est encore envoyée pour un `rejete`.
 
-**Ce qui ferait revenir sur cette décision** : avis du conseil juridique local (DT-011) sur l'usage du casier ou sur le rejet définitif.
+**Ce qui ferait revenir sur cette décision** : texte de loi d'un pays (Agent #19) sur l'usage du casier ou sur le rejet définitif.
 
 ---
 
@@ -259,7 +259,7 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 
 **Points ouverts** : (1) ~~format de la nationalité~~ — tranché (code pays) ; (2) ~~verrouillage du téléphone~~ — tranché : **le téléphone et l'email ne sont PAS figés**, ils restent modifiables mais tout changement les remet « à vérifier » (`telephone_verifie` / `email_verifie` repassent à faux, trigger `fn_reverifier_contact_candidat`), la re-vérification étant **gratuite** ; les codes/liens actifs envoyés à l'ancien contact sont invalidés (fondateur, 25/09/2026) ; reste à préciser l'effet d'un contact non re-vérifié sur le niveau 1 et le compte ; (3) corriger une faute de frappe d'identité après validation du niveau 1 n'est plus possible (procédure d'exception à définir) ; (4) l'Agent #1 réel doit encore comparer la CNI/le passeport à l'identité déclarée (aujourd'hui, bouchon) ; (5) `BACKEND_SPEC.md` (§2, table `candidats`) ne liste pas ces champs — l'original est à mettre à jour côté fondateur.
 
-**Ce qui ferait revenir sur cette décision** : avis du conseil juridique local sur la conservation de ces données (DT-011).
+**Ce qui ferait revenir sur cette décision** : texte de loi d'un pays (Agent #19) sur la conservation de ces données.
 
 ---
 
@@ -287,7 +287,7 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 - Les CGU recruteurs sont distinctes des CGU candidats ; le « contrat de protection des données » du recruteur est une clause de ses CGU, pas un contrat séparé.
 - L'Agent #19 est recentré sur les CGU ; suppression du déclencheur de paiement et des colonnes de consentement par une migration, et adaptation des tests.
 
-**Mise à jour des CGU : clause de réserve et acceptation tacite (fondateur, 06/11/2026).** Les CGU contiennent une clause par laquelle la plateforme **se réserve le droit de les mettre à jour**. Chaque mise à jour fait l'objet d'une **notification par e-mail** à tous les candidats et à tous les recruteurs (envoi par l'Agent #16, rédaction et version par l'Agent #19). **Le fait de ne pas se désabonner (ne pas quitter la plateforme) après la notification vaut acceptation de la nouvelle version.** Conséquences : pas d'écran de réacceptation obligatoire ; trois types d'acceptation tracés : *expresse* (inscription), *tacite* (après notification sans désabonnement). À conserver comme preuve : version notifiée, date et adresse d'envoi, résultat de l'envoi, date d'entrée en vigueur, et l'absence de désabonnement à cette date. **Points juridiques à valider par le conseil juridique local de chaque pays avant production** : validité de l'acceptation tacite (notamment pour les consommateurs), durée du préavis, contenu minimal de la notification, droit de résilier sans frais. Les adresses e-mail doivent être vérifiées (déjà exigé à l'inscription).
+**Mise à jour des CGU : clause de réserve et acceptation tacite (fondateur, 06/11/2026).** Les CGU contiennent une clause par laquelle la plateforme **se réserve le droit de les mettre à jour**. Chaque mise à jour fait l'objet d'une **notification par e-mail** à tous les candidats et à tous les recruteurs (envoi par l'Agent #16, rédaction et version par l'Agent #19). **Le fait de ne pas se désabonner (ne pas quitter la plateforme) après la notification vaut acceptation de la nouvelle version.** Conséquences : pas d'écran de réacceptation obligatoire ; trois types d'acceptation tracés : *expresse* (inscription), *tacite* (après notification sans désabonnement). À conserver comme preuve : version notifiée, date et adresse d'envoi, résultat de l'envoi, date d'entrée en vigueur, et l'absence de désabonnement à cette date. **Points juridiques à vérifier par l'Agent #19 dans la loi de chaque pays, puis à valider par le fondateur avant production** : validité de l'acceptation tacite (notamment pour les consommateurs), durée du préavis, contenu minimal de la notification, droit de résilier sans frais. Les adresses e-mail doivent être vérifiées (déjà exigé à l'inscription).
 
 **Précisions du fondateur (06/11/2026).** « Se désabonner » signifie **résilier son compte** (le fait de rester inscrit après l'entrée en vigueur vaut acceptation). **Le préavis n'est pas fixe** : il est indiqué dans la notification de chaque mise à jour et **fixé au cas par cas** selon la mise à jour concernée. Conséquence de modèle : chaque version des CGU porte sa propre date de notification et sa propre date d'entrée en vigueur (ou sa durée de préavis), et l'acceptation tacite est constatée à cette date propre. Le préavis minimal acceptable par pays reste à valider par le conseil juridique local.
 
@@ -362,7 +362,7 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 
 **Raisonnement :** respecte le non-remboursement universel tout en ne gardant pas l'argent d'un service non rendu ; tout reste en base (règles et montants), sans prix en dur.
 
-**Ce qui ferait revenir sur cette décision :** une exigence légale locale de remboursement en argent (revue des CGU par un conseil juridique, DT-011), ou un traitement comptable différent demandé par le comptable (facture d'avoir, TVA).
+**Ce qui ferait revenir sur cette décision :** une exigence légale locale de remboursement en argent (relevée par l'Agent #19 dans la loi d'un pays), ou un traitement comptable différent demandé par le comptable (facture d'avoir, TVA).
 
 ## DT-022 — Routeur de modèles IA dans l'Agent #22 (proposée le 15/12/2026)
 
@@ -427,7 +427,7 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
   - recruteur (nom exact et premier prénom, lus sur sa pièce par #1a) parmi les dirigeants inscrits au RCCM : c'est le signataire extrait.
 - **Statuts** : écart = `a_corriger` avec tous les motifs (le recruteur corrige et renvoie, comme pour les candidats) ; document conforme = `en_attente` de la vérification de l'IFU en ligne ; IFU `actif` en ligne = `certifiee` ; `desactive` = `a_corriger`. Panne IA ou route absente = `en_attente`. **Rien n'est certifié par défaut.**
 - `certifierEtEnregistrerEntreprise` écrit RCCM, IFU, forme, signataire, statut IFU et `certifiee` sur la fiche `entreprises` (colonnes existantes, aucune migration de schéma) ; le pays (`tariff_country`) n'est écrit qu'une fois l'entreprise certifiée, une seule fois (trigger de verrouillage).
-- **Hypothèses** : le vérificateur d'IFU en ligne est branchable par pays ; aucun n'est écrit (pas de service public d'API connu à ce jour), donc sans lui une entreprise reste `en_attente` (question au fondateur, `QUESTIONS.md` Q-010). L'identité du recruteur est fournie par l'appelant (pas de colonnes d'identité dans `comptes_recruteurs`).
+- **Hypothèses** : le vérificateur d'IFU en ligne est branchable par pays ; aucun n'est écrit (pas de service public d'API connu à ce jour), donc sans lui une entreprise reste `en_attente` (question au fondateur, `QUESTIONS.md` Q-010). L'identité du recruteur est fournie par l'appelant (pas de colonnes d'identité dans `comptes_recruteurs`). **Remplacé par DT-037 (17/12/2026).**
 - **Migration** : routes `analyse-rccm` et `analyse-ifu` ajoutées à `20261217010000_routes_ia_cv_commentaires.sql` (non poussée, 4 lignes de route au total).
 
 ## DT-028 — Rédaction payante (Agent #15) : un document par paiement, à partir du CV seul, sans rien inventer (17/12/2026)
@@ -494,14 +494,14 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 - **Rôle** : dire si l'employeur inscrit sur une attestation (N3) existe réellement. Renommé « présence des employeurs » : aucun réseau social n'est lu directement (conditions d'utilisation, comptes requis).
 - **Étapes** : 1) entreprise certifiée sur EliteJob portant ce nom, dans ce pays (`fn_entreprise_certifiee_nommee`, gratuit) ; 2) sinon, si une source de recherche web est réglée, recherche du nom et du pays, puis lecture IA « presence-entreprise » (Flash) : seules les adresses https des résultats peuvent être retenues comme sources ; doute = « non vérifiée ».
 - **Données** : seul le nom de l'entreprise et le pays partent ; jamais une donnée du candidat (pas de contrôle de consentement nécessaire).
-- **Hypothèse (Q-011)** : indicateur seulement ; un employeur introuvable n'invalide pas N3 (beaucoup de petites entreprises de la zone n'ont aucune présence en ligne).
-- **Source de recherche** : non choisie (compte et coût éventuel à décider par le fondateur, Q-011) ; sans source, le résultat est « non vérifiée ».
+- **Hypothèse (Q-011)** : indicateur seulement ; un employeur introuvable n'invalide pas N3 (beaucoup de petites entreprises de la zone n'ont aucune présence en ligne). **Confirmé par le fondateur (DT-039).**
+- **Source de recherche** : non choisie (compte et coût éventuel à décider par le fondateur, Q-011) ; sans source, le résultat est « non vérifiée ». **Remplacé par DT-039 : Tavily.**
 - **Migration** : fonction et route ajoutées à `20261217050000_statistiques.sql` (non poussée).
 
 ## DT-034 — Agent #24 : sourcing d'offres par flux autorisés, rangées par l'IA, purge à chaque session (17/12/2026)
 
 - **Rôle** : alimenter la base d'offres (recommandations #11, simulation #26b) avec des offres publiées ailleurs, deux fois par semaine (lundi et jeudi, DT-007), sur un serveur OCI (`sourcing/agent-24-sourcing/lancer.ts`).
-- **Sources** : uniquement des flux RSS/Atom en https déclarés dans `sources_offres`. Une source ne peut être activée qu'après vérification de ses conditions d'utilisation (date notée, contrainte en base). Aucune source fournie : le fondateur les choisit (Q-012). Pas de lecture de pages web « à la volée » ni de site qui l'interdit.
+- **Sources** : uniquement des flux RSS/Atom en https déclarés dans `sources_offres`. Une source ne peut être activée qu'après vérification de ses conditions d'utilisation (date notée, contrainte en base). Aucune source fournie : le fondateur les choisit (Q-012). Pas de lecture de pages web « à la volée » ni de site qui l'interdit. **Remplacé par DT-038 (17/12/2026).**
 - **Tri** : une offre déjà connue (même lien) est écartée avant tout appel IA. Sinon lecture IA « tri-offre » (Flash, escalade Pro) : est-ce une offre, secteur et type de contrat parmi les listes, pays, ville, date limite, employeur, résumé. Le code contrôle tout : valeur hors liste = « Autre », pays hors zone = rejet, date limite passée = rejet, date invalide ou à plus d'un an = aucune date, courriels et téléphones retirés du texte. Doute = l'offre attend la session suivante.
 - **Référentiel** : 25 secteurs et 13 types de contrat dans `referentiel_offres` (liste proposée, `docs/CATEGORIES_OFFRES_A_VALIDER.md`), modifiables sans code.
 - **Purge** : `fn_purger_offres` supprime physiquement, à chaque session, les offres dont la date limite est passée, celles marquées expirées ou purgées, et les offres collectées sans date publiées il y a plus de 90 jours (hypothèse). Les rédactions (#15) et simulations (#26b) qui citaient une offre gardent leur contenu ; seul le lien vers l'offre est effacé (`on delete set null`, seul changement permis sur ces tables en ajout seul).
@@ -510,11 +510,11 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 
 ## DT-035 — Agent #19 : base juridique séparée, réponses et brouillons fondés sur des articles cités (17/12/2026)
 
-- **Base** : schéma `juridique` (demande du fondateur, 15/12/2026), non exposé par l'API ; accès par les seules fonctions `fn_juridique_*` (clé serveur, DT-005). Tables : `sources` (texte officiel versionné, empreinte SHA-256, adresse https ou fichier d'origine ; ajout seul), `articles` (découpés article par article, domaines, recherche plein texte en français sans accents ; seuls les domaines se reclassent), `regles` (proposées, puis relues par un juriste nommé ; une règle relue ne change plus), `modeles_documents` (CGU candidats, CGU recruteurs, politique de confidentialité, par pays : brouillon → relu → publié → retiré ; texte figé après relecture ; une seule version publiée par type et pays), `verifications` (questions des agents ; ajout seul). Pays lus dans `pays`.
+- **Base** : schéma `juridique` (demande du fondateur, 15/12/2026), non exposé par l'API ; accès par les seules fonctions `fn_juridique_*` (clé serveur, DT-005). Tables : `sources` (texte officiel versionné, empreinte SHA-256, adresse https ou fichier d'origine ; ajout seul), `articles` (découpés article par article, domaines, recherche plein texte en français sans accents ; seuls les domaines se reclassent), `regles` (proposées, puis validées par le fondateur ; une règle validée ne change plus), `modeles_documents` (CGU candidats, CGU recruteurs, politique de confidentialité, par pays : brouillon → relu → publié → retiré ; texte figé après validation par le fondateur ; une seule version publiée par type et pays), `verifications` (questions des agents ; ajout seul). Pays lus dans `pays`.
 - **Import** : le code découpe le texte en articles (« Article 12 », « Art. 12 bis », « Article premier »), sans IA ; même texte déjà importé = rien d'ajouté ; texte modifié = version suivante, l'ancienne gardée. L'IA (Flash, « classement-articles ») range les articles dans 12 domaines fixes ; un lot non classé reste sans domaine. Outil : `agent-19-juridique/importer.ts`.
-- **Réponses aux agents** (`repondreQuestionJuridique`) : articles les plus proches de la question (dernière version de chaque texte) et règles relues, lecture IA « analyse-juridique » (Pro) ; une réponse sans article cité parmi ceux fournis est refusée (« sans réponse ») ; doute = en attente ; la réponse reste « à relire par un juriste » tant qu'aucune règle relue ne la fonde. Courriels et téléphones retirés de la question.
-- **Brouillons** (`redigerBrouillonDocument`) : lecture IA « redaction-juridique » (Pro) avec les articles, les règles relues et les exigences de la plateforme (CGU acceptées à l'inscription, analyse IA hors du pays, non-remboursement et avoirs, aucun prix écrit, pas de garantie d'embauche, CV gardé 2 ans, anonymat, engagements des recruteurs) ; chaque section indique ses fondements ; montant écrit par l'IA remplacé par un renvoi à la grille ; aucune section fondée = rien d'enregistré. Tout document reste un brouillon jusqu'à la relecture d'un juriste local (DT-011).
-- **Pas encore** : recherches web de nouvelles versions des lois (source à choisir, comme Q-011) ; passage d'un document publié vers `versions_cgu` (étape 1) depuis la console.
+- **Réponses aux agents** (`repondreQuestionJuridique`) : articles les plus proches de la question (dernière version de chaque texte) et règles validées, lecture IA « analyse-juridique » (Pro) ; une réponse sans article cité parmi ceux fournis est refusée (« sans réponse ») ; doute = en attente ; la réponse reste « à valider par le fondateur » tant qu'aucune règle validée ne la fonde. Courriels et téléphones retirés de la question.
+- **Brouillons** (`redigerBrouillonDocument`) : lecture IA « redaction-juridique » (Pro) avec les articles, les règles validées et les exigences de la plateforme (CGU acceptées à l'inscription, analyse IA hors du pays, non-remboursement et avoirs, aucun prix écrit, pas de garantie d'embauche, CV gardé 2 ans, anonymat, engagements des recruteurs) ; chaque section indique ses fondements ; montant écrit par l'IA remplacé par un renvoi à la grille ; aucune section fondée = rien d'enregistré. Tout document reste un brouillon jusqu'à sa validation par le fondateur (DT-011, décision du 17/12/2026 : pas d'avocat).
+- **Pas encore** : recherches web de nouvelles versions des lois (source à choisir, comme Q-011) ; passage d'un document publié vers `versions_cgu` (étape 1) depuis la console. Source : Tavily (DT-039).
 - **Migration** : `20261217070000_juridique.sql` (non poussée) ; routes `classement-articles` (Flash → Pro) et `redaction-juridique` (Pro).
 
 ## DT-036 — Agent #25 : relances des candidats avec leur accord, campagnes validées, désabonnement (17/12/2026)
@@ -527,6 +527,31 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 - **Désabonnement** : page `web/desabonnement.html` ; le lien seul ne désabonne pas (des messageries ouvrent les liens toutes seules) : le candidat appuie sur un bouton qui appelle `POST /api/desabonnement` (même fonction Lambda que l'envoi des pièces).
 - **Pas encore** : console (rédaction, relecture et validation des campagnes), envoi programmé.
 - **Migration** : `20261217080000_activation.sql` (non poussée) ; route `message-activation` (Flash → Pro).
+
+## DT-037 — Agent #6 : vérification de l'IFU en ligne sur le site officiel de chaque pays (17/12/2026)
+
+- **Décision du fondateur (17/12/2026, réponse à Q-010)** : la vérification du numéro IFU existe en ligne dans l'espace francophone ; elle doit être automatique, pays par pays. Exemple donné par le fondateur pour le Burkina : la page « Vérification de Numéro IFU » du site de la DGI (`dgi.bf/verification/verification-ifu`).
+- **Base** : table `services_officiels` (pays, type `verification_ifu` / `fiscal` / `registre`, domaine officiel, adresse de la page de vérification, découverte manuelle ou automatique, actif). Pages de départ : DGI du Burkina, e-impots de Côte d'Ivoire (vérification NCC), e-ninea du Sénégal ; domaines fiscaux du Burkina, de Côte d'Ivoire, du Sénégal et du Mali. Pays lus dans `pays` (aucun nouveau `CHECK` de pays, DT-011).
+- **Ordre** : 1) lien de vérification imprimé sur l'attestation IFU (lu par l'IA, gardé seulement s'il mène à un domaine officiel connu ou gouvernemental) ; 2) page de vérification du pays en base ; 3) sinon recherche web d'une page officielle (domaine `.gouv.xx` ou `.gov.xx` portant un formulaire), notée en base comme découverte automatique.
+- **Contrôle** : le code remplit le formulaire de la page avec le numéro (GET ou POST, cookies gardés, aucune sortie des domaines officiels) ; une page avec test anti-robot n'est pas forcée. L'IA (Flash, route `verification-ifu`) lit la page de résultat ; le code exige que les chiffres de l'IFU figurent dans la page et compare la dénomination.
+- **Effets** : IFU trouvé, actif et même dénomination = certifiée ; introuvable, radié ou autre dénomination = `a_corriger` ; aucun service en ligne pour le pays = certifiée sur documents contrôlés, avec nouvelle vérification chaque mois ; site injoignable ou réponse douteuse = `en_attente` (jamais certifiée par défaut).
+- **Limite connue** : les sites officiels n'ont pas pu être ouverts depuis l'environnement de développement ; si une page exige JavaScript, il faudra un adaptateur pour ce pays (`A_VOIR_PLUS_TARD.md`).
+- **Migration** : `20261217090000_verification_ifu.sql` (non poussée).
+
+## DT-038 — Agent #24 : base de sites d'offres par pays, découverte par l'orchestrateur, robots.txt respecté (17/12/2026)
+
+- **Décision du fondateur (17/12/2026, réponse à Q-012)** : une petite base de sites d'offres d'emploi par pays, alimentée au fil du temps ; l'orchestrateur trouve lui-même des sites pour chaque pays. Premiers sites donnés par le fondateur pour le Burkina : `www.emploiburkina.com` et `emploisburkina.bf`.
+- **Base** : `sources_offres` redéfinie : adresse https unique, type `rss` ou `page`, pays par défaut, statut (`a_verifier`, `active`, `refusee_robots`, `retiree`), découverte manuelle ou automatique, date de vérification du robots.txt (obligatoire pour une source active), plafond d'offres par session.
+- **Découverte** : à chaque session, pour un pays qui a moins de 5 sources, recherche web (3 requêtes), réseaux sociaux exclus, domaines déjà connus écartés ; l'IA (Flash, `decouverte-sources-offres`) choisit parmi les résultats numérotés ; les sites retenus entrent « à vérifier ».
+- **Robots.txt** : lu avant toute lecture ; un site qui l'interdit passe `refusee_robots` et n'est jamais lu ; robots.txt absent (4xx) = autorisé ; panne = on réessaie à la session suivante.
+- **Lecture** : flux RSS/Atom s'il existe (déclaré ou annoncé par la page) ; sinon liens de la page d'accueil (même site, https, 300 au plus), l'IA (`extraction-offres-page`) désigne les liens d'offres par leur numéro, puis chaque page d'offre est lue et passe par le tri habituel (`tri-offre`, DT-034).
+- **Migration** : `20261217060000_sourcing.sql` (non poussée), mise à jour.
+
+## DT-039 — Recherche web : Tavily, partagée par #5 et #24 (17/12/2026)
+
+- **Décision du fondateur (17/12/2026, réponse à Q-011)** : « une simple recherche sur Google suffit » pour vérifier qu'un employeur existe. Indicateur seulement : un employeur introuvable n'invalide pas N3 (DT-033).
+- **Source** : Tavily (API de recherche pour agents, quota gratuit sans carte bancaire), module commun `transversal/recherche-web`. Clé `TAVILY_API_KEY` facultative, définie par le fondateur sur le serveur ; sans clé, la recherche est sautée (« non vérifiée » pour #5, pas de découverte pour #24). Barrière ESLint : adresse de l'API et nom du secret uniquement dans ce module.
+- **Données** : seuls le nom de l'entreprise et le pays (#5), ou le pays (#24, #6) partent dans une requête ; jamais une donnée de candidat ; aucun réseau social lu ; seuls les résultats https sont gardés.
 
 ## Modèle d'entrée pour les futures décisions
 

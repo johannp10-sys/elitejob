@@ -4,9 +4,13 @@
 --
 -- 1. referentiel_offres : les 25 secteurs et 13 types de contrat (liste
 --    proposée, modifiable) dans lesquels l'IA range chaque offre collectée.
--- 2. sources_offres : les flux d'offres (RSS/Atom) autorisés. Une source ne
---    peut être activée qu'après vérification de ses conditions d'utilisation
---    (date notée). Aucune source n'est fournie ici : le fondateur les choisit.
+-- 2. sources_offres : la base des sites d'offres d'emploi de chaque pays
+--    (décision du fondateur, 17/12/2026). Un site est lu par son flux RSS/Atom
+--    s'il en publie un, sinon par sa page d'offres. Les sites sont ajoutés à
+--    la main ou trouvés par l'orchestrateur (recherche web par pays). Un site
+--    n'est mis en service qu'une fois son fichier robots.txt lu et favorable
+--    (revérifié tous les 30 jours). Premiers sites : Burkina Faso, fournis
+--    par le fondateur.
 -- 3. sessions_sourcing : journal de chaque session (lundi et jeudi, DT-007),
 --    nombres seulement, pour la supervision (#20).
 -- 4. Dédoublonnage : une offre collectée par lien d'origine, au plus une fois.
@@ -76,23 +80,37 @@ on conflict do nothing;
 -- ----------------------------------------------------------------------------
 
 create table sources_offres (
-  code                     text primary key check (code ~ '^[a-z0-9_-]{2,40}$'),
+  code                     text primary key check (code ~ '^[a-z0-9_-]{2,60}$'),
   nom                      text not null check (length(trim(nom)) between 2 and 120),
-  url_flux                 text not null unique check (url_flux ~ '^https://[^\s]+$' and length(url_flux) <= 500),
+  -- Adresse du flux (type rss) ou de la page qui liste les offres (type page).
+  url                      text not null unique check (url ~ '^https://[^\s]+$' and length(url) <= 500),
+  type_source              text not null default 'page' check (type_source in ('rss', 'page')),
   pays_defaut              text references pays(code),
-  active                   boolean not null default false,
-  -- Date à laquelle quelqu'un a vérifié que le site autorise la reprise de son flux.
-  conditions_verifiees_le  timestamptz,
+  -- a_verifier : robots.txt pas encore lu ; active : en service ;
+  -- refusee_robots : le site interdit la lecture automatique ; retiree : retirée par un administrateur.
+  statut                   text not null default 'a_verifier'
+                           check (statut in ('a_verifier', 'active', 'refusee_robots', 'retiree')),
+  decouverte               text not null default 'manuelle' check (decouverte in ('manuelle', 'automatique')),
+  robots_verifie_le        timestamptz,
   max_offres_par_session   integer not null default 200 check (max_offres_par_session between 1 and 1000),
   created_at               timestamptz not null default now(),
   updated_at               timestamptz not null default now(),
-  constraint chk_source_active_conditions check (not active or conditions_verifiees_le is not null)
+  constraint chk_source_active_robots check (statut <> 'active' or robots_verifie_le is not null)
 );
+
+create index idx_sources_offres_pays on sources_offres (pays_defaut, statut);
 
 alter table sources_offres enable row level security;
 
 create trigger trg_sources_offres_updated_at before update on sources_offres
   for each row execute function fn_set_updated_at();
+
+-- Premiers sites du Burkina Faso (fournis par le fondateur, 17/12/2026) ; mis
+-- en service par #24 après lecture de leur robots.txt.
+insert into sources_offres (code, nom, url, type_source, pays_defaut) values
+  ('emploiburkina-com', 'EmploiBurkina', 'https://www.emploiburkina.com', 'page', 'BF'),
+  ('emploisburkina-bf', 'Emplois Burkina', 'https://emploisburkina.bf', 'page', 'BF')
+on conflict do nothing;
 
 -- ----------------------------------------------------------------------------
 -- 3. Journal des sessions
@@ -150,7 +168,11 @@ begin
 end;
 $$;
 
--- Route IA du tri des offres (texte public d'une annonce, aucune donnée de candidat).
+-- Routes IA du sourcing (textes publics, aucune donnée de candidat) : tri d'une
+-- offre, repérage des offres sur la page d'un site, choix des sites d'offres
+-- parmi des résultats de recherche web.
 insert into routes_ia (tache, difficulte, avec_image, modele_principal, modele_escalade, max_jetons_sortie, delai_ms) values
-  ('tri-offre', 'simple', false, 'deepseek-flash', 'deepseek-v4-pro', 900, 60000)
+  ('tri-offre', 'simple', false, 'deepseek-flash', 'deepseek-v4-pro', 900, 60000),
+  ('extraction-offres-page', 'simple', false, 'deepseek-flash', 'deepseek-v4-pro', 3000, 90000),
+  ('decouverte-sources-offres', 'simple', false, 'deepseek-flash', null, 1200, 60000)
 on conflict (tache) do nothing;

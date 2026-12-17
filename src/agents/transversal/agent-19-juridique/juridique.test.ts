@@ -87,7 +87,7 @@ test('#19 : réponse à un agent — citations vérifiées, sinon pas de répons
   assert.equal(r.statut, 'repondue');
   if (r.statut !== 'repondue') return;
   assert.deepEqual(r.articles, [{ reference: 'Loi n°2008-12', numero: '12 bis' }]);
-  assert.equal(r.aRelireParUnJuriste, false);
+  assert.equal(r.aValiderParLeFondateur, false);
   assert.deepEqual(ok.notes[0].articles, ['a-2']);
   assert.ok(!String(ok.notes[0].question).includes('x@y.test'));
   assert.ok(!JSON.stringify(routeur.appels).includes('x@y.test'));
@@ -172,7 +172,7 @@ test('#19 (base) : import versionné, recherche plein texte, règles, documents 
     await assert.rejects(() => db.query(`select fn_juridique_proposer_regle('BF', 'transfert', 'Règle sur les transferts.', array[$1]::uuid[])`, [art]), /autre pays/);
     const regle = (await db.query<{ id: string }>(`select fn_juridique_proposer_regle('SN', 'transfert', 'Transfert permis avec clause acceptée.', array[$1]::uuid[]) as id`, [art])).rows[0].id;
     assert.equal((await db.query(`select * from fn_juridique_regles_relues('SN', '{}')`)).rows.length, 0);
-    await db.query(`select fn_juridique_relire_regle($1, 'relue_juriste', 'Me Diop')`, [regle]);
+    await db.query(`select fn_juridique_relire_regle($1, 'validee', 'Fondateur')`, [regle]);
     assert.equal((await db.query(`select * from fn_juridique_regles_relues('SN', '{transfert}')`)).rows.length, 1);
     await assert.rejects(() => db.query(`update juridique.regles set enonce = 'Autre énoncé de règle.' where id = $1`, [regle]), /relue ne change plus/);
 
@@ -184,10 +184,10 @@ test('#19 (base) : import versionné, recherche plein texte, règles, documents 
     assert.deepEqual([d1.version, d2.version], [1, 2]);
     await assert.rejects(() => db.query(`select fn_juridique_changer_statut_document($1, 'publie')`, [d1.id]), /interdit/);
     await assert.rejects(() => db.query(`select fn_juridique_changer_statut_document($1, 'relu', null)`, [d1.id]), /chk_modele_relu/);
-    await db.query(`select fn_juridique_changer_statut_document($1, 'relu', 'Me Diop')`, [d1.id]);
+    await db.query(`select fn_juridique_changer_statut_document($1, 'relu', 'Fondateur')`, [d1.id]);
     await assert.rejects(() => db.query(`update juridique.modeles_documents set texte = 'x' where id = $1`, [d1.id]), /ne change plus/);
     await db.query(`select fn_juridique_changer_statut_document($1, 'publie')`, [d1.id]);
-    await db.query(`select fn_juridique_changer_statut_document($1, 'relu', 'Me Diop')`, [d2.id]);
+    await db.query(`select fn_juridique_changer_statut_document($1, 'relu', 'Fondateur')`, [d2.id]);
     await db.query(`select fn_juridique_changer_statut_document($1, 'publie')`, [d2.id]);
     const statuts = await db.query<{ version: number; statut: string }>(`select version, statut from juridique.modeles_documents order by version`);
     assert.deepEqual(statuts.rows.map((r) => [r.version, r.statut]), [[1, 'retire'], [2, 'publie']]);

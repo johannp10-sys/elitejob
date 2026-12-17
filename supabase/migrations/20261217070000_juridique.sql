@@ -13,7 +13,7 @@
 --                (consentement, transfert…) et une recherche plein texte en
 --                français. Seuls les domaines peuvent être reclassés.
 -- 3. regles    : règles de conformité tirées des articles ; seules celles
---                relues par un juriste servent ensuite (statut relue_juriste).
+--                validées par le fondateur servent ensuite (statut validee).
 -- 4. modeles_documents : brouillons de CGU (candidats, recruteurs) et de
 --                politique de confidentialité, par pays ; un texte ne change
 --                plus après relecture ; une version publiée reste telle quelle.
@@ -121,15 +121,15 @@ create table juridique.regles (
   domaine     text not null check (public.fn_juridique_domaine_valide(array[domaine])),
   enonce      text not null check (length(trim(enonce)) between 10 and 2000),
   articles    uuid[] not null check (cardinality(articles) between 1 and 20),
-  statut      text not null default 'proposee' check (statut in ('proposee', 'relue_juriste', 'retiree')),
+  statut      text not null default 'proposee' check (statut in ('proposee', 'validee', 'retiree')),
   relu_par    text check (relu_par is null or length(trim(relu_par)) between 2 and 120),
   relu_le     timestamptz,
   created_at  timestamptz not null default now(),
   updated_at  timestamptz not null default now(),
-  constraint chk_regle_relue check (statut <> 'relue_juriste' or (relu_par is not null and relu_le is not null))
+  constraint chk_regle_relue check (statut <> 'validee' or (relu_par is not null and relu_le is not null))
 );
 
-create index idx_regles_pays on juridique.regles (pays, domaine) where statut = 'relue_juriste';
+create index idx_regles_pays on juridique.regles (pays, domaine) where statut = 'validee';
 
 alter table juridique.regles enable row level security;
 
@@ -158,10 +158,10 @@ begin
     end if;
     if (new.pays, new.domaine, new.enonce, new.articles, new.created_at)
        is distinct from (old.pays, old.domaine, old.enonce, old.articles, old.created_at)
-       and old.statut = 'relue_juriste' then
+       and old.statut = 'validee' then
       raise exception 'Une règle relue ne change plus : la retirer et en proposer une autre';
     end if;
-    if old.statut = 'relue_juriste' and new.statut = 'proposee' then
+    if old.statut = 'validee' and new.statut = 'proposee' then
       raise exception 'Une règle relue ne redevient pas une proposition';
     end if;
     new.updated_at := now();
@@ -365,14 +365,14 @@ set search_path = public, pg_temp as $$
    where a.id = any(p_ids)
 $$;
 
--- Règles relues par un juriste pour un pays (tous domaines si la liste est vide).
+-- Règles validées par le fondateur pour un pays (tous domaines si la liste est vide).
 create or replace function fn_juridique_regles_relues(p_pays text, p_domaines text[] default '{}')
 returns table (id uuid, domaine text, enonce text, articles uuid[], relu_par text, relu_le timestamptz)
 language sql stable
 set search_path = public, pg_temp as $$
   select r.id, r.domaine, r.enonce, r.articles, r.relu_par, r.relu_le
     from juridique.regles r
-   where r.pays = p_pays and r.statut = 'relue_juriste'
+   where r.pays = p_pays and r.statut = 'validee'
      and (cardinality(coalesce(p_domaines, '{}')) = 0 or r.domaine = any(p_domaines))
    order by r.domaine, r.created_at
 $$;
@@ -385,19 +385,19 @@ set search_path = public, pg_temp as $$
   values (p_pays, p_domaine, p_enonce, p_articles) returning id
 $$;
 
--- Relecture d'une règle : relue_juriste (nom du relecteur obligatoire) ou retirée.
+-- Relecture d'une règle : validee (nom du relecteur obligatoire) ou retirée.
 create or replace function fn_juridique_relire_regle(p_id uuid, p_statut text, p_relu_par text)
 returns void
 language plpgsql
 set search_path = public, pg_temp as $$
 begin
-  if p_statut not in ('relue_juriste', 'retiree') then
+  if p_statut not in ('validee', 'retiree') then
     raise exception 'Statut de relecture inconnu : %', p_statut;
   end if;
   update juridique.regles
      set statut = p_statut,
-         relu_par = case when p_statut = 'relue_juriste' then p_relu_par else relu_par end,
-         relu_le  = case when p_statut = 'relue_juriste' then now() else relu_le end
+         relu_par = case when p_statut = 'validee' then p_relu_par else relu_par end,
+         relu_le  = case when p_statut = 'validee' then now() else relu_le end
    where id = p_id;
   if not found then
     raise exception 'Règle inconnue';

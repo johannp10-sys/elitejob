@@ -6,28 +6,24 @@ import {
   PROMPT_PRESENCE_ENTREPRISE,
   type DependancesRouteurIA,
 } from '../../transversal/agent-22-deepseek';
+import {
+  rechercheWebParDefaut,
+  RESEAUX_SOCIAUX,
+  type ResultatRecherche,
+  type SourceRechercheWeb,
+} from '../../transversal/recherche-web';
+
+export type { ResultatRecherche, SourceRechercheWeb } from '../../transversal/recherche-web';
 
 // Agent #5 — Présence d'un employeur (DT-033), appelé après le niveau 3 (#3) :
 // l'entreprise inscrite sur l'attestation existe-t-elle réellement ?
 // 1. Entreprise certifiée sur EliteJob sous ce nom (gratuit, sûr).
-// 2. Sinon, si une source de recherche web est réglée : recherche publique du nom
-//    et du pays, puis l'IA (Flash, « presence-entreprise ») dit si les résultats
-//    désignent bien cette entreprise. Seul le nom de l'entreprise part, jamais
-//    une donnée du candidat.
-// Indicateur seulement : il n'invalide jamais le niveau 3 (beaucoup de petites
-// entreprises n'ont aucune présence en ligne ; décision à confirmer, Q-011).
-// Aucun réseau social n'est lu directement (conditions d'utilisation).
-
-export interface ResultatRecherche {
-  titre: string;
-  url: string;
-  extrait: string;
-}
-
-/** Source de recherche web (fournisseur à choisir, compte à ouvrir par le fondateur). */
-export interface SourceRechercheWeb {
-  rechercher(requete: string): Promise<ResultatRecherche[]>;
-}
+// 2. Sinon, recherche web publique du nom et du pays (module recherche-web : accès libre sans
+//    compte, décision du fondateur du 17/12/2026 « une simple recherche suffit »), puis l'IA
+//    (Flash, « presence-entreprise ») dit si les résultats désignent bien cette entreprise.
+//    Seul le nom de l'entreprise part, jamais une donnée du candidat.
+// Indicateur seulement, montré au recruteur : il n'invalide jamais le niveau 3 (beaucoup de
+// petites entreprises n'ont aucune présence en ligne). Aucun réseau social n'est lu.
 
 export type PresenceEntreprise =
   | { statut: 'certifiee_elitejob' }
@@ -37,6 +33,7 @@ export type PresenceEntreprise =
 
 export interface DependancesPresence {
   estCertifiee?: (nom: string, pays: string | null) => Promise<boolean>;
+  /** Par défaut, la recherche web du serveur ; null pour n'en utiliser aucune. */
   recherche?: SourceRechercheWeb | null;
   routeur?: DependancesRouteurIA;
 }
@@ -67,13 +64,15 @@ export async function verifierPresenceEntreprise(
     return { statut: 'certifiee_elitejob' };
   }
 
-  const recherche = deps.recherche ?? null;
+  const recherche = deps.recherche === undefined ? rechercheWebParDefaut() : deps.recherche;
   if (!recherche) return { statut: 'non_verifiee', raison: 'aucune_source' };
 
   const nomPays = pays ? (NOMS_PAYS[pays] ?? pays) : '';
   let resultats: ResultatRecherche[];
   try {
-    resultats = (await recherche.rechercher(`"${nomPropre}" ${nomPays}`.trim())).slice(0, MAX_RESULTATS);
+    resultats = (
+      await recherche.rechercher(`"${nomPropre}" ${nomPays}`.trim(), { domainesExclus: RESEAUX_SOCIAUX, maxResultats: MAX_RESULTATS })
+    ).slice(0, MAX_RESULTATS);
   } catch {
     return { statut: 'non_verifiee', raison: 'recherche_indisponible' };
   }

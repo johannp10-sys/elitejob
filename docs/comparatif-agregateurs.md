@@ -49,4 +49,4 @@ Aucun des trois ne publie ses frais officiels : il faut un devis écrit. Aucun n
 - mentions-legales.html
 - style.css (palette du DESIGN_SYSTEM)
 Propositions de ma part à valider dans les CGU : responsabilité limitée aux 12 derniers mois de paiements, réponse aux réclamations sous 15 jours, droit du Burkina Faso et tribunaux de Ouagadougou, renouvellement manuel des abonnements.
-Restent à faire pour l'audit : Politique de confidentialité, page Contact. Relecture par un conseil juridique local avant les vrais paiements (DT-011).
+Restent à faire pour l'audit : Politique de confidentialité, page Contact. Validation par le fondateur avant les vrais paiements (DT-011).

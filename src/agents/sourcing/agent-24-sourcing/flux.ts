@@ -88,16 +88,16 @@ export function lireFlux(xml: string): OffreBrute[] {
 
 export type Telecharger = (url: string) => Promise<string>;
 
-/** Téléchargement d'un flux : https seulement, 20 s et 2 Mo au plus. */
-export const telechargerFlux: Telecharger = async (url) => {
-  if (!/^https:\/\//i.test(url)) throw new Error('Flux refusé : adresse non https');
-  const reponse = await fetch(url, {
-    redirect: 'follow',
-    signal: AbortSignal.timeout(DELAI_MS),
-    headers: { 'User-Agent': 'EliteJob-Sourcing/1.0', Accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml' },
-  });
-  if (!reponse.ok) throw new Error(`Flux indisponible (${reponse.status})`);
-  if (!reponse.url.startsWith('https://')) throw new Error('Flux refusé : redirection hors https');
+export interface PageTelechargee {
+  status: number;
+  /** Adresse finale, après redirections. */
+  url: string;
+  texte: string;
+}
+
+export type TelechargerPage = (url: string) => Promise<PageTelechargee>;
+
+async function lireCorpsLimite(reponse: Response): Promise<string> {
   const lecteur = reponse.body?.getReader();
   if (!lecteur) return '';
   const morceaux: Uint8Array[] = [];
@@ -108,9 +108,36 @@ export const telechargerFlux: Telecharger = async (url) => {
     taille += value.byteLength;
     if (taille > TAILLE_MAX_FLUX) {
       await lecteur.cancel();
-      throw new Error('Flux trop volumineux');
+      throw new Error('Page trop volumineuse');
     }
     morceaux.push(value);
   }
   return new TextDecoder('utf-8').decode(Buffer.concat(morceaux));
+}
+
+/** Téléchargement d'une page publique (robots.txt, page d'offres, offre) : https seulement, 20 s et 2 Mo au plus. */
+export const telechargerPage: TelechargerPage = async (url) => {
+  if (!/^https:\/\//i.test(url)) throw new Error('Page refusée : adresse non https');
+  const reponse = await fetch(url, {
+    redirect: 'follow',
+    signal: AbortSignal.timeout(DELAI_MS),
+    headers: { 'User-Agent': 'EliteJob-Sourcing/1.0', Accept: 'text/html, text/plain, application/xhtml+xml, application/xml;q=0.9' },
+  });
+  if (!reponse.url.startsWith('https://')) throw new Error('Page refusée : redirection hors https');
+  const texte = reponse.ok ? await lireCorpsLimite(reponse) : '';
+  if (!reponse.ok) await reponse.body?.cancel();
+  return { status: reponse.status, url: reponse.url, texte };
+};
+
+/** Téléchargement d'un flux : https seulement, 20 s et 2 Mo au plus. */
+export const telechargerFlux: Telecharger = async (url) => {
+  if (!/^https:\/\//i.test(url)) throw new Error('Flux refusé : adresse non https');
+  const reponse = await fetch(url, {
+    redirect: 'follow',
+    signal: AbortSignal.timeout(DELAI_MS),
+    headers: { 'User-Agent': 'EliteJob-Sourcing/1.0', Accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml' },
+  });
+  if (!reponse.ok) throw new Error(`Flux indisponible (${reponse.status})`);
+  if (!reponse.url.startsWith('https://')) throw new Error('Flux refusé : redirection hors https');
+  return lireCorpsLimite(reponse);
 };

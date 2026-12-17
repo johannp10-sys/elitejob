@@ -157,7 +157,9 @@ export type { QuestionSimulation, ReponseSimulation, Simulation } from './pack-r
 export { lireStatistiquesCandidat, lireTableauDeBordBrut, lireSanteIA, entrepriseCertifieeNommee } from './statistiques';
 export type { StatistiquesCandidatBrutes, SanteTacheIA } from './statistiques';
 export {
-  lireSourcesActives,
+  lireSourcesOffres,
+  noterVerificationRobots,
+  ajouterSourceDecouverte,
   lireReferentielOffres,
   liensDejaCollectes,
   insererOffreCollectee,
@@ -165,7 +167,17 @@ export {
   fermerSessionSourcing,
   purgerOffresExpirees,
 } from './sourcing';
-export type { SourceOffres, ReferentielOffres, OffreCollectee, CompteursSession } from './sourcing';
+export type {
+  SourceOffres,
+  SourceDecouverte,
+  TypeSourceOffres,
+  StatutSourceOffres,
+  ReferentielOffres,
+  OffreCollectee,
+  CompteursSession,
+} from './sourcing';
+export { lireServicesOfficiels, ajouterServiceOfficielDecouvert, lireNomPays } from './services-officiels';
+export type { ServiceOfficiel, TypeServiceOfficiel } from './services-officiels';
 export {
   importerSourceJuridique,
   lireArticlesDeSource,

@@ -99,24 +99,7 @@
 - **Lot 2 Finance, phase 5 (08/12/2026)** : codée et testée (201 tests), migration `20261208010000_commandes_paiement.sql` écrite, **non poussée** (DT-020). Décisions du fondateur appliquées : seul un client inscrit paie ; la plateforme ne voit que ce que l'agrégateur confirme (une commande reste en attente, n'expire jamais) ; révélations du quota dans une table à part ; console (tableau de bord, fil d'activité) d'après la maquette validée. **Reste** : relecture SQL, envoi avec accord explicite, adaptateur de l'agrégateur réel (non choisi ; Chariow abandonné le 10/12/2026), écran de la console après l'authentification.
 - **Lot 2 Finance, phase 6 (10/12/2026)** : script de données fictives `supabase/demo/donnees_fictives.sql` (pas une migration, DT-019), 207 tests. Ajout à la migration non poussée `20261208010000` : indicateur `paiements_simules_en_attente` de la console. **Décidé (10/12/2026)** : base de démonstration séparée (procédure `supabase/demo/LISEZMOI.md`). **Reste** : relecture SQL du lot 2, puis envoi avec accord explicite.
 
-### Q-010 — Certifier une entreprise sans vérifier son IFU en ligne ?
-- **Contexte** : Agent #6 (DT-027). Les documents (RCCM, IFU) sont lus et contrôlés, mais aucun service en ligne ne permet encore de vérifier l'IFU par programme. Sans cette vérification, l'entreprise reste « en attente ».
-- **Options** : A) certifier sur documents conformes, puis revérifier chaque mois ; B) attendre une confirmation par un administrateur (vous) dans la console ; C) attendre un vérificateur en ligne par pays.
-- **Recommandation de Claude Code** : B au lancement (peu d'entreprises au début, aucun faux certifié), A plus tard si le volume grossit.
-- **Bloquant ?** non (le reste est codé)
-- **Décision fondateur requise ?** oui
-
-### Q-011 — Vérifier en ligne l'existence des employeurs (Agent #5) : quelle source, et avec quel effet ?
-- **Contexte** : #5 est codé (DT-033). Il reconnaît déjà gratuitement les employeurs certifiés sur EliteJob. Pour les autres, il faut une source de recherche web (API de moteur de recherche), qui demande un compte et peut être payante au-delà d'un quota gratuit.
-- **Options (source)** : A) pas de source pour l'instant (« non vérifiée » sauf employeur certifié EliteJob) ; B) ouvrir un compte chez un fournisseur de recherche web (compte et coût à votre charge) ; C) vérification manuelle par l'équipe dans la console.
-- **Options (effet)** : 1) indicateur seulement, montré au recruteur ; 2) un employeur introuvable bloque N3.
-- **Recommandation de Claude Code** : A + 1 au lancement (aucun compte à ouvrir, aucun candidat bloqué à tort), B plus tard si les recruteurs le demandent.
-- **Bloquant ?** non
-- **Décision fondateur requise ?** oui
-
-### Q-012 — Recherche d'offres (Agent #24) : quels sites ou flux d'offres utiliser ?
-- **Contexte** : #24 est codé (DT-034). Il ne lit que des flux RSS/Atom déclarés en base, et une source ne peut être activée qu'après vérification de ses conditions d'utilisation. Aucune source n'est réglée.
-- **Options** : A) n'utiliser que des sites dont les conditions autorisent la reprise des annonces (ou qui l'accordent par écrit), à choisir par vous ; B) attendre et n'avoir que les offres publiées par les recruteurs inscrits ; C) passer des accords avec quelques cabinets ou sites de la zone pour recevoir leur flux.
-- **Recommandation de Claude Code** : A pour 2 ou 3 sites que vous connaissez, puis C quand la plateforme aura des recruteurs. Rien n'est activé sans votre accord.
-- **Bloquant ?** non
-- **Décision fondateur requise ?** oui
+### Q-010 à Q-012 — tranchées par le fondateur le 17/12/2026 (archivées dans `archive/QUESTIONS_Q010-Q012_2026-12-17.md`)
+- **Q-010** : la vérification de l'IFU existe en ligne ; elle est automatique, pays par pays (DT-037).
+- **Q-011** : une recherche web suffit pour l'existence des employeurs ; indicateur seulement (DT-039, DT-033).
+- **Q-012** : base de sites d'offres par pays, trouvés aussi par l'orchestrateur (DT-038).

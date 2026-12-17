@@ -113,8 +113,8 @@ gratuite pourra servir plus tard à des tâches sans données personnelles si le
 - Déjà codé : le consentement de non-remboursement.
 
 **Modèles** : deepseek-flash pour lire et découper les textes de loi ; deepseek-v4-pro pour rédiger et raisonner ;
-kimi-k3.1-pro en secours. **Tout texte produit est un brouillon tant qu'un juriste local ne l'a pas relu**
-(DT-011 ; la décision de garder cette relecture reste en attente dans `A_VOIR_PLUS_TARD.md`, recommandation : la garder).
+kimi-k3.1-pro en secours. **Tout texte produit est un brouillon tant que le fondateur ne l'a pas validé**
+(DT-011 ; décision du fondateur, 17/12/2026 : pas d'avocat).
 
 ### Base de données dédiée (demande du fondateur, 15/12/2026 : « il intervient beaucoup, il faut préparer une petite base »)
 
@@ -127,7 +127,7 @@ sera proposée, relue (`ecc:database-reviewer`) et testée sur PGlite d'abord.
 |---|---|---|
 | `juridique.sources` | un texte officiel : pays, autorité, titre, référence (ex. loi n°2008-12), version, date de publication, adresse ou fichier d'origine, date de lecture, empreinte SHA-256 du texte | une nouvelle version d'une loi = une nouvelle ligne, l'ancienne est gardée |
 | `juridique.articles` | chaque article découpé : source, numéro, texte, domaine (consentement, transfert, durée de conservation, données sensibles…) | colonne de recherche plein texte en français, générée |
-| `juridique.regles` | règle de conformité tirée d'un ou plusieurs articles : pays, domaine, énoncé, articles cités, statut (`proposee`, `relue_juriste`, `retiree`), relu par, relu le | seules les règles `relue_juriste` servent en production |
+| `juridique.regles` | règle de conformité tirée d'un ou plusieurs articles : pays, domaine, énoncé, articles cités, statut (`proposee`, `validee`, `retiree`), relu par, relu le | seules les règles `relue_juriste` servent en production |
 | `juridique.modeles_documents` | CGU (candidats et recruteurs), politique de confidentialité : type, pays, version, texte, règles et articles cités, statut (`brouillon`, `relu`, `publie`, `retire`) | une version publiée ne se modifie plus ; on en crée une nouvelle |
 | *(hors schéma `juridique`)* `acceptations_cgu` | qui a accepté quelle version des CGU à l'inscription : utilisateur, version, pays, horodatage UTC, IP | **créée avec l'inscription (étape 1)**, lue par #22 ; une ligne ne se supprime pas |
 | `juridique.verifications` | chaque question posée à #19 par un agent : demandeur, question, réponse, règles et articles cités, modèle utilisé, date | historique consultable dans la console |
@@ -156,7 +156,7 @@ Comparatif complet : `docs/comparatif-agregateurs.md` (15/12/2026).
 Brouillons dans `site-audit/` (couleurs du `DESIGN_SYSTEM.md`) : `tarifs.html` (+ `tarifs.json`, montants indicatifs à
 remplacer par une lecture de `grille_tarifaire`), `cgu.html`, `mentions-legales.html`. Champs `[À COMPLÉTER]` :
 informations de la société (attendue au Burkina Faso). Restent à faire : Confidentialité, Non-remboursement et avoirs,
-Contact. Ces textes seront repris par l'Agent #19 et relus par un juriste.
+Contact. Ces textes seront repris par l'Agent #19 et validés par le fondateur.
 
 ## 6. Ordre de travail
 
@@ -167,10 +167,10 @@ Contact. Ces textes seront repris par l'Agent #19 et relus par un juriste.
    ~~URL signées Storage, extracteur PDF/Word du CV, stockage des pièces~~ (faits le 17/12/2026), ~~écran de capture~~ (fait le 17/12/2026), ~~fournisseur SMS et email~~ (codé le 17/12/2026).
 3. ~~**#8 Analyse de CV** (#8a extraction, #8b diagnostic gratuit)~~ (codé le 17/12/2026, DT-025 ; route IA à pousser).
 4. ~~**#7 Anti-fraude** (indispensable avant tout commentaire de recruteur livré à un candidat)~~ (filtre des commentaires codé le 17/12/2026, DT-026 ; falsifications de documents et console de relecture à faire).
-5. ✅ **#6 Certification des recruteurs** (codée le 17/12/2026, DT-027 ; IFU en ligne : décision Q-010), puis ✅ #15 rédaction payante (17/12/2026, DT-028), puis ✅ #13/#14 aide en ligne (17/12/2026, DT-029), puis ✅ #26 Pack RH (17/12/2026, DT-030), puis ✅ #18 statistiques (17/12/2026, DT-031), puis ✅ #20 supervision (17/12/2026, DT-032), puis ✅ #5 présence des employeurs (17/12/2026, DT-033), puis ✅ #24 recherche d'offres (17/12/2026, DT-034 ; sources : Q-012).
-6. ✅ **#19 Juridique** avec sa base `juridique` (codé le 17/12/2026, DT-035 ; reste : importer les 5 lois, relecture par un juriste), **avant la mise en ligne** (calendrier du fondateur, DT-017) : CGU par
+5. ✅ **#6 Certification des recruteurs** (codée le 17/12/2026, DT-027 ; IFU vérifié en ligne par pays, DT-037), puis ✅ #15 rédaction payante (17/12/2026, DT-028), puis ✅ #13/#14 aide en ligne (17/12/2026, DT-029), puis ✅ #26 Pack RH (17/12/2026, DT-030), puis ✅ #18 statistiques (17/12/2026, DT-031), puis ✅ #20 supervision (17/12/2026, DT-032), puis ✅ #5 présence des employeurs (17/12/2026, DT-033), puis ✅ #24 recherche d'offres (17/12/2026, DT-034 ; sites d'offres par pays, DT-038).
+6. ✅ **#19 Juridique** avec sa base `juridique` (codé le 17/12/2026, DT-035 ; reste : importer les 5 lois, validation par le fondateur), **avant la mise en ligne** (calendrier du fondateur, DT-017) : CGU par
    pays d'après les 5 lois, versions et mises à jour (engagements des recruteurs inclus dans leurs CGU), veille
-   juridique, réponses aux autres agents ; relecture par un juriste local.
+   juridique, réponses aux autres agents ; validation par le fondateur (pas d'avocat).
 7. ✅ **#25 Marketing** (relances internes prévues par les CGU, codé le 17/12/2026, DT-036) ; réseaux sociaux confiés à l'agence IA du fondateur.
 
 En parallèle, dès que le fondateur le décide : envoi du lot 2 Finance dans Supabase, adaptateur de l'agrégateur choisi.

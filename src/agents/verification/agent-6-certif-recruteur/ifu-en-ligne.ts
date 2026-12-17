@@ -1,0 +1,194 @@
+import {
+  ajouterServiceOfficielDecouvert,
+  lireNomPays,
+  lireServicesOfficiels,
+  type ServiceOfficiel,
+} from '../../transversal/agent-21-supabase';
+import {
+  dependancesRouteurIAParDefaut,
+  estAnalyseIAEnAttente,
+  obtenirResultatTacheIA,
+  PROMPT_VERIFICATION_IFU,
+  type DependancesRouteurIA,
+} from '../../transversal/agent-22-deepseek';
+import { domaineDe, rechercheWebParDefaut, surDomaine, type SourceRechercheWeb } from '../../transversal/recherche-web';
+import { normaliserTexte } from '../../../shared/normalisation';
+import type { PaysCode } from '../../../shared/types';
+import { formulaireDeVerification, requeteurParDefaut, soumettreNumero, type Requeteur } from './formulaire';
+import { texteBrut } from '../../sourcing/agent-24-sourcing/flux';
+
+// Vérification de l'IFU en ligne, par pays (Agent #6 ; décision du fondateur du 17/12/2026 : la
+// vérification du numéro IFU existe en ligne dans l'espace francophone). Ordre :
+//  1. lien de vérification imprimé sur l'attestation (ou dans son code QR), s'il mène à un site
+//     officiel du pays ;
+//  2. page de vérification de l'administration du pays (table services_officiels) : le numéro y
+//     est saisi et la fiche affichée est lue ;
+//  3. pays sans page connue : l'orchestrateur la cherche (recherche web), en n'acceptant qu'un
+//     domaine gouvernemental du pays ou un site officiel déjà connu, qui a bien un formulaire.
+// L'IA lit la page de résultat ; le code vérifie que le numéro y figure réellement et que la
+// dénomination est celle de l'entreprise. Seul le numéro fiscal de l'entreprise part : jamais
+// une donnée de candidat.
+
+export type StatutIfuEnLigne = 'actif' | 'desactive' | 'non_confirme' | 'sans_service' | 'non_disponible';
+
+export interface ContexteIfu {
+  /** Dénomination déclarée par l'entreprise. */
+  denomination?: string;
+  /** Lien de vérification lu sur l'attestation. */
+  lienVerification?: string;
+}
+
+export interface VerificateurIfuEnLigne {
+  verifier(pays: PaysCode, ifu: string, contexte?: ContexteIfu): Promise<StatutIfuEnLigne>;
+}
+
+/** Aucune vérification en ligne (tests) : le dossier reste en attente. */
+export const verificateurIfuNonBranche: VerificateurIfuEnLigne = {
+  async verifier() {
+    return 'non_disponible';
+  },
+};
+
+const MOTS_FORME = /\b(sarl|sa|sas|sasu|suarl|snc|scs|gie|ets|etablissements?|societe|ste|groupe|cie|compagnie|et)\b/g;
+
+export function denominationsConcordent(a: string | undefined, b: string | undefined): boolean {
+  const simplifier = (t: string | undefined) =>
+    (normaliserTexte((t ?? '').replace(/[.,'’&()-]/g, ' ')) ?? '').replace(MOTS_FORME, ' ').replace(/\s+/g, ' ').trim();
+  const x = simplifier(a);
+  const y = simplifier(b);
+  return x !== '' && x === y;
+}
+
+const alnum = (t: string) => t.toUpperCase().replace(/[^A-Z0-9]/g, '');
+
+/** Domaine gouvernemental du pays (ex. « dgi.gouv.ci », « dgi.gov.ml »). */
+export function domaineGouvernemental(domaine: string, pays: string): boolean {
+  const cc = pays.toLowerCase();
+  return domaine.endsWith(`.gouv.${cc}`) || domaine.endsWith(`.gov.${cc}`);
+}
+
+export interface DependancesIfuEnLigne {
+  services?: (pays: string) => Promise<ServiceOfficiel[]>;
+  ajouterService?: (pays: string, domaine: string, url: string) => Promise<void>;
+  nomPays?: (pays: string) => Promise<string>;
+  /** Recherche web pour trouver la page d'un pays ; null : aucune recherche. */
+  recherche?: SourceRechercheWeb | null;
+  requeteur?: Requeteur;
+  routeur?: DependancesRouteurIA;
+}
+
+type Jugement = 'actif' | 'desactive' | 'non_confirme' | null;
+
+async function juger(page: string, ifu: string, contexte: ContexteIfu, routeur: DependancesRouteurIA): Promise<Jugement> {
+  const texte = texteBrut(page).slice(0, 15_000);
+  let r: Record<string, unknown>;
+  try {
+    r = await obtenirResultatTacheIA(
+      {
+        tache: 'verification-ifu',
+        agent: '#6',
+        candidatId: null,
+        prompt: PROMPT_VERIFICATION_IFU,
+        contenu: { texte: `NUMÉRO RECHERCHÉ : ${ifu}\n\nPAGE DU SITE OFFICIEL\n${texte}` },
+        suffisant: (x) => x.trouve === true || x.trouve === false || x.trouve === null,
+      },
+      routeur
+    );
+  } catch (erreur) {
+    if (estAnalyseIAEnAttente(erreur)) return null;
+    throw erreur;
+  }
+  if (r.trouve === false) return 'non_confirme';
+  if (r.trouve !== true) return null;
+  // Le numéro doit réellement figurer sur la page et sur la fiche lue.
+  const numero = alnum(ifu);
+  if (numero.length < 5 || !alnum(texte).includes(numero)) return null;
+  if (typeof r.numeroAffiche === 'string' && alnum(r.numeroAffiche) !== numero) return null;
+  if (contexte.denomination && typeof r.denomination === 'string' && r.denomination.trim() &&
+      !denominationsConcordent(r.denomination, contexte.denomination)) {
+    return 'non_confirme';
+  }
+  return r.actif === false ? 'desactive' : 'actif';
+}
+
+export function creerVerificateurIfuOfficiel(deps: DependancesIfuEnLigne = {}): VerificateurIfuEnLigne {
+  const requeteur = deps.requeteur ?? requeteurParDefaut;
+  return {
+    async verifier(pays, ifu, contexte = {}) {
+      const routeur = deps.routeur ?? dependancesRouteurIAParDefaut();
+      let services: ServiceOfficiel[];
+      try {
+        services = await (deps.services ?? lireServicesOfficiels)(pays);
+      } catch {
+        return 'non_disponible';
+      }
+      const domainesConnus = services.map((s) => s.domaine);
+      const officiel = (url: string) => {
+        const d = domaineDe(url);
+        return d !== null && (surDomaine(url, domainesConnus) || domaineGouvernemental(d, pays));
+      };
+
+      // 1. Lien imprimé sur l'attestation.
+      if (contexte.lienVerification && officiel(contexte.lienVerification)) {
+        try {
+          const page = await requeteur(contexte.lienVerification);
+          if (page.status < 400 && officiel(page.url)) {
+            const j = await juger(page.texte, ifu, contexte, routeur);
+            if (j === 'actif' || j === 'desactive') return j;
+          }
+        } catch {
+          // on passe à la page de vérification du pays
+        }
+      }
+
+      // 2. Page de vérification du pays (ou 3. trouvée par recherche).
+      let pages = services.filter((s) => s.type === 'verification_ifu' && s.urlVerification).map((s) => s.urlVerification as string);
+      if (pages.length === 0) {
+        const recherche = deps.recherche === undefined ? rechercheWebParDefaut() : deps.recherche;
+        if (!recherche) return 'sans_service';
+        try {
+          const trouvee = await chercherPageVerification(pays, await (deps.nomPays ?? lireNomPays)(pays), officiel, recherche, requeteur);
+          if (!trouvee) return 'sans_service';
+          await (deps.ajouterService ?? ajouterServiceOfficielDecouvert)(pays, domaineDe(trouvee) ?? '', trouvee);
+          pages = [trouvee];
+        } catch {
+          return 'non_disponible';
+        }
+      }
+      for (const url of pages) {
+        try {
+          const reponse = await soumettreNumero(url, ifu, officiel, requeteur);
+          if (reponse === null) continue;
+          const j = await juger(reponse, ifu, contexte, routeur);
+          if (j) return j;
+        } catch {
+          continue;
+        }
+      }
+      return 'non_disponible';
+    },
+  };
+}
+
+/** Page officielle de vérification d'un numéro fiscal, trouvée par recherche web, ou null. */
+export async function chercherPageVerification(
+  pays: string,
+  nomPays: string,
+  officiel: (url: string) => boolean,
+  recherche: SourceRechercheWeb,
+  requeteur: Requeteur
+): Promise<string | null> {
+  const resultats = await recherche.rechercher(`vérification numéro IFU NIF contribuable en ligne impôts ${nomPays}`, { maxResultats: 10 });
+  for (const r of resultats) {
+    if (!officiel(r.url)) continue;
+    const t = `${r.titre} ${r.extrait}`;
+    if (!/v[ée]rifi/i.test(t) || !/(ifu|nif|ncc|ninea|contribuable|identifiant fiscal|immatriculation)/i.test(t)) continue;
+    try {
+      const page = await requeteur(r.url);
+      if (page.status < 400 && officiel(page.url) && formulaireDeVerification(page.texte, page.url)) return page.url;
+    } catch {
+      continue;
+    }
+  }
+  return null;
+}

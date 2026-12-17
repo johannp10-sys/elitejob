@@ -25,10 +25,10 @@ import { decouperEnArticles } from './decoupage';
 export { decouperEnArticles, type ArticleDecoupe } from './decoupage';
 
 // Agent #19 — Juridique & Conformité (DT-011, DT-035). Sa petite base (schéma `juridique`) :
-// textes officiels découpés en articles, règles relues par un juriste, brouillons de CGU et de
+// textes officiels découpés en articles, règles validées par le fondateur, brouillons de CGU et de
 // politique de confidentialité, questions des autres agents. Toute réponse et tout document
 // cite ses articles ; rien n'est inventé ; tout texte produit reste un brouillon jusqu'à la
-// relecture d'un juriste local (DT-011). Aucune donnée de candidat n'est envoyée à l'IA.
+// validation du fondateur (décision du 17/12/2026). Aucune donnée de candidat n'est envoyée à l'IA.
 
 export const DOMAINES = [
   'definitions', 'consentement', 'information_personnes', 'droits_personnes', 'donnees_sensibles',
@@ -164,8 +164,8 @@ export type ReponseJuridique =
       couvert: 'oui' | 'non' | 'incertain';
       reponse: string;
       articles: { reference: string; numero: string }[];
-      /** Vrai tant qu'aucune règle relue par un juriste ne fonde la réponse. */
-      aRelireParUnJuriste: boolean;
+      /** Vrai tant qu'aucune règle validée par le fondateur ne fonde la réponse. */
+      aValiderParLeFondateur: boolean;
       verificationId: string;
     }
   | { statut: 'sans_reponse'; raison: 'aucun_texte' | 'sans_citation'; verificationId: string }
@@ -186,7 +186,7 @@ function reperes<T>(prefixe: 'A' | 'R', v: unknown, liste: T[]): T[] {
 function blocTextes(articles: ArticleJuridique[], regles: RegleJuridique[]): string {
   const a = articles.map((x, i) => `[A${i + 1}] ${x.reference}, article ${x.numero}\n${x.texte.slice(0, 3000)}`).join('\n\n');
   const r = regles.map((x, i) => `[R${i + 1}] (${x.domaine}) ${x.enonce}`).join('\n');
-  return `ARTICLES\n${a}\n\nRÈGLES RELUES PAR UN JURISTE\n${r || '(aucune)'}`;
+  return `ARTICLES\n${a}\n\nRÈGLES VALIDÉES PAR LE FONDATEUR\n${r || '(aucune)'}`;
 }
 
 export async function repondreQuestionJuridique(q: QuestionJuridique, deps: DependancesJuridique = {}): Promise<ReponseJuridique> {
@@ -222,7 +222,7 @@ export async function repondreQuestionJuridique(q: QuestionJuridique, deps: Depe
     couvert,
     reponse,
     articles: cites.map((a) => ({ reference: a.reference, numero: a.numero })),
-    aRelireParUnJuriste: reglesCitees.length === 0,
+    aValiderParLeFondateur: reglesCitees.length === 0,
     verificationId: id,
   };
 }
@@ -315,12 +315,12 @@ export async function redigerBrouillonDocument(
   const corps = sections.map((s, i) => {
     const fondements = s.articles.length
       ? `Fondements : ${s.articles.map((a) => `${a.reference}, art. ${a.numero}`).join(' ; ')}`
-      : 'Fondements : aucun article cité (clause pratique, à vérifier par le juriste)';
+      : 'Fondements : aucun article cité (clause pratique, à vérifier par le fondateur)';
     return `## ${i + 1}. ${s.titre}\n\n${s.texte}\n\n_${fondements}_`;
   });
   const texte = [
     `# ${plan.titre} (${pays})`,
-    'BROUILLON produit automatiquement — à faire relire par un juriste local avant toute publication.',
+    'BROUILLON produit automatiquement — à valider par le fondateur avant toute publication.',
     ...corps,
   ].join('\n\n');
 

@@ -128,12 +128,12 @@ export async function enregistrerBrouillonJuridique(d: {
   return { id: lignes[0].id, version: lignes[0].version };
 }
 
-// Console (fondateur, juriste) : règles et cycle de vie des documents.
+// Console du fondateur : règles et cycle de vie des documents.
 export async function proposerRegleJuridique(pays: string, domaine: string, enonce: string, articles: string[]): Promise<string> {
   return rpc<string>('fn_juridique_proposer_regle', { p_pays: pays, p_domaine: domaine, p_enonce: enonce, p_articles: articles });
 }
 
-export async function relireRegleJuridique(id: string, statut: 'relue_juriste' | 'retiree', reluPar: string | null): Promise<void> {
+export async function relireRegleJuridique(id: string, statut: 'validee' | 'retiree', reluPar: string | null): Promise<void> {
   await rpc<null>('fn_juridique_relire_regle', { p_id: id, p_statut: statut, p_relu_par: reluPar });
 }
 

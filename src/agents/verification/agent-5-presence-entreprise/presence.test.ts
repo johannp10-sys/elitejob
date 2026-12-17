@@ -30,9 +30,9 @@ test('#5 (base) : entreprise certifiée sur EliteJob reconnue sans recherche ni 
 });
 
 test('#5 : sans source de recherche, rien n\'est conclu', async () => {
-  const r = await verifierPresenceEntreprise('Sogea Satom', 'BF', { estCertifiee: async () => false });
+  const r = await verifierPresenceEntreprise('Sogea Satom', 'BF', { estCertifiee: async () => false, recherche: null });
   assert.deepEqual(r, { statut: 'non_verifiee', raison: 'aucune_source' });
-  assert.deepEqual(await verifierPresenceEntreprise(' ', 'BF', { estCertifiee: async () => false }),
+  assert.deepEqual(await verifierPresenceEntreprise(' ', 'BF', { estCertifiee: async () => false, recherche: null }),
     { statut: 'non_verifiee', raison: 'nom_absent' });
 });
 

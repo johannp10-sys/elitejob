@@ -37,6 +37,19 @@ const REGLES_SMS_EMAIL = [
   },
 ];
 
+const REGLES_RECHERCHE_WEB = [
+  {
+    selector: 'Literal[value=/api\\.tavily\\.com/]',
+    message:
+      "Adresse du fournisseur de recherche interdite ici : seul src/agents/transversal/recherche-web " +
+      'interroge le web (point de passage unique, 17/12/2026).',
+  },
+  {
+    selector: "Literal[value='TAVILY_API_KEY']",
+    message: 'La clé de recherche web ne se lit que dans src/agents/transversal/recherche-web.',
+  },
+];
+
 export default tseslint.config(
   {
     ignores: ['dist/**', 'node_modules/**'],
@@ -70,16 +83,20 @@ export default tseslint.config(
   // des API Orange et Brevo et le nom des variables de leurs secrets.
   {
     rules: {
-      'no-restricted-syntax': ['error', ...REGLES_DEEPSEEK, ...REGLES_SMS_EMAIL],
+      'no-restricted-syntax': ['error', ...REGLES_DEEPSEEK, ...REGLES_SMS_EMAIL, ...REGLES_RECHERCHE_WEB],
     },
   },
   {
+    files: ['src/agents/transversal/recherche-web/index.ts'],
+    rules: { 'no-restricted-syntax': ['error', ...REGLES_DEEPSEEK, ...REGLES_SMS_EMAIL] },
+  },
+  {
     files: ['src/agents/transversal/agent-22-deepseek/client.ts'],
-    rules: { 'no-restricted-syntax': ['error', ...REGLES_SMS_EMAIL] },
+    rules: { 'no-restricted-syntax': ['error', ...REGLES_SMS_EMAIL, ...REGLES_RECHERCHE_WEB] },
   },
   {
     files: ['src/agents/communication/agent-16-notification/fournisseurs/*.ts'],
-    rules: { 'no-restricted-syntax': ['error', ...REGLES_DEEPSEEK] },
+    rules: { 'no-restricted-syntax': ['error', ...REGLES_DEEPSEEK, ...REGLES_RECHERCHE_WEB] },
   },
   {
     files: ['src/**/*.test.ts'],

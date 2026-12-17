@@ -43,7 +43,7 @@
 
 - **Purge des candidats (CV gardé 2 ans) et acceptations des CGU** (16/12/2026). Une acceptation des CGU est en ajout
   seul et bloque la suppression du candidat (`on delete restrict`). Quand la purge sera codée : décider si la preuve
-  d'acceptation est gardée sans le lien vers la personne, ou supprimée avec elle (question pour l'Agent #19 et le juriste).
+  d'acceptation est gardée sans le lien vers la personne, ou supprimée avec elle (question pour l'Agent #19, puis validation par le fondateur).
 - **Garantie en base « aucun candidat sans acceptation »** (16/12/2026). Aujourd'hui seule `fn_creer_compte_candidat`
   crée un compte (et le verrou de #22 refuse l'IA sans acceptation). Un déclencheur différé l'imposerait à toute
   insertion, mais casse les 20+ tests qui insèrent un candidat directement : à faire en adaptant ces tests.
@@ -110,7 +110,7 @@
 ## Certification des recruteurs (17/12/2026, DT-027)
 
 - Colonnes d'identité du recruteur (nom, prénoms, lien vers sa pièce lue par #1a) dans `comptes_recruteurs` : proposition de schéma à faire au fondateur.
-- Vérificateurs d'IFU en ligne, un par pays (Burkina, Côte d'Ivoire, Sénégal, Mali, Niger), si un service le permet ; sinon confirmation par un administrateur (droit à créer).
+- Vérification de l'IFU en ligne (DT-037) : tester depuis le serveur, une fois en ligne, les pages officielles du Burkina (DGI), de Côte d'Ivoire (e-impots) et du Sénégal (e-ninea) ; si l'une exige JavaScript ou change de formulaire, écrire un adaptateur pour ce pays. Trouver les pages du Mali et du Niger (découverte automatique prévue).
 - Revérification mensuelle de l'IFU (`ifu_derniere_verif`) : tâche planifiée à écrire.
 - Acceptation des CGU recruteurs à l'inscription (DT-017) : non modélisée.
 - Écran d'envoi des documents de l'entreprise (comme `web/depot-pieces.html`).
@@ -150,12 +150,12 @@
 ## Présence des employeurs (17/12/2026, DT-033)
 
 - Brancher #5 après une validation N3 (#23) et garder l'indicateur (colonne ou table, migration à proposer).
-- Adaptateur de la source de recherche web, une fois choisie (Q-011).
+- Clé Tavily (`TAVILY_API_KEY`, facultative, quota gratuit sans carte) à définir par le fondateur sur le serveur (DT-039).
 - Montrer l'indicateur au recruteur (« employeur vérifié en ligne ») sans jamais révéler l'identité du candidat.
 
 ## Recherche d'offres (17/12/2026, DT-034)
 
-- Choisir les sources (Q-012), vérifier leurs conditions et les activer (`sources_offres`).
+- Sites d'offres par pays (DT-038) : premiers essais réels des deux sites du Burkina et des sites découverts, une fois le service déployé ; certains sites peuvent exiger JavaScript.
 - Déployer `lancer.ts` sur OCI (heure fixe lundi et jeudi, exemple `0 2 * * 1,4`), avec les variables du serveur.
 - Lire un lien d'offre externe pour #26b (aujourd'hui : intitulé et description saisis à la main).
 - Faire valider les catégories (`docs/CATEGORIES_OFFRES_A_VALIDER.md`), puis aligner les secteurs des profils candidats sur ce référentiel pour le matching (#10).
@@ -165,9 +165,9 @@
 ## Juridique (17/12/2026, DT-035)
 
 - Importer les 5 lois (CI, SN, ML, BF, NE) depuis leurs textes officiels (`importer.ts`), puis produire les brouillons de CGU et de confidentialité par pays.
-- Désigner un juriste local pour relire règles et documents (décision déjà en attente : garder la relecture, recommandé).
+- Validation des règles et des documents par le fondateur dans la console (décision du 17/12/2026 : pas d'avocat).
 - Console : relecture des règles, cycle de vie des documents, passage d'un document publié vers `versions_cgu` (empreinte, clause IA) pour l'acceptation à l'inscription.
-- Recherches web de nouvelles versions des lois : table de cache et source à choisir (même question que Q-011).
+- Recherches web de nouvelles versions des lois : table de cache ; source : Tavily (DT-039).
 - Découpage : une ligne du corps commençant par « Article 5 de la présente loi… » serait prise pour un nouvel article ; vérifier chaque import.
 
 ## Activation des candidats (17/12/2026, DT-036)

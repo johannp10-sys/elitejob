@@ -13,6 +13,23 @@ import {
 } from '../../transversal/agent-21-supabase';
 import { normaliserTexte } from '../../../shared/normalisation';
 import type { PaysCode } from '../../../shared/types';
+import {
+  creerVerificateurIfuOfficiel,
+  denominationsConcordent,
+  type VerificateurIfuEnLigne,
+} from './ifu-en-ligne';
+
+export {
+  creerVerificateurIfuOfficiel,
+  chercherPageVerification,
+  denominationsConcordent,
+  domaineGouvernemental,
+  verificateurIfuNonBranche,
+  type ContexteIfu,
+  type StatutIfuEnLigne,
+  type VerificateurIfuEnLigne,
+} from './ifu-en-ligne';
+export { formulaireDeVerification, formulairesDePage, champNumero, soumettreNumero, type Requeteur } from './formulaire';
 
 // Agent #6 — Certification des recruteurs (entreprises). À partir de deux documents photographiés
 // (extrait RCCM, attestation IFU) et de l'identité du recruteur lue sur sa pièce (#1a) :
@@ -20,9 +37,11 @@ import type { PaysCode } from '../../../shared/types';
 //  2. contrôles par le code : numéro RCCM au format OHADA, pays du registre (qui fixe le palier
 //     tarifaire de l'entreprise, jamais l'IP ni le moyen de paiement), même dénomination sur les
 //     deux documents et à l'inscription, IFU non radié, recruteur parmi les dirigeants inscrits ;
-//  3. statut de l'IFU en ligne, par pays (vérificateur branchable, aucun n'est encore écrit).
-// Rien n'est jamais certifié par défaut : panne IA, document peu sûr ou IFU non vérifié en ligne
-// laissent le dossier « en_attente ». Un écart réel (autre entreprise, recruteur absent des
+//  3. statut de l'IFU sur le site officiel du pays (ifu-en-ligne.ts) : lien imprimé sur
+//     l'attestation, sinon page de vérification de l'administration fiscale.
+// Rien n'est jamais certifié par défaut : panne IA, document peu sûr ou site officiel injoignable
+// laissent le dossier « en_attente ». Seul un pays sans aucune page de vérification en ligne
+// trouvée est certifié sur pièces, avec revérification chaque mois. Un écart réel (autre entreprise, recruteur absent des
 // dirigeants, faux indices) le rend « a_corriger », avec un motif clair : le recruteur corrige et renvoie ses documents.
 
 const PAYS: PaysCode[] = ['CI', 'SN', 'ML', 'BF', 'NE'];
@@ -40,6 +59,7 @@ export interface LectureIfu {
   numero?: string;
   denomination?: string;
   radie: boolean;
+  lienVerification?: string;
   suspicionFalsification: boolean;
   motif?: string;
 }
@@ -48,19 +68,6 @@ export interface IdentiteRecruteur {
   nom: string;
   prenoms: string;
 }
-
-export type StatutIfuEnLigne = 'actif' | 'desactive' | 'non_disponible';
-
-export interface VerificateurIfuEnLigne {
-  verifier(pays: PaysCode, ifu: string): Promise<StatutIfuEnLigne>;
-}
-
-/** Aucun service en ligne n'est encore branché : le dossier reste en attente de cette étape. */
-export const verificateurIfuNonBranche: VerificateurIfuEnLigne = {
-  async verifier() {
-    return 'non_disponible';
-  },
-};
 
 export interface DossierEntreprise {
   entrepriseId: string;
@@ -111,6 +118,9 @@ export function interpreterIfu(r: Record<string, unknown>): LectureIfu | null {
     numero: texte(r.numero, 40),
     denomination: texte(r.denomination),
     radie: r.radie === true,
+    lienVerification: typeof r.lienVerification === 'string' && /^https:\/\/[^\s]+$/i.test(r.lienVerification.trim())
+      ? r.lienVerification.trim().slice(0, 500)
+      : undefined,
     suspicionFalsification: r.suspicionFalsification === true,
     motif: texte(r.motif),
   };
@@ -125,16 +135,6 @@ export function analyserNumeroRccm(numero: string | undefined): { pays: PaysCode
   if (!m) return null;
   const pays = PAYS.find((p) => p === m[1]);
   return pays ? { pays, lettre: m[4] } : null;
-}
-
-const MOTS_FORME = /\b(sarl|sa|sas|sasu|suarl|snc|scs|gie|ets|etablissements?|societe|ste|groupe|cie|compagnie|et)\b/g;
-
-export function denominationsConcordent(a: string | undefined, b: string | undefined): boolean {
-  const simplifier = (t: string | undefined) =>
-    (normaliserTexte((t ?? '').replace(/[.,'’&()-]/g, ' ')) ?? '').replace(MOTS_FORME, ' ').replace(/\s+/g, ' ').trim();
-  const x = simplifier(a);
-  const y = simplifier(b);
-  return x !== '' && x === y;
 }
 
 function jetonsNom(t: string | undefined): string[] {
@@ -239,11 +239,31 @@ export async function certifierEntreprise(
   const decision = evaluerDossier(dossier, rccm, ifu);
   if (decision.statut !== 'en_attente' || !decision.pays || !decision.ifu) return decision;
 
-  const enLigne = await (deps.ifuEnLigne ?? verificateurIfuNonBranche).verifier(decision.pays, decision.ifu);
+  const enLigne = await (deps.ifuEnLigne ?? creerVerificateurIfuOfficiel({ routeur })).verifier(decision.pays, decision.ifu, {
+    denomination: dossier.denominationDeclaree,
+    lienVerification: ifu?.lienVerification,
+  });
   if (enLigne === 'desactive') {
     return { ...decision, statut: 'a_corriger', ifuStatut: 'desactive', motifs: ["L'IFU est désactivé auprès de l'administration fiscale"] };
   }
+  if (enLigne === 'non_confirme') {
+    return {
+      ...decision,
+      statut: 'a_corriger',
+      motifs: [
+        "Le numéro IFU n'a pas été confirmé sur le site officiel de l'administration fiscale pour cette entreprise : " +
+          "vérifiez le numéro, ou envoyez l'attestation délivrée en ligne avec sa référence de vérification",
+      ],
+    };
+  }
   if (enLigne === 'actif') return { ...decision, statut: 'certifiee', ifuStatut: 'actif', motifs: [] };
+  if (enLigne === 'sans_service') {
+    return {
+      ...decision,
+      statut: 'certifiee',
+      motifs: ["IFU contrôlé sur document : aucune vérification officielle en ligne trouvée pour ce pays, nouvelle vérification chaque mois"],
+    };
+  }
   return decision;
 }
 
