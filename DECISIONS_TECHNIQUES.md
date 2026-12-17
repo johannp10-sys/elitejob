@@ -508,6 +508,15 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 - **Durée** : une session s'arrête proprement après 3 h 30 (« interrompue ») ; une source en panne n'arrête pas les autres ; le journal `sessions_sourcing` ne garde que des nombres.
 - **Migration** : `20261217060000_sourcing.sql` (non poussée) ; `20261217020000` et `20261217040000` ajustées (`on delete set null`), elles aussi non poussées.
 
+## DT-035 — Agent #19 : base juridique séparée, réponses et brouillons fondés sur des articles cités (17/12/2026)
+
+- **Base** : schéma `juridique` (demande du fondateur, 15/12/2026), non exposé par l'API ; accès par les seules fonctions `fn_juridique_*` (clé serveur, DT-005). Tables : `sources` (texte officiel versionné, empreinte SHA-256, adresse https ou fichier d'origine ; ajout seul), `articles` (découpés article par article, domaines, recherche plein texte en français sans accents ; seuls les domaines se reclassent), `regles` (proposées, puis relues par un juriste nommé ; une règle relue ne change plus), `modeles_documents` (CGU candidats, CGU recruteurs, politique de confidentialité, par pays : brouillon → relu → publié → retiré ; texte figé après relecture ; une seule version publiée par type et pays), `verifications` (questions des agents ; ajout seul). Pays lus dans `pays`.
+- **Import** : le code découpe le texte en articles (« Article 12 », « Art. 12 bis », « Article premier »), sans IA ; même texte déjà importé = rien d'ajouté ; texte modifié = version suivante, l'ancienne gardée. L'IA (Flash, « classement-articles ») range les articles dans 12 domaines fixes ; un lot non classé reste sans domaine. Outil : `agent-19-juridique/importer.ts`.
+- **Réponses aux agents** (`repondreQuestionJuridique`) : articles les plus proches de la question (dernière version de chaque texte) et règles relues, lecture IA « analyse-juridique » (Pro) ; une réponse sans article cité parmi ceux fournis est refusée (« sans réponse ») ; doute = en attente ; la réponse reste « à relire par un juriste » tant qu'aucune règle relue ne la fonde. Courriels et téléphones retirés de la question.
+- **Brouillons** (`redigerBrouillonDocument`) : lecture IA « redaction-juridique » (Pro) avec les articles, les règles relues et les exigences de la plateforme (CGU acceptées à l'inscription, analyse IA hors du pays, non-remboursement et avoirs, aucun prix écrit, pas de garantie d'embauche, CV gardé 2 ans, anonymat, engagements des recruteurs) ; chaque section indique ses fondements ; montant écrit par l'IA remplacé par un renvoi à la grille ; aucune section fondée = rien d'enregistré. Tout document reste un brouillon jusqu'à la relecture d'un juriste local (DT-011).
+- **Pas encore** : recherches web de nouvelles versions des lois (source à choisir, comme Q-011) ; passage d'un document publié vers `versions_cgu` (étape 1) depuis la console.
+- **Migration** : `20261217070000_juridique.sql` (non poussée) ; routes `classement-articles` (Flash → Pro) et `redaction-juridique` (Pro).
+
 ## Modèle d'entrée pour les futures décisions
 
 ```

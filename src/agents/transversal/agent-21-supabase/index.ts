@@ -166,3 +166,22 @@ export {
   purgerOffresExpirees,
 } from './sourcing';
 export type { SourceOffres, ReferentielOffres, OffreCollectee, CompteursSession } from './sourcing';
+export {
+  importerSourceJuridique,
+  lireArticlesDeSource,
+  classerArticlesJuridiques,
+  chercherArticlesJuridiques,
+  lireReglesRelues,
+  noterVerificationJuridique,
+  enregistrerBrouillonJuridique,
+  proposerRegleJuridique,
+  relireRegleJuridique,
+  changerStatutDocumentJuridique,
+} from './juridique';
+export type {
+  SourceJuridique,
+  ArticleAImporter,
+  ArticleJuridique,
+  RegleJuridique,
+  TypeDocumentJuridique,
+} from './juridique';

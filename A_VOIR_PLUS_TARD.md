@@ -162,6 +162,14 @@
 - Durée de garde des offres collectées sans date limite : 90 jours (hypothèse).
 - `PLAN_RELANCE.md` ligne « Pas commencés » du tableau de synthèse : périmée, à remettre à jour.
 
+## Juridique (17/12/2026, DT-035)
+
+- Importer les 5 lois (CI, SN, ML, BF, NE) depuis leurs textes officiels (`importer.ts`), puis produire les brouillons de CGU et de confidentialité par pays.
+- Désigner un juriste local pour relire règles et documents (décision déjà en attente : garder la relecture, recommandé).
+- Console : relecture des règles, cycle de vie des documents, passage d'un document publié vers `versions_cgu` (empreinte, clause IA) pour l'acceptation à l'inscription.
+- Recherches web de nouvelles versions des lois : table de cache et source à choisir (même question que Q-011).
+- Découpage : une ligne du corps commençant par « Article 5 de la présente loi… » serait prise pour un nouvel article ; vérifier chaque import.
+
 ## Décisions en attente
 
 - **DT-011, point 3** (12/12/2026) : garder ou retirer la relecture des textes juridiques par un conseil local avant

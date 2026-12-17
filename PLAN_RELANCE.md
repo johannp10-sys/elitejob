@@ -168,7 +168,7 @@ Contact. Ces textes seront repris par l'Agent #19 et relus par un juriste.
 3. ~~**#8 Analyse de CV** (#8a extraction, #8b diagnostic gratuit)~~ (codé le 17/12/2026, DT-025 ; route IA à pousser).
 4. ~~**#7 Anti-fraude** (indispensable avant tout commentaire de recruteur livré à un candidat)~~ (filtre des commentaires codé le 17/12/2026, DT-026 ; falsifications de documents et console de relecture à faire).
 5. ✅ **#6 Certification des recruteurs** (codée le 17/12/2026, DT-027 ; IFU en ligne : décision Q-010), puis ✅ #15 rédaction payante (17/12/2026, DT-028), puis ✅ #13/#14 aide en ligne (17/12/2026, DT-029), puis ✅ #26 Pack RH (17/12/2026, DT-030), puis ✅ #18 statistiques (17/12/2026, DT-031), puis ✅ #20 supervision (17/12/2026, DT-032), puis ✅ #5 présence des employeurs (17/12/2026, DT-033), puis ✅ #24 recherche d'offres (17/12/2026, DT-034 ; sources : Q-012).
-6. **#19 Juridique** avec sa base `juridique`, **avant la mise en ligne** (calendrier du fondateur, DT-017) : CGU par
+6. ✅ **#19 Juridique** avec sa base `juridique` (codé le 17/12/2026, DT-035 ; reste : importer les 5 lois, relecture par un juriste), **avant la mise en ligne** (calendrier du fondateur, DT-017) : CGU par
    pays d'après les 5 lois, versions et mises à jour (engagements des recruteurs inclus dans leurs CGU), veille
    juridique, réponses aux autres agents ; relecture par un juriste local.
 7. **#25 Marketing en dernier**, sous-traitable à l'agence IA du fondateur.
