@@ -52,11 +52,27 @@
 - **Kimi K3 en secours** (16/12/2026). Pas de route de secours chez un autre fournisseur tant que le nom exact du modèle,
   l'adresse de l'API et sa politique de données ne sont pas vérifiés ; la colonne `modele_secours` est prête.
 - **Seuil de confiance de l'escalade** (16/12/2026) : 0,7 par défaut, à ajuster après les premiers vrais essais.
-- **Bascule des vérificateurs #1 à #4 et du scoreur sur le routeur** : étape 2 du plan.
+- ~~**Bascule des vérificateurs #1 à #4 et du scoreur sur le routeur** : étape 2 du plan.~~ Faite le 17/12/2026 (le scoreur reste à brancher dans #10).
 - **Case d'accord sur l'écran d'inscription** (16/12/2026, demande du fondateur). Une case « J'ai lu et j'accepte les CGU »
   (lien vers le texte de la version en vigueur), jamais cochée d'avance ; le bouton « Créer mon compte » reste grisé tant
   qu'elle n'est pas cochée. Le serveur refuse de toute façon un compte sans acceptation (`fn_creer_compte_candidat`).
   Même principe pour le non-remboursement avant un paiement. À faire avec l'écran d'inscription.
+
+## Étape 2 (stockage des pièces et lecture des CV, 17/12/2026)
+
+- **CV en PDF scanné** (17/12/2026). Un PDF fait d'images n'a pas de texte : il est déclaré « CV illisible » et le
+  candidat renvoie un PDF ou un Word avec du texte. Plus tard, si c'est fréquent : convertir les pages en images et
+  les faire lire par le modèle de vision (coût IA à chiffrer).
+- **Pièces envoyées en PDF** (17/12/2026). Diplômes, attestations et casier sont acceptés seulement en photo (JPEG, PNG,
+  WebP), car le modèle de vision ne lit pas un PDF. Si les candidats ont surtout des scans en PDF, ajouter la
+  conversion de la première page en image.
+- **Fiche des pièces en base** (17/12/2026). Aujourd'hui une pièce est retrouvée par son chemin (candidat, type, nom
+  unique). Une table des dépôts (qui, quand, quel type, statut de lecture) sera utile pour l'espace candidat et la
+  console : migration à proposer avec l'écran d'envoi.
+- **Durée de conservation des pièces** (17/12/2026). Les pièces suivent la règle des 2 ans des CGU ; leur suppression
+  sera faite avec la purge des candidats.
+- **Alertes `npm audit` sur les outils de développement** (17/12/2026) : eslint et ses dépendances (cross-spawn,
+  semver), non embarqués dans la plateforme. Mettre à jour ces outils lors d'un prochain lot.
 
 ## Décisions en attente
 

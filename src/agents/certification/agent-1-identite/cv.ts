@@ -6,7 +6,9 @@ import {
   type DependancesRouteurIA,
 } from '../../transversal/agent-22-deepseek';
 import { normaliserTexte } from '../../../shared/normalisation';
+import { candidatDeLaPiece, PieceRefuseeError } from '../../transversal/agent-21-supabase';
 import type { DocumentSoumis, RapportCv } from '../types';
+import { creerExtracteurTexteCv } from './extracteur-cv';
 
 // Confirmation du CV au niveau 1 (DT-015, règles A1 à A5). Le CV arrive en PDF ou Word
 // (upload) ; son texte est extrait localement puis lu par la tâche « analyse-cv-niveau1 »
@@ -27,8 +29,8 @@ export interface LecteurCv {
   lire(document: DocumentSoumis): Promise<LectureCv>;
 }
 
-// Extraction du texte d'un PDF ou d'un Word. AUCUNE bibliothèque n'est encore choisie :
-// tant qu'aucun extracteur n'est branché, on échoue explicitement plutôt que d'inventer.
+// Extraction du texte d'un PDF ou d'un Word (extracteur-cv.ts : unpdf et mammoth). Un
+// extracteur « non configuré » reste disponible pour les tests et échoue explicitement.
 export interface ExtracteurTexteCv {
   extraire(document: DocumentSoumis): Promise<string>;
 }
@@ -58,11 +60,15 @@ function liste(v: unknown): string[] {
 
 export function creerLecteurCvIA(
   candidatId: string,
-  extracteur: ExtracteurTexteCv = extracteurTexteNonConfigure,
+  extracteur: ExtracteurTexteCv = creerExtracteurTexteCv(),
   deps: DependancesRouteurIA = dependancesRouteurIAParDefaut()
 ): LecteurCv {
   return {
     async lire(document) {
+      // Une pièce déposée ne se lit que pour le candidat à qui elle appartient.
+      if (document.chemin && candidatDeLaPiece(document.chemin) !== candidatId) {
+        throw new PieceRefuseeError("Ce CV n'appartient pas au candidat vérifié");
+      }
       const contenu = await extracteur.extraire(document);
       if (contenu.trim() === '') return { lisible: false, telephones: [], fautes: [] };
 

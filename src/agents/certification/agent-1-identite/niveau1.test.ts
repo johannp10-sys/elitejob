@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { verifierNiveau1, verifierNiveau1CvSeul, type ContexteNiveau1 } from './niveau1';
 import { ExtracteurCvNonConfigureError, type LectureCv, type LecteurCv } from './cv';
+import { TelechargementCvImpossibleError } from './extracteur-cv';
 import {
   chiffreControle,
   type DossierPieceIdentite,
@@ -113,7 +114,11 @@ test('CV illisible ou lecture indisponible → en attente, sans suspension', asy
   assert.equal(r1.statut, 'en_attente');
   assert.equal(r1.cvIllisible, true);
 
-  for (const erreur of [new ConsentementAnalyseIAAbsentError('x'), new ExtracteurCvNonConfigureError('x')]) {
+  for (const erreur of [
+    new ConsentementAnalyseIAAbsentError('x'),
+    new ExtracteurCvNonConfigureError('x'),
+    new TelechargementCvImpossibleError('x'),
+  ]) {
     const r = await verifierNiveau1(PASSEPORT, CONTEXTE, piece(), {
       document: DOC,
       lecteur: { lire: async () => { throw erreur; } },

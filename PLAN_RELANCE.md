@@ -32,8 +32,8 @@ Le candidat paie un palier (Bronze N1, Argent N2, Or N3, Diamant N4) ; il n'est 
 | Pipeline | #23 | enchaîne N1 à N4, plafonne au palier payé, gère la correction (gratuite ou 1 000 F) | codé et testé |
 
 **Ce qui manque pour une certification réelle** : (1) l'enregistrement de l'acceptation des CGU à l'inscription (version,
-date, IP), que #22 lit pour lever son verrou ; ~~(2) le routeur de #22 ; (3) brancher les vérificateurs réels déjà écrits à la place des bouchons~~ (faits le 16 et le 17/12/2026) ; (4) l'extracteur
-PDF/Word du CV, l'écran de capture de la pièce et le stockage des images ; (5) le fournisseur SMS et email ; (6) le
+date, IP), que #22 lit pour lever son verrou ; ~~(2) le routeur de #22 ; (3) brancher les vérificateurs réels déjà écrits à la place des bouchons~~ (faits le 16 et le 17/12/2026) ; (4) ~~l'extracteur
+PDF/Word du CV et le stockage des images~~ (faits le 17/12/2026), l'écran de capture de la pièce ; (5) le fournisseur SMS et email ; (6) le
 paiement réel du palier (#17 + agrégateur). La certification des **recruteurs** (#6 : RCCM, IFU, signataire) n'est pas commencée.
 
 ## 2. Routeur de modèles IA (dans l'Agent #22)
@@ -164,7 +164,7 @@ Contact. Ces textes seront repris par l'Agent #19 et relus par un juriste.
    l'inscription** (table des versions des CGU + table `acceptations_cgu`, dans la même transaction que la création du
    compte, DT-017). #22 vérifie cette acceptation : c'est ce qui lève son verrou, sans attendre #19.
 2. **Certification réelle des candidats** : ~~brancher les vérificateurs IA déjà écrits de #1 à #4 sur le routeur~~ (fait le 17/12/2026),
-   URL signées Storage, extracteur PDF/Word du CV, écran de capture et stockage des pièces, fournisseur SMS et email.
+   ~~URL signées Storage, extracteur PDF/Word du CV, stockage des pièces~~ (faits le 17/12/2026), écran de capture, fournisseur SMS et email.
 3. **#8 Analyse de CV** (#8a extraction, #8b diagnostic gratuit).
 4. **#7 Anti-fraude** (indispensable avant tout commentaire de recruteur livré à un candidat).
 5. **#6 Certification des recruteurs**, puis les autres agents (#15, #13/#14, #24, #26, #5, #18, #20).

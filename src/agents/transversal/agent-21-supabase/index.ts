@@ -112,3 +112,20 @@ export {
   enregistrerAppelIA,
   modifierRouteIA,
 } from './cgu-ia';
+
+export type { TypePiece, FormatPiece, StockagePieces, PieceDeposee } from './pieces';
+export {
+  ESPACE_PIECES,
+  TAILLE_MAX_PIECE,
+  DUREE_LIEN_DEFAUT_SECONDES,
+  FORMATS_ACCEPTES,
+  PieceRefuseeError,
+  detecterFormat,
+  typeMime,
+  cheminPieceValide,
+  stockagePiecesSupabase,
+  deposerPiece,
+  lienTemporairePiece,
+  telechargerPiece,
+  candidatDeLaPiece,
+} from './pieces';

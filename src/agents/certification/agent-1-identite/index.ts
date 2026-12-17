@@ -13,6 +13,7 @@ import { lireOuAttendre } from '../attente-ia';
 
 export * from './etape0';
 export * from './cv';
+export * from './extracteur-cv';
 export type { EnvoyeurSms } from './sms';
 export { envoyeurSmsSimule } from './sms';
 export type { EnvoyeurEmail } from './email';

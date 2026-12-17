@@ -12,6 +12,7 @@ import {
   type EcartCv,
   type LecteurCv,
 } from './cv';
+import { TelechargementCvImpossibleError } from './extracteur-cv';
 import { estAnalyseIAEnAttente } from '../../transversal/agent-22-deepseek';
 import type { DossierPieceIdentite, LecteurPieceIdentite } from '../agent-1a-capture-identite';
 
@@ -73,11 +74,15 @@ async function confirmerCv(
   try {
     lecture = await cv.lecteur.lire(cv.document);
   } catch (erreur) {
-    if (estAnalyseIAEnAttente(erreur) || erreur instanceof ExtracteurCvNonConfigureError) {
+    if (
+      estAnalyseIAEnAttente(erreur) ||
+      erreur instanceof ExtracteurCvNonConfigureError ||
+      erreur instanceof TelechargementCvImpossibleError
+    ) {
       return {
         ...commun,
         statut: 'en_attente',
-        motifBlocage: 'Lecture du CV indisponible pour le moment (analyse IA non autorisée, non configurée ou non concluante)',
+        motifBlocage: 'Lecture du CV indisponible pour le moment (fichier indisponible, ou analyse IA non autorisée, non configurée ou non concluante)',
       };
     }
     throw erreur; // panne technique : on ne pénalise pas le candidat
