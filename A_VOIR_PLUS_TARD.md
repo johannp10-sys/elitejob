@@ -147,6 +147,12 @@
 - Montant du plafond de dépense IA par jour : à fixer par le fondateur (variable du serveur).
 - Seuils d'alerte (30 % d'échecs sur 5 appels par tâche, 50 % sur 10 appels au total) à revoir avec le vrai trafic.
 
+## Présence des employeurs (17/12/2026, DT-033)
+
+- Brancher #5 après une validation N3 (#23) et garder l'indicateur (colonne ou table, migration à proposer).
+- Adaptateur de la source de recherche web, une fois choisie (Q-011).
+- Montrer l'indicateur au recruteur (« employeur vérifié en ligne ») sans jamais révéler l'identité du candidat.
+
 ## Décisions en attente
 
 - **DT-011, point 3** (12/12/2026) : garder ou retirer la relecture des textes juridiques par un conseil local avant

@@ -105,3 +105,11 @@
 - **Recommandation de Claude Code** : B au lancement (peu d'entreprises au début, aucun faux certifié), A plus tard si le volume grossit.
 - **Bloquant ?** non (le reste est codé)
 - **Décision fondateur requise ?** oui
+
+### Q-011 — Vérifier en ligne l'existence des employeurs (Agent #5) : quelle source, et avec quel effet ?
+- **Contexte** : #5 est codé (DT-033). Il reconnaît déjà gratuitement les employeurs certifiés sur EliteJob. Pour les autres, il faut une source de recherche web (API de moteur de recherche), qui demande un compte et peut être payante au-delà d'un quota gratuit.
+- **Options (source)** : A) pas de source pour l'instant (« non vérifiée » sauf employeur certifié EliteJob) ; B) ouvrir un compte chez un fournisseur de recherche web (compte et coût à votre charge) ; C) vérification manuelle par l'équipe dans la console.
+- **Options (effet)** : 1) indicateur seulement, montré au recruteur ; 2) un employeur introuvable bloque N3.
+- **Recommandation de Claude Code** : A + 1 au lancement (aucun compte à ouvrir, aucun candidat bloqué à tort), B plus tard si les recruteurs le demandent.
+- **Bloquant ?** non
+- **Décision fondateur requise ?** oui

@@ -489,6 +489,15 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 - **Branchement** : le routeur IA (#22) consulte l'admission avant chaque appel ; l'état est gardé 5 minutes ; si la supervision ne peut pas lire le journal (fonction absente, base injoignable), la plateforme reste ouverte.
 - **Reste** : alerte au fondateur.
 
+## DT-033 — Agent #5 : présence des employeurs, indicateur sans effet sur N3 (17/12/2026)
+
+- **Rôle** : dire si l'employeur inscrit sur une attestation (N3) existe réellement. Renommé « présence des employeurs » : aucun réseau social n'est lu directement (conditions d'utilisation, comptes requis).
+- **Étapes** : 1) entreprise certifiée sur EliteJob portant ce nom, dans ce pays (`fn_entreprise_certifiee_nommee`, gratuit) ; 2) sinon, si une source de recherche web est réglée, recherche du nom et du pays, puis lecture IA « presence-entreprise » (Flash) : seules les adresses https des résultats peuvent être retenues comme sources ; doute = « non vérifiée ».
+- **Données** : seul le nom de l'entreprise et le pays partent ; jamais une donnée du candidat (pas de contrôle de consentement nécessaire).
+- **Hypothèse (Q-011)** : indicateur seulement ; un employeur introuvable n'invalide pas N3 (beaucoup de petites entreprises de la zone n'ont aucune présence en ligne).
+- **Source de recherche** : non choisie (compte et coût éventuel à décider par le fondateur, Q-011) ; sans source, le résultat est « non vérifiée ».
+- **Migration** : fonction et route ajoutées à `20261217050000_statistiques.sql` (non poussée).
+
 ## Modèle d'entrée pour les futures décisions
 
 ```

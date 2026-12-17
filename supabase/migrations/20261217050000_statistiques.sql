@@ -211,3 +211,27 @@ as $$
   group by tache
   order by tache;
 $$;
+
+-- ----------------------------------------------------------------------------
+-- 5. Présence d'un employeur (Agent #5, DT-033)
+-- ----------------------------------------------------------------------------
+-- Une entreprise certifiée sur EliteJob porte-t-elle ce nom (comparaison sans
+-- accents ni majuscules), dans ce pays si on le donne ? Rend un booléen, rien
+-- d'autre sur l'entreprise.
+
+create or replace function fn_entreprise_certifiee_nommee(p_nom text, p_pays text default null)
+returns boolean
+language sql stable
+set search_path = public, pg_temp
+as $$
+  select exists (
+    select 1 from entreprises
+    where certifiee
+      and fn_normaliser_texte(nom) = fn_normaliser_texte(p_nom)
+      and (p_pays is null or tariff_country = p_pays)
+  );
+$$;
+
+insert into routes_ia (tache, difficulte, avec_image, modele_principal, modele_escalade, max_jetons_sortie, delai_ms) values
+  ('presence-entreprise', 'simple', false, 'deepseek-flash', null, 500, 60000)
+on conflict (tache) do nothing;

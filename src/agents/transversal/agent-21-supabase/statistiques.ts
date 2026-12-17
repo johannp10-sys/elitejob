@@ -73,3 +73,13 @@ export async function lireSanteIA(depuis: Date): Promise<SanteTacheIA[]> {
     coutEstimeUsd: Number(r.cout_estime_usd ?? 0),
   }));
 }
+
+// Présence d'un employeur parmi les entreprises certifiées (Agent #5, DT-033).
+export async function entrepriseCertifieeNommee(nom: string, pays: string | null): Promise<boolean> {
+  const { data, error } = await getSupabaseClient().rpc('fn_entreprise_certifiee_nommee', {
+    p_nom: nom,
+    p_pays: pays,
+  });
+  if (error) throw error;
+  return data === true;
+}
