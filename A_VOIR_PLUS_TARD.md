@@ -100,6 +100,13 @@
 - Expériences et diplômes lus dans le CV : non conservés en base (seuls secteurs, compétences, score et séniorité le sont) ; à revoir si le Matching en a besoin.
 - Secteurs en texte libre : à rapprocher des 25 secteurs prévus pour #24.
 
+## Filtre des commentaires (17/12/2026, DT-026)
+
+- Console de relecture humaine des commentaires `en_attente_validation` (droit à créer).
+- Livraison des commentaires au candidat : seulement le statut `ok`.
+- Volet « falsifications de documents » de l'Agent #7 : à concevoir (aujourd'hui, les vérificateurs #1 à #4 signalent les indices visibles).
+- Ajuster la liste des mots bloqués d'après les vrais commentaires (faux blocages).
+
 ## Décisions en attente
 
 - **DT-011, point 3** (12/12/2026) : garder ou retirer la relecture des textes juridiques par un conseil local avant

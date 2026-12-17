@@ -1,6 +1,7 @@
 import { insertReactionProfil } from '../../transversal/agent-21-supabase';
 import { matcherOffre, type OptionsMatching, type ResultatMatching } from '../agent-10-matching';
-import { FiltreCommentaire, filtreCommentaireSimule } from './filtre-commentaire';
+import type { FiltreCommentaire } from './filtre-commentaire';
+import { creerFiltreCommentaireAntiFraude } from '../../verification/agent-7-anti-fraude';
 import type { StatutFiltreCommentaire, TypeReaction } from '../../../shared/types';
 
 export type { FiltreCommentaire } from './filtre-commentaire';
@@ -59,13 +60,14 @@ export interface DependancesReaction {
 }
 
 const dependancesReactionParDefaut: DependancesReaction = {
-  filtre: filtreCommentaireSimule,
+  // Filtre réel de l'Agent #7 (17/12/2026, DT-026) ; le bouchon ne sert plus qu'aux tests.
+  filtre: creerFiltreCommentaireAntiFraude(),
   inserer: insertReactionProfil,
 };
 
 // Enregistre une vue / un like / un favori / un commentaire dans
 // reactions_profil. Un commentaire passe d'abord par le filtre anti-fuite de
-// contact (Agent #7 — simulé pour l'instant) ; son statut est stocké avec lui.
+// contact (Agent #7) ; son statut est stocké avec lui. Seul « ok » peut être livré au candidat.
 export async function enregistrerReaction(
   reaction: ReactionRecruteur,
   dependances: DependancesReaction = dependancesReactionParDefaut

@@ -4,12 +4,9 @@ export interface FiltreCommentaire {
   filtrer(texte: string): Promise<{ statut: StatutFiltreCommentaire }>;
 }
 
-// ⚠️ BOUCHON — TODO BLOQUANT AVANT LA MISE EN PRODUCTION.
-// Tout commentaire d'un recruteur doit être filtré à 100 % par Agent #7
-// (Anti-Fraude) avant livraison au candidat, pour bloquer toute fuite de
-// contact (règle d'anonymat, CLAUDE.md). Agent #7 n'existe pas encore : ce
-// bouchon LAISSE PASSER TOUS LES COMMENTAIRES TELS QUELS. Tant qu'il est
-// utilisé, aucun commentaire ne doit être livré à un vrai candidat.
+// ⚠️ BOUCHON RÉSERVÉ AUX TESTS : il laisse passer tous les commentaires.
+// Le filtre réel est celui de l'Agent #7 (verification/agent-7-anti-fraude,
+// 17/12/2026), branché par défaut dans l'Agent #12.
 export const filtreCommentaireSimule: FiltreCommentaire = {
   async filtrer() {
     return { statut: 'ok' };

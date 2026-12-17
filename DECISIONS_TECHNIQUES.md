@@ -405,7 +405,17 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 - **#8a** rend secteurs, compétences (30 au plus), langues, expériences (poste, entreprise, début et fin au mois), diplômes (intitulé, établissement, année). **#8b** rend le professionnalisme, les remarques de présentation, les fautes et les **incohérences de dates calculées par le code** (fin avant début, dates futures ou manquantes, plus de deux postes « en cours »).
 - **#8 (superviseur)** : `analyserCv` enregistre le profil et son score (#9), et la séniorité dans `candidats.niveau_seniorite` ; les préférences déjà déclarées (types de contrat, lieux, pays visés) sont gardées. `diagnosticCvGratuit` n'enregistre rien. Clause IA non acceptée, panne ou réponse peu sûre : `en_attente`, rien n'est écrit.
 - **Hypothèse retenue (à valider par le fondateur)** : séniorité = mois d'expérience cumulés, chevauchements comptés une fois, poste en cours compté jusqu'à aujourd'hui ; moins de 3 ans **junior**, de 3 à moins de 8 ans **confirmé**, 8 ans et plus **senior** (constantes `MOIS_CONFIRME`, `MOIS_SENIOR`).
-- **Migration** `20261217010000_route_analyse_cv.sql` : une ligne dans `routes_ia`, aucune table ni colonne. À relire puis pousser par le fondateur ; d'ici là la route est absente et l'analyse reste `en_attente`.
+- **Migration** `20261217010000_routes_ia_cv_commentaires.sql` (partagée avec DT-026) : une ligne dans `routes_ia` pour cette tâche, aucune table ni colonne. À relire puis pousser par le fondateur ; d'ici là la route est absente et l'analyse reste `en_attente`.
+
+## DT-026 — Filtre des commentaires des recruteurs (Agent #7) : le code bloque, l'IA confirme, le doute va à un humain (17/12/2026)
+
+- **Contexte** : règle métier n° 8 (100 % des commentaires filtrés) et anonymat : un commentaire ne doit jamais porter un moyen de contact. Le bouchon de #12 laissait tout passer.
+- **Décision** : `verification/agent-7-anti-fraude`, branché par défaut dans #12 (`enregistrerReaction`). Deux passages ; un commentaire n'est `ok` que s'il réussit les deux :
+  1. **le code** (`detecteur-contact.ts`) bloque téléphone (8 chiffres ou plus, séparés ou écrits en lettres, années exclues), email (y compris « arobase », « (at) », « point com »), lien ou nom de domaine, réseau social ou messagerie (y compris lettres espacées), invitation à se contacter ou à sortir de la plateforme ; plus de 1 000 caractères = bloqué. Les mots courants (« signal », « zoom ») sont laissés à l'IA pour ne pas bloquer à tort ;
+  2. **l'IA** (tâche `filtre-commentaire`, texte du recruteur seul, aucune donnée de candidat, donc pas de clause CGU candidat à vérifier) : contact déguisé, propos insultants, discriminatoires, sexuels ou menaçants, demande d'argent = `bloque` ; confiance sous 0,8 = `en_attente_validation`.
+- IA indisponible, route absente, réponse inexploitable : `en_attente_validation` (relecture humaine), **jamais `ok` par défaut**.
+- **Reste** : console de relecture des commentaires en attente ; livraison au candidat des seuls commentaires `ok` ; détection des falsifications de documents (autre volet de #7).
+- **Migration** : route `filtre-commentaire` dans `20261217010000_routes_ia_cv_commentaires.sql` (non poussée ; d'ici là tout commentaire part en relecture humaine).
 
 ## Modèle d'entrée pour les futures décisions
 

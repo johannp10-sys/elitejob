@@ -201,18 +201,22 @@ test('#8b : diagnostic gratuit sans rien enregistrer', async () => {
   }
 });
 
-test('migration : route « analyse-cv » en texte seul, Flash puis Pro', async () => {
+test('migration : routes « analyse-cv » et « filtre-commentaire » en texte seul, Flash puis Pro', async () => {
   const db = await creerBaseDeTest();
   try {
     const r = await db.query<{ difficulte: string; avec_image: boolean; modele_principal: string; modele_escalade: string }>(
-      `select difficulte, avec_image, modele_principal, modele_escalade from routes_ia where tache = 'analyse-cv'`
+      `select difficulte, avec_image, modele_principal, modele_escalade from routes_ia
+        where tache in ('analyse-cv', 'filtre-commentaire') order by tache`
     );
-    assert.deepEqual(r.rows[0], {
-      difficulte: 'moyen',
-      avec_image: false,
-      modele_principal: 'deepseek-flash',
-      modele_escalade: 'deepseek-v4-pro',
-    });
+    assert.equal(r.rows.length, 2);
+    for (const ligne of r.rows) {
+      assert.deepEqual(ligne, {
+        difficulte: 'moyen',
+        avec_image: false,
+        modele_principal: 'deepseek-flash',
+        modele_escalade: 'deepseek-v4-pro',
+      });
+    }
   } finally {
     await db.close();
   }

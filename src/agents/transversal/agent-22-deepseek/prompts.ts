@@ -144,3 +144,22 @@ export const PROMPT_COMPATIBILITE: PromptVersionne = {
     '(compétences, séniorité). Réponds UNIQUEMENT par un objet JSON valide : ' +
     '{"score":nombre entier de 0 à 100}. 0 = aucune compatibilité, 100 = compatibilité parfaite.',
 };
+
+// Commentaire d'un recruteur sur un profil anonyme (Agent #7). Le texte du recruteur seul,
+// aucune donnée de candidat. Le code a déjà bloqué les contacts évidents.
+export const PROMPT_FILTRE_COMMENTAIRE: PromptVersionne = {
+  id: 'filtre-commentaire',
+  version: 1,
+  systeme:
+    "Tu contrôles le commentaire qu'un recruteur veut laisser sur le profil ANONYME d'un candidat, " +
+    "sur une plateforme où le candidat et le recruteur ne doivent jamais échanger de coordonnées. " +
+    'Réponds UNIQUEMENT par un objet JSON valide, sans texte autour. ' +
+    '"contact" vaut true si le texte contient ou laisse deviner un moyen de contact ou une invitation à ' +
+    'communiquer hors de la plateforme, même déguisé (numéro écrit en lettres ou découpé, email, ' +
+    'réseau social, site web, nom de la personne à joindre, adresse, lieu de rendez-vous). ' +
+    '"inapproprie" vaut true si le texte est insultant, discriminatoire (origine, religion, sexe, ' +
+    'âge, handicap, état de santé, situation familiale), à caractère sexuel ou menaçant. ' +
+    '"demandeArgent" vaut true si le texte demande au candidat de payer quoi que ce soit. ' +
+    '"confiance" est un nombre entre 0 et 1 : ta confiance dans ces trois réponses. ' +
+    'Schéma : {"contact":bool,"inapproprie":bool,"demandeArgent":bool,"confiance":number}',
+};

@@ -13,7 +13,7 @@
 |---|---|---|
 | Codés et testés | 10 | #1 (avec #1a), #2, #3, #4, #23 (certification) · #9, #10, #11, #12 (matching) · #21 (accès base) |
 | Codés en partie | 4 | #16 Notification · #17 Paiement (agrégateur réel à brancher) · #19 Juridique (consentement de non-remboursement seul) · #22 DeepSeek (codé, refuse tout appel tant que la clause IA des CGU n'est pas branchée) |
-| Pas commencés | 12 | #5, #6, #7, #8 (+8a/8b), #13, #14, #15, #18, #20, #24, #25, #26 (26a/26b) |
+| Pas commencés | 10 | #5, #6, #13, #14, #15, #18, #20, #24, #25, #26 (26a/26b) |
 
 Soit **14 des 26 numéros touchés, dont 4 inachevés**. Les bouchons listés dans `CLAUDE.md` §0 sont toujours actifs
 (OCR, scoring IA, SMS, email, filtre des commentaires #7 qui laisse tout passer).
@@ -166,7 +166,7 @@ Contact. Ces textes seront repris par l'Agent #19 et relus par un juriste.
 2. **Certification réelle des candidats** : ~~brancher les vérificateurs IA déjà écrits de #1 à #4 sur le routeur~~ (fait le 17/12/2026),
    ~~URL signées Storage, extracteur PDF/Word du CV, stockage des pièces~~ (faits le 17/12/2026), ~~écran de capture~~ (fait le 17/12/2026), ~~fournisseur SMS et email~~ (codé le 17/12/2026).
 3. ~~**#8 Analyse de CV** (#8a extraction, #8b diagnostic gratuit)~~ (codé le 17/12/2026, DT-025 ; route IA à pousser).
-4. **#7 Anti-fraude** (indispensable avant tout commentaire de recruteur livré à un candidat).
+4. ~~**#7 Anti-fraude** (indispensable avant tout commentaire de recruteur livré à un candidat)~~ (filtre des commentaires codé le 17/12/2026, DT-026 ; falsifications de documents et console de relecture à faire).
 5. **#6 Certification des recruteurs**, puis les autres agents (#15, #13/#14, #24, #26, #5, #18, #20).
 6. **#19 Juridique** avec sa base `juridique`, **avant la mise en ligne** (calendrier du fondateur, DT-017) : CGU par
    pays d'après les 5 lois, versions et mises à jour (engagements des recruteurs inclus dans leurs CGU), veille

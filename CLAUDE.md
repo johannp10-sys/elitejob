@@ -18,14 +18,14 @@ Le fondateur consulte un conseiller (Claude Cowork) qui lit ce dossier. Pour év
 
 - **Dossier de travail : `C:\dev\elitejob-claude`.** Le dossier OneDrive (`Documents\elite job\claude`) ne contient
   que des documents de référence et un `CLAUDE.md` de redirection ; les shells n'y écrivent pas de façon fiable.
-- **Base Supabase** (projet `gksmswmadsuxcznapwbh`, eu-west-1, DT-004, plan gratuit) : **19 migrations poussées ; 20 en local** (la 20ᵉ, `20261217010000_route_analyse_cv.sql`, une ligne de route IA, attend la relecture et l'accord du fondateur)
+- **Base Supabase** (projet `gksmswmadsuxcznapwbh`, eu-west-1, DT-004, plan gratuit) : **19 migrations poussées ; 20 en local** (la 20ᵉ, `20261217010000_routes_ia_cv_commentaires.sql`, deux lignes de route IA, attend la relecture et l'accord du fondateur)
   (les 11 premières le 06/11/2026, les 8 suivantes — lot 2 Finance, avoirs, étape 1 CGU/routeur IA — le 17/12/2026). Base sans
   données clients (`grille_tarifaire` vide). `supabase db diff` est inutilisable (exige Docker, non installé) : vérifier
   l'alignement par `npx supabase migration list --remote` + `npx supabase db push --remote --dry-run`.
   ⚠️ Le plan gratuit met le projet en pause après quelques jours sans activité : le relancer par « Resume project » (gratuit) dans le tableau de bord avant tout envoi.
 - **Agents codés** : #21 (accès base), #19 (consentement non-remboursement seulement), #1 à #4 + #23 (certification),
   #16 (minimal : emails de suspension/correction, message interne recommandation), #9, #10, #11, #12 (Matching).
-- **Qualité** : `npm run typecheck`, `npm run lint`, `npm test` (314 tests le 17/12/2026, dont 4 pour le JavaScript de l'écran `web/`, `tsx --test`, base PGlite qui rejoue les
+- **Qualité** : `npm run typecheck`, `npm run lint`, `npm test` (320 tests le 17/12/2026, dont 4 pour le JavaScript de l'écran `web/`, `tsx --test`, base PGlite qui rejoue les
   vraies migrations) — tous verts. Barrières ESLint : `@supabase/supabase-js` importable uniquement par
   `agent-21-supabase/client.ts` (DT-005) ; URL et clé de l'API DeepSeek uniquement dans `agent-22-deepseek/client.ts` (DT-012).
 - **Étape 1 codée le 16/12/2026 (DT-017, DT-022), migration `20261216010000_cgu_routeur_ia.sql` poussée le 17/12/2026** (branche `claude/etape1-routeur-cgu`) : versions et acceptations des CGU (empreinte SHA-256, IP, horodatage serveur, ajout seul), `fn_creer_compte_candidat` (candidat + acceptation de la version en vigueur, ensemble ou rien), `fn_analyse_ia_autorisee`, `modeles_ia`, `routes_ia` (difficulté, escalade, secours, historique), `journal_appels_ia` (coût estimé, aucun contenu). Code : #21 `cgu-ia.ts`, #22 `routeur.ts` (`executerTacheIA`), `orchestration.ts` (`executerEnParallele`), `creerVerificateurConsentementCgu`. Les vérificateurs #1-#4 passaient encore par l'ancien chemin : basculés à l'étape 2 (ci-dessous).
@@ -37,10 +37,11 @@ Le fondateur consulte un conseiller (Claude Cowork) qui lit ce dossier. Pour év
   codant en dur la liste des pays (vision : zone francophone entière).
 - **Bouchons simulés à remplacer** : ~~OCR/authenticité CNI-diplôme-attestation-casier~~ (vérificateurs réels branchés le 17/12/2026 ; les bouchons ne servent plus qu'aux tests) ;
   scoring IA du Matching (scoreur réel prêt, passé par le routeur, non branché dans #10)  ; ~~SMS~~ et ~~email~~ (Orange et Brevo codés le 17/12/2026, simulés tant que les comptes ne sont pas ouverts) ; messagerie interne ; données CV
-  (Agent #8a — fournies par l'appelant) ; paiement de la correction 1 000 F (#17) et correction du CV (#15) ;
-  **filtre de commentaires (Agent #7) qui laisse TOUT passer**.
-- **⚠️ Règle de sécurité** : tant que le filtre de commentaires est un bouchon, **aucun commentaire de recruteur
-  ne doit être livré à un vrai candidat** (fuite de contact = rupture de l'anonymat).
+  (Agent #8a, codé le 17/12/2026, pas encore appelé à l'envoi du CV) ; paiement de la correction 1 000 F (#17) et correction du CV (#15) ;
+  ~~filtre de commentaires (Agent #7)~~ (filtre réel codé et branché dans #12 le 17/12/2026, DT-026 ; le bouchon ne sert plus qu'aux tests).
+- **⚠️ Règle de sécurité** : seul un commentaire de recruteur au statut `ok` (filtre de l'Agent #7, DT-026) peut être
+  livré à un candidat ; `bloque` jamais, `en_attente_validation` seulement après relecture humaine (console à faire).
+  Fuite de contact = rupture de l'anonymat. Aucun code de livraison des commentaires n'existe encore.
 - **Commandes** (depuis `C:\dev\elitejob-claude`) : `npm run typecheck` · `npm run lint` · `npm test`.
   Migrations : connexion par `npx supabase login` (navigateur, code de vérification de 8 caractères), puis
   `npx supabase migration list --remote` / `npx supabase db push --remote` (sans `--remote`, le CLI vise une base locale).
@@ -118,7 +119,7 @@ Valeurs initiales confirmées par le fondateur le 26/09/2026 (source : `CLAUDE_8
 | 4 | ✅ Certif N4 Intégrité | Casier judiciaire (lecture IA réelle par le routeur, 17/12/2026 ; IA indisponible = `en_attente`, la resoumission n'est pas consommée). **DT-013 : casier vierge exigé, toute mention invalide N4, binaire. DT-014 : identité (nom, prénoms, date et lieu de naissance vs CNI) d'abord — seul moment où la resoumission est possible ; puis contenu : vierge = validé, mention = `rejete` définitif, jamais réexaminé.** Identité de référence fournie par l'appelant (`identiteCni`) pour l'instant ; **DT-015 : ce sera l'identité déclarée à l'inscription (confirmée au niveau 1), lue en base** |
 | 5 | Social Media | Vérifie les entreprises déclarées (appelé par N3) |
 | 6 | Certif Recruteur | RCCM/IFU par pays, statut IFU en ligne, revérification mensuelle, extrait le signataire/promoteur |
-| 7 | Anti-Fraude | Falsifications ; filtre 100 % des commentaires — **non construit (bouchon dans #12)** |
+| 7 | 🟡 Anti-Fraude | Filtre 100 % des commentaires **codé le 17/12/2026 (DT-026)** et branché par défaut dans #12 : le code bloque téléphone, email, lien, réseau social et invitation à se contacter (même déguisés), puis lecture IA « filtre-commentaire » ; doute ou IA indisponible = relecture humaine, jamais `ok`. Falsifications de documents : non construit |
 | 8 / 8a / 8b | ✅ Analyse CV | #8 superviseur ; #8a extraction structurée interne (calcule `niveau_seniorite`, alimente Scoring/Matching) ; #8b diagnostic gratuit candidat (produit d'appel) : **DT-016 — utilisable sans passer le niveau 1 mais après inscription, ne vérifie que le CV (professionnalisme, incohérences de dates diplômes/expériences, présentation, orthographe/grammaire), jamais les informations personnelles** — **codés le 17/12/2026 (DT-025)** ; route IA `analyse-cv` à pousser ; pas encore appelés par l'écran d'envoi ni exposés au candidat |
 | 9 | ✅ Scoring | Score de profil 0-100 (complétude + cohérence), persisté dans `profils_candidats` |
 | 10 | ✅ Matching | Pré-filtre SQL puis scoring IA (bouchon) sur ≤ 50 candidats (DT-001/DT-010) |
@@ -169,7 +170,7 @@ sensibles (pièce d'identité, casier) autorisant l'analyse IA. **Non modélisé
    réelles), clause d'analyse IA/transfert transfrontalier vers DeepSeek, engagements des recruteurs sur les données (dans leurs CGU) :
    à modéliser/produire, puis revue par un conseil juridique local (DT-011). **Bloque tout usage réel de l'Agent #22.**
 6. **Doublons de recommandation** : aucune table ne mémorise les offres déjà recommandées (non bloquant).
-7. **Agent #7** : tant qu'il n'existe pas, aucun commentaire recruteur ne doit atteindre un vrai candidat (§0).
+7. **Agent #7** : filtre codé (DT-026) ; reste la console de relecture des commentaires `en_attente_validation` et la livraison des commentaires `ok` au candidat (§0).
 8. Matching, à surveiller : `type_contrat` vide côté offre → aucune correspondance avec un profil ayant une préférence
    (dégradé mais sûr) ; index GIN absents sur `localisations_norm` et `pays_cibles` (perf, si le volume grossit) ;
    comparaison approximative (`pg_trgm`) non incluse ; secteurs/types de contrat en texte libre alors qu'#24 prévoit 25 / 13 catégories.
