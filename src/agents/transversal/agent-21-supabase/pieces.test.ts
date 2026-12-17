@@ -35,6 +35,9 @@ function stockageEnMemoire() {
       liens.push({ chemin, duree });
       return `https://stockage.test/signe/${chemin}?jeton=x`;
     },
+    async lienDepot(chemin) {
+      return `https://stockage.test/depot/${chemin}?jeton=d`;
+    },
     async telecharger(chemin) {
       const f = fichiers.get(chemin);
       if (!f) throw new Error('introuvable');

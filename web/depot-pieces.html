@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob:; media-src blob:; connect-src 'self' https://*.supabase.co https://*.lambda-url.af-south-1.on.aws; form-action 'none'; base-uri 'none'">
+<!-- Adresse de l'API : vide = même site que cette page ; sinon l'adresse de la fonction Lambda (af-south-1). -->
+<meta name="elitejob-api" content="">
+<title>Envoyer mes pièces · Elite Job</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="depot-pieces.js"></script>
+</head>
+<body>
+<header><a class="logo" href="./">Elite<span>Job</span></a></header>
+<main>
+  <h1>Envoyer mes pièces</h1>
+  <p class="chapo">Vos pièces sont gardées dans un espace privé et lues seulement pour votre certification. Vous pouvez envoyer une partie maintenant et le reste plus tard.</p>
+
+  <div id="erreur-lien" class="message erreur" hidden>Ce lien n'est pas valable. Demandez un nouveau lien depuis votre espace candidat.</div>
+
+  <form id="formulaire" hidden>
+    <section class="etape" aria-labelledby="t-identite">
+      <h2 id="t-identite">1. Pièce d'identité (niveau Bronze)</h2>
+      <p class="aide">Prenez la photo avec l'appareil photo de votre téléphone : posez la pièce à plat, bien éclairée, sans reflet, et remplissez le cadre.</p>
+      <div class="choix" role="radiogroup" aria-label="Type de pièce">
+        <label><input type="radio" name="typePiece" value="cni" checked><span>Carte d'identité</span></label>
+        <label><input type="radio" name="typePiece" value="passeport"><span>Passeport</span></label>
+      </div>
+      <div class="piece" data-piece="cni_recto">
+        <img class="vignette" alt="" hidden>
+        <span class="libelle">Recto de la carte<span class="etat">Pas encore prise</span></span>
+        <button type="button" class="action secondaire" data-photo="cni_recto">Prendre la photo</button>
+      </div>
+      <div class="piece" data-piece="cni_verso">
+        <img class="vignette" alt="" hidden>
+        <span class="libelle">Verso de la carte<span class="etat">Pas encore prise</span></span>
+        <button type="button" class="action secondaire" data-photo="cni_verso">Prendre la photo</button>
+      </div>
+      <div class="piece" data-piece="passeport" hidden>
+        <img class="vignette" alt="" hidden>
+        <span class="libelle">Page avec votre photo<span class="etat">Pas encore prise</span></span>
+        <button type="button" class="action secondaire" data-photo="passeport">Prendre la photo</button>
+      </div>
+    </section>
+
+    <section class="etape" aria-labelledby="t-cv">
+      <h2 id="t-cv">2. CV (niveau Bronze)</h2>
+      <p class="aide">En PDF ou en Word (.docx), 10 Mo au plus. Un CV scanné en photo ne peut pas être lu.</p>
+      <div class="piece" data-piece="cv">
+        <span class="libelle">Votre CV<span class="etat">Pas encore choisi</span></span>
+        <label class="action secondaire">Choisir le fichier
+          <input class="visuel-fichier" type="file" data-fichier="cv" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+        </label>
+      </div>
+    </section>
+
+    <section class="etape" aria-labelledby="t-autres">
+      <h2 id="t-autres">3. Autres pièces (facultatif)</h2>
+      <p class="aide">Photo de chaque document, en entier et lisible. Elles servent aux niveaux Argent, Or et Diamant.</p>
+      <div class="piece" data-piece="diplome">
+        <img class="vignette" alt="" hidden>
+        <span class="libelle">Diplôme le plus élevé<span class="etat">Pas encore envoyé</span></span>
+        <button type="button" class="action secondaire" data-photo="diplome">Photo</button>
+      </div>
+      <div class="piece" data-piece="attestation_travail">
+        <img class="vignette" alt="" hidden>
+        <span class="libelle">Attestation de travail<span class="etat">Pas encore envoyée</span></span>
+        <button type="button" class="action secondaire" data-photo="attestation_travail">Photo</button>
+      </div>
+      <div class="piece" data-piece="casier_judiciaire">
+        <img class="vignette" alt="" hidden>
+        <span class="libelle">Extrait de casier judiciaire<span class="etat">Pas encore envoyé</span></span>
+        <button type="button" class="action secondaire" data-photo="casier_judiciaire">Photo</button>
+      </div>
+    </section>
+
+    <div id="message" class="message" hidden role="status" aria-live="polite"></div>
+    <button type="submit" class="action envoyer" id="envoyer" disabled>Envoyer mes pièces</button>
+  </form>
+
+  <section id="resultats" class="etape" hidden aria-live="polite">
+    <h2>Résultat</h2>
+    <ul class="resultats"></ul>
+    <p class="aide">Vous recevez aussi un email pour chaque niveau vérifié.</p>
+  </section>
+</main>
+
+<div id="camera" hidden role="dialog" aria-modal="true" aria-label="Appareil photo">
+  <div class="zone">
+    <video playsinline muted></video>
+    <img alt="Photo prise" hidden>
+    <div class="cadre"></div>
+    <p class="consigne"></p>
+  </div>
+  <p class="avertissement" hidden></p>
+  <div class="commandes">
+    <button type="button" class="action secondaire" data-camera="annuler">Annuler</button>
+    <button type="button" class="action" data-camera="prendre">Prendre la photo</button>
+    <button type="button" class="action secondaire" data-camera="reprendre" hidden>Reprendre</button>
+    <button type="button" class="action" data-camera="garder" hidden>Utiliser cette photo</button>
+  </div>
+</div>
+<footer>Elite Job · <a href="cgu.html">CGU</a> <a href="mentions-legales.html">Mentions légales</a></footer>
+</body>
+</html>

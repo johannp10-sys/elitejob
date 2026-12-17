@@ -12,6 +12,9 @@ test('pièce déposée → document à lire : lien temporaire créé au moment d
       durees.push(duree);
       return `https://stockage.test/signe/${chemin}`;
     },
+    async lienDepot(chemin) {
+      return `https://stockage.test/depot/${chemin}?jeton=d`;
+    },
     async telecharger() {
       return new Uint8Array();
     },

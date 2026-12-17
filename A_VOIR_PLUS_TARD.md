@@ -83,6 +83,16 @@
 - Vrai canal WhatsApp : aucun fournisseur choisi ; le code part par SMS sur le même numéro.
 - Suivi des envois (accusés de réception Orange, rebonds Brevo) : non branché.
 
+## Écran d'envoi des pièces (17/12/2026, DT-024)
+
+- Connexion du candidat : le lien personnel de 7 jours remplace un compte en attendant l'écran d'inscription ; à remplacer par une vraie connexion.
+- Envoyer le lien automatiquement après la vérification de l'email (`envoyerLienDepotPieces` existe, pas encore appelé par l'étape 0).
+- Traitement synchrone : passer par une file d'attente (et un écran « vérification en cours ») si les analyses dépassent quelques minutes.
+- Fichiers déposés mais jamais soumis : prévoir une purge de l'espace privé.
+- Hébergement de `web/` (site statique) et déploiement de la fonction Lambda : à décider au moment de la mise en ligne ; le fondateur définit `ELITEJOB_SECRET_JETONS`.
+- Seuil de netteté (60) à ajuster avec des photos prises sur de vrais téléphones.
+- Liens vers les CGU et les mentions légales en bas de l'écran.
+
 ## Décisions en attente
 
 - **DT-011, point 3** (12/12/2026) : garder ou retirer la relecture des textes juridiques par un conseil local avant

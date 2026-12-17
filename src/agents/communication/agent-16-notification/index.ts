@@ -222,3 +222,25 @@ export async function notifierCorrectionAppliquee(
     `Votre correction a été prise en compte et le niveau ${input.niveau} a été revérifié avec succès.`
   );
 }
+
+export interface NotificationLienDepotPieces {
+  email: string;
+  lien: string; // lien personnel signé, valable quelques jours (DT-024)
+  expireLe: Date;
+}
+
+// Lien personnel vers l'écran d'envoi des pièces (pièce d'identité, CV, diplôme, attestation,
+// casier). Le lien vaut accès : il n'est envoyé qu'à l'adresse vérifiée du candidat.
+export async function notifierLienDepotPieces(
+  input: NotificationLienDepotPieces,
+  envoyeur: EnvoyeurEmail = envoyeurEmailParDefaut()
+): Promise<void> {
+  const date = input.expireLe.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+  await envoyeur.envoyer(
+    input.email,
+    'Envoyez vos pièces pour votre certification Elite Job',
+    `Votre lien personnel pour envoyer vos pièces :\n${input.lien}\n\n` +
+      `Ouvrez-le sur votre téléphone : la photo de votre pièce d'identité se prend avec l'appareil photo.\n\n` +
+      `Ce lien est valable jusqu'au ${date}. Ne le transmettez à personne.`
+  );
+}

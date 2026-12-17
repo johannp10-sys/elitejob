@@ -388,6 +388,17 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 
 **Ce qui ferait revenir sur cette décision :** Orange ne livre pas les autres réseaux (liste blanche refusée) ou pas le Niger ; volume d'emails au-delà de l'offre gratuite ; délivrabilité mauvaise en pratique.
 
+## DT-024 — Écran d'envoi des pièces : envoi direct vers l'espace privé, lien personnel signé (17/12/2026)
+
+- **Contexte** : le candidat doit envoyer sa pièce d'identité (photo guidée, DT-015), son CV et ses autres pièces. Une fonction Lambda refuse les requêtes de plus de 6 Mo et l'API Gateway coupe à 30 secondes, alors qu'une pièce fait jusqu'à 10 Mo et que l'analyse IA peut durer plusieurs minutes. Aucun système de compte candidat n'existe encore.
+- **Décision** :
+  1. Le navigateur envoie chaque fichier **directement** dans l'espace privé `pieces-candidats`, par un lien d'envoi signé à usage unique (`createSignedUploadUrl`, 2 heures, jamais d'écrasement). Le serveur ne fait que préparer les liens puis **relire et contrôler** chaque fichier (propriétaire, type, format réel sur les octets, 10 Mo au plus, dimensions des photos, empreinte) avant d'appeler #23.
+  2. Le candidat est reconnu par un **lien personnel signé** (HMAC-SHA256, usage `depot-pieces`, 7 jours), envoyé par email (#16) une fois l'email vérifié. Le jeton est placé après `#` dans l'adresse de la page : il n'est jamais transmis au serveur qui sert la page ni écrit dans ses journaux ; la page l'envoie dans l'en-tête `Authorization`. Secret `ELITEJOB_SECRET_JETONS` (32 caractères au moins), défini par le fondateur ; obligatoire en production, aléatoire par processus en développement.
+  3. Routes `POST /api/depot-pieces/preparer` et `POST /api/depot-pieces/soumettre` (`src/api/depot-pieces.ts`), servies par une **URL de fonction Lambda** (`src/api/lambda.ts`, pas de limite de 30 s), CORS limité à `ELITEJOB_URL_PUBLIQUE`. Erreurs neutres côté candidat, aucun nom ni contenu de fichier dans les journaux.
+  4. Écran `web/depot-pieces.html` (HTML, CSS et JavaScript sans bibliothèque ni service tiers) : photo guidée de la CNI (recto et verso) ou du passeport par l'appareil photo arrière, cadre au format de la pièce, résolution minimale 1280 × 720 refusée sinon, alerte de flou (netteté mesurée sur la photo) ; la pièce d'identité exige l'appareil photo (sur ordinateur : « ouvrez ce lien sur votre téléphone ») ; CV PDF ou Word ; diplôme, attestation et casier par photo guidée ou photo de l'appareil. Envoi partiel possible.
+- **Hypothèses retenues (à revoir)** : le lien personnel tient lieu de connexion jusqu'à l'écran d'inscription et de compte ; le traitement reste synchrone (le candidat attend la réponse, page ouverte) ; seuil de netteté à ajuster sur de vrais téléphones.
+- **Aucune migration.**
+
 ## Modèle d'entrée pour les futures décisions
 
 ```

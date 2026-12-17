@@ -1,5 +1,6 @@
 import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
+import globals from 'globals';
 
 // Barrière technique (pas seulement une convention) : @supabase/supabase-js
 // ne peut être importé que par agent-21-supabase/client.ts. Agent #21 est le
@@ -85,5 +86,14 @@ export default tseslint.config(
     rules: {
       'no-restricted-syntax': 'off',
     },
+  },
+  // Écran d'envoi des pièces (web/) : JavaScript exécuté dans le navigateur.
+  {
+    files: ['web/**/*.js'],
+    languageOptions: { globals: globals.browser },
+  },
+  {
+    files: ['web/**/*.test.mjs'],
+    languageOptions: { globals: globals.node },
   }
 );

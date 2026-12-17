@@ -113,7 +113,7 @@ export {
   modifierRouteIA,
 } from './cgu-ia';
 
-export type { TypePiece, FormatPiece, StockagePieces, PieceDeposee } from './pieces';
+export type { TypePiece, FormatPiece, StockagePieces, PieceDeposee, DepotPrepare, PieceLue } from './pieces';
 export {
   ESPACE_PIECES,
   TAILLE_MAX_PIECE,
@@ -128,4 +128,6 @@ export {
   lienTemporairePiece,
   telechargerPiece,
   candidatDeLaPiece,
+  preparerDepotPiece,
+  lirePieceDeposee,
 } from './pieces';

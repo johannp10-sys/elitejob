@@ -97,6 +97,8 @@ export interface StockagePieces {
   deposer(chemin: string, octets: Uint8Array, typeMime: string): Promise<void>;
   lienTemporaire(chemin: string, dureeSecondes: number): Promise<string>;
   telecharger(chemin: string): Promise<Uint8Array>;
+  /** Lien d'envoi direct d'un fichier vers ce chemin (le fichier ne passe pas par le serveur). */
+  lienDepot(chemin: string): Promise<string>;
 }
 
 let espaceVerifie: Promise<void> | null = null;
@@ -155,6 +157,13 @@ export function stockagePiecesSupabase(): StockagePieces {
       const { data, error } = await getSupabaseClient().storage.from(ESPACE_PIECES).download(chemin);
       if (error) throw error;
       return new Uint8Array(await data.arrayBuffer());
+    },
+    async lienDepot(chemin) {
+      await espacePret();
+      // Valable 2 heures (Supabase), pour ce chemin seulement, sans écraser un fichier existant.
+      const { data, error } = await getSupabaseClient().storage.from(ESPACE_PIECES).createSignedUploadUrl(chemin);
+      if (error) throw error;
+      return data.signedUrl;
     },
   };
 }
@@ -227,4 +236,70 @@ export async function telechargerPiece(
 export function candidatDeLaPiece(chemin: string): string {
   verifierChemin(chemin);
   return chemin.slice(0, 36);
+}
+
+export interface DepotPrepare {
+  chemin: string;
+  type: TypePiece;
+  format: FormatPiece;
+  urlDepot: string;
+  typeMime: string;
+}
+
+/**
+ * Prépare l'envoi direct d'une pièce par le navigateur du candidat vers l'espace privé : un
+ * chemin neuf et un lien d'envoi valable pour ce seul chemin. Rien n'est lu ni accepté ici : le
+ * fichier est contrôlé par `lirePieceDeposee` quand le dossier est soumis.
+ */
+export async function preparerDepotPiece(
+  input: { candidatId: string; type: TypePiece; format: FormatPiece },
+  stockage: StockagePieces = stockagePiecesSupabase()
+): Promise<DepotPrepare> {
+  if (!UUID.test(input.candidatId)) throw new PieceRefuseeError('Identifiant de candidat invalide');
+  const formats = FORMATS_ACCEPTES[input.type];
+  if (!formats) throw new PieceRefuseeError('Type de pièce inconnu');
+  if (!formats.includes(input.format)) {
+    throw new PieceRefuseeError(
+      input.type === 'cv' ? 'Le CV doit être un PDF ou un Word (.docx)' : 'La pièce doit être une photo (JPEG, PNG ou WebP)'
+    );
+  }
+  const chemin = `${input.candidatId}/${input.type}/${randomUUID()}.${input.format}`;
+  const urlDepot = await stockage.lienDepot(chemin);
+  return { chemin, type: input.type, format: input.format, urlDepot, typeMime: TYPES_MIME[input.format] };
+}
+
+export interface PieceLue extends PieceDeposee {
+  octets: Uint8Array;
+}
+
+/**
+ * Relit une pièce envoyée directement par le candidat et la contrôle comme `deposerPiece` :
+ * elle doit appartenir à ce candidat, être du type attendu, peser 10 Mo au plus, et son contenu
+ * réel doit correspondre au format annoncé par son nom.
+ */
+export async function lirePieceDeposee(
+  input: { candidatId: string; type: TypePiece; chemin: string },
+  stockage: StockagePieces = stockagePiecesSupabase()
+): Promise<PieceLue> {
+  verifierChemin(input.chemin);
+  const [proprietaire, type, fichier] = input.chemin.split('/');
+  if (proprietaire !== input.candidatId) throw new PieceRefuseeError("Cette pièce n'appartient pas à ce candidat");
+  if (type !== input.type) throw new PieceRefuseeError("Cette pièce n'est pas du type attendu");
+  const annonce = fichier.slice(fichier.lastIndexOf('.') + 1) as FormatPiece;
+  let octets: Uint8Array;
+  try {
+    octets = await stockage.telecharger(input.chemin);
+  } catch {
+    throw new PieceRefuseeError("Fichier introuvable : l'envoi n'a pas abouti");
+  }
+  const taille = octets.byteLength;
+  if (taille === 0) throw new PieceRefuseeError('Fichier vide');
+  if (taille > TAILLE_MAX_PIECE) throw new PieceRefuseeError('Fichier trop lourd (10 Mo au plus)');
+  const format = detecterFormat(octets);
+  if (format !== annonce || !FORMATS_ACCEPTES[input.type].includes(format)) {
+    throw new PieceRefuseeError(
+      input.type === 'cv' ? 'Le CV doit être un PDF ou un Word (.docx)' : 'La pièce doit être une photo (JPEG, PNG ou WebP)'
+    );
+  }
+  return { chemin: input.chemin, type: input.type, format, taille, octets };
 }
