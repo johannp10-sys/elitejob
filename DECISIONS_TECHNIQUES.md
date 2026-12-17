@@ -265,7 +265,7 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 
 ## DT-016 — Diagnostic CV gratuit (Agent #8b) : le CV seul, sans niveau 1
 
-**Statut : décision prise (fondateur, 25/09/2026) ; Agent #8b (Diagnostic CV) non construit**
+**Statut : décision prise (fondateur, 25/09/2026) ; Agent #8b (Diagnostic CV) codé le 17/12/2026 (DT-025)**
 
 **Décision** : le diagnostic gratuit peut être utilisé pour diagnostiquer son CV **sans passer le niveau 1**, mais **une inscription est nécessaire**. Il **ne diagnostique que le CV** : il **ne vérifie pas les informations personnelles** (identité, contact, croisement avec la CNI — cela reste le rôle du niveau 1, DT-015). Il vérifie : le **professionnalisme** du CV, les **incohérences de dates** (dates des diplômes et des expériences de travail), la **présentation** et les **fautes de grammaire et d'orthographe**.
 
@@ -398,6 +398,14 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
   4. Écran `web/depot-pieces.html` (HTML, CSS et JavaScript sans bibliothèque ni service tiers) : photo guidée de la CNI (recto et verso) ou du passeport par l'appareil photo arrière, cadre au format de la pièce, résolution minimale 1280 × 720 refusée sinon, alerte de flou (netteté mesurée sur la photo) ; la pièce d'identité exige l'appareil photo (sur ordinateur : « ouvrez ce lien sur votre téléphone ») ; CV PDF ou Word ; diplôme, attestation et casier par photo guidée ou photo de l'appareil. Envoi partiel possible.
 - **Hypothèses retenues (à revoir)** : le lien personnel tient lieu de connexion jusqu'à l'écran d'inscription et de compte ; le traitement reste synchrone (le candidat attend la réponse, page ouverte) ; seuil de netteté à ajuster sur de vrais téléphones.
 - **Aucune migration.**
+
+## DT-025 — Analyse de CV : une lecture pour #8a et #8b, séniorité calculée par le code (17/12/2026)
+
+- **Décision** : les Agents #8a (extraction structurée) et #8b (diagnostic gratuit, DT-016) partagent **une seule lecture IA** du CV (tâche `analyse-cv`, Flash puis Pro une fois, texte seul, prompt `analyse-cv` v1). Cette lecture ne demande **aucune donnée d'identité ni de contact** ; le niveau 1 garde sa propre lecture (`analyse-cv-niveau1`), seule à lire le nom et les contacts pour les croiser avec la pièce d'identité.
+- **#8a** rend secteurs, compétences (30 au plus), langues, expériences (poste, entreprise, début et fin au mois), diplômes (intitulé, établissement, année). **#8b** rend le professionnalisme, les remarques de présentation, les fautes et les **incohérences de dates calculées par le code** (fin avant début, dates futures ou manquantes, plus de deux postes « en cours »).
+- **#8 (superviseur)** : `analyserCv` enregistre le profil et son score (#9), et la séniorité dans `candidats.niveau_seniorite` ; les préférences déjà déclarées (types de contrat, lieux, pays visés) sont gardées. `diagnosticCvGratuit` n'enregistre rien. Clause IA non acceptée, panne ou réponse peu sûre : `en_attente`, rien n'est écrit.
+- **Hypothèse retenue (à valider par le fondateur)** : séniorité = mois d'expérience cumulés, chevauchements comptés une fois, poste en cours compté jusqu'à aujourd'hui ; moins de 3 ans **junior**, de 3 à moins de 8 ans **confirmé**, 8 ans et plus **senior** (constantes `MOIS_CONFIRME`, `MOIS_SENIOR`).
+- **Migration** `20261217010000_route_analyse_cv.sql` : une ligne dans `routes_ia`, aucune table ni colonne. À relire puis pousser par le fondateur ; d'ici là la route est absente et l'analyse reste `en_attente`.
 
 ## Modèle d'entrée pour les futures décisions
 

@@ -165,7 +165,7 @@ Contact. Ces textes seront repris par l'Agent #19 et relus par un juriste.
    compte, DT-017). #22 vérifie cette acceptation : c'est ce qui lève son verrou, sans attendre #19.
 2. **Certification réelle des candidats** : ~~brancher les vérificateurs IA déjà écrits de #1 à #4 sur le routeur~~ (fait le 17/12/2026),
    ~~URL signées Storage, extracteur PDF/Word du CV, stockage des pièces~~ (faits le 17/12/2026), ~~écran de capture~~ (fait le 17/12/2026), ~~fournisseur SMS et email~~ (codé le 17/12/2026).
-3. **#8 Analyse de CV** (#8a extraction, #8b diagnostic gratuit).
+3. ~~**#8 Analyse de CV** (#8a extraction, #8b diagnostic gratuit)~~ (codé le 17/12/2026, DT-025 ; route IA à pousser).
 4. **#7 Anti-fraude** (indispensable avant tout commentaire de recruteur livré à un candidat).
 5. **#6 Certification des recruteurs**, puis les autres agents (#15, #13/#14, #24, #26, #5, #18, #20).
 6. **#19 Juridique** avec sa base `juridique`, **avant la mise en ligne** (calendrier du fondateur, DT-017) : CGU par

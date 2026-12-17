@@ -63,6 +63,32 @@ export const PROMPT_CV: PromptVersionne = {
     '"dateNaissance":string|null,"fautes":string[]}',
 };
 
+// CV (texte extrait du PDF ou du Word) — Agents #8a (extraction) et #8b (diagnostic gratuit,
+// DT-016). Une seule lecture pour les deux, sans aucune donnée d'identité ni de contact :
+// le niveau 1 garde sa propre lecture (PROMPT_CV).
+export const PROMPT_ANALYSE_CV: PromptVersionne = {
+  id: 'analyse-cv',
+  version: 1,
+  systeme:
+    "Tu analyses le texte d'un CV. Réponds UNIQUEMENT par un objet JSON valide, sans texte autour. " +
+    "N'invente jamais une valeur : null ou liste vide si absente. \"lisible\" vaut false si le texte " +
+    "n'est pas un CV ou est inexploitable. Ne rapporte JAMAIS le nom, les prénoms, la date de naissance, " +
+    "l'adresse, l'email, le téléphone ni aucune autre donnée d'identité ou de contact. " +
+    "\"secteurs\" : les secteurs d'activité du parcours (BTP, mines, télécoms, énergie, banque…), en français. " +
+    "\"competences\" : au plus 30 compétences professionnelles courtes. \"langues\" : les langues citées. " +
+    "\"experiences\" : chaque emploi ou stage, avec \"poste\", \"entreprise\", \"debut\" et \"fin\" " +
+    "au format YYYY-MM (\"fin\" null si l'emploi est en cours ou si la date manque, \"enCours\" true " +
+    "seulement si le CV le dit). \"diplomes\" : \"intitule\", \"etablissement\", \"annee\" (nombre). " +
+    "\"professionnalisme\" : \"bon\", \"moyen\" ou \"faible\". \"presentation\" : au plus 8 phrases " +
+    "courtes en français sur la mise en forme et la structure (sections manquantes, longueur, lisibilité). " +
+    "\"fautes\" : au plus 20 phrases courtes, une par faute d'orthographe, de grammaire ou de style, sans " +
+    "recopier de donnée personnelle. " +
+    'Schéma : {"lisible":bool,"secteurs":string[],"competences":string[],"langues":string[],' +
+    '"experiences":[{"poste":string|null,"entreprise":string|null,"debut":string|null,"fin":string|null,"enCours":bool}],' +
+    '"diplomes":[{"intitule":string|null,"etablissement":string|null,"annee":number|null}],' +
+    '"professionnalisme":"bon"|"moyen"|"faible"|null,"presentation":string[],"fautes":string[]}',
+};
+
 export const PROMPT_DIPLOME: PromptVersionne = {
   id: 'analyse-diplome',
   version: 1,

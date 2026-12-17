@@ -93,6 +93,13 @@
 - Seuil de netteté (60) à ajuster avec des photos prises sur de vrais téléphones.
 - Liens vers les CGU et les mentions légales en bas de l'écran.
 
+## Analyse de CV (17/12/2026, DT-025)
+
+- Seuils de séniorité (3 ans, 8 ans) : hypothèse à faire valider par le fondateur.
+- Lancer `analyserCv` automatiquement quand un CV est soumis (écran d'envoi des pièces) et ajouter la route du diagnostic gratuit (`GET /candidats/:id/diagnostic-cv`, BACKEND_SPEC §4) avec son écran.
+- Expériences et diplômes lus dans le CV : non conservés en base (seuls secteurs, compétences, score et séniorité le sont) ; à revoir si le Matching en a besoin.
+- Secteurs en texte libre : à rapprocher des 25 secteurs prévus pour #24.
+
 ## Décisions en attente
 
 - **DT-011, point 3** (12/12/2026) : garder ou retirer la relecture des textes juridiques par un conseil local avant

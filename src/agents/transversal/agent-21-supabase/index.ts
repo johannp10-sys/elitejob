@@ -40,8 +40,8 @@ export { upsertCertificationNiveau, getCertificationsNiveaux } from './certifica
 export type { Offre, StatutOffre, CandidatPreFiltre, OptionsPreFiltrage } from './offres';
 export { getOffre, prefiltrerCandidatsPourOffre, mapOffreRow, mapCandidatPreFiltreRow } from './offres';
 
-export type { ProfilCandidatPersiste } from './profils-candidats';
-export { upsertProfilCandidat } from './profils-candidats';
+export type { ProfilCandidatPersiste, PreferencesProfil } from './profils-candidats';
+export { upsertProfilCandidat, lirePreferencesProfil, enregistrerNiveauSeniorite } from './profils-candidats';
 
 export { insertReactionProfil } from './reactions-profil';
 
