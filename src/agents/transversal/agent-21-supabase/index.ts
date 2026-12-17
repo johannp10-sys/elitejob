@@ -156,3 +156,13 @@ export {
 export type { QuestionSimulation, ReponseSimulation, Simulation } from './pack-rh';
 export { lireStatistiquesCandidat, lireTableauDeBordBrut, lireSanteIA, entrepriseCertifieeNommee } from './statistiques';
 export type { StatistiquesCandidatBrutes, SanteTacheIA } from './statistiques';
+export {
+  lireSourcesActives,
+  lireReferentielOffres,
+  liensDejaCollectes,
+  insererOffreCollectee,
+  ouvrirSessionSourcing,
+  fermerSessionSourcing,
+  purgerOffresExpirees,
+} from './sourcing';
+export type { SourceOffres, ReferentielOffres, OffreCollectee, CompteursSession } from './sourcing';

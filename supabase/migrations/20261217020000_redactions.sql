@@ -18,7 +18,8 @@ create table redactions (
   candidat_id    uuid not null references candidats(id),
   fourniture_id  uuid not null references fournitures_service(id),
   produit        text not null check (produit in ('cv_personnalise', 'lettre_motivation', 'mail_recruteur')),
-  offre_id       uuid references offres(id),
+  -- Les offres sont supprimées après leur date limite (purge DT-007) : le lien est alors effacé.
+  offre_id       uuid references offres(id) on delete set null,
   contenu        text not null check (length(contenu) between 1 and 40000),
   created_at     timestamptz not null default now(),
   constraint uq_redactions_fourniture_produit unique (fourniture_id, produit)
@@ -49,8 +50,24 @@ $$;
 create trigger trg_check_redaction before insert on redactions
   for each row execute function fn_check_redaction();
 
+-- Aucune modification, sauf l'effacement du lien vers une offre supprimée par la purge (DT-007).
+create or replace function fn_redaction_sans_modification()
+returns trigger
+language plpgsql
+set search_path = public, pg_temp
+as $$
+begin
+  if new.offre_id is null and old.offre_id is not null
+     and new.id = old.id and new.candidat_id = old.candidat_id and new.fourniture_id = old.fourniture_id
+     and new.produit = old.produit and new.contenu = old.contenu and new.created_at = old.created_at then
+    return new;
+  end if;
+  raise exception 'La table redactions est en ajout seul : modification interdite';
+end;
+$$;
+
 create trigger trg_redactions_sans_modification before update on redactions
-  for each row execute function fn_immuable();
+  for each row execute function fn_redaction_sans_modification();
 
 insert into routes_ia (tache, difficulte, avec_image, modele_principal, modele_escalade, max_jetons_sortie, delai_ms) values
   ('redaction-mail', 'moyen', false, 'deepseek-flash', 'deepseek-v4-pro', 800, 60000)

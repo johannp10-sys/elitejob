@@ -498,6 +498,16 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 - **Source de recherche** : non choisie (compte et coût éventuel à décider par le fondateur, Q-011) ; sans source, le résultat est « non vérifiée ».
 - **Migration** : fonction et route ajoutées à `20261217050000_statistiques.sql` (non poussée).
 
+## DT-034 — Agent #24 : sourcing d'offres par flux autorisés, rangées par l'IA, purge à chaque session (17/12/2026)
+
+- **Rôle** : alimenter la base d'offres (recommandations #11, simulation #26b) avec des offres publiées ailleurs, deux fois par semaine (lundi et jeudi, DT-007), sur un serveur OCI (`sourcing/agent-24-sourcing/lancer.ts`).
+- **Sources** : uniquement des flux RSS/Atom en https déclarés dans `sources_offres`. Une source ne peut être activée qu'après vérification de ses conditions d'utilisation (date notée, contrainte en base). Aucune source fournie : le fondateur les choisit (Q-012). Pas de lecture de pages web « à la volée » ni de site qui l'interdit.
+- **Tri** : une offre déjà connue (même lien) est écartée avant tout appel IA. Sinon lecture IA « tri-offre » (Flash, escalade Pro) : est-ce une offre, secteur et type de contrat parmi les listes, pays, ville, date limite, employeur, résumé. Le code contrôle tout : valeur hors liste = « Autre », pays hors zone = rejet, date limite passée = rejet, date invalide ou à plus d'un an = aucune date, courriels et téléphones retirés du texte. Doute = l'offre attend la session suivante.
+- **Référentiel** : 25 secteurs et 13 types de contrat dans `referentiel_offres` (liste proposée, `docs/CATEGORIES_OFFRES_A_VALIDER.md`), modifiables sans code.
+- **Purge** : `fn_purger_offres` supprime physiquement, à chaque session, les offres dont la date limite est passée, celles marquées expirées ou purgées, et les offres collectées sans date publiées il y a plus de 90 jours (hypothèse). Les rédactions (#15) et simulations (#26b) qui citaient une offre gardent leur contenu ; seul le lien vers l'offre est effacé (`on delete set null`, seul changement permis sur ces tables en ajout seul).
+- **Durée** : une session s'arrête proprement après 3 h 30 (« interrompue ») ; une source en panne n'arrête pas les autres ; le journal `sessions_sourcing` ne garde que des nombres.
+- **Migration** : `20261217060000_sourcing.sql` (non poussée) ; `20261217020000` et `20261217040000` ajustées (`on delete set null`), elles aussi non poussées.
+
 ## Modèle d'entrée pour les futures décisions
 
 ```

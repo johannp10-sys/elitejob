@@ -121,7 +121,8 @@ flowchart LR
 | Statistiques | #18 : compteurs du candidat, tableau de bord du fondateur, historique IFU ; agrégés par la base, aucune identité (DT-031) | 🟡 codé, migration à relire |
 | Supervision | #20 : santé des appels IA, plafond de dépense du jour, priorités et admission des tâches (DT-032) | 🟡 codé, branché dans le routeur IA |
 | Présence des employeurs | #5 : employeur certifié sur EliteJob, sinon recherche web publique + jugement IA ; indicateur sans effet sur N3 (DT-033, Q-011) | 🟡 codé, source de recherche à choisir |
-| À construire | #24 sourcing (OCI), #25 marketing | ⬜ |
+| Recherche d'offres | #24 : flux RSS/Atom autorisés, offres connues écartées avant l'IA, tri IA contrôlé par le code (25 secteurs, 13 types de contrat), purge à chaque session (DT-034, Q-012) | 🟡 codé, sources à choisir, migration à relire |
+| À construire | #25 marketing ; #19 juridique complet | ⬜ |
 
 ⚠️ Tant que le filtre de commentaires (#7) est un bouchon qui laisse tout passer, aucun commentaire de recruteur ne doit atteindre un vrai candidat.
 
@@ -246,7 +247,7 @@ Offre → pré-filtrage SQL (normalisé, DT-001) → ≤ 50 candidats scorés pa
 | Élément | Où | État |
 |---|---|---|
 | Backend (agents) | AWS Lambda, af-south-1, limite 15 min | ⬜ non déployé |
-| Agent #24 sourcing | OCI Ampere (sessions de 3 à 4 h), lundi et jeudi à heure fixe | ⬜ |
+| Agent #24 sourcing | OCI Ampere (sessions de 3 h 30 au plus), lundi et jeudi à heure fixe ; point d'entrée `lancer.ts` | 🟡 codé, à déployer |
 | Base | Supabase eu-west-1, projet « Elite Job » (plan gratuit, restauré le 06/11/2026 après mise en pause) | ✅ 19 migrations en base (11 le 06/11/2026, 8 le 17/12/2026 après une nouvelle mise en pause) ; 1 en attente (`20261217010000`, routes IA de l'analyse de CV et du filtre des commentaires), droits des rôles vérifiés le 06/11/2026 |
 | Code | GitHub, dépôt privé `johannp10-sys/elitejob`, branche `main` | ✅ à jour |
 | Tests | `npm test` : 287 tests sur Postgres en mémoire (PGlite) qui rejoue toutes les migrations ; `tsc` et `eslint` propres | ✅ |
@@ -278,7 +279,7 @@ Contrôle fait le 06/11/2026 sur la vraie base : anon et authenticated ne lisent
 2. Lot 2 Finance : ✅ phases 1 à 6, relecture SQL et avoirs (migrations `20261107…` à `20261211010000`) ; ✅ envoyées en base le 17/12/2026.
 3. Adaptateur de l'agrégateur réel, dès qu'il est choisi (comparatif du 15/12 : InTouch en tête, PayDunya en second, CinetPay à éviter).
 4. ✅ **Codé le 16/12/2026, migration en base le 17/12/2026** (branche `claude/etape1-routeur-cgu`). **Routeur de modèles IA dans l'Agent #22** (DT-022, orchestration maison choisie le 16/12/2026) : routage selon la difficulté de la tâche (Flash, escalade vers Pro si la réponse est insuffisante), deepseek-flash par défaut, deepseek-v4-pro pour la rédaction et le juridique, Kimi K3 en secours, bascule automatique, journal des coûts, routes modifiables depuis la console. **Avec l'enregistrement de l'acceptation des CGU à l'inscription** (versions + `acceptations_cgu`, DT-017), que #22 lit pour lever son verrou.
-5. **Certification réelle des candidats** (N1 à N4 : ✅ vérificateurs IA de #1 à #4 branchés sur le routeur le 17/12/2026 ; ✅ stockage privé des pièces, liens temporaires et lecture des CV PDF/Word le 17/12/2026 ; ✅ envoi SMS (Orange) et email (Brevo) le 17/12/2026 ; ✅ écran d'envoi des pièces le 17/12/2026, DT-024 ; reste : mise en ligne), puis ✅ **#8** analyse de CV (#8a, #8b, 17/12/2026, DT-025 ; route IA à pousser), puis ✅ **#7** filtre des commentaires (17/12/2026, DT-026), puis ✅ **#6** certification des recruteurs (17/12/2026, DT-027 ; vérification de l'IFU en ligne à décider), ✅ #15 rédaction payante (17/12/2026, DT-028), ✅ #13/#14 aide en ligne (17/12/2026, DT-029), ✅ #26 Pack RH (17/12/2026, DT-030), ✅ #18 statistiques (17/12/2026, DT-031), ✅ #20 supervision (17/12/2026, DT-032), ✅ #5 présence des employeurs (17/12/2026, DT-033), #24.
+5. **Certification réelle des candidats** (N1 à N4 : ✅ vérificateurs IA de #1 à #4 branchés sur le routeur le 17/12/2026 ; ✅ stockage privé des pièces, liens temporaires et lecture des CV PDF/Word le 17/12/2026 ; ✅ envoi SMS (Orange) et email (Brevo) le 17/12/2026 ; ✅ écran d'envoi des pièces le 17/12/2026, DT-024 ; reste : mise en ligne), puis ✅ **#8** analyse de CV (#8a, #8b, 17/12/2026, DT-025 ; route IA à pousser), puis ✅ **#7** filtre des commentaires (17/12/2026, DT-026), puis ✅ **#6** certification des recruteurs (17/12/2026, DT-027 ; vérification de l'IFU en ligne à décider), ✅ #15 rédaction payante (17/12/2026, DT-028), ✅ #13/#14 aide en ligne (17/12/2026, DT-029), ✅ #26 Pack RH (17/12/2026, DT-030), ✅ #18 statistiques (17/12/2026, DT-031), ✅ #20 supervision (17/12/2026, DT-032), ✅ #5 présence des employeurs (17/12/2026, DT-033), ✅ #24 recherche d'offres (17/12/2026, DT-034).
 6. **Agent #19 Juridique** avec sa base dédiée (schéma `juridique`), avant la mise en ligne (DT-017) : CGU par pays d'après les 5 lois, versions et mises à jour, engagements des recruteurs sur les données des candidats (dans leurs CGU, pas de contrat séparé), veille juridique ; relecture par un juriste local.
 7. Passerelle et authentification AWS (acteur vérifié, double authentification), puis écran de la console.
 8. **#25 Marketing en dernier**, sous-traitable à l'agence IA du fondateur.

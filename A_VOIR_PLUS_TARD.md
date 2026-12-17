@@ -153,6 +153,15 @@
 - Adaptateur de la source de recherche web, une fois choisie (Q-011).
 - Montrer l'indicateur au recruteur (« employeur vérifié en ligne ») sans jamais révéler l'identité du candidat.
 
+## Recherche d'offres (17/12/2026, DT-034)
+
+- Choisir les sources (Q-012), vérifier leurs conditions et les activer (`sources_offres`).
+- Déployer `lancer.ts` sur OCI (heure fixe lundi et jeudi, exemple `0 2 * * 1,4`), avec les variables du serveur.
+- Lire un lien d'offre externe pour #26b (aujourd'hui : intitulé et description saisis à la main).
+- Faire valider les catégories (`docs/CATEGORIES_OFFRES_A_VALIDER.md`), puis aligner les secteurs des profils candidats sur ce référentiel pour le matching (#10).
+- Durée de garde des offres collectées sans date limite : 90 jours (hypothèse).
+- `PLAN_RELANCE.md` ligne « Pas commencés » du tableau de synthèse : périmée, à remettre à jour.
+
 ## Décisions en attente
 
 - **DT-011, point 3** (12/12/2026) : garder ou retirer la relecture des textes juridiques par un conseil local avant

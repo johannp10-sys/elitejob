@@ -12,7 +12,8 @@ create table simulations_entretien (
   id             uuid primary key default gen_random_uuid(),
   candidat_id    uuid not null references candidats(id),
   fourniture_id  uuid not null unique references fournitures_service(id),
-  offre_id       uuid references offres(id),
+  -- Offre supprimée après sa date limite (purge DT-007) : le lien est effacé, la session reste.
+  offre_id       uuid references offres(id) on delete set null,
   poste          text not null check (length(poste) between 2 and 200),
   questions      jsonb not null check (jsonb_typeof(questions) = 'array' and jsonb_array_length(questions) between 3 and 12),
   reponses       jsonb not null default '[]'::jsonb check (jsonb_typeof(reponses) = 'array'),
@@ -36,6 +37,15 @@ as $$
 declare f fournitures_service%rowtype;
 begin
   if tg_op = 'UPDATE' then
+    -- Effacement du lien vers une offre supprimée par la purge (DT-007), seul changement permis
+    -- sur une session terminée.
+    if new.offre_id is null and old.offre_id is not null
+       and new.candidat_id = old.candidat_id and new.fourniture_id = old.fourniture_id
+       and new.poste = old.poste and new.questions = old.questions and new.reponses = old.reponses
+       and new.evaluation is not distinct from old.evaluation and new.statut = old.statut
+       and new.terminee_le is not distinct from old.terminee_le then
+      return new;
+    end if;
     if old.statut = 'terminee' then
       raise exception 'Simulation terminée : plus de modification possible';
     end if;

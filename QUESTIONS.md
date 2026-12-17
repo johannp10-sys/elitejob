@@ -113,3 +113,10 @@
 - **Recommandation de Claude Code** : A + 1 au lancement (aucun compte à ouvrir, aucun candidat bloqué à tort), B plus tard si les recruteurs le demandent.
 - **Bloquant ?** non
 - **Décision fondateur requise ?** oui
+
+### Q-012 — Recherche d'offres (Agent #24) : quels sites ou flux d'offres utiliser ?
+- **Contexte** : #24 est codé (DT-034). Il ne lit que des flux RSS/Atom déclarés en base, et une source ne peut être activée qu'après vérification de ses conditions d'utilisation. Aucune source n'est réglée.
+- **Options** : A) n'utiliser que des sites dont les conditions autorisent la reprise des annonces (ou qui l'accordent par écrit), à choisir par vous ; B) attendre et n'avoir que les offres publiées par les recruteurs inscrits ; C) passer des accords avec quelques cabinets ou sites de la zone pour recevoir leur flux.
+- **Recommandation de Claude Code** : A pour 2 ou 3 sites que vous connaissez, puis C quand la plateforme aura des recruteurs. Rien n'est activé sans votre accord.
+- **Bloquant ?** non
+- **Décision fondateur requise ?** oui
