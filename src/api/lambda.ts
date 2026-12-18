@@ -1,5 +1,6 @@
 import { traiterRequeteDepot } from './depot-pieces';
 import { traiterRequeteDesabonnement } from './desabonnement';
+import { traiterRequeteEspaces } from './espaces';
 
 // Adaptateur AWS Lambda (DT-003) pour une adresse de fonction (Function URL) ou une API HTTP
 // d'API Gateway (format 2.0). Une Function URL est préférable ici : la certification peut prendre
@@ -11,7 +12,7 @@ export interface EvenementHttpLambda {
   headers?: Record<string, string | undefined>;
   body?: string;
   isBase64Encoded?: boolean;
-  requestContext: { http: { method: string } };
+  requestContext: { http: { method: string; sourceIp?: string } };
 }
 
 export interface ReponseHttpLambda {
@@ -26,6 +27,9 @@ export async function versRequete(evenement: EvenementHttpLambda): Promise<Reque
   for (const [nom, valeur] of Object.entries(evenement.headers ?? {})) {
     if (valeur !== undefined) entetes.set(nom, valeur);
   }
+  // Adresse IP vue par AWS (acceptation des CGU) : jamais celle qu'annonce le navigateur.
+  entetes.delete('x-elitejob-ip');
+  if (evenement.requestContext.http.sourceIp) entetes.set('x-elitejob-ip', evenement.requestContext.http.sourceIp);
   const corps =
     evenement.body === undefined || methode === 'GET' || methode === 'HEAD' || methode === 'OPTIONS'
       ? undefined
@@ -46,6 +50,11 @@ export async function versReponseLambda(reponse: Response): Promise<ReponseHttpL
 
 export async function handler(evenement: EvenementHttpLambda): Promise<ReponseHttpLambda> {
   const requete = await versRequete(evenement);
-  const traiter = new URL(requete.url).pathname.startsWith('/api/desabonnement') ? traiterRequeteDesabonnement : traiterRequeteDepot;
+  const chemin = new URL(requete.url).pathname;
+  const traiter = chemin.startsWith('/api/desabonnement')
+    ? traiterRequeteDesabonnement
+    : /^\/api\/(connexion|candidat|recruteur)\//.test(chemin)
+      ? traiterRequeteEspaces
+      : traiterRequeteDepot;
   return versReponseLambda(await traiter(requete));
 }

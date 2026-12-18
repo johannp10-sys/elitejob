@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://*.lambda-url.af-south-1.on.aws; form-action 'none'; base-uri 'none'">
+<!-- Adresse de l'API : vide = même site que cette page ; sinon l'adresse de la fonction Lambda (af-south-1). -->
+<meta name="elitejob-api" content="">
+<title>Connexion · Elite Job</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="connexion.js"></script>
+</head>
+<body>
+<header><a class="logo" href="./">Elite<span>Job</span></a>
+<nav><a href="inscription-candidat.html">Créer un compte candidat</a><a href="inscription-recruteur.html">Créer un compte recruteur</a></nav></header>
+<main>
+  <h1>Connexion</h1>
+  <p class="chapo">Pas de mot de passe : nous vous envoyons un code à 6 chiffres par email.</p>
+  <div class="onglets" role="group" aria-label="Espace">
+    <button type="button" data-espace="candidat" aria-pressed="true">Je suis candidat</button>
+    <button type="button" data-espace="recruteur" aria-pressed="false">Je suis recruteur</button>
+  </div>
+  <div id="message" class="message" hidden></div>
+  <form id="etape-email" class="formulaire" novalidate>
+    <label for="email">Votre adresse email</label>
+    <input id="email" type="email" autocomplete="email" required>
+    <div class="actions"><button type="submit" class="action">Recevoir mon code</button></div>
+  </form>
+  <form id="etape-code" class="formulaire" novalidate hidden>
+    <label for="code">Code reçu par email</label>
+    <input id="code" class="code-saisie" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required>
+    <p class="aide">Le code vaut 10 minutes et ne sert qu'une fois. Vérifiez aussi vos courriers indésirables.</p>
+    <div class="actions">
+      <button type="submit" class="action">Me connecter</button>
+      <button type="button" id="renvoyer" class="action secondaire">Recevoir un nouveau code</button>
+    </div>
+  </form>
+</main>
+<footer>Elite Job</footer>
+</body>
+</html>

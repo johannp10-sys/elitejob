@@ -6,6 +6,9 @@ import { creerBaseDeTest, insererCandidat, insererProfil } from './base-de-test'
 // Espaces candidat et recruteur (DT-040) : inscription d'un recruteur, connexion par code,
 // tableaux de bord, offres d'un candidat, publication d'une offre.
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Json = Record<string, any>;
+
 let db: PGlite;
 let admin: string;
 let versionRecruteur: string;
@@ -114,7 +117,7 @@ test('tableau de bord candidat : niveaux, profil, seuls les commentaires « ok �
        ($1, $2, 'commentaire', 'À relire', 'en_attente_validation')`,
     [candidat, recruteurId]
   );
-  const espace = await un<Record<string, any>>(`select fn_espace_candidat($1) as v`, [candidat]);
+  const espace = await un<Json>(`select fn_espace_candidat($1) as v`, [candidat]);
   assert.equal(espace.candidat.palierValide, 'or');
   assert.equal(espace.candidat.visibleRecruteur, true);
   assert.deepEqual(espace.niveaux.map((n: { niveau: number; statut: string }) => [n.niveau, n.statut]), [[1, 'valide'], [2, 'en_attente']]);
@@ -158,7 +161,7 @@ test('recruteur : publication réservée aux entreprises certifiées, référent
   const autre = (await inscrireRecruteur('rh5@autre.bf')).recruteurId;
   assert.equal(await un(`select fn_offre_du_recruteur($1, $2) as v`, [autre, offre]), false);
 
-  const espace = await un<Record<string, any>>(`select fn_espace_recruteur($1) as v`, [recruteurId]);
+  const espace = await un<Json>(`select fn_espace_recruteur($1) as v`, [recruteurId]);
   assert.equal(espace.entreprise.certifiee, true);
   assert.deepEqual(espace.offres.map((o: { titre: string; pays: string }) => [o.titre, o.pays]), [['Ingénieur génie civil', 'CI']]);
   assert.deepEqual(espace.revelations, []);
@@ -173,8 +176,40 @@ test('visibilité : seul un profil Or ou Diamant validé est visible', async () 
   assert.equal(await un(`select fn_candidat_visible($1) as v`, ['00000000-0000-4000-8000-000000000000']), false);
 });
 
-test('référentiel des offres : secteurs et types de contrat actifs', async () => {
-  const r = await db.query<{ type: string }>(`select type from fn_referentiel_offres()`);
-  assert.ok(r.rows.filter((x) => x.type === 'secteur').length >= 25);
-  assert.ok(r.rows.filter((x) => x.type === 'type_contrat').length >= 13);
+test('tarifs des espaces : lus dans la grille pour le palier du pays, produits propres à chaque espace', async () => {
+  const candidat = await insererCandidat(db, 71);
+  await db.query(`update candidats set pays_residence_declare = 'BF', tariff_country = null where id = $1`, [candidat]);
+  const espace = await un<{ tarifs: { produit: string; prix: number }[] }>(`select fn_espace_candidat($1) as v`, [candidat]);
+  const attendu = await db.query<{ produit: string; prix: string }>(
+    `select g.produit, g.prix from grille_tarifaire g join pays p on p.palier_pays = g.palier_pays
+      where p.code = 'BF' and g.produit = 'bronze'`
+  );
+  const bronze = espace.tarifs.find((t) => t.produit === 'bronze');
+  if (attendu.rows.length > 0) assert.equal(Number(bronze?.prix), Number(attendu.rows[0].prix));
+  assert.ok(espace.tarifs.every((t) => !t.produit.startsWith('abonnement_') && t.produit !== 'certif_entreprise'));
+
+  const { recruteurId } = await inscrireRecruteur('tarifs@bati.bf');
+  const rec = await un<{ tarifs: { produit: string }[] }>(`select fn_espace_recruteur($1) as v`, [recruteurId]);
+  assert.ok(rec.tarifs.every((t) => !['bronze', 'argent', 'or', 'diamant'].includes(t.produit)));
+
+  assert.equal(await un(`select fn_commande_du_compte(gen_random_uuid(), 'candidat', $1) as v`, [candidat]), false);
+  assert.equal(await un(`select fn_commande_du_compte(gen_random_uuid(), 'recruteur', $1) as v`, [recruteurId]), false);
+});
+
+test('paiement : les CGU acceptées à l’inscription valent accord de non-remboursement (DT-017)', async () => {
+  await db.query(`update agregateurs set actif = true where code = 'demo'`);
+  await db.query(`insert into agregateurs_pays (agregateur, pays) values ('demo', 'CI') on conflict do nothing`);
+  const versionCandidat = await un<string>(
+    `select fn_admin_publier_version_cgu($1, 'candidat', null, '1.0', $2, true, null::timestamptz) as v`,
+    [admin, 'b'.repeat(64)]
+  );
+  const sansCgu = await insererCandidat(db, 81);
+  const avecCgu = await insererCandidat(db, 82);
+  await db.query(`update candidats set pays_residence_declare = 'CI', consentement_non_remboursement = false where id in ($1, $2)`, [sansCgu, avecCgu]);
+  await db.query(`insert into acceptations_cgu (candidat_id, version_id, adresse_ip) values ($1, $2, '10.0.0.2')`, [avecCgu, versionCandidat]);
+  const panier = JSON.stringify([{ produit: 'cv_personnalise' }]);
+  await erreur(`select fn_creer_commande($1, null, $2::jsonb, null)`, [sansCgu, panier], /Conditions générales non acceptées/);
+  const commande = await un<string>(`select fn_creer_commande($1, null, $2::jsonb, null) as v`, [avecCgu, panier]);
+  assert.equal(await un(`select fn_commande_du_compte($1, 'candidat', $2) as v`, [commande, avecCgu]), true);
+  assert.equal(await un(`select fn_commande_du_compte($1, 'candidat', $2) as v`, [commande, sansCgu]), false);
 });

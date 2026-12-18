@@ -192,6 +192,42 @@ set search_path = public, pg_temp as $$
 $$;
 
 -- ----------------------------------------------------------------------------
+-- Tarifs affichés dans les espaces : lus dans la grille (jamais de prix dans le code), pour le
+-- palier du pays du compte. Prix plein : la facture (#17) calcule ensuite le montant exact
+-- (delta de palier, avoirs).
+
+create or replace function fn_tarifs_espace(p_pays text, p_espace text)
+returns jsonb
+language sql stable
+set search_path = public, pg_temp as $$
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'produit', g.produit, 'prix', g.prix, 'devise', p.devise, 'quota', g.quota_cv_30j,
+           'quotaIllimite', g.quota_illimite
+         ) order by g.prix), '[]'::jsonb)
+    from pays p join grille_tarifaire g on g.palier_pays = p.palier_pays
+   where p.code = p_pays
+     and g.produit = any (case p_espace
+           when 'candidat' then array['bronze', 'argent', 'or', 'diamant', 'correction_cv', 'cv_personnalise',
+                                      'lettre_motivation', 'mail_recruteur', 'pack_complet', 'simulation_entretien']
+           else array['certif_entreprise', 'revelation_profil', 'abonnement_bronze', 'abonnement_argent',
+                      'abonnement_or', 'abonnement_diamant', 'abonnement_platinium'] end);
+$$;
+
+-- La commande appartient-elle à ce compte (candidat, ou entreprise du recruteur) ?
+create or replace function fn_commande_du_compte(p_commande uuid, p_espace text, p_compte uuid)
+returns boolean
+language sql stable
+set search_path = public, pg_temp as $$
+  select exists (
+    select 1 from commandes c
+     where c.id = p_commande
+       and case p_espace
+             when 'candidat' then c.candidat_id = p_compte
+             else c.entreprise_id = (select entreprise_id from comptes_recruteurs where id = p_compte) end
+  );
+$$;
+
+-- ----------------------------------------------------------------------------
 -- 4a. Tableau de bord du candidat
 -- ----------------------------------------------------------------------------
 -- Commentaires des recruteurs : seulement ceux que le filtre de l'Agent #7 a jugés « ok »,
@@ -230,12 +266,13 @@ set search_path = public, pg_temp as $$
     ), '[]'::jsonb),
     'commandes', coalesce((
       select jsonb_agg(jsonb_build_object(
-               'reference', x.reference_paiement, 'montant', x.montant_total, 'devise', x.devise,
+               'id', x.id, 'reference', x.reference_paiement, 'montant', x.montant_total, 'devise', x.devise,
                'statut', x.statut, 'le', x.created_at
              ) order by x.created_at desc)
-        from (select reference_paiement, montant_total, devise, statut, created_at
+        from (select id, reference_paiement, montant_total, devise, statut, created_at
                 from commandes where candidat_id = c.id order by created_at desc limit 10) x
-    ), '[]'::jsonb)
+    ), '[]'::jsonb),
+    'tarifs', fn_tarifs_espace(coalesce(c.tariff_country, c.pays_residence_declare), 'candidat')
   )
   from candidats c where c.id = p_candidat;
 $$;
@@ -313,12 +350,13 @@ set search_path = public, pg_temp as $$
     ), '[]'::jsonb),
     'commandes', coalesce((
       select jsonb_agg(jsonb_build_object(
-               'reference', x.reference_paiement, 'montant', x.montant_total, 'devise', x.devise,
+               'id', x.id, 'reference', x.reference_paiement, 'montant', x.montant_total, 'devise', x.devise,
                'statut', x.statut, 'le', x.created_at
              ) order by x.created_at desc)
-        from (select reference_paiement, montant_total, devise, statut, created_at
+        from (select id, reference_paiement, montant_total, devise, statut, created_at
                 from commandes where entreprise_id = e.id order by created_at desc limit 10) x
-    ), '[]'::jsonb)
+    ), '[]'::jsonb),
+    'tarifs', fn_tarifs_espace(e.tariff_country, 'recruteur')
   )
   from comptes_recruteurs r join entreprises e on e.id = r.entreprise_id
   where r.id = p_recruteur;
@@ -396,10 +434,31 @@ begin
 end;
 $$;
 
--- Le référentiel (25 secteurs, 13 types de contrat) pour les formulaires.
-create or replace function fn_referentiel_offres()
-returns table (type text, libelle text)
-language sql stable
+-- ----------------------------------------------------------------------------
+-- 6. Non-remboursement : clause des CGU acceptées à l'inscription (DT-017)
+-- ----------------------------------------------------------------------------
+-- Le garde avant paiement exigeait une case « non-remboursement » propre au paiement. Depuis
+-- DT-017, la clause est dans les CGU : l'acceptation enregistrée à l'inscription suffit.
+-- L'ancienne case reste lue (comptes antérieurs), rien n'est supprimé.
+
+create or replace function fn_check_consentement_avant_paiement()
+returns trigger
+language plpgsql
 set search_path = public, pg_temp as $$
-  select type, libelle from referentiel_offres where actif order by type, ordre, libelle;
+begin
+  if new.candidat_id is not null then
+    if not exists (select 1 from candidats where id = new.candidat_id and consentement_non_remboursement)
+       and not exists (select 1 from acceptations_cgu where candidat_id = new.candidat_id) then
+      raise exception 'Conditions générales non acceptées pour le candidat % : paiement refusé', new.candidat_id;
+    end if;
+  elsif new.entreprise_id is not null then
+    if not exists (select 1 from entreprises where id = new.entreprise_id and consentement_non_remboursement)
+       and not exists (
+         select 1 from acceptations_cgu a join comptes_recruteurs r on r.id = a.compte_recruteur_id
+          where r.entreprise_id = new.entreprise_id) then
+      raise exception 'Conditions générales non acceptées pour l''entreprise % : paiement refusé', new.entreprise_id;
+    end if;
+  end if;
+  return new;
+end;
 $$;

@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://*.lambda-url.af-south-1.on.aws; form-action 'none'; base-uri 'none'">
+<!-- Adresse de l'API : vide = même site que cette page ; sinon l'adresse de la fonction Lambda (af-south-1). -->
+<meta name="elitejob-api" content="">
+<title>Mon espace recruteur · Elite Job</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="espace-recruteur.js"></script>
+</head>
+<body>
+<header><a class="logo" href="./">Elite<span>Job</span></a>
+<nav><a href="#offres">Mes offres</a><a href="#revelations">Profils révélés</a><a href="#services">Services</a><a href="#" id="deconnexion">Me déconnecter</a></nav></header>
+<main>
+  <div class="bandeau"><h1 id="bonjour">Mon espace</h1><span id="certification" class="badge"></span></div>
+  <p class="chapo" id="resume"></p>
+  <div id="message" class="message" hidden></div>
+
+  <h2>Mon abonnement</h2>
+  <ul class="liste" id="abonnements"></ul>
+
+  <h2 id="offres">Mes offres</h2>
+  <ul class="liste" id="liste-offres"></ul>
+  <details id="bloc-publier">
+    <summary class="action">Publier une offre</summary>
+    <form id="form-offre" class="formulaire" novalidate>
+      <label for="titre">Intitulé du poste</label><input id="titre" required maxlength="200">
+      <div class="ligne">
+        <div><label for="secteur">Secteur</label><select id="secteur" required></select></div>
+        <div><label for="typeContrat">Type de contrat</label><select id="typeContrat" required></select></div>
+      </div>
+      <div class="ligne">
+        <div><label for="pays">Pays</label><select id="pays" required></select></div>
+        <div><label for="localisation">Ville ou site</label><input id="localisation" maxlength="200"></div>
+        <div><label for="dateLimite">Date limite</label><input id="dateLimite" type="date"></div>
+      </div>
+      <label for="description">Description du poste</label><textarea id="description" required maxlength="8000"></textarea>
+      <div class="actions"><button type="submit" class="action">Publier</button></div>
+    </form>
+  </details>
+
+  <h2 id="candidats-titre" hidden>Candidats pour <span id="offre-choisie"></span></h2>
+  <p class="aide" id="candidats-aide" hidden>Profils certifiés Or ou Diamant, sans identité. Révélez un profil pour obtenir son nom et ses coordonnées : votre abonnement en couvre un nombre chaque mois, au-delà la révélation est payante.</p>
+  <ul class="liste" id="candidats"></ul>
+
+  <h2 id="revelations">Profils révélés</h2>
+  <ul class="liste" id="liste-revelations"></ul>
+
+  <h2 id="services">Services</h2>
+  <p class="aide">Prix du pays de votre entreprise, lus dans la grille en vigueur.</p>
+  <div class="cartes" id="tarifs"></div>
+  <div id="facture"></div>
+
+  <h2>Mes commandes</h2>
+  <ul class="liste" id="commandes"></ul>
+</main>
+<footer>Elite Job</footer>
+</body>
+</html>

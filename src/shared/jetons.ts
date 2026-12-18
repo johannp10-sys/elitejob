@@ -5,8 +5,10 @@ import { ConfigurationManquanteError, estEnProduction } from './configuration';
 // candidat, pour quel usage et jusqu'à quand il vaut. Personne ne peut en fabriquer un sans le
 // secret du serveur (ELITEJOB_SECRET_JETONS, 32 caractères au moins, défini par le fondateur).
 // Premier usage (17/12/2026, DT-024) : le lien de dépôt des pièces envoyé au candidat.
+// Sessions des espaces candidat et recruteur (18/12/2026, DT-040) : le jeton porte l'identifiant
+// du compte (candidat ou recruteur) et vaut 12 heures.
 
-export type UsageJeton = 'depot-pieces' | 'desabonnement-marketing';
+export type UsageJeton = 'depot-pieces' | 'desabonnement-marketing' | 'session-candidat' | 'session-recruteur';
 
 export class JetonInvalideError extends Error {}
 
@@ -34,7 +36,7 @@ function signature(charge: string): string {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 export function signerJeton(candidatId: string, usage: UsageJeton, expireLe: Date): string {
-  if (!UUID.test(candidatId)) throw new JetonInvalideError('Identifiant de candidat invalide');
+  if (!UUID.test(candidatId)) throw new JetonInvalideError('Identifiant de compte invalide');
   const charge = Buffer.from(JSON.stringify({ c: candidatId, u: usage, e: Math.floor(expireLe.getTime() / 1000) })).toString(
     'base64url'
   );
@@ -60,4 +62,9 @@ export function verifierJeton(jeton: string, usage: UsageJeton, maintenant: Date
   }
   if (contenu.e * 1000 <= maintenant.getTime()) throw new JetonInvalideError('Lien expiré');
   return contenu.c;
+}
+
+/** Empreinte d'un code de connexion (HMAC du serveur) : la base ne garde jamais le code. */
+export function empreinteCode(espace: string, email: string, code: string): string {
+  return createHmac('sha256', secret()).update(`code-connexion:${espace}:${email.trim().toLowerCase()}:${code}`).digest('hex');
 }

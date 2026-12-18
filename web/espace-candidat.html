@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://*.lambda-url.af-south-1.on.aws; form-action 'none'; base-uri 'none'">
+<!-- Adresse de l'API : vide = même site que cette page ; sinon l'adresse de la fonction Lambda (af-south-1). -->
+<meta name="elitejob-api" content="">
+<title>Mon espace candidat · Elite Job</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="espace-candidat.js"></script>
+</head>
+<body>
+<header><a class="logo" href="./">Elite<span>Job</span></a>
+<nav><a href="#certification">Certification</a><a href="#offres">Offres</a><a href="#services">Services</a><a href="#" id="deconnexion">Me déconnecter</a></nav></header>
+<main>
+  <div class="bandeau"><h1 id="bonjour">Mon espace</h1><span id="visibilite" class="badge"></span></div>
+  <p class="chapo" id="resume"></p>
+  <div id="message" class="message" hidden></div>
+
+  <h2>Mes statistiques ce mois-ci</h2>
+  <div class="compteurs" id="compteurs"></div>
+
+  <h2 id="certification">Ma certification</h2>
+  <p class="aide">Les recruteurs vous voient à partir du palier Or validé. Chaque niveau validé s'ajoute au précédent.</p>
+  <ul class="liste" id="niveaux"></ul>
+  <p><a id="lien-pieces" class="action" href="#">Envoyer ou compléter mes pièces</a></p>
+
+  <h2>Commentaires des recruteurs</h2>
+  <ul class="liste" id="commentaires"></ul>
+
+  <h2 id="offres">Offres pour mon profil</h2>
+  <ul class="liste" id="liste-offres"></ul>
+
+  <h2 id="services">Services</h2>
+  <p class="aide">Prix de votre pays. Pour un palier, vous ne payez que la différence avec le palier déjà payé : le montant exact s'affiche avant le paiement.</p>
+  <div class="cartes" id="tarifs"></div>
+  <div id="facture"></div>
+
+  <h2>Mes commandes</h2>
+  <ul class="liste" id="commandes"></ul>
+</main>
+<footer>Elite Job</footer>
+</body>
+</html>

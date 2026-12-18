@@ -15,7 +15,7 @@ flowchart TB
     ADM["Super-administrateur et équipe"]
   end
 
-  subgraph Front["Interfaces (⬜ non construites)"]
+  subgraph Front["Interfaces (🟡 pages web/ codées, non hébergées)"]
     WEB["Site web candidat et recruteur"]
     CONSOLE["Console du super-administrateur"]
     API["API recruteur (Platinium)"]
@@ -112,6 +112,7 @@ flowchart LR
 | Anti-fraude | #7 filtre des commentaires des recruteurs : le code bloque les contacts, l'IA confirme, le doute va à une relecture humaine ; branché dans #12 (DT-026). Falsifications de documents : à faire | 🟡 codé, route IA en base le 17/12/2026 |
 | Analyse de CV | #8 superviseur, #8a extraction (secteurs, compétences, expériences, diplômes, séniorité), #8b diagnostic gratuit ; une lecture IA « analyse-cv » sans identité (DT-025) | ✅ codé, route IA en base le 17/12/2026 |
 | Écran candidat | `web/depot-pieces.html` : photo guidée de la pièce d'identité, CV et autres pièces, envoi direct dans l'espace privé ; API `src/api/` (préparer, soumettre) sur une URL de fonction Lambda (DT-024) | ✅ |
+| Espaces candidat et recruteur | `web/connexion.html` (code de 6 chiffres reçu par email), `inscription-candidat.html`, `inscription-recruteur.html` (une case : CGU du pays), `espace-candidat.html` (palier, niveaux, statistiques #18, commentaires filtrés, offres #11, services et commandes), `espace-recruteur.html` (entreprise, abonnement, offres, candidats anonymisés #12, réactions et commentaires #7, révélations, services et commandes) ; API `src/api/espaces.ts` sur la même fonction Lambda (DT-040) | ✅ codés le 18/12/2026, à héberger |
 | Communication | #16 notifications : e-mails par Brevo, SMS par Orange (DT-023, simulés sans réglage), messages internes simulés | 🟡 |
 | Paiement | #17 : facture calculée par la base (grille, palier en delta), page de paiement de l'agrégateur, notification signée, activation des services ; adaptateur de démonstration codé, agrégateur réel non choisi (DT-018, DT-020) | 🟡 codé, migration en base |
 | Certification des recruteurs | #6 : RCCM et IFU lus par l'IA, contrôlés par le code, signataire extrait, IFU vérifié en ligne sur le site officiel de chaque pays (DT-027, DT-037) | 🟡 codé, routes IA en base le 17/12/2026 |
@@ -249,7 +250,7 @@ Offre → pré-filtrage SQL (normalisé, DT-001) → ≤ 50 candidats scorés pa
 |---|---|---|
 | Backend (agents) | AWS Lambda, af-south-1, limite 15 min | ⬜ non déployé |
 | Agent #24 sourcing | OCI Ampere (sessions de 3 h 30 au plus), lundi et jeudi à heure fixe ; point d'entrée `lancer.ts` | 🟡 codé, à déployer |
-| Base | Supabase eu-west-1, projet « Elite Job » (plan gratuit, restauré le 06/11/2026 après mise en pause) | ✅ 28 migrations en base (11 le 06/11/2026, 8 puis 9 le 17/12/2026 : `20261217010000` à `20261217090000`) ; aucune en attente, droits des rôles vérifiés le 06/11/2026 |
+| Base | Supabase eu-west-1, projet « Elite Job » (plan gratuit, restauré le 06/11/2026 après mise en pause) | ✅ 28 migrations en base (11 le 06/11/2026, 8 puis 9 le 17/12/2026 : `20261217010000` à `20261217090000`) ; 1 proposée et non poussée : `20261218010000_espaces_connexion.sql` (DT-040) ; droits des rôles vérifiés le 06/11/2026 |
 | Code | GitHub, dépôt privé `johannp10-sys/elitejob`, branche `main` | ✅ à jour |
 | Tests | `npm test` : 287 tests sur Postgres en mémoire (PGlite) qui rejoue toutes les migrations ; `tsc` et `eslint` propres | ✅ |
 | IA | DeepSeek via le routeur de l'Agent #22 uniquement ; clause CGU requise (DT-011) | 🟡 branchée sur la certification (17/12/2026), clé `DEEPSEEK_API_KEY` à définir par le fondateur |
@@ -283,8 +284,9 @@ Contrôle fait le 06/11/2026 sur la vraie base : anon et authenticated ne lisent
 5. **Certification réelle des candidats** (N1 à N4 : ✅ vérificateurs IA de #1 à #4 branchés sur le routeur le 17/12/2026 ; ✅ stockage privé des pièces, liens temporaires et lecture des CV PDF/Word le 17/12/2026 ; ✅ envoi SMS (Orange) et email (Brevo) le 17/12/2026 ; ✅ écran d'envoi des pièces le 17/12/2026, DT-024 ; reste : mise en ligne), puis ✅ **#8** analyse de CV (#8a, #8b, 17/12/2026, DT-025 ; route IA en base le 17/12/2026), puis ✅ **#7** filtre des commentaires (17/12/2026, DT-026), puis ✅ **#6** certification des recruteurs (17/12/2026, DT-027 ; IFU vérifié en ligne par pays, DT-037), ✅ #15 rédaction payante (17/12/2026, DT-028), ✅ #13/#14 aide en ligne (17/12/2026, DT-029), ✅ #26 Pack RH (17/12/2026, DT-030), ✅ #18 statistiques (17/12/2026, DT-031), ✅ #20 supervision (17/12/2026, DT-032), ✅ #5 présence des employeurs (17/12/2026, DT-033), ✅ #24 recherche d'offres (17/12/2026, DT-034).
 6. ✅ **Agent #19 Juridique** avec sa base dédiée (schéma `juridique`), codé le 17/12/2026 (DT-035) ; à finir avant la mise en ligne (DT-017) : CGU par pays d'après les 5 lois, versions et mises à jour, engagements des recruteurs sur les données des candidats (dans leurs CGU, pas de contrat séparé), veille juridique ; validation par le fondateur (pas d'avocat).
 7. Passerelle et authentification AWS (acteur vérifié, double authentification), puis écran de la console.
-8. ✅ **#25 Marketing** (relances internes, 17/12/2026, DT-036) ; réseaux sociaux confiés à l'agence IA du fondateur.
-9. Revue de sécurité complète en fin de projet (décision du fondateur).
+8. ✅ **Espaces candidat et recruteur** (18/12/2026, DT-040) : connexion par code email, inscription, tableaux de bord ; migration `20261218010000` à relire et pousser par le fondateur ; reste l'écran des documents de l'entreprise (#6) et l'hébergement.
+9. ✅ **#25 Marketing** (relances internes, 17/12/2026, DT-036) ; réseaux sociaux confiés à l'agence IA du fondateur.
+10. Revue de sécurité complète en fin de projet (décision du fondateur).
 
 ## 8. Points ouverts
 Voir `QUESTIONS.md` : agrégateur réel à choisir (Chariow abandonné, DT-018) ; devise du Nigeria, paiement « expiré » devenant « réussi », double authentification, durée de conservation des journaux, utilisateurs inclus de Bronze à Diamant, conception de l'API Platinium.

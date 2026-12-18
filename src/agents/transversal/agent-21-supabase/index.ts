@@ -207,3 +207,18 @@ export {
   cloturerCampagneActivation,
 } from './activation';
 export type { SegmentActivation, CanalActivation, CampagneActivation, CibleActivation } from './activation';
+
+export type { Espace, InscriptionRecruteur, OffrePourCandidat, OffreAPublier } from './espaces';
+export {
+  creerCompteRecruteur,
+  demanderCodeConnexion,
+  verifierCodeConnexion,
+  lireEspaceCandidat,
+  lireEspaceRecruteur,
+  lireOffresPourCandidat,
+  entrepriseDuRecruteur,
+  offreDuRecruteur,
+  candidatVisible,
+  publierOffreRecruteur,
+  commandeDuCompte,
+} from './espaces';

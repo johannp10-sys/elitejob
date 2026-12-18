@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://*.lambda-url.af-south-1.on.aws; form-action 'none'; base-uri 'none'">
+<!-- Adresse de l'API : vide = même site que cette page ; sinon l'adresse de la fonction Lambda (af-south-1). -->
+<meta name="elitejob-api" content="">
+<title>Créer mon compte candidat · Elite Job</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="inscription-candidat.js"></script>
+</head>
+<body>
+<header><a class="logo" href="./">Elite<span>Job</span></a>
+<nav><a href="connexion.html?espace=candidat">J'ai déjà un compte</a></nav></header>
+<main>
+  <h1>Créer mon compte candidat</h1>
+  <p class="chapo">Votre identité reste cachée aux recruteurs : ils ne voient que vos compétences et votre niveau de certification.</p>
+  <div id="message" class="message" hidden></div>
+  <form id="formulaire" class="formulaire" novalidate>
+    <div class="ligne">
+      <div><label for="civilite">Civilité</label>
+        <select id="civilite" required><option value="">Choisir</option><option value="mr">Monsieur</option><option value="mme">Madame</option><option value="mlle">Mademoiselle</option></select></div>
+      <div><label for="statut_matrimonial">Situation</label>
+        <select id="statut_matrimonial" required><option value="">Choisir</option><option value="celibataire">Célibataire</option><option value="marie">Marié(e)</option><option value="veuf">Veuf ou veuve</option><option value="divorce">Divorcé(e)</option></select></div>
+    </div>
+    <div class="ligne">
+      <div><label for="nom">Nom</label><input id="nom" autocomplete="family-name" required maxlength="100"></div>
+      <div><label for="prenoms">Prénoms</label><input id="prenoms" autocomplete="given-name" required maxlength="150"></div>
+    </div>
+    <label for="nom_epoux">Nom d'épouse ou d'époux (si vous l'utilisez)</label>
+    <input id="nom_epoux" maxlength="100">
+    <div class="ligne">
+      <div><label for="date_naissance">Date de naissance</label><input id="date_naissance" type="date" required></div>
+      <div><label for="lieu_naissance">Lieu de naissance</label><input id="lieu_naissance" required maxlength="150"></div>
+    </div>
+    <div class="ligne">
+      <div><label for="nationalite">Nationalité</label><input id="nationalite" required maxlength="100"></div>
+      <div><label for="pays">Pays où vous vivez</label><select id="pays" required><option value="">Chargement…</option></select></div>
+    </div>
+    <p class="aide">Écrivez votre nom, vos prénoms, votre date et votre lieu de naissance exactement comme sur votre pièce d'identité : ils seront comparés.</p>
+    <div class="ligne">
+      <div><label for="email">Adresse email</label><input id="email" type="email" autocomplete="email" required></div>
+      <div><label for="telephone">Téléphone (avec l'indicatif, ex. +226…)</label><input id="telephone" type="tel" autocomplete="tel" required></div>
+    </div>
+    <label for="numero_whatsapp">Numéro WhatsApp (avec l'indicatif)</label>
+    <input id="numero_whatsapp" type="tel" required>
+    <div id="bloc-cgu" hidden>
+      <label class="case"><input type="checkbox" id="accepte"> <span>J'ai lu et j'accepte les <a id="lien-cgu" href="#" target="_blank" rel="noopener">conditions générales d'utilisation</a> (version <span id="version-cgu"></span>).</span></label>
+    </div>
+    <div class="actions"><button type="submit" id="creer" class="action" disabled>Créer mon compte</button></div>
+  </form>
+</main>
+<footer>Elite Job</footer>
+</body>
+</html>

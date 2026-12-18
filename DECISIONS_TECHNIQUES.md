@@ -553,6 +553,18 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 - **Source** : Tavily (API de recherche pour agents, quota gratuit sans carte bancaire), module commun `transversal/recherche-web`. Clé `TAVILY_API_KEY` facultative, définie par le fondateur sur le serveur ; sans clé, la recherche est sautée (« non vérifiée » pour #5, pas de découverte pour #24). Barrière ESLint : adresse de l'API et nom du secret uniquement dans ce module.
 - **Données** : seuls le nom de l'entreprise et le pays (#5), ou le pays (#24, #6) partent dans une requête ; jamais une donnée de candidat ; aucun réseau social lu ; seuls les résultats https sont gardés.
 
+## DT-040 — Espaces candidat et recruteur : connexion par code reçu par email (18/12/2026)
+
+- **Demande du fondateur (18/12/2026)** : « il reste les interfaces des candidats et des recruteurs, les dashboards ».
+- **Connexion** : pas de mot de passe. L'utilisateur donne son email, reçoit un code de 6 chiffres (Brevo, #16), valable 10 minutes, 5 essais, 5 codes par heure au plus. La base ne garde que l'empreinte HMAC du code (`empreinteCode`, secret `ELITEJOB_SECRET_JETONS`). Même réponse que le compte existe ou non. Session : jeton signé de 12 heures, propre à l'espace (`session-candidat`, `session-recruteur`), gardé dans l'onglet du navigateur seulement.
+- **Inscription** : une seule case, l'acceptation des CGU en vigueur pour le pays (lien `/cgu/<public>-<pays|commun>-<version>.html`, publié par #19). Adresse IP lue par AWS (`requestContext.http.sourceIp`), jamais par un en-tête envoyé par le navigateur.
+- **Recruteur** : `comptes_recruteurs` reçoit email, nom, prénoms, téléphone, fonction ; l'entreprise est créée non certifiée (pays du registre = palier tarifaire, DT-027). Publication d'offres seulement une fois l'entreprise certifiée.
+- **Prix** : tous lus dans `grille_tarifaire` selon le pays du compte (`fn_tarifs_espace`) ; aucun montant dans les pages ni dans le code.
+- **Paiement** : chaque compte ne peut payer que ses propres commandes (`fn_commande_du_compte`). Sans agrégateur branché, la commande est gardée et la page le dit (503).
+- **DT-017 appliqué au garde des paiements** : le trigger `fn_check_consentement_avant_paiement` (init) exigeait l'ancienne case `consentement_non_remboursement`, ce qui aurait bloqué tout paiement des nouveaux comptes. Il accepte désormais aussi une acceptation des CGU (candidat, ou un recruteur de l'entreprise). Rien n'est supprimé ; l'ancienne colonne reste lisible.
+- **Anonymat** : le recruteur voit compétences, séniorité et scores ; l'identité n'arrive qu'après révélation (quota de l'abonnement, sinon facture `revelation_profil`). Commentaires filtrés par #7 avant enregistrement ; le candidat ne voit que les commentaires `ok`.
+- **Migration** : `20261218010000_espaces_connexion.sql`, proposée, à relire et pousser par le fondateur.
+
 ## Modèle d'entrée pour les futures décisions
 
 ```

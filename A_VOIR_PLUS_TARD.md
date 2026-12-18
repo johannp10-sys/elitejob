@@ -179,6 +179,14 @@
 - Envoi programmé (tâche planifiée) et heure d'envoi adaptée au pays.
 - Un SMS avec le lien de désabonnement dépasse 160 caractères (deux SMS facturés) : envisager un lien court servi par Elite Job.
 
+## Espaces candidat et recruteur (18/12/2026, DT-040)
+
+- Écran d'envoi des documents de l'entreprise (RCCM, IFU) pour la certification #6 : le tableau de bord affiche seulement l'état de la certification.
+- Route de notification de l'agrégateur (confirmation du paiement) : à écrire avec son adaptateur.
+- Colonnes `consentement_non_remboursement` des candidats et entreprises : plus utilisées par les nouveaux comptes (DT-017) ; à archiver plus tard.
+- Hébergement des pages `web/` et réglage de `ELITEJOB_URL_PUBLIQUE` ; page de la version des CGU publiée par #19 à l'adresse attendue.
+- Bouton de désabonnement des relances dans l'espace candidat (voir DT-036 ci-dessus).
+
 ## Décisions en attente
 
 - ~~**DT-011, point 3** : relecture par un conseil local~~ — **tranché le 17/12/2026** : pas d'avocat, validation par le fondateur.

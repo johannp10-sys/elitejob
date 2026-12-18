@@ -244,3 +244,24 @@ export async function notifierLienDepotPieces(
       `Ce lien est valable jusqu'au ${date}. Ne le transmettez à personne.`
   );
 }
+
+// Code de connexion à l'espace candidat ou recruteur (DT-040) : 6 chiffres, 10 minutes.
+export interface NotificationCodeConnexion {
+  email: string;
+  code: string;
+  dureeMinutes: number;
+}
+
+export async function notifierCodeConnexion(
+  input: NotificationCodeConnexion,
+  envoyeur: EnvoyeurEmail = envoyeurEmailParDefaut()
+): Promise<void> {
+  await envoyeur.envoyer(
+    input.email,
+    `Votre code de connexion Elite Job : ${input.code}`,
+    `Votre code de connexion à Elite Job : ${input.code}\n\n` +
+      `Il est valable ${input.dureeMinutes} minutes et ne sert qu'une fois. Ne le communiquez à personne : ` +
+      `Elite Job ne vous le demandera jamais par téléphone.\n\n` +
+      `Si vous n'avez pas demandé ce code, ignorez ce message.`
+  );
+}
