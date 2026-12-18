@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://*.lambda-url.af-south-1.on.aws; form-action 'none'; base-uri 'none'">
+<meta name="theme-color" content="#0A192C">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://*.supabase.co https://*.lambda-url.af-south-1.on.aws; form-action 'none'; base-uri 'none'">
 <!-- Adresse de l'API : vide = même site que cette page ; sinon l'adresse de la fonction Lambda (af-south-1). -->
 <meta name="elitejob-api" content="">
 <title>Mon espace recruteur · Elite Job</title>
@@ -14,16 +15,27 @@
 </head>
 <body>
 <header><a class="logo" href="./">Elite<span>Job</span></a>
-<nav><a href="#offres">Mes offres</a><a href="#revelations">Profils révélés</a><a href="#services">Services</a><a href="#" id="deconnexion">Me déconnecter</a></nav></header>
+<nav><a href="#offres">Mes offres</a><a href="#analyse">Analyse multi-CV</a><a href="#revelations">Profils révélés</a><a href="#services">Abonnements</a><a href="#avis">Avis</a><a href="#" id="deconnexion" class="bouton-nav">Me déconnecter</a></nav></header>
+
+<section class="hero">
+  <div class="dedans">
+    <span class="pastille">Espace recruteur</span>
+    <h1 id="bonjour">Mon espace</h1>
+    <div class="bandeau"><p id="resume"></p><span id="certification" class="badge"></span></div>
+    <div class="compteurs" id="abonnement-resume"></div>
+  </div>
+</section>
+
 <main>
-  <div class="bandeau"><h1 id="bonjour">Mon espace</h1><span id="certification" class="badge"></span></div>
-  <p class="chapo" id="resume"></p>
-  <div id="message" class="message" hidden></div>
+  <div id="message" class="message" hidden role="status" aria-live="polite"></div>
 
-  <h2>Mon abonnement</h2>
-  <ul class="liste" id="abonnements"></ul>
-
-  <h2 id="offres">Mes offres</h2>
+  <p class="surtitre">Des recrutements simplifiés</p>
+  <h2 id="offres">Mes offres et les candidats</h2>
+  <div class="cartes">
+    <div class="carte"><span class="etiquette gratuit">Gratuit</span><div class="icone">◎</div><div class="nom">Consultation anonyme des profils</div><div class="detail">Compétences, séniorité et score de compatibilité, sans identité.</div></div>
+    <div class="carte"><span class="etiquette gratuit">Gratuit</span><div class="icone">↕</div><div class="nom">Recherche et tri personnalisés</div><div class="detail">Les profils certifiés Or et Diamant classés pour chacune de vos offres.</div></div>
+    <div class="carte"><span class="etiquette inclus">Abonnement</span><div class="icone">✦</div><div class="nom">Mise en relation maîtrisée</div><div class="detail">Révélez un profil : nom et coordonnées. Vous seul prenez le premier contact.</div></div>
+  </div>
   <ul class="liste" id="liste-offres"></ul>
   <details id="bloc-publier">
     <summary class="action">Publier une offre</summary>
@@ -47,17 +59,49 @@
   <p class="aide" id="candidats-aide" hidden>Profils certifiés Or ou Diamant, sans identité. Révélez un profil pour obtenir son nom et ses coordonnées : votre abonnement en couvre un nombre chaque mois, au-delà la révélation est payante.</p>
   <ul class="liste" id="candidats"></ul>
 
+  <p class="surtitre">Gagnez des heures de tri</p>
+  <h2 id="analyse">Analyse de plusieurs CV</h2>
+  <form class="service" id="form-analyse" novalidate>
+    <span class="etiquette payant" id="etiquette-analyse">Payant</span>
+    <h3>Classez ou diagnostiquez vos propres CV</h3>
+    <p class="aide">Vous avez reçu des candidatures par email ? Déposez les CV : chacun est lu, noté et comparé au poste. Les fichiers sont supprimés après lecture ; seuls les résultats restent dans votre espace.</p>
+    <div class="choix" role="radiogroup" aria-label="Type d’analyse">
+      <label><input type="radio" name="mode" value="classement" checked><span>Classer pour un poste</span></label>
+      <label><input type="radio" name="mode" value="diagnostic"><span>Diagnostic de chaque CV</span></label>
+    </div>
+    <div class="ligne">
+      <div><label for="analyse-offre">Une de mes offres</label><select id="analyse-offre"></select></div>
+      <div><label for="analyse-poste">Ou l’intitulé du poste</label><input id="analyse-poste" maxlength="200" placeholder="Ex. : Comptable senior"></div>
+    </div>
+    <label for="analyse-description">Description du poste (facultatif)</label>
+    <textarea id="analyse-description" maxlength="8000"></textarea>
+    <label for="analyse-criteres">Vos critères, un par ligne (8 au plus, facultatif)</label>
+    <textarea id="analyse-criteres" placeholder="5 ans d’expérience en BTP&#10;Maîtrise d’AutoCAD&#10;Anglais courant"></textarea>
+    <label for="analyse-fichiers">Les CV (PDF ou Word .docx, 10 Mo au plus chacun, 500 au plus)</label>
+    <input id="analyse-fichiers" type="file" multiple accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+    <p class="fichier-choisi" id="analyse-prix"></p>
+    <div class="actions"><button type="submit" class="action">Lancer l’analyse</button></div>
+    <div class="resultat" id="analyse-resultat" aria-live="polite"></div>
+  </form>
+  <h3>Mes analyses</h3>
+  <ul class="liste" id="liste-analyses"></ul>
+
   <h2 id="revelations">Profils révélés</h2>
   <ul class="liste" id="liste-revelations"></ul>
 
-  <h2 id="services">Services</h2>
+  <h2 id="services">Abonnements et services</h2>
   <p class="aide">Prix du pays de votre entreprise, lus dans la grille en vigueur.</p>
+  <ul class="liste" id="abonnements"></ul>
   <div class="cartes" id="tarifs"></div>
   <div id="facture"></div>
 
   <h2>Mes commandes</h2>
   <ul class="liste" id="commandes"></ul>
+
+  <h2 id="avis">Avis et commentaires</h2>
+  <div id="mon-avis"></div>
+  <div id="avis-publies"></div>
 </main>
-<footer>Elite Job</footer>
+<footer><div class="slogan">Connecting Talent. Creating Opportunities.</div>© 2026 Elite Job · <a href="cgu.html">CGU</a><a href="mentions-legales.html">Mentions légales</a></footer>
 </body>
 </html>

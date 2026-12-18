@@ -19,6 +19,7 @@ export const LIBELLES_PRODUITS = {
   abonnement_or: 'Abonnement Or',
   abonnement_diamant: 'Abonnement Diamant',
   abonnement_platinium: 'Abonnement Platinium',
+  analyse_multi_cv: 'Analyse multi-CV',
 };
 
 export const LIBELLES_PALIERS = { bronze: 'Bronze', argent: 'Argent', or: 'Or', diamant: 'Diamant', platinium: 'Platinium' };
@@ -74,6 +75,34 @@ export function sessionValide(session, maintenant = Date.now()) {
 export function telephoneInternational(saisie) {
   const t = String(saisie ?? '').replace(/[\s.\-()]/g, '');
   return /^\+[0-9]{8,15}$/.test(t) ? t : null;
+}
+
+/** Format d'un CV d'après son nom de fichier : « pdf », « docx » ou null (ancien .doc, image…). */
+export function formatFichierCv(nom) {
+  const m = /\.([a-z0-9]+)$/i.exec(String(nom ?? ''));
+  const ext = m ? m[1].toLowerCase() : '';
+  return ext === 'pdf' || ext === 'docx' ? ext : null;
+}
+
+/** Prix d'une analyse multi-CV d'après les tranches de la grille : nombre de CV × prix de sa tranche. */
+export function prixAnalyseMultiCv(tranches, nbCv) {
+  const n = Math.floor(Number(nbCv));
+  if (!Array.isArray(tranches) || !(n > 0)) return null;
+  const t = tranches.find((x) => n >= Number(x.min) && (x.max === null || x.max === undefined || n <= Number(x.max)));
+  return t ? n * Number(t.prixParCv) : null;
+}
+
+/** Note de 1 à 5 en étoiles pleines et vides. */
+export function etoiles(note) {
+  const n = Math.max(0, Math.min(5, Math.round(Number(note) || 0)));
+  return { pleines: '★'.repeat(n), vides: '★'.repeat(5 - n) };
+}
+
+/** Découpe une liste en paquets de `taille` (envois de CV par lots). */
+export function paquets(liste, taille) {
+  const r = [];
+  for (let i = 0; i < liste.length; i += taille) r.push(liste.slice(i, i + taille));
+  return r;
 }
 
 // ----------------------------------------------------------------------------
@@ -183,4 +212,24 @@ export function blocFacture(espace, facture, zoneMessage) {
     bouton.disabled = false;
   });
   return bloc;
+}
+
+export const TAILLE_MAX_CV = 10 * 1024 * 1024;
+
+/** Envoi direct d'un fichier dans l'espace privé, par le lien temporaire donné par le serveur. */
+export async function envoyerFichier(urlDepot, typeMime, fichier) {
+  const r = await fetch(urlDepot, { method: 'PUT', headers: { 'Content-Type': typeMime, 'x-upsert': 'false' }, body: fichier });
+  if (!r.ok) throw new Error('L’envoi du fichier n’a pas abouti. Vérifiez votre connexion et réessayez.');
+}
+
+/** Note en étoiles, lisible par un lecteur d'écran. */
+export function blocEtoiles(note) {
+  const e = etoiles(note);
+  return element('span', { classe: 'etoiles', role: 'img', 'aria-label': `${Math.round(note)} sur 5` }, e.pleines, element('span', { classe: 'eteinte' }, e.vides));
+}
+
+/** Liste à puces simple (rien si vide). */
+export function listePuces(items) {
+  if (!items?.length) return null;
+  return element('ul', {}, ...items.map((x) => element('li', {}, String(x))));
 }

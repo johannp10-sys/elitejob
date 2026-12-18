@@ -116,6 +116,7 @@ function ajusterCadre() {
   }
   camera.cadre.style.width = `${largeur}px`;
   camera.cadre.style.height = `${hauteur}px`;
+  camera.cadre.style.aspectRatio = 'auto';
 }
 
 function fermerCamera() {
@@ -142,6 +143,7 @@ async function ouvrirCamera(type) {
     return;
   }
   camera.type = type;
+  camera.cadre.dataset.type = type;
   camera.consigne.textContent = PIECES[type].consigne;
   camera.avertissement.hidden = true;
   camera.video.srcObject = camera.flux;

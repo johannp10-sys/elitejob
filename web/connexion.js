@@ -1,4 +1,6 @@
 // Connexion par code envoyé par email (DT-040) : adresse, puis code, puis session de 12 heures.
+import { blocAvisPublies } from './avis.js';
+import { installerChat } from './chat-aide.js';
 import { afficherMessage, appeler, codeValide, emailValide, garderSession, lireSession } from './espaces-outils.js';
 
 const $ = (s) => document.querySelector(s);
@@ -52,4 +54,10 @@ formCode.addEventListener('submit', async (e) => {
   if (!r.ok) return afficherMessage(message, r.corps.erreur ?? 'Connexion impossible.');
   garderSession(espace, r.corps.session, r.corps.expireLe);
   window.location.href = `espace-${espace}.html`;
+});
+
+// Visiteur : assistant d'aide (fiches validées, sans IA) et avis publiés.
+installerChat(null);
+appeler('connexion/avis').then((r) => {
+  if (r.ok) document.querySelector('#avis-publies').replaceChildren(blocAvisPublies(r.corps));
 });

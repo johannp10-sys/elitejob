@@ -1,25 +1,40 @@
-// Tableau de bord du candidat (DT-040) : certification, statistiques (#18), commentaires des
-// recruteurs filtrés (#7, seuls les « ok »), offres pour son profil, services et commandes (#17).
+// Tableau de bord du candidat (DT-040) : certification, statistiques (#18), services gratuits
+// (diagnostic du CV #8b, conseils RH #26a), simulation d'entretien payante (#26b), commentaires
+// des recruteurs filtrés (#7, seuls les « ok »), offres, services et commandes (#17), avis (DT-042)
+// et assistant d'aide (#13).
+import { blocAvisPublies, blocMonAvis } from './avis.js';
+import { installerChat } from './chat-aide.js';
 import {
   LIBELLES_STATUTS_COMMANDE,
   LIBELLES_STATUTS_NIVEAU,
+  TAILLE_MAX_CV,
   afficherMessage,
   allerConnexion,
   appeler,
   blocFacture,
   element,
+  envoyerFichier,
   formatDate,
+  formatFichierCv,
   formatMontant,
   libellePalier,
   libelleProduit,
   lireSession,
+  listePuces,
   oublierSession,
 } from './espaces-outils.js';
 
 const $ = (s) => document.querySelector(s);
 const message = $('#message');
-const NOMS_NIVEAUX = { 1: 'Niveau 1 · Identité (Bronze)', 2: 'Niveau 2 · Diplômes (Argent)', 3: 'Niveau 3 · Expérience (Or)', 4: 'Niveau 4 · Casier judiciaire (Diamant)' };
+const NIVEAUX = {
+  1: { rang: 'Niveau 1 · Bronze', titre: 'Identité', detail: 'Pièce d’identité, téléphone et CV.' },
+  2: { rang: 'Niveau 2 · Argent', titre: 'Diplômes', detail: 'Authenticité et cohérence avec le CV.' },
+  3: { rang: 'Niveau 3 · Or', titre: 'Expérience', detail: 'Attestations de travail.' },
+  4: { rang: 'Niveau 4 · Diamant', titre: 'Intégrité', detail: 'Casier judiciaire vierge.' },
+};
 const CLASSES_STATUT = { valide: 'ok', en_attente: 'attente', suspendu: 'ko', rejete: 'ko' };
+const CLE_SIMULATION = 'elitejob-simulation';
+let donnees = null;
 
 $('#deconnexion').addEventListener('click', (e) => {
   e.preventDefault();
@@ -31,7 +46,269 @@ function vide(liste, texte) {
   liste.replaceChildren(element('li', { classe: 'vide' }, texte));
 }
 
+function zoneResultat(id, ...contenu) {
+  $(id).replaceChildren(...contenu.filter(Boolean));
+}
+
+/** Envoie le CV choisi dans l'espace privé du candidat ; renvoie son chemin, ou null (message affiché). */
+async function envoyerCv(entree, zone) {
+  const fichier = entree.files?.[0];
+  if (!fichier) return afficherErreur(zone, 'Choisissez d’abord votre CV.');
+  const format = formatFichierCv(fichier.name);
+  if (!format) return afficherErreur(zone, 'Le CV doit être en PDF ou en Word (.docx). Un ancien fichier .doc ou une photo ne peut pas être lu.');
+  if (fichier.size > TAILLE_MAX_CV) return afficherErreur(zone, 'Le CV dépasse 10 Mo.');
+  const d = await appeler('candidat/cv', { format }, 'candidat');
+  if (!d.ok) return afficherErreur(zone, d.corps.erreur ?? 'Envoi impossible pour le moment.');
+  try {
+    await envoyerFichier(d.corps.urlDepot, d.corps.typeMime, fichier);
+  } catch (e) {
+    return afficherErreur(zone, e.message);
+  }
+  return d.corps.chemin;
+}
+
+function afficherErreur(zone, texte) {
+  zone.replaceChildren(element('p', { classe: 'message erreur' }, texte));
+  return null;
+}
+
+function attente(zone, texte) {
+  zone.replaceChildren(element('p', { classe: 'aide' }, texte));
+}
+
+// --- Diagnostic du CV (gratuit) -------------------------------------------------------
+
+const PROFESSIONNALISME = { bon: ['Bon', 'ok'], moyen: ['Moyen', 'attente'], faible: ['À retravailler', 'ko'] };
+
+$('#form-diagnostic').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const zone = $('#resultat-diagnostic');
+  const bouton = e.submitter ?? $('#form-diagnostic button');
+  bouton.disabled = true;
+  attente(zone, 'Envoi et lecture de votre CV… Cela prend environ une minute.');
+  try {
+    const chemin = await envoyerCv($('#cv-diagnostic'), zone);
+    if (!chemin) return;
+    const r = await appeler('candidat/diagnostic', { chemin }, 'candidat');
+    if (!r.ok) return afficherErreur(zone, r.corps.erreur ?? 'Diagnostic impossible pour le moment.');
+    if (r.corps.statut === 'illisible') return afficherErreur(zone, 'Votre CV n’a pas pu être lu. Envoyez un PDF ou un Word dont le texte se sélectionne (pas un scan).');
+    if (r.corps.statut !== 'ok') return afficherErreur(zone, 'L’analyse n’est pas disponible pour le moment. Réessayez un peu plus tard.');
+    const d = r.corps.diagnostic;
+    const pro = PROFESSIONNALISME[d.professionnalisme];
+    zoneResultat(
+      '#resultat-diagnostic',
+      element(
+        'p',
+        {},
+        d.pointsARevoir ? `${d.pointsARevoir} point${d.pointsARevoir > 1 ? 's' : ''} à revoir. ` : 'Aucun point à revoir : votre CV est propre. ',
+        pro ? element('span', { classe: `badge ${pro[1]}` }, `Professionnalisme : ${pro[0]}`) : null,
+      ),
+      element(
+        'div',
+        { classe: 'colonnes' },
+        d.presentation.length ? element('div', { classe: 'bloc' }, element('h4', {}, 'Présentation'), listePuces(d.presentation)) : null,
+        d.fautes.length ? element('div', { classe: 'bloc' }, element('h4', {}, 'Orthographe et grammaire'), listePuces(d.fautes)) : null,
+        d.incoherencesDates.length ? element('div', { classe: 'bloc' }, element('h4', {}, 'Dates à vérifier'), listePuces(d.incoherencesDates)) : null,
+      ),
+    );
+  } finally {
+    bouton.disabled = false;
+  }
+});
+
+// --- Conseils RH personnalisés (gratuits) ---------------------------------------------
+
+function poste(selectOffre, champTitre) {
+  if (selectOffre.value) return { offreId: selectOffre.value };
+  const titre = champTitre.value.trim();
+  return titre ? { titre } : null;
+}
+
+$('#form-conseils').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const zone = $('#resultat-conseils');
+  const p = poste($('#offre-conseils'), $('#titre-conseils'));
+  if (!p) return afficherErreur(zone, 'Choisissez une offre ou écrivez l’intitulé du poste.');
+  const bouton = e.submitter ?? $('#form-conseils button');
+  bouton.disabled = true;
+  attente(zone, 'Préparation de vos conseils…');
+  const r = await appeler('candidat/conseils', p, 'candidat');
+  bouton.disabled = false;
+  if (!r.ok) return afficherErreur(zone, r.corps.erreur ?? 'Conseils indisponibles pour le moment.');
+  if (r.corps.statut === 'refuse') return afficherErreur(zone, r.corps.motif);
+  if (r.corps.statut !== 'ok') return afficherErreur(zone, 'Les conseils ne sont pas disponibles pour le moment. Réessayez un peu plus tard.');
+  zoneResultat(
+    '#resultat-conseils',
+    element(
+      'div',
+      { classe: 'colonnes' },
+      element('div', { classe: 'bloc' }, element('h4', {}, 'Nos conseils'), listePuces(r.corps.conseils)),
+      element('div', { classe: 'bloc' }, element('h4', {}, 'Questions probables'), listePuces(r.corps.questionsProbables)),
+      element('div', { classe: 'bloc' }, element('h4', {}, 'À préparer'), listePuces(r.corps.aPreparer)),
+    ),
+  );
+});
+
+// --- Simulation d'entretien (payante) -------------------------------------------------
+
+function simulationEnCours() {
+  try {
+    return JSON.parse(sessionStorage.getItem(CLE_SIMULATION) ?? 'null');
+  } catch {
+    return null;
+  }
+}
+
+function garderSimulation(s) {
+  if (s) sessionStorage.setItem(CLE_SIMULATION, JSON.stringify(s));
+  else sessionStorage.removeItem(CLE_SIMULATION);
+}
+
+function afficherSimulation() {
+  const zone = $('#simulation-contenu');
+  const enCours = simulationEnCours();
+  if (enCours?.evaluationEnAttente) return afficherReprise(zone, enCours);
+  if (enCours?.question) return afficherQuestion(zone, enCours);
+  if (donnees?.simulationDisponible) return afficherDepartSimulation(zone);
+  const tarif = (donnees?.tarifs ?? []).find((t) => t.produit === 'simulation_entretien');
+  const bouton = element('button', { type: 'button', classe: 'action' }, 'Commander la simulation');
+  bouton.addEventListener('click', () => commander('simulation_entretien', bouton));
+  zone.replaceChildren(
+    tarif ? element('p', { classe: 'montant' }, element('strong', {}, formatMontant(tarif.prix, tarif.devise))) : element('p', { classe: 'vide' }, 'Pas encore ouverte dans votre pays.'),
+    tarif ? element('div', { classe: 'actions' }, bouton) : null,
+  );
+}
+
+function afficherDepartSimulation(zone) {
+  const cv = element('input', { type: 'file', id: 'cv-simulation', accept: '.pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+  const offre = element('select', { id: 'offre-simulation' }, ...optionsOffres());
+  const titre = element('input', { id: 'titre-simulation', maxlength: '200', placeholder: 'Ex. : Chef de chantier' });
+  const description = element('textarea', { id: 'description-simulation', maxlength: '8000', placeholder: 'Collez la description du poste si vous l’avez (facultatif)' });
+  const bouton = element('button', { type: 'submit', classe: 'action' }, 'Commencer l’entretien');
+  const resultat = element('div', { classe: 'resultat' });
+  const form = element(
+    'form',
+    { novalidate: true },
+    element('p', {}, element('span', { classe: 'badge ok' }, 'Simulation payée'), ' Elle démarre quand vous êtes prêt.'),
+    element('label', { for: 'cv-simulation' }, 'Votre CV (PDF ou Word .docx)'),
+    cv,
+    element('div', { classe: 'ligne' }, element('div', {}, element('label', { for: 'offre-simulation' }, 'Une offre de la liste'), offre), element('div', {}, element('label', { for: 'titre-simulation' }, 'Ou l’intitulé du poste'), titre)),
+    element('label', { for: 'description-simulation' }, 'Description du poste'),
+    description,
+    element('div', { classe: 'actions' }, bouton),
+    resultat,
+  );
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const p = poste(offre, titre);
+    if (!p) return afficherErreur(resultat, 'Choisissez une offre ou écrivez l’intitulé du poste.');
+    if (p.titre && description.value.trim()) p.description = description.value.trim();
+    bouton.disabled = true;
+    attente(resultat, 'Préparation de vos questions d’après le poste et votre CV…');
+    try {
+      const chemin = await envoyerCv(cv, resultat);
+      if (!chemin) return;
+      const r = await appeler('candidat/simulation', { chemin, ...p }, 'candidat');
+      if (!r.ok) return afficherErreur(resultat, r.corps.erreur ?? 'La simulation n’a pas pu démarrer.');
+      const c = r.corps;
+      if (c.statut === 'demarree') {
+        garderSimulation({ id: c.simulationId, question: c.question, numero: c.numero, total: c.total });
+        return afficherSimulation();
+      }
+      const raisons = {
+        non_paye: 'Aucune simulation payée n’est disponible sur votre compte.',
+        illisible: 'Votre CV n’a pas pu être lu : envoyez un PDF ou un Word dont le texte se sélectionne.',
+        en_attente: 'La simulation n’est pas disponible pour le moment. Rien n’a été consommé : réessayez un peu plus tard.',
+      };
+      afficherErreur(resultat, c.motif ?? raisons[c.statut] ?? 'La simulation n’a pas pu démarrer.');
+    } finally {
+      bouton.disabled = false;
+    }
+  });
+  zone.replaceChildren(form);
+}
+
+function afficherQuestion(zone, s) {
+  const reponse = element('textarea', { maxlength: '4000', placeholder: 'Votre réponse, comme vous la diriez au recruteur', 'aria-label': 'Votre réponse' });
+  const bouton = element('button', { type: 'submit', classe: 'action' }, s.numero === s.total ? 'Terminer l’entretien' : 'Question suivante');
+  const resultat = element('div', {});
+  const progression = element('div', { classe: 'progression' }, element('span', {}));
+  progression.firstChild.style.width = `${Math.round(((s.numero - 1) / s.total) * 100)}%`;
+  const form = element(
+    'form',
+    { novalidate: true },
+    progression,
+    element('div', { classe: 'question-simulation' }, element('span', { classe: 'numero' }, `Question ${s.numero} sur ${s.total}`), s.question),
+    reponse,
+    element('div', { classe: 'actions' }, bouton),
+    resultat,
+  );
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!reponse.value.trim()) return afficherErreur(resultat, 'Écrivez votre réponse avant de continuer.');
+    bouton.disabled = true;
+    if (s.numero === s.total) attente(resultat, 'Évaluation de vos réponses… Cela peut prendre une minute.');
+    const r = await appeler('candidat/simulation-reponse', { simulationId: s.id, reponse: reponse.value.trim() }, 'candidat');
+    bouton.disabled = false;
+    if (!r.ok) return afficherErreur(resultat, r.corps.erreur ?? 'Votre réponse n’a pas pu être enregistrée.');
+    suiteSimulation(s.id, r.corps);
+  });
+  zone.replaceChildren(form);
+}
+
+function suiteSimulation(id, c) {
+  if (c.statut === 'question') {
+    garderSimulation({ id, question: c.question, numero: c.numero, total: c.total });
+    return afficherSimulation();
+  }
+  if (c.statut === 'terminee') {
+    garderSimulation(null);
+    return afficherEvaluation($('#simulation-contenu'), c.evaluation);
+  }
+  garderSimulation({ id, evaluationEnAttente: true });
+  afficherSimulation();
+}
+
+function afficherReprise(zone, s) {
+  const bouton = element('button', { type: 'button', classe: 'action' }, 'Voir mon évaluation');
+  const resultat = element('div', {});
+  bouton.addEventListener('click', async () => {
+    bouton.disabled = true;
+    attente(resultat, 'Évaluation en cours…');
+    const r = await appeler('candidat/simulation-suite', { simulationId: s.id }, 'candidat');
+    bouton.disabled = false;
+    if (!r.ok) return afficherErreur(resultat, r.corps.erreur ?? 'Évaluation indisponible.');
+    if (r.corps.statut === 'terminee') return suiteSimulation(s.id, r.corps);
+    afficherErreur(resultat, 'L’évaluation n’est pas encore disponible. Vos réponses sont gardées : réessayez dans quelques minutes.');
+  });
+  zone.replaceChildren(element('p', {}, 'Vos réponses sont enregistrées. L’évaluation n’a pas encore pu être faite.'), element('div', { classe: 'actions' }, bouton), resultat);
+}
+
+function afficherEvaluation(zone, ev) {
+  zone.replaceChildren(
+    element('p', {}, element('span', { classe: `score ${ev.noteGlobale >= 7 ? 'haut' : ev.noteGlobale < 5 ? 'bas' : ''}` }, `${ev.noteGlobale}/10`), ' ', ev.synthese),
+    ev.priorites?.length ? element('div', { classe: 'bloc' }, element('h4', {}, 'À travailler en priorité'), listePuces(ev.priorites)) : null,
+    ...ev.retours.map((q, i) =>
+      element(
+        'details',
+        { classe: 'bloc' },
+        element('summary', {}, element('strong', {}, `Question ${i + 1}`), ` · ${q.note}/10`),
+        element('p', {}, element('strong', {}, 'Points forts : '), q.pointsForts),
+        element('p', {}, element('strong', {}, 'À améliorer : '), q.aAmeliorer),
+        element('p', {}, element('strong', {}, 'Réponse conseillée : '), q.reponseConseillee),
+      ),
+    ),
+  );
+}
+
+// --- Tableau de bord ------------------------------------------------------------------
+
+function optionsOffres() {
+  return [element('option', { value: '' }, 'Aucune'), ...(donnees?.offres ?? []).map((o) => element('option', { value: o.id }, o.titre))];
+}
+
 function afficher(d) {
+  donnees = d;
   const c = d.candidat;
   $('#bonjour').textContent = `Bonjour ${c.prenoms}`;
   const visible = $('#visibilite');
@@ -51,18 +328,24 @@ function afficher(d) {
     ...[1, 2, 3, 4].map((niveau) => {
       const n = parNiveau.get(niveau);
       const statut = n?.statut ?? null;
+      const info = NIVEAUX[niveau];
       return element(
-        'li',
-        {},
-        element('div', { classe: 'titre' }, NOMS_NIVEAUX[niveau], ' ', element('span', { classe: `badge ${CLASSES_STATUT[statut] ?? ''}` }, statut ? LIBELLES_STATUTS_NIVEAU[statut] ?? statut : 'Pas encore envoyé')),
-        n?.motif ? element('div', { classe: 'detail' }, n.motif) : null,
+        'div',
+        { classe: `palier n${niveau}` },
+        element('div', { classe: 'rang' }, info.rang),
+        element('div', { classe: 'titre' }, info.titre),
+        element('span', { classe: `badge ${CLASSES_STATUT[statut] ?? ''}` }, statut ? LIBELLES_STATUTS_NIVEAU[statut] ?? statut : 'Pas encore envoyé'),
+        element('div', { classe: 'detail' }, n?.motif ?? info.detail),
       );
     }),
   );
   $('#lien-pieces').href = d.lienDepotPieces;
 
+  $('#offre-conseils').replaceChildren(...optionsOffres());
+  afficherSimulation();
+
   if (d.commentaires?.length) {
-    $('#commentaires').replaceChildren(...d.commentaires.map((x) => element('li', {}, element('div', {}, x.texte), element('div', { classe: 'detail' }, formatDate(x.le)))));
+    $('#commentaires').replaceChildren(...d.commentaires.map((x) => element('li', {}, element('div', {}, x.texte), element('div', { classe: 'detail' }, `Un recruteur certifié · ${formatDate(x.le)}`))));
   } else vide($('#commentaires'), 'Aucun commentaire pour l’instant.');
 
   if (d.offres?.length) {
@@ -80,12 +363,13 @@ function afficher(d) {
     );
   } else vide($('#liste-offres'), 'Aucune offre pour votre profil en ce moment. Complétez vos secteurs et vos pays visés pour en recevoir.');
 
-  if (d.tarifs?.length) {
+  const payants = (d.tarifs ?? []).filter((t) => t.produit !== 'simulation_entretien');
+  if (payants.length) {
     $('#tarifs').replaceChildren(
-      ...d.tarifs.map((t) => {
+      ...payants.map((t) => {
         const bouton = element('button', { type: 'button', classe: 'action' }, 'Commander');
         bouton.addEventListener('click', () => commander(t.produit, bouton));
-        return element('div', { classe: 'carte' }, element('div', { classe: 'nom' }, libelleProduit(t.produit)), element('div', { classe: 'montant' }, formatMontant(t.prix, t.devise)), bouton);
+        return element('div', { classe: 'carte' }, element('span', { classe: 'etiquette payant' }, 'Payant'), element('div', { classe: 'nom' }, libelleProduit(t.produit)), element('div', { classe: 'montant' }, formatMontant(t.prix, t.devise)), bouton);
       }),
     );
   } else $('#tarifs').replaceChildren(element('p', { classe: 'vide' }, 'Les services ne sont pas encore ouverts dans votre pays.'));
@@ -103,6 +387,9 @@ function afficher(d) {
       }),
     );
   } else vide($('#commandes'), 'Aucune commande.');
+
+  $('#mon-avis').replaceChildren(blocMonAvis('candidat', d.monAvis, charger));
+  $('#avis-publies').replaceChildren(element('h3', {}, 'Ce qu’en disent les membres'), blocAvisPublies(d.avisPublies));
 }
 
 async function commander(produit, bouton) {
@@ -126,9 +413,14 @@ async function payer(commandeId, bouton) {
   bouton.disabled = false;
 }
 
-if (!lireSession('candidat')) allerConnexion('candidat');
-else {
+async function charger() {
   const r = await appeler('candidat/espace', {}, 'candidat');
   if (r.ok) afficher(r.corps);
   else if (r.statut !== 401) afficherMessage(message, r.corps.erreur ?? 'Votre espace n’a pas pu être chargé.');
+}
+
+if (!lireSession('candidat')) allerConnexion('candidat');
+else {
+  installerChat('candidat');
+  await charger();
 }

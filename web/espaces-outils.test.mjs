@@ -6,6 +6,10 @@ import {
   formatDate,
   formatMontant,
   libellePalier,
+  formatFichierCv,
+  prixAnalyseMultiCv,
+  etoiles,
+  paquets,
   libelleProduit,
   sessionValide,
   telephoneInternational,
@@ -49,4 +53,26 @@ test('libellés des produits et paliers, code brut si inconnu', () => {
   assert.equal(libelleProduit('inconnu'), 'inconnu');
   assert.equal(libellePalier('or'), 'Or');
   assert.equal(libellePalier(null), 'Aucun');
+});
+
+test('format du CV d’après le nom du fichier', () => {
+  assert.equal(formatFichierCv('Mon CV.PDF'), 'pdf');
+  assert.equal(formatFichierCv('cv.docx'), 'docx');
+  assert.equal(formatFichierCv('cv.doc'), null);
+  assert.equal(formatFichierCv('photo.jpg'), null);
+});
+
+test('prix de l’analyse multi-CV lu dans les tranches', () => {
+  const tranches = [{ min: 1, max: 10, prixParCv: 500 }, { min: 11, max: 50, prixParCv: 400 }, { min: 51, max: null, prixParCv: 300 }];
+  assert.equal(prixAnalyseMultiCv(tranches, 10), 5000);
+  assert.equal(prixAnalyseMultiCv(tranches, 11), 4400);
+  assert.equal(prixAnalyseMultiCv(tranches, 120), 36000);
+  assert.equal(prixAnalyseMultiCv([], 3), null);
+  assert.equal(prixAnalyseMultiCv(tranches, 0), null);
+});
+
+test('étoiles et paquets', () => {
+  assert.deepEqual(etoiles(4), { pleines: '★★★★', vides: '★' });
+  assert.deepEqual(etoiles(9), { pleines: '★★★★★', vides: '' });
+  assert.deepEqual(paquets([1, 2, 3, 4, 5], 2), [[1, 2], [3, 4], [5]]);
 });

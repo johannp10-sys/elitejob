@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0A192C">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://*.lambda-url.af-south-1.on.aws; form-action 'none'; base-uri 'none'">
 <!-- Adresse de l'API : vide = même site que cette page ; sinon l'adresse de la fonction Lambda (af-south-1). -->
 <meta name="elitejob-api" content="">
@@ -15,9 +16,14 @@
 <body>
 <header><a class="logo" href="./">Elite<span>Job</span></a>
 <nav><a href="inscription-candidat.html">Créer un compte candidat</a><a href="inscription-recruteur.html">Créer un compte recruteur</a></nav></header>
+<section class="hero">
+  <div class="dedans">
+    <span class="pastille">Plateforme en développement</span>
+    <h1>Des talents révélés. <em>Des recrutements simplifiés.</em></h1>
+    <p>Connectez-vous à votre espace. Pas de mot de passe : nous vous envoyons un code à 6 chiffres par email.</p>
+  </div>
+</section>
 <main>
-  <h1>Connexion</h1>
-  <p class="chapo">Pas de mot de passe : nous vous envoyons un code à 6 chiffres par email.</p>
   <div class="onglets" role="group" aria-label="Espace">
     <button type="button" data-espace="candidat" aria-pressed="true">Je suis candidat</button>
     <button type="button" data-espace="recruteur" aria-pressed="false">Je suis recruteur</button>
@@ -37,7 +43,10 @@
       <button type="button" id="renvoyer" class="action secondaire">Recevoir un nouveau code</button>
     </div>
   </form>
+
+  <h2>Avis de nos membres</h2>
+  <div id="avis-publies"></div>
 </main>
-<footer>Elite Job</footer>
+<footer><div class="slogan">Connecting Talent. Creating Opportunities.</div>© 2026 Elite Job · <a href="cgu.html">CGU</a><a href="mentions-legales.html">Mentions légales</a></footer>
 </body>
 </html>
