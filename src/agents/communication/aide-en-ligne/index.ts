@@ -110,7 +110,7 @@ export async function remplacerPrix(
 const MONTANT = /\d[\d\s.,]*\s*(?:f\b|fcfa|xof|francs?|€|\$)/i;
 
 export async function repondreQuestion(
-  demande: { public: PublicAide; question: string; palier?: PalierPays },
+  demande: { public: PublicAide; question: string; palier?: PalierPays; sansIA?: boolean },
   deps: DependancesAide = {}
 ): Promise<IssueAide> {
   const question = masquerDonnees(demande.question.trim().slice(0, LONGUEUR_MAX));
@@ -139,6 +139,8 @@ export async function repondreQuestion(
     };
   }
 
+  // Visiteur non connecté : fiches seulement, jamais d'appel IA (aucune dépense sans compte).
+  if (demande.sansIA) return sansReponse();
   const candidates = classees.slice(0, 5).map((x) => x.f);
   const contexte = candidates.map((f, i) => `Fiche ${i + 1}\nQuestion : ${f.question}\nRéponse : ${f.reponse}`).join('\n\n');
   let r: Record<string, unknown>;

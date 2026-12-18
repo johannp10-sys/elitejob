@@ -7,3 +7,8 @@ import type { PalierPays } from '../../transversal/agent-21-supabase';
 export function repondreCandidat(question: string, palier?: PalierPays, deps?: DependancesAide): Promise<IssueAide> {
   return repondreQuestion({ public: 'candidat', question, palier }, deps);
 }
+
+// Visiteur du site (sans compte) : mêmes fiches, mais réponse directe seulement, sans IA.
+export function repondreVisiteur(question: string, deps?: DependancesAide): Promise<IssueAide> {
+  return repondreQuestion({ public: 'candidat', question, sansIA: true }, deps);
+}

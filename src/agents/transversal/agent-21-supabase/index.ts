@@ -117,6 +117,16 @@ export {
 } from './cgu-ia';
 
 export type { TypePiece, FormatPiece, StockagePieces, PieceDeposee, DepotPrepare, PieceLue } from './pieces';
+
+export { creerAnalyseMultiCv, lireAnalyseMultiCv, enregistrerResultatAnalyseMultiCv } from './analyses-multi-cv';
+export { donnerAvis, lireMonAvis, lireAvisPublies } from './avis';
+export type { MonAvis, AvisPublies } from './avis';
+export type {
+  AnalyseMultiCv,
+  ModeAnalyseMultiCv,
+  StatutAnalyseMultiCv,
+  ResultatCvMultiEnregistre,
+} from './analyses-multi-cv';
 export {
   ESPACE_PIECES,
   TAILLE_MAX_PIECE,

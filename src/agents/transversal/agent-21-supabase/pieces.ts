@@ -99,6 +99,8 @@ export interface StockagePieces {
   telecharger(chemin: string): Promise<Uint8Array>;
   /** Lien d'envoi direct d'un fichier vers ce chemin (le fichier ne passe pas par le serveur). */
   lienDepot(chemin: string): Promise<string>;
+  /** Supprime des fichiers (CV d'une analyse multi-CV une fois lus). */
+  supprimer?(chemins: string[]): Promise<void>;
 }
 
 let espaceVerifie: Promise<void> | null = null;
@@ -164,6 +166,12 @@ export function stockagePiecesSupabase(): StockagePieces {
       const { data, error } = await getSupabaseClient().storage.from(ESPACE_PIECES).createSignedUploadUrl(chemin);
       if (error) throw error;
       return data.signedUrl;
+    },
+    async supprimer(chemins) {
+      chemins.forEach(verifierChemin);
+      if (chemins.length === 0) return;
+      const { error } = await getSupabaseClient().storage.from(ESPACE_PIECES).remove(chemins);
+      if (error) throw error;
     },
   };
 }

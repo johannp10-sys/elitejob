@@ -19,6 +19,8 @@ export const LIBELLES_STATUT_COMMANDE: Record<StatutCommande, string> = {
 export interface LigneDemandee {
   produit: string;
   cibleCandidatId?: string;
+  /** Analyse multi-CV payée par cette ligne (produit « analyse_multi_cv », DT-041). */
+  analyseId?: string;
 }
 
 export interface LigneFacture {
@@ -131,7 +133,11 @@ export async function creerCommande(input: {
   return appeler<string>('fn_creer_commande', {
     p_candidat: input.candidatId ?? null,
     p_entreprise: input.entrepriseId ?? null,
-    p_lignes: input.lignes.map((l) => ({ produit: l.produit, cible_candidat_id: l.cibleCandidatId ?? null })),
+    p_lignes: input.lignes.map((l) => ({
+      produit: l.produit,
+      cible_candidat_id: l.cibleCandidatId ?? null,
+      analyse_id: l.analyseId ?? null,
+    })),
     p_moyen: input.moyenPaiement ?? null,
   });
 }

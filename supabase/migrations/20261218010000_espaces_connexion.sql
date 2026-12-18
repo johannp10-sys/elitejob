@@ -9,6 +9,9 @@
 --    5 codes par heure au plus.
 -- 4. Données des tableaux de bord (candidat, recruteur), offres visibles par un candidat,
 --    publication d'une offre par un recruteur d'une entreprise certifiée.
+-- 7. Analyse multi-CV des recruteurs (tables en 3b) : création, commande, résultats (DT-041).
+-- 8. Avis sur EliteJob (témoignages) : donnés par les candidats et les recruteurs connectés,
+--    filtrés par l'Agent #7, publiés seulement après relecture par le super-administrateur (DT-042).
 -- Aucune liste de pays codée en dur : les pays viennent de la table `pays`.
 -- ============================================================================
 
@@ -192,6 +195,66 @@ set search_path = public, pg_temp as $$
 $$;
 
 -- ----------------------------------------------------------------------------
+-- 3b. Analyse multi-CV des recruteurs (GRILLE_TARIFAIRE_A_VALIDER.md §5, DT-041)
+-- ----------------------------------------------------------------------------
+-- Une analyse = un lot de CV fournis par le recruteur : classement par rapport à un poste (offre
+-- de la plateforme ou intitulé saisi) sur des critères, ou diagnostic de chaque CV. Prix lu dans
+-- `grille_analyse_multi_cv` (dégressif, `fn_prix_analyse_multi_cv`) ; inclus quand un abonnement
+-- en cours a `analyse_multi_cv_illimitee` (Platinium aujourd'hui). Les fichiers des CV sont
+-- supprimés après lecture : la base ne garde que le nom du fichier, le score et l'avis.
+
+create table analyses_multi_cv (
+  id                 uuid primary key default gen_random_uuid(),
+  entreprise_id      uuid not null references entreprises(id),
+  recruteur_id       uuid not null references comptes_recruteurs(id),
+  mode               text not null check (mode in ('classement', 'diagnostic')),
+  offre_id           uuid references offres(id) on delete set null,
+  poste              text check (poste is null or length(btrim(poste)) between 2 and 200),
+  description_poste  text check (description_poste is null or length(description_poste) <= 8000),
+  criteres           text[] not null default '{}',
+  nb_cv              integer not null check (nb_cv between 1 and 500),
+  montant            numeric not null check (montant >= 0),
+  incluse_abonnement boolean not null default false,
+  commande_id        uuid references commandes(id),
+  statut             text not null default 'a_payer' check (statut in ('a_payer', 'prete', 'terminee')),
+  created_at         timestamptz not null default now(),
+  terminee_le        timestamptz,
+  constraint chk_analyse_criteres check (cardinality(criteres) <= 8),
+  constraint chk_analyse_poste check (mode = 'diagnostic' or offre_id is not null or poste is not null),
+  constraint chk_analyse_incluse check (not incluse_abonnement or montant = 0)
+);
+create index idx_analyses_multi_cv_entreprise on analyses_multi_cv (entreprise_id, created_at desc);
+create index idx_analyses_multi_cv_commande on analyses_multi_cv (commande_id) where commande_id is not null;
+alter table analyses_multi_cv enable row level security;
+
+create table resultats_analyse_multi_cv (
+  analyse_id  uuid not null references analyses_multi_cv(id) on delete cascade,
+  numero      integer not null check (numero between 1 and 500),
+  nom_fichier text not null check (length(nom_fichier) between 1 and 200),
+  statut      text not null check (statut in ('ok', 'illisible')),
+  score       integer check (score between 0 and 100),
+  details     jsonb not null default '{}'::jsonb,
+  created_at  timestamptz not null default now(),
+  primary key (analyse_id, numero),
+  constraint chk_resultat_score check ((statut = 'ok') = (score is not null))
+);
+alter table resultats_analyse_multi_cv enable row level security;
+
+-- L'entreprise a-t-elle un abonnement en cours qui inclut les analyses multi-CV ?
+create or replace function fn_analyse_multi_cv_illimitee(p_entreprise uuid)
+returns boolean
+language sql stable
+set search_path = public, pg_temp as $$
+  select exists (
+    select 1 from abonnements_recruteurs a
+      join pays p on p.code = a.pays
+      join grille_tarifaire g on g.produit = a.niveau and g.palier_pays = p.palier_pays
+     where a.entreprise_id = p_entreprise and a.debut <= now() and a.fin > now()
+       and g.analyse_multi_cv_illimitee
+  );
+$$;
+
+-- ----------------------------------------------------------------------------
 -- Tarifs affichés dans les espaces : lus dans la grille (jamais de prix dans le code), pour le
 -- palier du pays du compte. Prix plein : la facture (#17) calcule ensuite le montant exact
 -- (delta de palier, avoirs).
@@ -272,7 +335,13 @@ set search_path = public, pg_temp as $$
         from (select id, reference_paiement, montant_total, devise, statut, created_at
                 from commandes where candidat_id = c.id order by created_at desc limit 10) x
     ), '[]'::jsonb),
-    'tarifs', fn_tarifs_espace(coalesce(c.tariff_country, c.pays_residence_declare), 'candidat')
+    'tarifs', fn_tarifs_espace(coalesce(c.tariff_country, c.pays_residence_declare), 'candidat'),
+    -- Simulation d'entretien payée et pas encore commencée (Agent #26b).
+    'simulationDisponible', exists (
+      select 1 from fournitures_service f
+       where f.candidat_id = c.id and f.produit = 'simulation_entretien'
+         and not exists (select 1 from simulations_entretien s where s.fourniture_id = f.id)
+    )
   )
   from candidats c where c.id = p_candidat;
 $$;
@@ -356,7 +425,26 @@ set search_path = public, pg_temp as $$
         from (select id, reference_paiement, montant_total, devise, statut, created_at
                 from commandes where entreprise_id = e.id order by created_at desc limit 10) x
     ), '[]'::jsonb),
-    'tarifs', fn_tarifs_espace(e.tariff_country, 'recruteur')
+    'tarifs', fn_tarifs_espace(e.tariff_country, 'recruteur'),
+    -- Analyse multi-CV : tranches dégressives de la grille, et analyses de l'entreprise.
+    'analyseMultiCv', jsonb_build_object(
+      'tranches', coalesce((
+        select jsonb_agg(jsonb_build_object('min', g.min_cv, 'max', g.max_cv, 'prixParCv', g.prix_par_cv) order by g.min_cv)
+          from grille_analyse_multi_cv g
+      ), '[]'::jsonb),
+      'illimitee', fn_analyse_multi_cv_illimitee(e.id),
+      'analyses', coalesce((
+        select jsonb_agg(jsonb_build_object(
+                 'id', x.id, 'mode', x.mode, 'poste', coalesce(x.titre_offre, x.poste), 'nbCv', x.nb_cv,
+                 'montant', x.montant, 'incluse', x.incluse_abonnement, 'statut', x.statut,
+                 'analyses', x.nb_resultats, 'le', x.created_at
+               ) order by x.created_at desc)
+          from (select a.*, o.titre as titre_offre,
+                       (select count(*) from resultats_analyse_multi_cv r where r.analyse_id = a.id) as nb_resultats
+                  from analyses_multi_cv a left join offres o on o.id = a.offre_id
+                 where a.entreprise_id = e.id order by a.created_at desc limit 20) x
+      ), '[]'::jsonb)
+    )
   )
   from comptes_recruteurs r join entreprises e on e.id = r.entreprise_id
   where r.id = p_recruteur;
@@ -460,5 +548,463 @@ begin
     end if;
   end if;
   return new;
+end;
+$$;
+
+-- ----------------------------------------------------------------------------
+-- 7. Analyse multi-CV : création, commande, résultats (DT-041)
+-- ----------------------------------------------------------------------------
+
+create or replace function fn_type_transaction(p_produit text)
+returns text
+language sql immutable
+set search_path = public, pg_temp as $$
+  select case
+    when p_produit in ('bronze', 'argent', 'or', 'diamant', 'certif_entreprise') then 'certification'
+    when p_produit like 'abonnement\_%' then 'abonnement'
+    when p_produit = 'pack_complet' then 'pack'
+    when p_produit in ('cv_personnalise', 'lettre_motivation', 'mail_recruteur') then 'redaction'
+    when p_produit = 'correction_cv' then 'correction'
+    when p_produit = 'simulation_entretien' then 'simulation_entretien'
+    when p_produit = 'revelation_profil' then 'revelation_profil'
+    when p_produit = 'analyse_multi_cv' then 'analyse_multi_cv'
+  end
+$$;
+
+-- Création d'une analyse par un recruteur. Prix calculé par la base ; gratuite (« prête »
+-- tout de suite) si l'abonnement en cours inclut les analyses multi-CV.
+create or replace function fn_creer_analyse_multi_cv(
+  p_recruteur uuid, p_mode text, p_offre uuid, p_poste text, p_description text, p_criteres text[], p_nb_cv integer)
+returns jsonb
+language plpgsql
+set search_path = public, pg_temp as $$
+declare
+  v_entreprise uuid; v_illimitee boolean; v_montant numeric; v_id uuid; v_criteres text[]; v_statut text;
+begin
+  select entreprise_id into v_entreprise from comptes_recruteurs where id = p_recruteur;
+  if v_entreprise is null then
+    raise exception 'Recruteur inconnu';
+  end if;
+  if p_mode is null or p_mode not in ('classement', 'diagnostic') then
+    raise exception 'Mode d''analyse inconnu';
+  end if;
+  if p_nb_cv is null or p_nb_cv not between 1 and 500 then
+    raise exception 'Nombre de CV : 1 à 500';
+  end if;
+  if p_offre is not null and not exists (select 1 from offres where id = p_offre and entreprise_id = v_entreprise) then
+    raise exception 'Offre introuvable';
+  end if;
+  if p_mode = 'classement' and p_offre is null and length(btrim(coalesce(p_poste, ''))) < 2 then
+    raise exception 'Poste visé obligatoire pour un classement';
+  end if;
+  v_criteres := array(
+    select left(btrim(c), 100) from unnest(coalesce(p_criteres, '{}'::text[])) c where btrim(c) <> '' limit 8);
+  v_illimitee := fn_analyse_multi_cv_illimitee(v_entreprise);
+  v_montant := case when v_illimitee then 0 else fn_prix_analyse_multi_cv(p_nb_cv) end;
+  v_statut := case when v_illimitee then 'prete' else 'a_payer' end;
+
+  insert into analyses_multi_cv (entreprise_id, recruteur_id, mode, offre_id, poste, description_poste, criteres,
+                                 nb_cv, montant, incluse_abonnement, statut)
+  values (v_entreprise, p_recruteur, p_mode, p_offre,
+          case when p_offre is null then nullif(left(btrim(coalesce(p_poste, '')), 200), '') end,
+          case when p_offre is null then nullif(left(btrim(coalesce(p_description, '')), 8000), '') end,
+          v_criteres, p_nb_cv, v_montant, v_illimitee, v_statut)
+  returning id into v_id;
+  return jsonb_build_object('id', v_id, 'montant', v_montant, 'incluse', v_illimitee, 'statut', v_statut);
+end;
+$$;
+
+-- Commande : l'analyse multi-CV devient un produit des recruteurs (ligne avec "analyse_id").
+create or replace function fn_creer_commande(
+  p_candidat uuid, p_entreprise uuid, p_lignes jsonb, p_moyen text default null)
+returns uuid
+language plpgsql
+set search_path = public, pg_temp as $$
+declare
+  v_pays text; v_palier_pays text; v_devise text; v_etat text; v_agregateur text;
+  v_ref text; v_commande uuid; v_total numeric := 0;
+  v_ligne jsonb; v_produit text; v_cible uuid; v_prix numeric; v_montant numeric;
+  v_palier_paye text; v_prix_paye numeric; v_nb_paliers integer := 0; v_nb_abos integer := 0;
+  v_vus text[] := '{}'; v_i integer := 0;
+  v_calc jsonb := '[]'::jsonb;
+  v_avoir_total numeric := 0; v_reste_avoir numeric; v_ligne_avoir numeric; v_a record; v_part numeric;
+  v_usages jsonb := '[]'::jsonb; v_tx uuid;
+  v_analyse uuid; v_nb integer;
+  c_produits_candidat constant text[] := array['bronze', 'argent', 'or', 'diamant', 'correction_cv',
+    'cv_personnalise', 'lettre_motivation', 'mail_recruteur', 'pack_complet', 'simulation_entretien'];
+  c_produits_entreprise constant text[] := array['certif_entreprise', 'revelation_profil',
+    'abonnement_bronze', 'abonnement_argent', 'abonnement_or', 'abonnement_diamant', 'abonnement_platinium',
+    'analyse_multi_cv'];
+begin
+  if (p_candidat is null) = (p_entreprise is null) then
+    raise exception 'Une commande concerne un candidat OU une entreprise';
+  end if;
+  if jsonb_typeof(p_lignes) is distinct from 'array' or jsonb_array_length(p_lignes) = 0 then
+    raise exception 'Le panier est vide';
+  end if;
+  if jsonb_array_length(p_lignes) > 20 then
+    raise exception 'Le panier contient trop de lignes (20 au plus)';
+  end if;
+
+  -- Pays de facturation : tarif figé au profil (jamais l'IP ni le moyen de paiement).
+  if p_candidat is not null then
+    select coalesce(tariff_country, pays_residence_declare), palier_paye into v_pays, v_palier_paye
+      from candidats where id = p_candidat;
+    if not found then raise exception 'Candidat inconnu'; end if;
+  else
+    select tariff_country into v_pays from entreprises where id = p_entreprise;
+    if not found then raise exception 'Entreprise inconnue'; end if;
+  end if;
+  if v_pays is null then
+    raise exception 'Pays de facturation non déterminé : paiement impossible pour l''instant';
+  end if;
+  select palier_pays, devise, etat into v_palier_pays, v_devise, v_etat from pays where code = v_pays;
+  if v_etat is distinct from 'ouvert' then
+    raise exception 'Le pays % n''est pas ouvert à la vente', v_pays;
+  end if;
+  v_agregateur := fn_agregateur_actif_pour_pays(v_pays);
+  if v_agregateur is null then
+    raise exception 'Aucun agrégateur actif pour le pays %', v_pays;
+  end if;
+
+  -- Calcul de chaque ligne (rien n'est écrit tant que tout le panier n'est pas valide).
+  for v_ligne in select * from jsonb_array_elements(p_lignes) loop
+    v_produit := v_ligne ->> 'produit';
+    v_cible := nullif(v_ligne ->> 'cible_candidat_id', '')::uuid;
+    if p_candidat is not null and not (v_produit = any (c_produits_candidat)) then
+      raise exception 'Produit % non proposé aux candidats', coalesce(v_produit, '(vide)');
+    end if;
+    if p_entreprise is not null and not (v_produit = any (c_produits_entreprise)) then
+      raise exception 'Produit % non proposé aux recruteurs', coalesce(v_produit, '(vide)');
+    end if;
+    if v_produit <> 'revelation_profil' and v_produit = any (v_vus) then
+      raise exception 'Le produit % figure deux fois dans le panier', v_produit;
+    end if;
+    v_vus := v_vus || v_produit;
+
+    v_analyse := nullif(v_ligne ->> 'analyse_id', '')::uuid;
+    v_nb := 1;
+    if v_produit = 'analyse_multi_cv' then
+      -- Prix dégressif de la grille multi-CV pour le nombre de CV de l'analyse (DT-041).
+      select a.nb_cv into v_nb from analyses_multi_cv a
+       where a.id = v_analyse and a.entreprise_id = p_entreprise and a.statut = 'a_payer'
+         and not a.incluse_abonnement
+       for update;
+      if v_nb is null then
+        raise exception 'Analyse multi-CV introuvable ou déjà réglée';
+      end if;
+      v_prix := fn_prix_analyse_multi_cv(v_nb);
+    elsif v_analyse is not null then
+      raise exception 'Seule une analyse multi-CV désigne une analyse';
+    else
+      select prix into v_prix from grille_tarifaire
+       where produit = v_produit and palier_pays = v_palier_pays and devise = v_devise;
+    end if;
+    if v_prix is null then
+      raise exception 'Prix de % non renseigné dans la grille (%, %)', v_produit, v_palier_pays, v_devise;
+    end if;
+    v_montant := v_prix;
+
+    if fn_palier_rank(v_produit) is not null then
+      v_nb_paliers := v_nb_paliers + 1;
+      if v_nb_paliers > 1 then
+        raise exception 'Un seul palier par commande';
+      end if;
+      if v_palier_paye is not null and fn_palier_rank(v_produit) <= fn_palier_rank(v_palier_paye) then
+        raise exception 'Le palier % est déjà payé (palier actuel : %)', v_produit, v_palier_paye;
+      end if;
+      if v_palier_paye is not null then
+        select prix into v_prix_paye from grille_tarifaire
+         where produit = v_palier_paye and palier_pays = v_palier_pays and devise = v_devise;
+        v_montant := v_prix - coalesce(v_prix_paye, 0);
+      end if;
+    end if;
+
+    if v_produit like 'abonnement\_%' then
+      v_nb_abos := v_nb_abos + 1;
+      if v_nb_abos > 1 then
+        raise exception 'Un seul abonnement par commande';
+      end if;
+    end if;
+
+    if v_produit = 'revelation_profil' then
+      if v_cible is null then
+        raise exception 'Révélation : candidat à révéler manquant';
+      end if;
+      if not exists (select 1 from candidats where id = v_cible and visible_recruteur) then
+        raise exception 'Ce profil n''est pas visible des recruteurs';
+      end if;
+      if exists (select 1 from revelations_profil where entreprise_id = p_entreprise and candidat_id = v_cible) then
+        raise exception 'Ce profil est déjà révélé à cette entreprise';
+      end if;
+      if exists (select 1 from jsonb_array_elements(v_calc) x where (x ->> 'cible')::uuid = v_cible) then
+        raise exception 'Le même profil figure deux fois dans le panier';
+      end if;
+    elsif v_cible is not null then
+      raise exception 'Seule une révélation désigne un candidat';
+    end if;
+
+    if v_montant <= 0 then
+      raise exception 'Le produit % est gratuit ou déjà réglé : aucun paiement', v_produit;
+    end if;
+    v_total := v_total + v_montant;
+    v_calc := v_calc || jsonb_build_object('produit', v_produit, 'montant', v_montant, 'cible', v_cible,
+                                           'analyse', v_analyse, 'quantite', v_nb);
+  end loop;
+
+  -- Avoirs du client (DT-021) : déduits d'office, le plus proche de l'échéance d'abord.
+  -- Verrouillés : deux commandes simultanées ne peuvent pas consommer le même solde.
+  for v_a in
+    select a.id from avoirs a
+     where a.candidat_id is not distinct from p_candidat and a.entreprise_id is not distinct from p_entreprise
+       and a.devise = v_devise and a.expire_le > now()
+       -- un avoir né d'un paiement simulé ne paie jamais un service réel (et inversement)
+       and a.simulee = coalesce((select g.mode = 'demo' from agregateurs g where g.code = v_agregateur), false)
+     order by a.expire_le, a.created_at
+     for update
+  loop
+    exit when v_avoir_total >= v_total;
+    v_part := least(fn_solde_avoir(v_a.id), v_total - v_avoir_total);
+    if v_part > 0 then
+      v_avoir_total := v_avoir_total + v_part;
+      v_usages := v_usages || jsonb_build_object('avoir', v_a.id, 'montant', v_part);
+    end if;
+  end loop;
+
+  v_ref := 'EJ-' || to_char(now(), 'YYMMDD') || '-' || upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 10));
+
+  insert into commandes (candidat_id, entreprise_id, pays, devise, montant_total, montant_avoir, agregateur,
+                         reference_paiement, moyen_paiement)
+  values (p_candidat, p_entreprise, v_pays, v_devise, v_total - v_avoir_total, v_avoir_total, v_agregateur, v_ref,
+          case when v_avoir_total = v_total then 'avoir' else lower(btrim(p_moyen)) end)
+  returning id into v_commande;
+
+  insert into avoirs_mouvements (avoir_id, nature, montant, commande_id)
+  select (u ->> 'avoir')::uuid, 'utilisation', (u ->> 'montant')::numeric, v_commande
+    from jsonb_array_elements(v_usages) u;
+
+  -- Part de l'avoir répartie sur les lignes, dans l'ordre du panier.
+  v_reste_avoir := v_avoir_total;
+
+  for v_ligne in select * from jsonb_array_elements(v_calc) loop
+    v_i := v_i + 1;
+    v_produit := v_ligne ->> 'produit';
+    v_ligne_avoir := least(v_reste_avoir, (v_ligne ->> 'montant')::numeric);
+    v_reste_avoir := v_reste_avoir - v_ligne_avoir;
+    insert into transactions (candidat_id, entreprise_id, type, montant_du, montant_avoir, statut, agregateur,
+                              reference_paiement, pays, produit, commande_id, cible_candidat_id, palier_avant,
+                              palier_apres, moyen_paiement, quantite)
+    values (p_candidat, p_entreprise, fn_type_transaction(v_produit), (v_ligne ->> 'montant')::numeric, v_ligne_avoir,
+            'en_attente',
+            v_agregateur, v_ref || '-' || v_i, v_pays, v_produit, v_commande, (v_ligne ->> 'cible')::uuid,
+            case when fn_palier_rank(v_produit) is not null then v_palier_paye end,
+            case when fn_palier_rank(v_produit) is not null then v_produit end,
+            case when v_avoir_total = v_total then 'avoir' else lower(btrim(p_moyen)) end,
+            (v_ligne ->> 'quantite')::integer);
+  end loop;
+
+  -- L'analyse multi-CV payée par cette commande (une commande plus ancienne restée à payer est remplacée).
+  update analyses_multi_cv a set commande_id = v_commande
+    from jsonb_array_elements(v_calc) x
+   where x ->> 'analyse' is not null and a.id = (x ->> 'analyse')::uuid;
+
+  -- Entièrement réglée par avoir : rien à payer chez l'agrégateur, les services s'activent tout de suite.
+  if v_avoir_total = v_total then
+    perform set_config('app.source', 'plateforme', true);
+    update commandes set statut = 'reussi', confirmee_le = now() where id = v_commande;
+    update transactions set statut = 'reussi' where commande_id = v_commande;
+    for v_tx in select id from transactions where commande_id = v_commande order by reference_paiement loop
+      perform fn_activer_ligne(v_tx);
+    end loop;
+  end if;
+
+  return v_commande;
+end;
+$$;
+
+
+-- Paiement confirmé (ou réglé par avoir) : l'analyse devient prête.
+create or replace function fn_analyse_multi_cv_payee()
+returns trigger
+language plpgsql
+set search_path = public, pg_temp as $$
+begin
+  if new.statut = 'reussi' and old.statut is distinct from 'reussi' then
+    update analyses_multi_cv set statut = 'prete' where commande_id = new.id and statut = 'a_payer';
+  end if;
+  return new;
+end;
+$$;
+
+create trigger trg_commandes_analyse_multi_cv
+  after update of statut on commandes
+  for each row execute function fn_analyse_multi_cv_payee();
+
+-- Analyse d'un recruteur (son entreprise seulement), avec le poste de l'offre s'il y en a une.
+create or replace function fn_lire_analyse_multi_cv(p_recruteur uuid, p_analyse uuid)
+returns jsonb
+language sql stable
+set search_path = public, pg_temp as $$
+  select jsonb_build_object(
+    'id', a.id, 'mode', a.mode, 'offreId', a.offre_id, 'poste', coalesce(o.titre, a.poste),
+    'description', a.description_poste, 'criteres', to_jsonb(a.criteres), 'nbCv', a.nb_cv, 'montant', a.montant,
+    'incluse', a.incluse_abonnement, 'statut', a.statut, 'commandeId', a.commande_id, 'le', a.created_at,
+    'resultats', coalesce((
+      select jsonb_agg(jsonb_build_object(
+               'numero', r.numero, 'nom', r.nom_fichier, 'statut', r.statut, 'score', r.score, 'details', r.details
+             ) order by r.score desc nulls last, r.numero)
+        from resultats_analyse_multi_cv r where r.analyse_id = a.id
+    ), '[]'::jsonb)
+  )
+  from analyses_multi_cv a
+  join comptes_recruteurs c on c.id = p_recruteur and c.entreprise_id = a.entreprise_id
+  left join offres o on o.id = a.offre_id
+  where a.id = p_analyse;
+$$;
+
+-- Résultat d'un CV. Seulement pour une analyse prête (payée ou incluse) ; un CV déjà noté
+-- n'est jamais réécrit. Au dernier CV, l'analyse est terminée. Renvoie le statut de l'analyse.
+create or replace function fn_enregistrer_resultat_analyse_multi_cv(
+  p_analyse uuid, p_numero integer, p_nom text, p_statut text, p_score integer, p_details jsonb)
+returns text
+language plpgsql
+set search_path = public, pg_temp as $$
+declare a analyses_multi_cv%rowtype; v_nb integer;
+begin
+  select * into a from analyses_multi_cv where id = p_analyse for update;
+  if not found then
+    raise exception 'Analyse multi-CV introuvable';
+  end if;
+  if a.statut = 'a_payer' then
+    raise exception 'Analyse multi-CV non réglée';
+  end if;
+  if p_numero is null or p_numero not between 1 and a.nb_cv then
+    raise exception 'Numéro de CV hors de l''analyse (1 à %)', a.nb_cv;
+  end if;
+  insert into resultats_analyse_multi_cv (analyse_id, numero, nom_fichier, statut, score, details)
+  values (p_analyse, p_numero, left(coalesce(nullif(btrim(p_nom), ''), 'CV ' || p_numero), 200), p_statut,
+          case when p_statut = 'ok' then p_score end, coalesce(p_details, '{}'::jsonb))
+  on conflict (analyse_id, numero) do nothing;
+  select count(*) into v_nb from resultats_analyse_multi_cv where analyse_id = p_analyse;
+  if v_nb >= a.nb_cv and a.statut <> 'terminee' then
+    update analyses_multi_cv set statut = 'terminee', terminee_le = now() where id = p_analyse;
+    return 'terminee';
+  end if;
+  return a.statut;
+end;
+$$;
+
+-- Lecture IA d'un CV du lot (Flash, escalade vers Pro en cas de doute), comme « analyse-cv ».
+insert into routes_ia (tache, difficulte, avec_image, modele_principal, modele_escalade, max_jetons_sortie, delai_ms) values
+  ('analyse-multi-cv', 'moyen', false, 'deepseek-flash', 'deepseek-v4-pro', 1500, 90000)
+on conflict (tache) do nothing;
+
+-- ----------------------------------------------------------------------------
+-- 8. Avis sur EliteJob (témoignages, DT-042)
+-- ----------------------------------------------------------------------------
+-- Un avis par compte (le dernier remplace le précédent et repasse en relecture). Le texte a été
+-- passé au filtre de l'Agent #7 avant d'arriver ici : un avis « bloque » n'est jamais publié, un
+-- avis « ok » ou « en_attente_validation » attend la décision du super-administrateur. L'avis
+-- publié montre la note, le texte, le type de compte et le pays, jamais le nom ni l'entreprise.
+
+create table avis_plateforme (
+  id             uuid primary key default gen_random_uuid(),
+  candidat_id    uuid references candidats(id) on delete cascade,
+  recruteur_id   uuid references comptes_recruteurs(id) on delete cascade,
+  note           smallint not null check (note between 1 and 5),
+  texte          text not null check (char_length(texte) between 10 and 1000),
+  statut_filtre  text not null check (statut_filtre in ('ok', 'bloque', 'en_attente_validation')),
+  publie         boolean not null default false,
+  publie_le      timestamptz,
+  created_at     timestamptz not null default now(),
+  updated_at     timestamptz not null default now(),
+  constraint chk_avis_auteur check ((candidat_id is null) <> (recruteur_id is null)),
+  constraint chk_avis_publie check (not publie or statut_filtre <> 'bloque')
+);
+create unique index uq_avis_candidat on avis_plateforme (candidat_id) where candidat_id is not null;
+create unique index uq_avis_recruteur on avis_plateforme (recruteur_id) where recruteur_id is not null;
+create index idx_avis_publies on avis_plateforme (publie_le desc) where publie;
+alter table avis_plateforme enable row level security;
+
+create or replace function fn_donner_avis(
+  p_espace text, p_compte uuid, p_note integer, p_texte text, p_statut_filtre text
+) returns text
+language plpgsql
+set search_path = public, pg_temp as $$
+begin
+  if p_espace = 'candidat' then
+    if not exists (select 1 from candidats where id = p_compte) then raise exception 'Compte inconnu'; end if;
+    insert into avis_plateforme (candidat_id, note, texte, statut_filtre)
+    values (p_compte, p_note, trim(p_texte), p_statut_filtre)
+    on conflict (candidat_id) where candidat_id is not null do update
+      set note = excluded.note, texte = excluded.texte, statut_filtre = excluded.statut_filtre,
+          publie = false, publie_le = null, updated_at = now();
+  elsif p_espace = 'recruteur' then
+    if not exists (select 1 from comptes_recruteurs where id = p_compte) then raise exception 'Compte inconnu'; end if;
+    insert into avis_plateforme (recruteur_id, note, texte, statut_filtre)
+    values (p_compte, p_note, trim(p_texte), p_statut_filtre)
+    on conflict (recruteur_id) where recruteur_id is not null do update
+      set note = excluded.note, texte = excluded.texte, statut_filtre = excluded.statut_filtre,
+          publie = false, publie_le = null, updated_at = now();
+  else
+    raise exception 'Espace inconnu';
+  end if;
+  return p_statut_filtre;
+end;
+$$;
+
+-- Avis du compte (pour l'afficher dans son espace) et avis publiés (pour tous).
+create or replace function fn_mon_avis(p_espace text, p_compte uuid)
+returns jsonb
+language sql stable
+set search_path = public, pg_temp as $$
+  select jsonb_build_object('note', a.note, 'texte', a.texte, 'publie', a.publie,
+                            'enRelecture', not a.publie and a.statut_filtre <> 'bloque',
+                            'refuse', a.statut_filtre = 'bloque', 'le', a.updated_at)
+    from avis_plateforme a
+   where (p_espace = 'candidat' and a.candidat_id = p_compte)
+      or (p_espace = 'recruteur' and a.recruteur_id = p_compte);
+$$;
+
+create or replace function fn_avis_publies(p_limite integer default 12)
+returns jsonb
+language sql stable
+set search_path = public, pg_temp as $$
+  select jsonb_build_object(
+    'moyenne', (select round(avg(note)::numeric, 1) from avis_plateforme where publie),
+    'nombre', (select count(*) from avis_plateforme where publie),
+    'avis', coalesce((
+      select jsonb_agg(jsonb_build_object('note', x.note, 'texte', x.texte, 'auteur', x.auteur, 'pays', x.pays,
+                                          'le', x.publie_le) order by x.publie_le desc)
+        from (select a.note, a.texte, a.publie_le,
+                     case when a.candidat_id is not null then 'candidat' else 'recruteur' end as auteur,
+                     coalesce(c.pays_residence_declare, e.tariff_country) as pays
+                from avis_plateforme a
+                left join candidats c on c.id = a.candidat_id
+                left join comptes_recruteurs r on r.id = a.recruteur_id
+                left join entreprises e on e.id = r.entreprise_id
+               where a.publie
+               order by a.publie_le desc
+               limit greatest(1, least(coalesce(p_limite, 12), 50))) x
+    ), '[]'::jsonb)
+  );
+$$;
+
+-- Relecture par le super-administrateur (console à venir) : publier ou retirer un avis.
+create or replace function fn_admin_publier_avis(p_acteur uuid, p_avis uuid, p_publier boolean)
+returns void
+language plpgsql
+set search_path = public, pg_temp as $$
+begin
+  perform fn_exiger_super_admin(p_acteur);
+  if p_publier and exists (select 1 from avis_plateforme where id = p_avis and statut_filtre = 'bloque') then
+    raise exception 'Avis bloqué par le filtre : il ne peut pas être publié';
+  end if;
+  update avis_plateforme
+     set publie = p_publier, publie_le = case when p_publier then now() end
+   where id = p_avis;
+  if not found then raise exception 'Avis introuvable'; end if;
+  insert into journal_admin (acteur_id, action, detail)
+  values (p_acteur, case when p_publier then 'publier_avis' else 'retirer_avis' end, jsonb_build_object('avis', p_avis));
 end;
 $$;

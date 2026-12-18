@@ -1,5 +1,14 @@
 import { randomInt } from 'node:crypto';
 import {
+  candidatDeLaPiece,
+  cheminPieceValide,
+  creerAnalyseMultiCv,
+  donnerAvis,
+  lireAnalyseMultiCv,
+  lireAvisPublies,
+  lireMonAvis,
+  PieceRefuseeError,
+  preparerDepotPiece,
   candidatVisible,
   commandeDuCompte,
   confirmerPaiement,
@@ -20,6 +29,8 @@ import {
   verifierCodeConnexion,
   type Espace,
   type Facture,
+  type FormatPiece,
+  type PalierPays,
   type InscriptionCandidat,
   type PublicCgu,
 } from '../agents/transversal/agent-21-supabase';
@@ -32,6 +43,25 @@ import {
 import { notifierCodeConnexion, type NotificationCodeConnexion } from '../agents/communication/agent-16-notification';
 import { enregistrerReaction, recommanderCandidats } from '../agents/matching/agent-12-recommandation-candidats';
 import { statistiquesCandidat } from '../agents/transversal/agent-18-analytics';
+import { diagnosticCvGratuit } from '../agents/analyse-cv/agent-8-analyse-cv';
+import {
+  analyserLotMultiCv,
+  AnalyseNonPreteError,
+  CV_PAR_ENVOI_MAX,
+  CV_PAR_LOT_MAX,
+  preparerEnvoisMultiCv,
+} from '../agents/analyse-cv/analyse-multi-cv';
+import { conseillerEntretien } from '../agents/pack-rh/agent-26a-conseils';
+import {
+  demarrerSimulation,
+  evaluerSimulation,
+  repondreQuestion as repondreQuestionSimulation,
+} from '../agents/pack-rh/agent-26b-simulation';
+import type { PosteVise } from '../agents/pack-rh/poste';
+import { repondreCandidat, repondreVisiteur } from '../agents/communication/agent-13-aide-candidats';
+import { repondreRecruteur } from '../agents/communication/agent-14-aide-recruteurs';
+import { creerFiltreCommentaireAntiFraude } from '../agents/verification/agent-7-anti-fraude';
+import { documentPourLecture } from '../agents/certification/documents';
 import type { TypeReaction } from '../shared/types';
 import { urlPubliqueElitejob } from '../shared/configuration';
 import { empreinteCode, JetonInvalideError, signerJeton, verifierJeton } from '../shared/jetons';
@@ -50,8 +80,11 @@ import { avecCors, json } from './http';
 
 export const DUREE_CODE_MINUTES = 10;
 export const DUREE_SESSION_HEURES = 12;
-const TAILLE_MAX_REQUETE = 64 * 1024;
+const TAILLE_MAX_REQUETE = 256 * 1024;
 const LONGUEUR_COMMENTAIRE_MAX = 1000;
+const LONGUEUR_QUESTION_AIDE_MAX = 500;
+const LONGUEUR_REPONSE_SIMULATION_MAX = 4000;
+const FORMATS_CV: FormatPiece[] = ['pdf', 'docx'];
 
 const PRODUITS_CANDIDAT = [
   'bronze', 'argent', 'or', 'diamant', 'correction_cv', 'cv_personnalise', 'lettre_motivation',
@@ -61,6 +94,8 @@ const PRODUITS_RECRUTEUR = [
   'certif_entreprise', 'revelation_profil', 'abonnement_bronze', 'abonnement_argent', 'abonnement_or',
   'abonnement_diamant', 'abonnement_platinium',
 ];
+// Palier tarifaire d'un pays (même découpage que la grille) : pour afficher le bon prix dans l'aide.
+const PAYS_PALIER_1 = ['CI', 'SN'];
 const TYPES_REACTION: TypeReaction[] = ['vue', 'like', 'favori', 'commentaire'];
 
 /** Accès base utilisés par les espaces (Agent #21 en production, simulés en test). */
@@ -106,8 +141,52 @@ const paiementParDefaut: DependancesPaiement = {
   agregateurs: {},
 };
 
+/** Services des agents appelés par les espaces (réels en production, simulés en test). */
+export interface ServicesEspaces {
+  diagnostic: typeof diagnosticCvGratuit;
+  conseils: typeof conseillerEntretien;
+  demarrerSimulation: typeof demarrerSimulation;
+  repondreSimulation: typeof repondreQuestionSimulation;
+  reprendreSimulation: typeof evaluerSimulation;
+  aideCandidat: typeof repondreCandidat;
+  aideRecruteur: typeof repondreRecruteur;
+  aideVisiteur: typeof repondreVisiteur;
+  filtrerAvis: (texte: string) => Promise<{ statut: 'ok' | 'bloque' | 'en_attente_validation' }>;
+  donnerAvis: typeof donnerAvis;
+  lireMonAvis: typeof lireMonAvis;
+  lireAvisPublies: typeof lireAvisPublies;
+  preparerDepotCv: (candidatId: string, format: FormatPiece) => ReturnType<typeof preparerDepotPiece>;
+  documentCv: (chemin: string) => ReturnType<typeof documentPourLecture>;
+  creerAnalyse: typeof creerAnalyseMultiCv;
+  lireAnalyse: typeof lireAnalyseMultiCv;
+  preparerEnvoisAnalyse: typeof preparerEnvoisMultiCv;
+  analyserLot: typeof analyserLotMultiCv;
+}
+
+const servicesParDefaut: ServicesEspaces = {
+  diagnostic: (c, d, o) => diagnosticCvGratuit(c, d, o),
+  conseils: (c, p, o) => conseillerEntretien(c, p, o),
+  demarrerSimulation: (d, o) => demarrerSimulation(d, o),
+  repondreSimulation: (id, c, r, o) => repondreQuestionSimulation(id, c, r, o),
+  reprendreSimulation: (id, c, o) => evaluerSimulation(id, c, o),
+  aideCandidat: (q, p, o) => repondreCandidat(q, p, o),
+  aideRecruteur: (q, p, o) => repondreRecruteur(q, p, o),
+  aideVisiteur: (q, o) => repondreVisiteur(q, o),
+  filtrerAvis: (t) => creerFiltreCommentaireAntiFraude().filtrer(t),
+  donnerAvis,
+  lireMonAvis,
+  lireAvisPublies,
+  preparerDepotCv: (candidatId, format) => preparerDepotPiece({ candidatId, type: 'cv', format }),
+  documentCv: (chemin) => documentPourLecture({ chemin, type: 'cv' }),
+  creerAnalyse: creerAnalyseMultiCv,
+  lireAnalyse: lireAnalyseMultiCv,
+  preparerEnvoisAnalyse: (a, f, st) => preparerEnvoisMultiCv(a, f, st),
+  analyserLot: (a, l, d) => analyserLotMultiCv(a, l, d),
+};
+
 export interface DependancesEspaces {
   base?: Partial<BaseEspaces>;
+  services?: Partial<ServicesEspaces>;
   paiement?: DependancesPaiement;
   envoyerCode?: (input: NotificationCodeConnexion) => Promise<void>;
   recommander?: typeof recommanderCandidats;
@@ -221,11 +300,19 @@ const MESSAGES_BASE: [RegExp, string, number][] = [
   [/déjà révélé/i, 'Ce profil vous est déjà révélé.', 409],
   [/pas visible des recruteurs/i, 'Profil introuvable.', 404],
   [/gratuit ou déjà réglé/i, 'Ce service est gratuit ou déjà réglé.', 409],
+  [/Nombre de CV : 1 à 500/i, 'Nombre de CV : de 1 à 500 par analyse.', 422],
+  [/Poste visé obligatoire/i, 'Indiquez le poste visé (ou choisissez une offre) pour classer les CV.', 422],
+  [/Offre introuvable/i, 'Offre introuvable.', 404],
+  [/Analyse multi-CV introuvable ou déjà réglée/i, 'Cette analyse est déjà réglée.', 409],
+  [/Analyse multi-CV introuvable/i, 'Analyse introuvable.', 404],
+  [/Analyse multi-CV non réglée/i, "Réglez d'abord l'analyse.", 409],
+  [/Simulation introuvable/i, 'Simulation introuvable.', 404],
 ];
 
 function reponseErreur(e: unknown): Response {
   if (e instanceof RequeteInvalideError) return json(e.statut, { erreur: e.message });
   if (e instanceof JetonInvalideError) return json(401, { erreur: 'Session expirée : reconnectez-vous.' });
+  if (e instanceof PieceRefuseeError || e instanceof AnalyseNonPreteError) return json(422, { erreur: e.message });
   if (e instanceof AgregateurNonConfigure) {
     return json(503, { erreur: "Le paiement en ligne n'est pas encore ouvert. Votre commande est gardée." });
   }
@@ -235,6 +322,69 @@ function reponseErreur(e: unknown): Response {
   }
   console.error('[espaces] erreur', e instanceof Error ? e.name : typeof e);
   return json(500, { erreur: 'Service momentanément indisponible, réessayez plus tard.' });
+}
+
+function formatCv(v: unknown): FormatPiece {
+  if (typeof v !== 'string' || !FORMATS_CV.includes(v as FormatPiece)) {
+    throw new RequeteInvalideError('Le CV doit être un PDF ou un Word (.docx)');
+  }
+  return v as FormatPiece;
+}
+
+function entier(v: unknown, quoi: string, min: number, max: number): number {
+  if (typeof v !== 'number' || !Number.isInteger(v) || v < min || v > max) {
+    throw new RequeteInvalideError(`${quoi} : nombre entier de ${min} à ${max}`);
+  }
+  return v;
+}
+
+/** CV déjà envoyé par ce candidat (chemin rangé sous son identifiant). */
+function cheminCvDuCandidat(v: unknown, candidat: string): string {
+  const chemin = exige(v, 'CV', 300);
+  if (!cheminPieceValide(chemin) || candidatDeLaPiece(chemin) !== candidat || chemin.split('/')[1] !== 'cv') {
+    throw new RequeteInvalideError('CV introuvable : envoyez-le à nouveau');
+  }
+  return chemin;
+}
+
+function posteVise(corps: Record<string, unknown>): PosteVise {
+  if (corps.offreId) return { offreId: identifiant(corps.offreId, 'Offre') };
+  return {
+    titre: exige(corps.titre, 'Poste visé', 200),
+    description: texte(corps.description, 'Description du poste', 8000, false) ?? undefined,
+  };
+}
+
+function palierDuPays(p: string | null | undefined): PalierPays | undefined {
+  if (!p) return undefined;
+  return PAYS_PALIER_1.includes(p) ? 'palier_1' : 'palier_2';
+}
+
+const AIDE_INDISPONIBLE = {
+  statut: 'sans_reponse',
+  reponse: "L'aide en ligne est momentanément indisponible. Réessayez dans quelques minutes.",
+};
+
+async function aide(repondre: () => Promise<unknown>): Promise<Response> {
+  try {
+    return json(200, await repondre());
+  } catch (e) {
+    console.error('[espaces] aide', e instanceof Error ? e.name : typeof e);
+    return json(200, AIDE_INDISPONIBLE);
+  }
+}
+
+async function avis(esp: Espace, compte: string, corps: Record<string, unknown>, services: ServicesEspaces): Promise<Response> {
+  const note = entier(corps.note, 'Note', 1, 5);
+  const t = exige(corps.texte, 'Avis', LONGUEUR_COMMENTAIRE_MAX);
+  if (t.length < 10) throw new RequeteInvalideError('Avis : 10 caractères au moins');
+  const { statut } = await services.filtrerAvis(t);
+  await services.donnerAvis({ espace: esp, compteId: compte, note, texte: t, statutFiltre: statut });
+  const message =
+    statut === 'bloque'
+      ? "Votre avis contient un moyen de contact ou un lien : il ne peut pas être publié. Reformulez-le sans coordonnées."
+      : 'Merci ! Votre avis sera publié après relecture.';
+  return json(200, { ok: true, statut, message });
 }
 
 // ----------------------------------------------------------------------------
@@ -405,16 +555,56 @@ async function routeCandidat(
   maintenant: Date
 ): Promise<Response> {
   const paiement = deps.paiement ?? paiementParDefaut;
+  const services: ServicesEspaces = { ...servicesParDefaut, ...deps.services };
   switch (action) {
     case 'espace': {
       const espaceCandidat = await base.lireEspaceCandidat(candidat);
       if (!espaceCandidat) throw new JetonInvalideError('Compte introuvable');
-      const [statistiques, offres] = await Promise.all([
+      const [statistiques, offres, monAvis, avisPublies] = await Promise.all([
         (deps.statistiques ?? statistiquesCandidat)(candidat, 'mois'),
         base.lireOffresPourCandidat(candidat, 20),
+        services.lireMonAvis('candidat', candidat),
+        services.lireAvisPublies(12),
       ]);
-      return json(200, { ...espaceCandidat, statistiques, offres, lienDepotPieces: lienDepotPieces(candidat, maintenant).lien });
+      return json(200, {
+        ...espaceCandidat, statistiques, offres, monAvis, avisPublies,
+        lienDepotPieces: lienDepotPieces(candidat, maintenant).lien,
+      });
     }
+    // Lien d'envoi direct du CV (diagnostic gratuit, simulation d'entretien).
+    case 'cv': {
+      const d = await services.preparerDepotCv(candidat, formatCv(corps.format));
+      return json(200, { chemin: d.chemin, urlDepot: d.urlDepot, typeMime: d.typeMime });
+    }
+    // Diagnostic du CV gratuit (#8b) : rien n'est enregistré.
+    case 'diagnostic': {
+      const document = await services.documentCv(cheminCvDuCandidat(corps.chemin, candidat));
+      return json(200, await services.diagnostic(candidat, document));
+    }
+    // Conseils RH personnalisés gratuits (#26a) : rien n'est conservé.
+    case 'conseils':
+      return json(200, await services.conseils(candidat, posteVise(corps)));
+    // Simulation d'entretien payante (#26b).
+    case 'simulation': {
+      const document = await services.documentCv(cheminCvDuCandidat(corps.chemin, candidat));
+      return json(200, await services.demarrerSimulation({ candidatId: candidat, cv: document, poste: posteVise(corps) }));
+    }
+    case 'simulation-reponse': {
+      const id = identifiant(corps.simulationId, 'Simulation');
+      const r = exige(corps.reponse, 'Réponse', LONGUEUR_REPONSE_SIMULATION_MAX);
+      return json(200, await services.repondreSimulation(id, candidat, r));
+    }
+    case 'simulation-suite':
+      return json(200, await services.reprendreSimulation(identifiant(corps.simulationId, 'Simulation'), candidat));
+    // Assistant d'aide (#13).
+    case 'aide': {
+      const q = exige(corps.question, 'Question', LONGUEUR_QUESTION_AIDE_MAX);
+      const c = ((await base.lireEspaceCandidat(candidat))?.candidat ?? {}) as Record<string, string | null>;
+      const palier = palierDuPays(c.paysTarif ?? c.paysResidence);
+      return aide(() => services.aideCandidat(q, palier));
+    }
+    case 'avis':
+      return avis('candidat', candidat, corps, services);
     case 'commande': {
       const lignes = produits(corps.produits, PRODUITS_CANDIDAT).map((produit) => ({ produit }));
       return json(200, { facture: factureAffichee(await preparerFacture(paiement, { candidatId: candidat, lignes })) });
@@ -443,12 +633,80 @@ async function routeRecruteur(
   deps: DependancesEspaces
 ): Promise<Response> {
   const paiement = deps.paiement ?? paiementParDefaut;
+  const services: ServicesEspaces = { ...servicesParDefaut, ...deps.services };
   switch (action) {
     case 'espace': {
       const espaceRecruteur = await base.lireEspaceRecruteur(recruteur);
       if (!espaceRecruteur) throw new JetonInvalideError('Compte introuvable');
-      return json(200, { ...espaceRecruteur, referentiel: await base.lireReferentielOffres() });
+      const [referentiel, monAvis, avisPublies] = await Promise.all([
+        base.lireReferentielOffres(),
+        services.lireMonAvis('recruteur', recruteur),
+        services.lireAvisPublies(12),
+      ]);
+      return json(200, { ...espaceRecruteur, referentiel, monAvis, avisPublies });
     }
+    // Analyse multi-CV (DT-041) : création (prix de la grille, ou incluse dans l'abonnement).
+    case 'analyse': {
+      const mode = corps.mode === 'diagnostic' ? 'diagnostic' : corps.mode === 'classement' ? 'classement' : null;
+      if (!mode) throw new RequeteInvalideError("Mode d'analyse : classement ou diagnostic");
+      const offreId = corps.offreId ? identifiant(corps.offreId, 'Offre') : undefined;
+      if (offreId && !(await base.offreDuRecruteur(recruteur, offreId))) return json(404, { erreur: 'Offre introuvable' });
+      const criteres = Array.isArray(corps.criteres) ? corps.criteres : [];
+      if (criteres.length > 8 || criteres.some((c) => typeof c !== 'string' || c.length > 100)) {
+        throw new RequeteInvalideError('Critères : 8 au plus, 100 caractères chacun');
+      }
+      const a = await services.creerAnalyse({
+        recruteurId: recruteur,
+        mode,
+        offreId,
+        poste: texte(corps.poste, 'Poste visé', 200, false) ?? undefined,
+        description: texte(corps.description, 'Description du poste', 8000, false) ?? undefined,
+        criteres: criteres as string[],
+        nbCv: entier(corps.nbCv, 'Nombre de CV', 1, 500),
+      });
+      if (a.incluse || a.statut !== 'a_payer') return json(201, { analyse: a });
+      const entrepriseId = await entreprise(recruteur, base);
+      const facture = await preparerFacture(paiement, { entrepriseId, lignes: [{ produit: 'analyse_multi_cv', analyseId: a.id }] });
+      return json(201, { analyse: a, facture: factureAffichee(facture) });
+    }
+    case 'analyse-resultats': {
+      const a = await services.lireAnalyse(recruteur, identifiant(corps.analyseId, 'Analyse'));
+      if (!a) return json(404, { erreur: 'Analyse introuvable.' });
+      return json(200, { analyse: a });
+    }
+    case 'analyse-fichiers': {
+      const a = await services.lireAnalyse(recruteur, identifiant(corps.analyseId, 'Analyse'));
+      if (!a) return json(404, { erreur: 'Analyse introuvable.' });
+      if (!Array.isArray(corps.fichiers) || corps.fichiers.length === 0 || corps.fichiers.length > CV_PAR_ENVOI_MAX) {
+        throw new RequeteInvalideError(`De 1 à ${CV_PAR_ENVOI_MAX} CV par envoi`);
+      }
+      const fichiers = (corps.fichiers as Record<string, unknown>[]).map((f) => ({
+        numero: entier(f?.numero, 'Numéro de CV', 1, 500),
+        format: formatCv(f?.format),
+      }));
+      return json(200, { envois: await services.preparerEnvoisAnalyse(a, fichiers) });
+    }
+    case 'analyse-lancer': {
+      const a = await services.lireAnalyse(recruteur, identifiant(corps.analyseId, 'Analyse'));
+      if (!a) return json(404, { erreur: 'Analyse introuvable.' });
+      if (!Array.isArray(corps.fichiers) || corps.fichiers.length === 0 || corps.fichiers.length > CV_PAR_LOT_MAX) {
+        throw new RequeteInvalideError(`De 1 à ${CV_PAR_LOT_MAX} CV par lot`);
+      }
+      const lot = (corps.fichiers as Record<string, unknown>[]).map((f) => ({
+        numero: entier(f?.numero, 'Numéro de CV', 1, 500),
+        nom: exige(f?.nom, 'Nom du fichier', 200),
+        chemin: exige(f?.chemin, 'Fichier', 300),
+      }));
+      return json(200, await services.analyserLot(a, lot));
+    }
+    // Assistant d'aide (#14).
+    case 'aide': {
+      const q = exige(corps.question, 'Question', LONGUEUR_QUESTION_AIDE_MAX);
+      const e = ((await base.lireEspaceRecruteur(recruteur))?.entreprise ?? {}) as Record<string, string | null>;
+      return aide(() => services.aideRecruteur(q, palierDuPays(e.paysTarif)));
+    }
+    case 'avis':
+      return avis('recruteur', recruteur, corps, services);
     case 'offre': {
       const offreId = await base.publierOffreRecruteur(recruteur, {
         titre: exige(corps.titre, 'Titre', 200),
@@ -518,7 +776,7 @@ async function routeRecruteur(
 export async function traiterRequeteEspaces(requete: Request, deps: DependancesEspaces = {}): Promise<Response> {
   const origine = requete.headers.get('origin');
   const chemin = new URL(requete.url).pathname.replace(/\/+$/, '');
-  const m = /^\/api\/(connexion|candidat|recruteur)\/([a-z]+)$/.exec(chemin);
+  const m = /^\/api\/(connexion|candidat|recruteur)\/([a-z]+(?:-[a-z]+)*)$/.exec(chemin);
   if (!m) return avecCors(json(404, { erreur: 'Adresse inconnue' }), origine);
   if (requete.method === 'OPTIONS') return avecCors(new Response(null, { status: 204 }), origine);
   if (requete.method !== 'POST') return avecCors(json(405, { erreur: 'Méthode non permise' }), origine);
@@ -533,6 +791,11 @@ export async function traiterRequeteEspaces(requete: Request, deps: DependancesE
       if (action === 'code') reponse = await demanderCode(corps, base, deps);
       else if (action === 'verifier') reponse = await verifierCode(corps, base, maintenant);
       else if (action === 'pays') reponse = await listePays(base);
+      // Visiteur du site : assistant d'aide sur les fiches seulement (sans IA) et avis publiés.
+      else if (action === 'aide') {
+        const q = exige(corps.question, 'Question', LONGUEUR_QUESTION_AIDE_MAX);
+        reponse = await aide(() => ({ ...servicesParDefaut, ...deps.services }).aideVisiteur(q));
+      } else if (action === 'avis') reponse = json(200, await ({ ...servicesParDefaut, ...deps.services }).lireAvisPublies(12));
       else reponse = json(404, { erreur: 'Adresse inconnue' });
     } else if (action === 'cgu') {
       reponse = await versionCgu(zone as PublicCgu, corps, base);

@@ -4,7 +4,7 @@ import { creerRouteurDeTest } from '../../transversal/agent-22-deepseek/routeur-
 import { creerBaseDeTest } from '../../../test-support/base-de-test';
 import type { FicheAide } from '../../transversal/agent-21-supabase';
 import { masquerDonnees, MESSAGE_SANS_REPONSE, remplacerPrix, repondreQuestion, type DependancesAide } from '.';
-import { repondreCandidat } from '../agent-13-aide-candidats';
+import { repondreCandidat, repondreVisiteur } from '../agent-13-aide-candidats';
 import { repondreRecruteur } from '../agent-14-aide-recruteurs';
 
 const FICHES: FicheAide[] = [
@@ -116,4 +116,14 @@ test('aide : repondreQuestion refuse une question vide sans appel', async () => 
   const { d, notees, routeur } = deps();
   assert.equal((await repondreQuestion({ public: 'candidat', question: '   ' }, d)).statut, 'sans_reponse');
   assert.deepEqual([notees, routeur.taches], [[], []]);
+});
+
+test('visiteur sans compte : fiche directe seulement, jamais d\'appel IA', async () => {
+  const proche = deps();
+  const r = await repondreVisiteur('Est-ce que je peux me faire rembourser ?', proche.d);
+  assert.equal(r.statut, 'repondu');
+  const ambigu = deps([{ reponse: 'x', sources: [1], confiance: 0.9 }]);
+  const s = await repondreVisiteur('Mon profil et le prix du bronze, comment ça marche ?', ambigu.d);
+  assert.equal(s.statut, 'sans_reponse');
+  assert.deepEqual(ambigu.routeur.taches, []);
 });
