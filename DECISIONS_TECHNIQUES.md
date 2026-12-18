@@ -606,6 +606,8 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 
 **Conséquences.** Les deux versions partagent l'API et le style ; l'aspect reste modifiable sans toucher au code de la plateforme. À héberger avec le reste (même site que les pages `web/`).
 
+**Refonte du design (18/12/2026, même jour).** Premier jet jugé insuffisant par le fondateur (« ça va effrayer mes clients »). Design refait sur le modèle d'elitejob.online : en-tête blanc et logo carré « E », grand titre Inter très gras « Des talents révélés. Des recrutements simplifiés. » sur fond bleu nuit `#0A192C`, boutons or, sections alternées blanc et sable, photos de professionnels reprises du site du fondateur (`web/images/`), police Inter servie par le site (`web/polices/`, licence OFL, aucune police externe). Accueil : `web/accueil.css` ; base commune `web/style.css` (pages de connexion, d'inscription et espaces héritent du nouveau style). Application : écrans refaits (en-tête bleu nuit, recherche en carte, raccourcis, liste de services, parcours de certification, onglets du bas clairs), cache `elitejob-app-v2`. Rendu vérifié en captures d'un vrai Chromium (ordinateur 1440 px, téléphone 390 px).
+
 ## Modèle d'entrée pour les futures décisions
 
 ```

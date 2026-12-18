@@ -9,109 +9,174 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Elite Job">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://*.lambda-url.af-south-1.on.aws; form-action 'none'; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://*.lambda-url.af-south-1.on.aws; form-action 'none'; base-uri 'none'">
 <!-- Adresse de l'API : vide = même site que cette page ; sinon l'adresse de la fonction Lambda (af-south-1). -->
 <meta name="elitejob-api" content="">
 <title>Elite Job</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icones/icone-192.png" type="image/png">
 <link rel="apple-touch-icon" href="icones/icone-180.png">
+<link rel="preload" href="../polices/inter.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../style.css">
 <link rel="stylesheet" href="app.css">
 <script type="module" src="app.js"></script>
 </head>
 <body class="appli">
+<svg width="0" height="0" class="lecteur-seul" aria-hidden="true">
+  <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="m8 12.3 2.6 2.6L16 9.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-bouclier" viewBox="0 0 24 24"><path d="M12 3 5 6v5.5c0 4.4 3 8.2 7 9.5 4-1.3 7-5.1 7-9.5V6l-7-3Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m9 12 2.2 2.2L15.5 10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M7 3h7l4 4v14H7a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M14 3v4h4M9.5 12h6M9.5 15.5h6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+  <symbol id="i-cible" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></symbol>
+  <symbol id="i-bulle" viewBox="0 0 24 24"><path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v9a1.5 1.5 0 0 1-1.5 1.5H10l-4.5 4v-4h0A1.5 1.5 0 0 1 4 14.5v-9Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M8.5 9h7M8.5 12h4.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+  <symbol id="i-micro" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+  <symbol id="i-plume" viewBox="0 0 24 24"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="m13.5 6.5 4 4" fill="none" stroke="currentColor" stroke-width="1.7"/></symbol>
+  <symbol id="i-loupe" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m15.5 15.5 5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-pile" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.7"/><rect x="4" y="11" width="16" height="5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M7 20h10" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+  <symbol id="i-cadenas" viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="15.5" r="1.3" fill="currentColor"/></symbol>
+  <symbol id="i-batiment" viewBox="0 0 24 24"><path d="M4 21V5.5L12 3v18M12 8.5l8 2.5v10M3 21h18M7.5 8.5h1M7.5 12h1M7.5 15.5h1M15.5 13.5h1M15.5 17h1" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-fleche" viewBox="0 0 24 24"><path d="M5 12h13M13 6.5 18.5 12 13 17.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-lieu" viewBox="0 0 24 24"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="10" r="2.3" fill="none" stroke="currentColor" stroke-width="1.7"/></symbol>
+  <symbol id="i-telephone" viewBox="0 0 24 24"><rect x="6.5" y="2.5" width="11" height="19" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M10.5 18.5h3" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9.5 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-valise" viewBox="0 0 24 24"><rect x="3.5" y="7" width="17" height="12.5" rx="2" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7M3.5 12.5h17" fill="none" stroke="currentColor" stroke-width="1.7"/></symbol>
+  <symbol id="i-grille" viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.7"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.7"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.7"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.7"/></symbol>
+  <symbol id="i-personne" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="4" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M4.5 20.5c.8-3.6 3.9-5.5 7.5-5.5s6.7 1.9 7.5 5.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></symbol>
+  <symbol id="i-reglages" viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="16" cy="7" r="2" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="8" cy="17" r="2" fill="none" stroke="currentColor" stroke-width="1.7"/></symbol>
+</svg>
 <div class="barre-app">
-  <a class="logo-app" href="./#offres"><span class="logo-carre" aria-hidden="true">E</span><span>Elite<b>Job</b></span></a>
+  <a class="logo-app" href="#offres"><span class="logo-carre" aria-hidden="true">E</span><span>Elite <b>Job</b></span></a>
   <button type="button" class="installer" id="installer" hidden>Installer</button>
 </div>
 <div class="hors-ligne" id="hors-ligne" hidden>Hors connexion : les dernières offres chargées restent affichées.</div>
 <p class="astuce-ios" id="astuce-ios" hidden>Pour installer : touchez Partager, puis « Sur l’écran d’accueil ».</p>
 
 <main class="ecran">
-  <!-- Offres -->
+  <!-- Offres (écran d'accueil) -->
   <section class="vue" id="vue-offres" aria-labelledby="t-offres">
-    <h1 id="t-offres">Offres d’emploi</h1>
-    <form id="recherche" class="recherche-app" role="search">
-      <label class="lecteur-seul" for="q">Poste recherché</label>
-      <input id="q" type="search" maxlength="80" placeholder="Poste, métier, mot-clé" autocomplete="off" enterkeyhint="search">
-      <button type="submit" class="action">OK</button>
-    </form>
-    <div class="puces" id="puces-pays" role="radiogroup" aria-label="Pays"></div>
-    <details class="plus-filtres">
-      <summary>Secteur et contrat</summary>
-      <label for="secteur">Secteur</label>
-      <select id="secteur"><option value="">Tous les secteurs</option></select>
-      <label for="contrat">Type de contrat</label>
-      <select id="contrat"><option value="">Tous les contrats</option></select>
-    </details>
-    <p class="resultat-nombre" id="nombre"></p>
-    <div id="message" class="message" hidden></div>
-    <div class="liste-offres" id="liste-offres" aria-live="polite"></div>
+    <div class="tete-vue tete-accueil">
+      <h1 id="t-offres">Trouvez votre prochain poste</h1>
+      <p>Des offres en Afrique de l’Ouest, et un profil vérifié que les recruteurs lisent avant votre nom.</p>
+      <form id="recherche" class="recherche-app" role="search">
+        <label class="lecteur-seul" for="q">Poste recherché</label>
+        <svg aria-hidden="true"><use href="#i-loupe"/></svg>
+        <input id="q" type="search" maxlength="80" placeholder="Poste ou métier" autocomplete="off" enterkeyhint="search">
+        <button type="submit" class="action"><span class="lecteur-seul">Rechercher</span><svg aria-hidden="true"><use href="#i-fleche"/></svg></button>
+      </form>
+      <div class="puces" id="puces-pays" role="radiogroup" aria-label="Pays"></div>
+    </div>
+
+    <div class="corps-vue">
+      <div class="raccourcis">
+        <a href="../connexion.html?espace=candidat"><span class="icone"><svg aria-hidden="true"><use href="#i-doc"/></svg></span><span class="nom">Diagnostic de CV</span><span class="prix-etiquette gratuit">Gratuit</span></a>
+        <a href="../connexion.html?espace=candidat"><span class="icone"><svg aria-hidden="true"><use href="#i-bulle"/></svg></span><span class="nom">Conseils RH</span><span class="prix-etiquette gratuit">Gratuit</span></a>
+        <a href="#niveaux"><span class="icone"><svg aria-hidden="true"><use href="#i-bouclier"/></svg></span><span class="nom">Certification</span><span class="prix-etiquette">4 niveaux</span></a>
+      </div>
+
+      <div class="liste-tete">
+        <h2>Offres du moment</h2>
+        <p class="resultat-nombre" id="nombre"></p>
+      </div>
+      <details class="plus-filtres">
+        <summary><svg aria-hidden="true"><use href="#i-reglages"/></svg>Secteur et contrat</summary>
+        <label for="secteur">Secteur</label>
+        <select id="secteur"><option value="">Tous les secteurs</option></select>
+        <label for="contrat">Type de contrat</label>
+        <select id="contrat"><option value="">Tous les contrats</option></select>
+      </details>
+      <div id="message" class="message" hidden></div>
+      <div class="liste-offres" id="liste-offres" aria-live="polite"></div>
+    </div>
   </section>
 
   <!-- Services -->
   <section class="vue" id="vue-services" aria-labelledby="t-services" hidden>
-    <h1 id="t-services">Services</h1>
-    <h2>Candidats</h2>
-    <div class="cartes">
-      <a class="carte" href="../connexion.html?espace=candidat"><span class="etiquette gratuit">Gratuit</span><div class="nom">Diagnostic de CV</div><div class="detail">Présentation, orthographe, dates incohérentes.</div></a>
-      <a class="carte" href="../connexion.html?espace=candidat"><span class="etiquette gratuit">Gratuit</span><div class="nom">Conseils d’entretien</div><div class="detail">Questions probables et points à préparer.</div></a>
-      <a class="carte" href="../connexion.html?espace=candidat"><span class="etiquette payant">Payant</span><div class="nom">Simulation d’entretien</div><div class="detail">Six questions, une note et des conseils.</div></a>
-      <a class="carte" href="../connexion.html?espace=candidat"><span class="etiquette payant">Payant</span><div class="nom">CV, lettre et mail</div><div class="detail">Rédigés à partir de votre CV, sans rien inventer.</div></a>
+    <div class="tete-vue">
+      <h1 id="t-services">Services</h1>
+      <p>Préparez votre candidature, ou trouvez les bons profils.</p>
     </div>
-    <h2>Recruteurs</h2>
-    <div class="cartes">
-      <a class="carte" href="../connexion.html?espace=recruteur"><span class="etiquette inclus">Recruteurs</span><div class="nom">Profils certifiés</div><div class="detail">Compétences et score ; identité révélée à votre demande.</div></a>
-      <a class="carte" href="../connexion.html?espace=recruteur"><span class="etiquette inclus">Recruteurs</span><div class="nom">Analyse de plusieurs CV</div><div class="detail">Vos CV classés selon votre poste.</div></a>
+    <div class="corps-vue">
+      <figure class="bandeau-photo">
+        <img src="../images/candidate.jpg" alt="Une candidate sourit en relisant son dossier" width="994" height="592" loading="lazy">
+        <figcaption>Comprenez ce que votre CV dit de vous, avant même de postuler.</figcaption>
+      </figure>
+      <h2>Pour les candidats</h2>
+      <ul class="liste-services">
+        <li><a href="../connexion.html?espace=candidat"><span class="icone"><svg aria-hidden="true"><use href="#i-doc"/></svg></span><span class="texte"><span class="nom">Diagnostic de CV <span class="prix-etiquette gratuit">Gratuit</span></span><span class="detail">Présentation, orthographe, dates qui ne se suivent pas.</span></span><svg class="chevron" aria-hidden="true"><use href="#i-chevron"/></svg></a></li>
+        <li><a href="../connexion.html?espace=candidat"><span class="icone"><svg aria-hidden="true"><use href="#i-bulle"/></svg></span><span class="texte"><span class="nom">Conseils RH personnalisés <span class="prix-etiquette gratuit">Gratuit</span></span><span class="detail">Questions probables et points à préparer.</span></span><svg class="chevron" aria-hidden="true"><use href="#i-chevron"/></svg></a></li>
+        <li><a href="../connexion.html?espace=candidat"><span class="icone"><svg aria-hidden="true"><use href="#i-micro"/></svg></span><span class="texte"><span class="nom">Simulation d’entretien <span class="prix-etiquette">Payant</span></span><span class="detail">Six questions, une note et un conseil par réponse.</span></span><svg class="chevron" aria-hidden="true"><use href="#i-chevron"/></svg></a></li>
+        <li><a href="../connexion.html?espace=candidat"><span class="icone"><svg aria-hidden="true"><use href="#i-plume"/></svg></span><span class="texte"><span class="nom">CV, lettre et mail <span class="prix-etiquette">Payant</span></span><span class="detail">Rédigés à partir de votre CV, sans rien inventer.</span></span><svg class="chevron" aria-hidden="true"><use href="#i-chevron"/></svg></a></li>
+      </ul>
+      <h2>Pour les recruteurs</h2>
+      <ul class="liste-services">
+        <li><a href="../connexion.html?espace=recruteur"><span class="icone"><svg aria-hidden="true"><use href="#i-loupe"/></svg></span><span class="texte"><span class="nom">Profils certifiés</span><span class="detail">Compétences et score ; nom et contact à votre demande.</span></span><svg class="chevron" aria-hidden="true"><use href="#i-chevron"/></svg></a></li>
+        <li><a href="../connexion.html?espace=recruteur"><span class="icone"><svg aria-hidden="true"><use href="#i-pile"/></svg></span><span class="texte"><span class="nom">Analyse de plusieurs CV</span><span class="detail">Vos candidatures lues et classées selon votre poste.</span></span><svg class="chevron" aria-hidden="true"><use href="#i-chevron"/></svg></a></li>
+      </ul>
+      <p class="aide">Les prix dépendent de votre pays et s’affichent dans votre espace avant tout paiement.</p>
     </div>
-    <p class="aide">Les prix dépendent de votre pays et s’affichent dans votre espace avant tout paiement.</p>
   </section>
 
   <!-- Certification -->
   <section class="vue" id="vue-niveaux" aria-labelledby="t-niveaux" hidden>
-    <h1 id="t-niveaux">Certification</h1>
-    <p class="chapo">Quatre niveaux vérifiés pièce par pièce. Les recruteurs vous trouvent à partir du niveau Or.</p>
-    <div class="paliers">
-      <div class="palier n1"><div class="rang">Niveau 1 · Bronze</div><div class="titre">Identité</div><div class="detail">Pièce photographiée avec ce téléphone, contacts vérifiés, CV confirmé.</div></div>
-      <div class="palier n2"><div class="rang">Niveau 2 · Argent</div><div class="titre">Diplômes</div><div class="detail">Authenticité et cohérence avec votre CV.</div></div>
-      <div class="palier n3"><div class="rang">Niveau 3 · Or</div><div class="titre">Expériences</div><div class="detail">Attestations de travail. Visible des recruteurs.</div></div>
-      <div class="palier n4"><div class="rang">Niveau 4 · Diamant</div><div class="titre">Intégrité</div><div class="detail">Casier judiciaire vierge.</div></div>
+    <div class="tete-vue">
+      <h1 id="t-niveaux">Certification</h1>
+      <p>Quatre niveaux vérifiés pièce par pièce, dans l’ordre. Les recruteurs voient votre profil à partir du niveau Or.</p>
     </div>
-    <a class="action large" href="../inscription-candidat.html">Commencer ma certification</a>
+    <div class="corps-vue">
+      <ol class="etapes-niveaux">
+        <li class="n1"><span class="pastille-niveau" aria-hidden="true">1</span><div><span class="rang">Bronze</span><h2>Identité</h2><p>Pièce photographiée avec ce téléphone, numéro et email vérifiés, CV confirmé.</p></div></li>
+        <li class="n2"><span class="pastille-niveau" aria-hidden="true">2</span><div><span class="rang">Argent</span><h2>Diplômes</h2><p>Authenticité de chaque diplôme et cohérence avec votre CV.</p></div></li>
+        <li class="n3"><span class="pastille-niveau" aria-hidden="true">3</span><div><span class="rang">Or</span><h2>Expériences</h2><p>Attestations de travail. Votre profil devient visible des recruteurs.</p></div></li>
+        <li class="n4"><span class="pastille-niveau" aria-hidden="true">4</span><div><span class="rang">Diamant</span><h2>Intégrité</h2><p>Casier judiciaire vierge, contrôlé avec votre identité.</p></div></li>
+      </ol>
+      <p class="aide">Le prix de chaque niveau dépend de votre pays. Vous ne payez que l’écart quand vous montez d’un niveau.</p>
+      <a class="action large" href="../inscription-candidat.html">Commencer ma certification</a>
+    </div>
   </section>
 
   <!-- Compte -->
   <section class="vue" id="vue-compte" aria-labelledby="t-compte" hidden>
-    <h1 id="t-compte">Mon compte</h1>
-    <div class="profil">
-      <div class="nom">Je cherche un emploi</div>
-      <p class="detail">Certifiez votre parcours et recevez les offres qui vous correspondent.</p>
-      <a class="action large" href="../connexion.html?espace=candidat">Se connecter</a>
-      <a class="action secondaire large" href="../inscription-candidat.html">Créer mon compte candidat</a>
+    <div class="tete-vue">
+      <h1 id="t-compte">Mon compte</h1>
+      <p>Connectez-vous avec le code reçu par email.</p>
     </div>
-    <div class="profil sombre">
-      <div class="nom">Je recrute</div>
-      <p class="detail">Accédez aux profils vérifiés de votre pays.</p>
-      <a class="action large" href="../connexion.html?espace=recruteur">Se connecter</a>
-      <a class="action secondaire large" href="../inscription-recruteur.html">Créer mon compte recruteur</a>
+    <div class="corps-vue">
+      <div class="profil">
+        <img src="../images/candidat.jpg" alt="" width="1024" height="653" loading="lazy">
+        <div class="profil-corps">
+          <div class="nom">Je cherche un emploi</div>
+          <p class="detail">Certifiez votre parcours et recevez les offres qui vous correspondent.</p>
+          <a class="action large" href="../connexion.html?espace=candidat">Se connecter</a>
+          <a class="action secondaire large" href="../inscription-candidat.html">Créer mon compte candidat</a>
+        </div>
+      </div>
+      <div class="profil sombre">
+        <img src="../images/entretien.jpg" alt="" width="1220" height="592" loading="lazy">
+        <div class="profil-corps">
+          <div class="nom">Je recrute</div>
+          <p class="detail">Accédez aux profils vérifiés de votre pays.</p>
+          <a class="action large" href="../connexion.html?espace=recruteur">Se connecter</a>
+          <a class="action secondaire large" href="../inscription-recruteur.html">Créer mon compte recruteur</a>
+        </div>
+      </div>
+      <p class="aide centre"><a href="../cgu.html">CGU</a> · <a href="../mentions-legales.html">Mentions légales</a> · <a href="../index.html">Version ordinateur</a></p>
     </div>
-    <p class="aide centre"><a href="../cgu.html">CGU</a> · <a href="../mentions-legales.html">Mentions légales</a> · <a href="../index.html">Version ordinateur</a></p>
   </section>
 
   <!-- Aide -->
   <section class="vue vue-aide" id="vue-aide" aria-labelledby="t-aide" hidden>
-    <h1 id="t-aide" class="lecteur-seul">Aide en ligne</h1>
-    <div id="chat"></div>
+    <div class="tete-vue tete-courte">
+      <h1 id="t-aide">Aide en ligne</h1>
+    </div>
+    <div class="corps-vue"><div id="chat"></div></div>
   </section>
 </main>
 
 <nav class="onglets-bas" aria-label="Navigation de l’application">
-  <a href="#offres" data-vue="offres"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v12H4zM9 7V5h6v2"/></svg>Offres</a>
-  <a href="#services" data-vue="services"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>Services</a>
-  <a href="#niveaux" data-vue="niveaux"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6zM9 12l2 2 4-4"/></svg>Certification</a>
-  <a href="#compte" data-vue="compte"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Compte</a>
-  <a href="#aide" data-vue="aide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>Aide</a>
+  <a href="#offres" data-vue="offres"><svg aria-hidden="true"><use href="#i-valise"/></svg>Offres</a>
+  <a href="#services" data-vue="services"><svg aria-hidden="true"><use href="#i-grille"/></svg>Services</a>
+  <a href="#niveaux" data-vue="niveaux"><svg aria-hidden="true"><use href="#i-bouclier"/></svg>Certification</a>
+  <a href="#compte" data-vue="compte"><svg aria-hidden="true"><use href="#i-personne"/></svg>Compte</a>
+  <a href="#aide" data-vue="aide"><svg aria-hidden="true"><use href="#i-bulle"/></svg>Aide</a>
 </nav>
 </body>
 </html>

@@ -1,37 +1,41 @@
-/* Elite Job : feuille de style commune (même identité que elitejob.online : bleu nuit #0A192C,
-   or #BD9450, police Inter). Style oui, interactions non (DESIGN_SYSTEM.md). */
+/* Elite Job : feuille de style commune. Même identité que elitejob.online : bleu nuit #0A192C,
+   or #BD9450, police Inter (servie par le site : polices/inter.woff2, licence OFL).
+   Style oui, interactions non (DESIGN_SYSTEM.md). */
+@font-face{font-family:"Inter";font-style:normal;font-weight:100 900;font-display:swap;src:url(polices/inter.woff2) format("woff2")}
 :root{
-  --navy:#0A192C;--navy2:#11243d;--navy3:#1b3352;--or:#BD9450;--or-clair:#D9B36A;--or-pale:#f6efe2;--bronze:#9c7536;
-  --fond:#f5f0eb;--creme:#f5f0eb;--creme2:#ede8e0;--ligne:#e4ddd1;--texte:#0A192C;--gris:#5f6b7a;--blanc:#fff;
-  --vert:#1f7a45;--vert-pale:#e3f4ea;--rouge:#b33a3a;--rouge-pale:#fbeaea;--attente-pale:#fdf3dc;
-  --ombre:0 1px 2px rgba(10,25,44,.06),0 8px 24px rgba(10,25,44,.06);--rayon:16px;
+  --navy:#0A192C;--navy2:#10243d;--navy3:#1a3354;--or:#BD9450;--or-clair:#D9B36A;--or-pale:#f7f0e3;--bronze:#94692c;
+  --fond:#ffffff;--creme:#f6f2ec;--creme2:#ece6dd;--ligne:#e3dcd1;--texte:#0A192C;--gris:#566275;--blanc:#fff;
+  --vert:#1c7a46;--vert-pale:#e4f4ea;--rouge:#b33a3a;--rouge-pale:#fbeaea;--attente-pale:#fdf3dc;
+  --ombre:0 1px 2px rgba(10,25,44,.05),0 6px 20px rgba(10,25,44,.06);--ombre-forte:0 24px 60px rgba(10,25,44,.18);--rayon:16px;
   --met-bronze:#b07b45;--met-argent:#8a96a3;--met-or:#BD9450;--met-diamant:#3d8fb5;
 }
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}}
-body{margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--fond);color:var(--texte);line-height:1.6;-webkit-font-smoothing:antialiased}
+body{margin:0;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:16px;background:var(--creme);color:var(--texte);line-height:1.6;-webkit-font-smoothing:antialiased;font-feature-settings:"cv11","ss01"}
 a{color:var(--bronze)}
-img{max-width:100%}
+img{max-width:100%;display:block}
+.lecteur-seul{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 
-/* En-tête : logo ELITE JOB, menu doré */
-header{background:var(--navy);color:var(--blanc);padding:16px 28px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;position:sticky;top:0;z-index:5;border-bottom:1px solid rgba(189,148,80,.25)}
-header a.logo{color:var(--blanc);font-weight:800;font-size:1.35rem;text-decoration:none;letter-spacing:.14em;text-transform:uppercase}
+/* En-tête blanc, logo carré « E » et mot-symbole ELITEJOB, comme elitejob.online */
+header{background:rgba(255,255,255,.96);color:var(--navy);padding:14px max(24px,calc((100vw - 1200px)/2));display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;position:sticky;top:0;z-index:10;border-bottom:1px solid var(--creme2);backdrop-filter:saturate(1.4) blur(8px)}
+header a.logo{display:inline-flex;align-items:center;gap:10px;color:var(--navy);font-weight:900;font-size:1.32rem;text-decoration:none;letter-spacing:-.04em;text-transform:uppercase}
+header a.logo::before{content:"E";display:inline-grid;place-items:center;width:40px;height:40px;border-radius:10px;background:var(--navy);color:var(--or-clair);font-size:1.25rem;letter-spacing:0}
 header a.logo span{color:var(--or)}
-nav{display:flex;flex-wrap:wrap;gap:4px 20px;align-items:center}
-nav a{color:#c9d2dd;text-decoration:none;font-size:.93rem;font-weight:500}
-nav a:hover{color:var(--or-clair)}
-nav a.bouton-nav{border:1px solid var(--or);color:var(--or-clair);padding:6px 14px;border-radius:999px}
-nav a.bouton-nav:hover{background:var(--or);color:var(--navy)}
+nav{display:flex;flex-wrap:wrap;gap:4px 26px;align-items:center}
+nav a{color:#2b3a4f;text-decoration:none;font-size:.94rem;font-weight:600}
+nav a:hover{color:var(--bronze)}
+nav a.bouton-nav{background:var(--navy);color:var(--blanc);padding:10px 18px;border-radius:10px}
+nav a.bouton-nav:hover{background:var(--navy3);color:var(--blanc)}
 
 /* Bandeau d'accueil sombre, comme la page d'accueil du site */
-.hero{background:radial-gradient(1200px 400px at 85% -20%,rgba(189,148,80,.22),transparent 60%),linear-gradient(180deg,var(--navy),var(--navy2));color:var(--blanc);padding:44px 24px 72px}
+.hero{background:radial-gradient(900px 420px at 88% -10%,rgba(189,148,80,.16),transparent 60%),var(--navy);color:var(--blanc);padding:52px 24px 84px}
 .hero .dedans{max-width:1080px;margin:0 auto}
-.hero h1{font-size:clamp(1.7rem,3.4vw,2.5rem);line-height:1.2;margin:14px 0 8px;font-weight:800;letter-spacing:-.01em}
-.hero h1 em{font-style:normal;color:var(--or)}
+.hero h1{font-size:clamp(2rem,3.8vw,3rem);line-height:1.04;margin:16px 0 12px;font-weight:850;letter-spacing:-.045em}
+.hero h1 em{font-style:normal;color:var(--or-clair)}
 .hero p{color:#c9d2dd;margin:0;max-width:640px}
-.pastille{display:inline-flex;align-items:center;gap:8px;border:1px solid rgba(189,148,80,.5);color:var(--or-clair);border-radius:999px;padding:4px 14px;font-size:.82rem;font-weight:600;letter-spacing:.02em}
-.pastille::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--or)}
+.pastille{display:inline-flex;align-items:center;gap:10px;color:var(--or-clair);font-size:.9rem;font-weight:700}
+.pastille::before{content:"";width:24px;height:2px;background:var(--or)}
 .hero .bandeau{margin-top:6px}
 .hero .badge{background:rgba(255,255,255,.08);color:var(--blanc);border:1px solid rgba(255,255,255,.18)}
 .hero .badge.ok{background:rgba(31,122,69,.25);border-color:rgba(120,210,160,.5);color:#bff0d3}
@@ -44,11 +48,10 @@ nav a.bouton-nav:hover{background:var(--or);color:var(--navy)}
 main{max-width:1080px;margin:0 auto;padding:32px 20px 72px}
 .hero+main{margin-top:-44px}
 main>h1:first-child{margin-top:8px}
-h1{font-size:2rem;margin:0 0 8px;letter-spacing:-.01em}
-h2{font-size:1.35rem;margin:44px 0 6px;letter-spacing:-.01em;display:flex;align-items:center;gap:10px}
-h2::before{content:"";width:22px;height:3px;border-radius:2px;background:var(--or);flex:none}
-h3{font-size:1.05rem;margin:22px 0 6px}
-.surtitre{color:var(--or);font-size:.78rem;font-weight:700;letter-spacing:.14em;text-transform:uppercase;margin:44px 0 0}
+h1{font-size:2.2rem;line-height:1.1;margin:0 0 10px;letter-spacing:-.04em;font-weight:850}
+h2{font-size:1.6rem;line-height:1.15;margin:48px 0 8px;letter-spacing:-.035em;font-weight:800}
+h3{font-size:1.08rem;margin:22px 0 6px;letter-spacing:-.015em}
+.surtitre{color:var(--bronze);font-size:.9rem;font-weight:700;margin:48px 0 0}
 .surtitre+h2{margin-top:4px}
 .chapo{color:var(--gris);margin-bottom:24px}
 .note{background:var(--or-pale);border-left:4px solid var(--or);padding:12px 16px;border-radius:10px;font-size:.95rem}
@@ -77,7 +80,7 @@ td.prix{text-align:right;font-weight:700;white-space:nowrap}
 .cartes{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px;margin:14px 0}
 .carte{background:var(--blanc);border-radius:var(--rayon);padding:20px;box-shadow:var(--ombre);border:1px solid transparent;display:flex;flex-direction:column;gap:6px;position:relative;transition:border-color .2s,transform .2s}
 .carte:hover{border-color:rgba(189,148,80,.45);transform:translateY(-2px)}
-.carte .icone{width:42px;height:42px;border-radius:12px;background:var(--or-pale);color:var(--bronze);display:grid;place-items:center;font-weight:800;font-size:1.1rem}
+.carte .icone{width:44px;height:44px;border-radius:12px;background:var(--or-pale);color:var(--bronze);display:grid;place-items:center;font-weight:800;font-size:1.1rem}
 .carte .nom{font-weight:700;font-size:1.02rem}
 .carte .montant{font-size:1.45rem;font-weight:800;margin:4px 0}
 .carte .detail{color:var(--gris);font-size:.9rem;flex:1}
@@ -109,16 +112,17 @@ td.prix{text-align:right;font-weight:700;white-space:nowrap}
 .palier.n3{border-top-color:var(--met-or)}.palier.n3 .rang{color:var(--met-or)}
 .palier.n4{border-top-color:var(--met-diamant)}.palier.n4 .rang{color:var(--met-diamant)}
 
-footer{background:var(--navy);color:#8b9aaa;padding:36px 20px;text-align:center;font-size:.88rem}
+footer{background:var(--navy);color:#8b9aaa;padding:40px 20px;text-align:center;font-size:.9rem}
 footer .slogan{color:var(--or-clair);font-weight:600;letter-spacing:.04em;margin-bottom:6px}
 footer a{color:var(--or-clair);margin:0 8px}
 ol li,ul li{margin-bottom:6px}
 
 /* Boutons */
-button.action,label.action,a.action{background:var(--or);color:var(--navy);border:0;border-radius:999px;padding:10px 20px;font-weight:700;font-family:inherit;font-size:.95rem;cursor:pointer;display:inline-block;text-decoration:none;transition:background .2s,box-shadow .2s}
-button.action:hover,label.action:hover,a.action:hover{background:var(--or-clair);box-shadow:0 4px 14px rgba(189,148,80,.35)}
-button.secondaire,label.secondaire,a.secondaire{background:var(--blanc);color:var(--navy);border:1px solid var(--or)}
-button.secondaire:hover,label.secondaire:hover,a.secondaire:hover{background:var(--or-pale);box-shadow:none}
+button.action,label.action,a.action{background:var(--or-clair);color:var(--navy);border:1px solid transparent;border-radius:10px;padding:11px 20px;font-weight:700;font-family:inherit;font-size:.95rem;line-height:1.3;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;transition:background .15s,box-shadow .15s,transform .15s}
+button.action:hover,label.action:hover,a.action:hover{background:#e2c07f;box-shadow:0 6px 18px rgba(189,148,80,.32)}
+button.action:active,a.action:active{transform:translateY(1px)}
+button.secondaire,label.secondaire,a.secondaire{background:var(--blanc);color:var(--navy);border:1px solid var(--ligne)}
+button.secondaire:hover,label.secondaire:hover,a.secondaire:hover{background:var(--blanc);border-color:var(--navy);box-shadow:none}
 button:disabled{opacity:.5;cursor:not-allowed}
 :focus-visible{outline:3px solid var(--or-clair);outline-offset:2px}
 
@@ -254,7 +258,7 @@ details>summary::-webkit-details-marker{display:none}
 .chat-suggestions{display:flex;flex-wrap:wrap;gap:6px}
 .chat-suggestions button{background:var(--blanc);border:1px solid var(--or);color:var(--navy);border-radius:999px;padding:5px 11px;font:inherit;font-size:.84rem;cursor:pointer}
 .chat-saisie{display:flex;gap:8px;padding:10px;border-top:1px solid var(--creme2)}
-.chat-saisie input{flex:1;padding:10px 12px;border:1px solid var(--ligne);border-radius:999px;font:inherit}
+.chat-saisie input{flex:1;min-width:0;padding:10px 12px;border:1px solid var(--ligne);border-radius:999px;font:inherit}
 .chat-saisie button{background:var(--or);color:var(--navy);border:0;border-radius:999px;padding:0 16px;font:inherit;font-weight:700;cursor:pointer}
 
 @media (max-width:640px){
@@ -262,7 +266,8 @@ details>summary::-webkit-details-marker{display:none}
   nav{gap:4px 14px}
   .hero{padding:32px 18px 64px}
   .service h3{padding-right:0;margin-top:22px}
-  .chat-bouton{right:12px;bottom:12px}
+  .chat-bouton{right:14px;bottom:14px;font-size:0;gap:0;padding:6px}
+  .chat-bouton::before{width:42px;height:42px;font-size:1.25rem}
   .chat-panneau{right:12px;bottom:12px}
 }
 
@@ -279,56 +284,15 @@ td button{padding:5px 12px;font-size:.84rem}
 .filtre-periode label{font-weight:600;font-size:.88rem}
 .filtre-periode input{padding:8px 10px;border:1px solid var(--ligne);border-radius:10px;font:inherit}
 
-/* Page d'accueil (site pour ordinateur, 18/12/2026) : style des maquettes du fondateur */
-.lecteur-seul{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
-header a.logo{display:inline-flex;align-items:center;gap:10px}
-.logo-carre{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:9px;background:var(--or);color:var(--navy);font-size:1.1rem;letter-spacing:0}
-.hero-accueil{padding:56px 24px 96px}
-.hero-accueil h1{font-size:clamp(2rem,4.2vw,3.1rem);max-width:780px}
-.recherche{display:grid;grid-template-columns:1fr 220px auto;gap:10px;background:var(--blanc);border-radius:18px;padding:10px;margin-top:26px;max-width:860px;box-shadow:0 18px 50px rgba(0,0,0,.25)}
-.recherche input,.recherche select{border:1px solid var(--ligne);border-radius:12px;padding:13px 14px;font:inherit;color:var(--navy);background:var(--blanc);min-width:0}
-.recherche input:focus,.recherche select:focus{border-color:var(--or);outline:none;box-shadow:0 0 0 3px rgba(189,148,80,.2)}
-.recherche button{border-radius:12px;padding:13px 26px}
-.defilant{background:var(--navy2);color:var(--or-clair);overflow:hidden;border-top:1px solid rgba(189,148,80,.25);border-bottom:1px solid rgba(189,148,80,.25);font-size:.9rem;font-weight:600}
-.defilant-piste{display:flex;width:max-content;animation:defile 60s linear infinite}
-.defilant:hover .defilant-piste{animation-play-state:paused}
-.defilant-piste>div{display:flex}
-.defilant-piste span{padding:10px 28px;white-space:nowrap;position:relative}
-.defilant-piste span::after{content:"◆";position:absolute;right:-6px;color:rgba(189,148,80,.5);font-size:.6rem;top:13px}
-@keyframes defile{to{transform:translateX(-50%)}}
-.accueil .hero+.defilant+main{margin-top:0}
-.offres-zone{display:grid;grid-template-columns:250px 1fr;gap:22px;align-items:start}
-.filtres{position:sticky;top:90px}
-.filtres h3{margin:0 0 6px}
-.filtres label{display:block;font-weight:600;font-size:.88rem;margin:12px 0 4px}
-.filtres select{width:100%;padding:10px 12px;border:1px solid var(--ligne);border-radius:10px;font:inherit;background:var(--blanc);color:var(--navy)}
-.filtres .action{margin-top:16px;width:100%;text-align:center}
-.resultat-nombre{color:var(--gris);font-weight:600;margin:0 0 10px}
-.grille-offres{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:14px}
-.offre{background:var(--blanc);border-radius:14px;padding:18px;box-shadow:var(--ombre);border:1px solid transparent;display:flex;flex-direction:column;gap:6px;transition:border-color .2s,transform .2s}
-.offre:hover{border-color:rgba(189,148,80,.5);transform:translateY(-2px)}
-.offre h3{margin:2px 0 0;font-size:1.05rem;line-height:1.35}
-.offre-haut{display:flex;justify-content:space-between;gap:8px;align-items:center}
-.offre-secteur{background:var(--or-pale);color:var(--bronze);border-radius:999px;padding:2px 10px;font-size:.76rem;font-weight:700}
-.offre-origine{color:var(--gris);font-size:.74rem;text-transform:uppercase;letter-spacing:.06em}
-.offre-ligne{color:var(--gris);font-size:.9rem;margin:0;flex:1}
-.offre-bas{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:8px;flex-wrap:wrap}
-.offre-echeance{font-size:.82rem;color:var(--gris)}
-.offre .action{padding:8px 16px;font-size:.88rem}
-.profils{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:14px 0}
-.profil{background:var(--blanc);border-radius:var(--rayon);padding:26px;box-shadow:var(--ombre);border-top:3px solid var(--or)}
-.profil .nom{font-size:1.25rem;font-weight:800}
-.profil .detail{color:var(--gris)}
-.profil .actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
-.profil.sombre{background:linear-gradient(160deg,var(--navy),var(--navy3));color:var(--blanc)}
-.profil.sombre .detail{color:#c9d2dd}
-.profil.sombre .action.secondaire{background:transparent;color:var(--or-clair)}
-.bandeau-appli{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;background:var(--navy);color:var(--blanc);border-radius:var(--rayon);padding:22px 26px;margin-top:44px;border:1px solid rgba(189,148,80,.35)}
-.bandeau-appli .nom{font-weight:800;font-size:1.1rem}
-.bandeau-appli .detail{color:#c9d2dd;margin:2px 0 0}
-@media (max-width:860px){
-  .recherche{grid-template-columns:1fr}
-  .offres-zone{grid-template-columns:1fr}
-  .filtres{position:static}
-  .profils{grid-template-columns:1fr}
-}
+/* Carte d'une offre publique (site et application, 18/12/2026) */
+.offre{background:var(--blanc);border-radius:14px;padding:20px 20px 18px;border:1px solid var(--creme2);display:flex;flex-direction:column;gap:8px;transition:border-color .15s,box-shadow .15s}
+.offre:hover{border-color:#d8c4a0;box-shadow:0 10px 28px rgba(10,25,44,.08)}
+.offre h3{margin:2px 0 0;font-size:1.08rem;line-height:1.3;letter-spacing:-.02em}
+.offre-haut{display:flex;justify-content:space-between;gap:8px;align-items:center;min-height:24px}
+.offre-secteur{background:var(--or-pale);color:var(--bronze);border-radius:6px;padding:3px 9px;font-size:.76rem;font-weight:700;max-width:70%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.offre-secteur:empty{display:none}
+.offre-origine{color:var(--gris);font-size:.78rem;font-weight:500}
+.offre-ligne{color:var(--gris);font-size:.92rem;margin:0;flex:1}
+.offre-bas{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:6px;padding-top:14px;border-top:1px solid var(--creme2);flex-wrap:wrap}
+.offre-echeance{font-size:.84rem;color:#3b475a;font-weight:600}
+.offre .action{padding:8px 14px;font-size:.88rem}

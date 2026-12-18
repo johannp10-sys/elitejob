@@ -1,7 +1,7 @@
 // Service worker de l'application Elite Job (PWA, 18/12/2026) : garde les fichiers de
 // l'application pour qu'elle s'ouvre sans réseau. Les appels à l'API (POST) ne passent jamais par
 // le cache : aucune donnée de compte n'est gardée ici.
-const VERSION = 'elitejob-app-v1';
+const VERSION = 'elitejob-app-v2';
 const FICHIERS = [
   './',
   'index.html',
@@ -15,6 +15,10 @@ const FICHIERS = [
   '../espaces-outils.js',
   '../offres-publiques.js',
   '../chat-aide.js',
+  '../polices/inter.woff2',
+  '../images/candidate.jpg',
+  '../images/candidat.jpg',
+  '../images/entretien.jpg',
 ];
 
 self.addEventListener('install', (e) => {
