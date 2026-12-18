@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0A192C">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Elite Job : offres d'emploi en Afrique de l'Ouest et certification des candidats, de l'identité à l'intégrité.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://*.lambda-url.af-south-1.on.aws; form-action 'none'; base-uri 'none'">
+<!-- Adresse de l'API : vide = même site que cette page ; sinon l'adresse de la fonction Lambda (af-south-1). -->
+<meta name="elitejob-api" content="">
+<title>Elite Job · Offres d'emploi et certification des talents</title>
+<link rel="manifest" href="app/manifest.webmanifest">
+<link rel="icon" href="app/icones/icone-192.png" type="image/png">
+<link rel="apple-touch-icon" href="app/icones/icone-180.png">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="accueil.js"></script>
+</head>
+<body class="accueil">
+<header>
+  <a class="logo" href="./"><span class="logo-carre" aria-hidden="true">E</span>Elite<span>Job</span></a>
+  <nav aria-label="Menu principal">
+    <a href="#offres">Offres</a>
+    <a href="#certification">Certification</a>
+    <a href="#services">Services</a>
+    <a href="#avis">Avis</a>
+    <a href="connexion.html?espace=candidat">Se connecter</a>
+    <a class="bouton-nav" href="#profil">Créer un compte</a>
+  </nav>
+</header>
+
+<section class="hero hero-accueil">
+  <div class="dedans">
+    <span class="pastille">Là où les ambitions rencontrent l’excellence</span>
+    <h1>Trouvez votre prochain emploi, <em>faites certifier votre parcours.</em></h1>
+    <p>Offres d’emploi en Afrique de l’Ouest et profils certifiés pour les recruteurs. Votre identité reste cachée tant que vous ne l’avez pas choisi.</p>
+    <form id="recherche" class="recherche" role="search">
+      <label class="lecteur-seul" for="q">Poste recherché</label>
+      <input id="q" name="q" type="search" maxlength="80" placeholder="Poste, métier ou mot-clé" autocomplete="off">
+      <label class="lecteur-seul" for="pays">Pays</label>
+      <select id="pays" name="pays"><option value="">Tous les pays</option></select>
+      <button class="action" type="submit">Rechercher</button>
+    </form>
+    <div class="compteurs" id="compteurs" hidden></div>
+  </div>
+</section>
+
+<div class="defilant" id="defilant" hidden aria-label="Dernières offres"><div class="defilant-piste" id="defilant-piste"></div></div>
+
+<main>
+  <p class="surtitre" id="offres">Offres d’emploi</p>
+  <h2>Les offres du moment</h2>
+  <div class="offres-zone">
+    <aside class="filtres panneau" aria-label="Filtres">
+      <h3>Affiner</h3>
+      <label for="secteur">Secteur</label>
+      <select id="secteur"><option value="">Tous les secteurs</option></select>
+      <label for="contrat">Type de contrat</label>
+      <select id="contrat"><option value="">Tous les contrats</option></select>
+      <label for="lieu">Ville</label>
+      <select id="lieu"><option value="">Toutes les villes</option></select>
+      <button type="button" class="secondaire action" id="effacer">Effacer les filtres</button>
+    </aside>
+    <section aria-live="polite">
+      <p class="resultat-nombre" id="nombre"></p>
+      <div id="message" class="message" hidden></div>
+      <div class="grille-offres" id="liste-offres"></div>
+    </section>
+  </div>
+
+  <p class="surtitre" id="certification">Certification</p>
+  <h2>Quatre niveaux pour prouver votre parcours</h2>
+  <p class="chapo">Chaque niveau est vérifié pièce par pièce. Les recruteurs vous trouvent à partir du niveau Or.</p>
+  <div class="paliers">
+    <div class="palier n1"><div class="rang">Niveau 1 · Bronze</div><div class="titre">Identité</div><div class="detail">Pièce d’identité photographiée avec votre téléphone, téléphone et email vérifiés, CV confirmé.</div></div>
+    <div class="palier n2"><div class="rang">Niveau 2 · Argent</div><div class="titre">Diplômes</div><div class="detail">Authenticité des diplômes et cohérence avec votre CV.</div></div>
+    <div class="palier n3"><div class="rang">Niveau 3 · Or</div><div class="titre">Expériences</div><div class="detail">Attestations de travail : période, entreprise et lieu. Visible des recruteurs.</div></div>
+    <div class="palier n4"><div class="rang">Niveau 4 · Diamant</div><div class="titre">Intégrité</div><div class="detail">Casier judiciaire vierge, vérifié après votre identité.</div></div>
+  </div>
+  <p class="aide">Le prix de chaque niveau dépend de votre pays ; il s’affiche dans votre espace avant tout paiement.</p>
+
+  <p class="surtitre" id="services">Services</p>
+  <h2>Pour les candidats et les recruteurs</h2>
+  <div class="cartes">
+    <div class="carte"><span class="etiquette gratuit">Gratuit</span><div class="icone" aria-hidden="true">CV</div><div class="nom">Diagnostic de CV</div><div class="detail">Présentation, orthographe, dates incohérentes : votre CV relu en quelques minutes.</div></div>
+    <div class="carte"><span class="etiquette gratuit">Gratuit</span><div class="icone" aria-hidden="true">RH</div><div class="nom">Conseils d’entretien</div><div class="detail">Questions probables et points à préparer pour le poste que vous visez.</div></div>
+    <div class="carte"><span class="etiquette payant">Payant</span><div class="icone" aria-hidden="true">IA</div><div class="nom">Simulation d’entretien</div><div class="detail">Six questions sur le poste, puis une note et des conseils pour chaque réponse.</div></div>
+    <div class="carte"><span class="etiquette payant">Payant</span><div class="icone" aria-hidden="true">✎</div><div class="nom">CV, lettre et mail</div><div class="detail">Rédigés à partir de votre CV, sans rien inventer.</div></div>
+    <div class="carte"><span class="etiquette inclus">Recruteurs</span><div class="icone" aria-hidden="true">★</div><div class="nom">Profils certifiés</div><div class="detail">Recherche par compétences et score ; l’identité est révélée à votre demande.</div></div>
+    <div class="carte"><span class="etiquette inclus">Recruteurs</span><div class="icone" aria-hidden="true">≡</div><div class="nom">Analyse de plusieurs CV</div><div class="detail">Vos CV classés selon votre poste et vos critères.</div></div>
+  </div>
+
+  <p class="surtitre" id="profil">Votre espace</p>
+  <h2>Choisissez votre profil</h2>
+  <div class="profils">
+    <div class="profil">
+      <div class="nom">Je cherche un emploi</div>
+      <p class="detail">Créez votre compte, faites certifier votre parcours et recevez les offres qui vous correspondent.</p>
+      <div class="actions"><a class="action" href="inscription-candidat.html">Créer mon compte candidat</a><a class="action secondaire" href="connexion.html?espace=candidat">Se connecter</a></div>
+    </div>
+    <div class="profil sombre">
+      <div class="nom">Je recrute</div>
+      <p class="detail">Certifiez votre entreprise et accédez aux profils vérifiés, sans annonces à trier.</p>
+      <div class="actions"><a class="action" href="inscription-recruteur.html">Créer mon compte recruteur</a><a class="action secondaire" href="connexion.html?espace=recruteur">Se connecter</a></div>
+    </div>
+  </div>
+
+  <section id="avis" hidden>
+    <p class="surtitre">Ils en parlent</p>
+    <h2>Avis vérifiés</h2>
+    <div id="avis-publies"></div>
+  </section>
+
+  <div class="bandeau-appli">
+    <div><div class="nom">Elite Job sur votre téléphone</div><p class="detail">L’application s’installe depuis le navigateur, sans passer par une boutique.</p></div>
+    <a class="action" href="app/">Ouvrir l’application</a>
+  </div>
+</main>
+
+<footer>
+  <div class="slogan">Connecting Talent. Creating Opportunities.</div>
+  <a href="cgu.html">CGU</a> · <a href="mentions-legales.html">Mentions légales</a> · <a href="app/">Application</a>
+  <div>© 2026 Elite Job</div>
+</footer>
+</body>
+</html>

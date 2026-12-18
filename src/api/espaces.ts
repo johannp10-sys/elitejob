@@ -21,6 +21,7 @@ import {
   lireEspaceCandidat,
   lireEspaceRecruteur,
   lireOffresPourCandidat,
+  lireOffresPubliques,
   lireReferentielOffres,
   lireVersionCguEnVigueur,
   offreDuRecruteur,
@@ -110,6 +111,7 @@ export interface BaseEspaces {
   lireEspaceRecruteur: typeof lireEspaceRecruteur;
   lireOffresPourCandidat: typeof lireOffresPourCandidat;
   lireReferentielOffres: typeof lireReferentielOffres;
+  lireOffresPubliques: typeof lireOffresPubliques;
   entrepriseDuRecruteur: typeof entrepriseDuRecruteur;
   offreDuRecruteur: typeof offreDuRecruteur;
   candidatVisible: typeof candidatVisible;
@@ -128,6 +130,7 @@ const baseParDefaut: BaseEspaces = {
   lireEspaceRecruteur,
   lireOffresPourCandidat,
   lireReferentielOffres,
+  lireOffresPubliques,
   entrepriseDuRecruteur,
   offreDuRecruteur,
   candidatVisible,
@@ -439,6 +442,43 @@ async function verifierCode(corps: Record<string, unknown>, base: BaseEspaces, m
 async function listePays(base: BaseEspaces): Promise<Response> {
   const r = await base.lireReferentielOffres();
   return json(200, { pays: r.pays.map((code) => ({ code, nom: r.nomsPays[code] ?? code })) });
+}
+
+/** Listes de la recherche d'offres (site et application) : pays, secteurs et contrats lus en base. */
+async function referentielPublic(base: BaseEspaces): Promise<Response> {
+  const r = await base.lireReferentielOffres();
+  return json(200, {
+    pays: r.pays.map((code) => ({ code, nom: r.nomsPays[code] ?? code })),
+    secteurs: r.secteurs,
+    typesContrat: r.typesContrat,
+  });
+}
+
+const RECHERCHE_OFFRES_MAX = 80;
+const LIBELLE_FILTRE_MAX = 120;
+
+function filtreTexte(v: unknown, nom: string, max: number): string | null {
+  if (v === undefined || v === null || v === '') return null;
+  if (typeof v !== 'string') throw new RequeteInvalideError(`${nom} : texte attendu`);
+  const t = v.trim();
+  if (t.length > max) throw new RequeteInvalideError(`${nom} : ${max} caractères au plus`);
+  return t || null;
+}
+
+/** Offres publiques : filtres contrôlés, aucune donnée d'entreprise pour une offre de la plateforme. */
+async function offresPubliques(corps: Record<string, unknown>, base: BaseEspaces): Promise<Response> {
+  const p = filtreTexte(corps.pays, 'Pays', 2);
+  if (p && !/^[A-Z]{2}$/.test(p)) throw new RequeteInvalideError('Pays : code à deux lettres attendu');
+  const limite = corps.limite === undefined ? 24 : Number(corps.limite);
+  if (!Number.isInteger(limite) || limite < 1 || limite > 50) throw new RequeteInvalideError('Limite : de 1 à 50');
+  const r = await base.lireOffresPubliques({
+    recherche: filtreTexte(corps.recherche, 'Recherche', RECHERCHE_OFFRES_MAX),
+    pays: p,
+    secteur: filtreTexte(corps.secteur, 'Secteur', LIBELLE_FILTRE_MAX),
+    typeContrat: filtreTexte(corps.typeContrat, 'Type de contrat', LIBELLE_FILTRE_MAX),
+    limite,
+  });
+  return json(200, r);
 }
 
 // ----------------------------------------------------------------------------
@@ -793,6 +833,8 @@ export async function traiterRequeteEspaces(requete: Request, deps: DependancesE
       if (action === 'code') reponse = await demanderCode(corps, base, deps);
       else if (action === 'verifier') reponse = await verifierCode(corps, base, maintenant);
       else if (action === 'pays') reponse = await listePays(base);
+      else if (action === 'referentiel') reponse = await referentielPublic(base);
+      else if (action === 'offres') reponse = await offresPubliques(corps, base);
       // Visiteur du site : assistant d'aide sur les fiches seulement (sans IA) et avis publiés.
       else if (action === 'aide') {
         const q = exige(corps.question, 'Question', LONGUEUR_QUESTION_AIDE_MAX);

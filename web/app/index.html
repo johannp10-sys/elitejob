@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0A192C">
+<meta name="referrer" content="no-referrer">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Elite Job">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://*.lambda-url.af-south-1.on.aws; form-action 'none'; base-uri 'none'">
+<!-- Adresse de l'API : vide = même site que cette page ; sinon l'adresse de la fonction Lambda (af-south-1). -->
+<meta name="elitejob-api" content="">
+<title>Elite Job</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icones/icone-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icones/icone-180.png">
+<link rel="stylesheet" href="../style.css">
+<link rel="stylesheet" href="app.css">
+<script type="module" src="app.js"></script>
+</head>
+<body class="appli">
+<div class="barre-app">
+  <a class="logo-app" href="./#offres"><span class="logo-carre" aria-hidden="true">E</span><span>Elite<b>Job</b></span></a>
+  <button type="button" class="installer" id="installer" hidden>Installer</button>
+</div>
+<div class="hors-ligne" id="hors-ligne" hidden>Hors connexion : les dernières offres chargées restent affichées.</div>
+<p class="astuce-ios" id="astuce-ios" hidden>Pour installer : touchez Partager, puis « Sur l’écran d’accueil ».</p>
+
+<main class="ecran">
+  <!-- Offres -->
+  <section class="vue" id="vue-offres" aria-labelledby="t-offres">
+    <h1 id="t-offres">Offres d’emploi</h1>
+    <form id="recherche" class="recherche-app" role="search">
+      <label class="lecteur-seul" for="q">Poste recherché</label>
+      <input id="q" type="search" maxlength="80" placeholder="Poste, métier, mot-clé" autocomplete="off" enterkeyhint="search">
+      <button type="submit" class="action">OK</button>
+    </form>
+    <div class="puces" id="puces-pays" role="radiogroup" aria-label="Pays"></div>
+    <details class="plus-filtres">
+      <summary>Secteur et contrat</summary>
+      <label for="secteur">Secteur</label>
+      <select id="secteur"><option value="">Tous les secteurs</option></select>
+      <label for="contrat">Type de contrat</label>
+      <select id="contrat"><option value="">Tous les contrats</option></select>
+    </details>
+    <p class="resultat-nombre" id="nombre"></p>
+    <div id="message" class="message" hidden></div>
+    <div class="liste-offres" id="liste-offres" aria-live="polite"></div>
+  </section>
+
+  <!-- Services -->
+  <section class="vue" id="vue-services" aria-labelledby="t-services" hidden>
+    <h1 id="t-services">Services</h1>
+    <h2>Candidats</h2>
+    <div class="cartes">
+      <a class="carte" href="../connexion.html?espace=candidat"><span class="etiquette gratuit">Gratuit</span><div class="nom">Diagnostic de CV</div><div class="detail">Présentation, orthographe, dates incohérentes.</div></a>
+      <a class="carte" href="../connexion.html?espace=candidat"><span class="etiquette gratuit">Gratuit</span><div class="nom">Conseils d’entretien</div><div class="detail">Questions probables et points à préparer.</div></a>
+      <a class="carte" href="../connexion.html?espace=candidat"><span class="etiquette payant">Payant</span><div class="nom">Simulation d’entretien</div><div class="detail">Six questions, une note et des conseils.</div></a>
+      <a class="carte" href="../connexion.html?espace=candidat"><span class="etiquette payant">Payant</span><div class="nom">CV, lettre et mail</div><div class="detail">Rédigés à partir de votre CV, sans rien inventer.</div></a>
+    </div>
+    <h2>Recruteurs</h2>
+    <div class="cartes">
+      <a class="carte" href="../connexion.html?espace=recruteur"><span class="etiquette inclus">Recruteurs</span><div class="nom">Profils certifiés</div><div class="detail">Compétences et score ; identité révélée à votre demande.</div></a>
+      <a class="carte" href="../connexion.html?espace=recruteur"><span class="etiquette inclus">Recruteurs</span><div class="nom">Analyse de plusieurs CV</div><div class="detail">Vos CV classés selon votre poste.</div></a>
+    </div>
+    <p class="aide">Les prix dépendent de votre pays et s’affichent dans votre espace avant tout paiement.</p>
+  </section>
+
+  <!-- Certification -->
+  <section class="vue" id="vue-niveaux" aria-labelledby="t-niveaux" hidden>
+    <h1 id="t-niveaux">Certification</h1>
+    <p class="chapo">Quatre niveaux vérifiés pièce par pièce. Les recruteurs vous trouvent à partir du niveau Or.</p>
+    <div class="paliers">
+      <div class="palier n1"><div class="rang">Niveau 1 · Bronze</div><div class="titre">Identité</div><div class="detail">Pièce photographiée avec ce téléphone, contacts vérifiés, CV confirmé.</div></div>
+      <div class="palier n2"><div class="rang">Niveau 2 · Argent</div><div class="titre">Diplômes</div><div class="detail">Authenticité et cohérence avec votre CV.</div></div>
+      <div class="palier n3"><div class="rang">Niveau 3 · Or</div><div class="titre">Expériences</div><div class="detail">Attestations de travail. Visible des recruteurs.</div></div>
+      <div class="palier n4"><div class="rang">Niveau 4 · Diamant</div><div class="titre">Intégrité</div><div class="detail">Casier judiciaire vierge.</div></div>
+    </div>
+    <a class="action large" href="../inscription-candidat.html">Commencer ma certification</a>
+  </section>
+
+  <!-- Compte -->
+  <section class="vue" id="vue-compte" aria-labelledby="t-compte" hidden>
+    <h1 id="t-compte">Mon compte</h1>
+    <div class="profil">
+      <div class="nom">Je cherche un emploi</div>
+      <p class="detail">Certifiez votre parcours et recevez les offres qui vous correspondent.</p>
+      <a class="action large" href="../connexion.html?espace=candidat">Se connecter</a>
+      <a class="action secondaire large" href="../inscription-candidat.html">Créer mon compte candidat</a>
+    </div>
+    <div class="profil sombre">
+      <div class="nom">Je recrute</div>
+      <p class="detail">Accédez aux profils vérifiés de votre pays.</p>
+      <a class="action large" href="../connexion.html?espace=recruteur">Se connecter</a>
+      <a class="action secondaire large" href="../inscription-recruteur.html">Créer mon compte recruteur</a>
+    </div>
+    <p class="aide centre"><a href="../cgu.html">CGU</a> · <a href="../mentions-legales.html">Mentions légales</a> · <a href="../index.html">Version ordinateur</a></p>
+  </section>
+
+  <!-- Aide -->
+  <section class="vue vue-aide" id="vue-aide" aria-labelledby="t-aide" hidden>
+    <h1 id="t-aide" class="lecteur-seul">Aide en ligne</h1>
+    <div id="chat"></div>
+  </section>
+</main>
+
+<nav class="onglets-bas" aria-label="Navigation de l’application">
+  <a href="#offres" data-vue="offres"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16v12H4zM9 7V5h6v2"/></svg>Offres</a>
+  <a href="#services" data-vue="services"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>Services</a>
+  <a href="#niveaux" data-vue="niveaux"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6zM9 12l2 2 4-4"/></svg>Certification</a>
+  <a href="#compte" data-vue="compte"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Compte</a>
+  <a href="#aide" data-vue="aide"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>Aide</a>
+</nav>
+</body>
+</html>

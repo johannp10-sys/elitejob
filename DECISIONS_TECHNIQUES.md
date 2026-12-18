@@ -593,6 +593,19 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 - **Console** : onglet Pays : ajouter l'agrégateur `paydunya`, le relier à chaque pays, l'activer. Aucune migration.
 - **Ce qui ferait revenir sur cette décision** : PayDunya refuse une société enregistrée au Burkina, ou la BCEAO exige un agrément local ; InTouch reste prévu pour le Burkina et le Mali (un agrégateur par pays est déjà possible).
 
+## DT-045 — Deux versions du site : ordinateur et application téléphone (PWA) (18/12/2026)
+
+**Contexte.** Le fondateur a envoyé trois maquettes (« version définitive », « 2e version », version DeepSeek) en précisant qu'elles ne sont pas l'aspect définitif et qu'il faut deux versions : une pour ordinateur et une PWA qui pourra devenir une application Android et iOS.
+
+**Décision.**
+- **Site pour ordinateur** : `web/index.html` + `web/accueil.js` (recherche d'offres, niveaux de certification, services, choix du profil, avis publiés, aide en ligne). Palette et mise en page reprises de « version définitive » (fond `#f5f0eb`, bleu nuit, or), slogan de la version DeepSeek.
+- **Application téléphone** : `web/app/` (onglets en bas : Offres, Services, Certification, Compte, Aide), installable depuis le navigateur (`manifest.webmanifest`, icônes, `sw.js` qui garde les fichiers de l'application pour l'ouvrir sans réseau ; l'API n'est jamais mise en cache, seules les dernières offres publiques sont gardées sur le téléphone). Passage en application Android et iOS prévu plus tard en l'emballant (Capacitor), sans réécrire les écrans.
+- **Code commun** : `web/offres-publiques.js` ; aide en ligne intégrée à la page (`chatIntegre`) ou en bulle (`installerChat`).
+- **API publique sans connexion** (aucune migration) : `POST /api/connexion/referentiel` (pays, secteurs, contrats lus en base) et `POST /api/connexion/offres` (offres actives non échues, filtres contrôlés, 50 au plus) ; #21 `lireOffresPubliques`.
+- **Non repris des maquettes** : faux témoignages et faux chiffres (seuls les avis relus et des compteurs lus en base sont affichés), détection du pays par l'adresse IP (ipapi.co : donnée envoyée à un tiers, et le tarif ne se déduit jamais de l'IP), listes de pays et de villes écrites en dur, prix en dur (« 4 990 FCFA »), candidature directe à un recruteur (anonymat : une offre de la plateforme n'affiche ni entreprise ni lien, le candidat passe par son compte ; seule une offre relayée par #24 renvoie vers sa page d'origine, en https seulement), boutons de notifications factices, polices Google (bloquées par la politique de sécurité des pages).
+
+**Conséquences.** Les deux versions partagent l'API et le style ; l'aspect reste modifiable sans toucher au code de la plateforme. À héberger avec le reste (même site que les pages `web/`).
+
 ## Modèle d'entrée pour les futures décisions
 
 ```

@@ -40,8 +40,16 @@ export {
 
 export { upsertCertificationNiveau, getCertificationsNiveaux } from './certifications-niveaux';
 
-export type { Offre, StatutOffre, CandidatPreFiltre, OptionsPreFiltrage } from './offres';
-export { getOffre, prefiltrerCandidatsPourOffre, mapOffreRow, mapCandidatPreFiltreRow } from './offres';
+export type { Offre, StatutOffre, CandidatPreFiltre, OptionsPreFiltrage, OffrePublique, FiltresOffresPubliques } from './offres';
+export {
+  getOffre,
+  prefiltrerCandidatsPourOffre,
+  mapOffreRow,
+  mapCandidatPreFiltreRow,
+  lireOffresPubliques,
+  mapOffrePubliqueRow,
+  motifContient,
+} from './offres';
 
 export type { ProfilCandidatPersiste, PreferencesProfil } from './profils-candidats';
 export { upsertProfilCandidat, lirePreferencesProfil, enregistrerNiveauSeniorite } from './profils-candidats';

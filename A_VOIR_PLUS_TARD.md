@@ -205,3 +205,10 @@
 
 - ~~**DT-011, point 3** : relecture par un conseil local~~ — **tranché le 17/12/2026** : pas d'avocat, validation par le fondateur.
 - **Traitement des anomalies de paiement** (10/12/2026) : voir `CLAUDE.md` §7 point 12 et DT-021 (avoirs).
+
+## Site et application (18/12/2026, DT-045)
+
+- Les pages `cgu.html` et `mentions-legales.html` citées en bas des pages n'existent pas encore : elles seront servies quand l'Agent #19 publiera les textes validés.
+- Emballage de l'application `web/app/` pour Android et iOS (Capacitor) : à faire au moment de publier sur les boutiques (comptes développeur Google et Apple au nom du fondateur).
+- Notifications sur le téléphone (offres recommandées) : possibles avec la PWA, à brancher après l'hébergement.
+- Filtre par ville : fait sur les offres affichées ; à passer côté base si le volume grossit.

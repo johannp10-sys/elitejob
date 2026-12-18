@@ -234,6 +234,36 @@ test('liste des pays : lue en base, sans session', async () => {
   assert.deepEqual(r.pays, [{ code: 'BF', nom: 'Burkina Faso' }]);
 });
 
+test('recherche publique : listes lues en base, filtres contrôlés, offre de la plateforme anonyme', async () => {
+  const filtres: unknown[] = [];
+  const { deps } = environnement({
+    async lireOffresPubliques(f) {
+      filtres.push(f);
+      return {
+        total: 2,
+        offres: [
+          { id: OFFRE, titre: 'Conducteur de travaux', secteur: 'BTP', typeContrat: 'CDI', pays: 'BF', localisation: 'Ouagadougou',
+            dateLimite: null, publieeLe: '2026-12-17', source: 'plateforme', entreprise: null, lien: null },
+        ],
+      };
+    },
+  });
+  const ref = await corpsDe(await traiterRequeteEspaces(requete('/connexion/referentiel', {}), deps));
+  assert.deepEqual(ref, { pays: [{ code: 'BF', nom: 'Burkina Faso' }], secteurs: ['BTP'], typesContrat: ['CDI'] });
+
+  const r = await traiterRequeteEspaces(requete('/connexion/offres', { recherche: ' conducteur ', pays: 'BF', secteur: 'BTP' }), deps);
+  assert.equal(r.status, 200);
+  const corps = await corpsDe(r);
+  assert.equal(corps.total, 2);
+  assert.equal(corps.offres[0].entreprise, null);
+  assert.deepEqual(filtres[0], { recherche: 'conducteur', pays: 'BF', secteur: 'BTP', typeContrat: null, limite: 24 });
+
+  for (const mauvais of [{ pays: 'burkina' }, { recherche: 'x'.repeat(81) }, { limite: 500 }, { secteur: 12 }]) {
+    assert.equal((await traiterRequeteEspaces(requete('/connexion/offres', mauvais), deps)).status, 400);
+  }
+  assert.equal(filtres.length, 1);
+});
+
 test('requêtes refusées : sans session, espace inconnu, code mal formé, méthode GET', async () => {
   const { deps } = environnement();
   assert.equal((await traiterRequeteEspaces(requete('/candidat/espace', {}), deps)).status, 401);

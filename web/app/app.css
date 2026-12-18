@@ -1,0 +1,57 @@
+/* Application téléphone Elite Job (PWA) : complète ../style.css. Écrans pour le pouce,
+   onglets en bas, zones sûres des téléphones à encoche. */
+body.appli{background:var(--fond);padding-bottom:calc(72px + env(safe-area-inset-bottom));overscroll-behavior-y:contain;-webkit-tap-highlight-color:transparent}
+.barre-app{position:sticky;top:0;z-index:6;background:var(--navy);color:var(--blanc);display:flex;justify-content:space-between;align-items:center;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;border-bottom:1px solid rgba(189,148,80,.3)}
+.logo-app{display:inline-flex;align-items:center;gap:10px;color:var(--blanc);text-decoration:none;font-weight:800;letter-spacing:.12em;text-transform:uppercase}
+.logo-app b{color:var(--or)}
+.logo-carre{display:inline-grid;place-items:center;width:32px;height:32px;border-radius:9px;background:var(--or);color:var(--navy);font-weight:800;letter-spacing:0}
+.installer{background:transparent;border:1px solid var(--or);color:var(--or-clair);border-radius:999px;padding:6px 14px;font:inherit;font-weight:700;font-size:.85rem}
+.hors-ligne,.astuce-ios{margin:0;padding:8px 16px;font-size:.85rem;text-align:center}
+.hors-ligne{background:var(--attente-pale);color:var(--bronze);font-weight:600}
+.astuce-ios{background:var(--navy2);color:var(--or-clair)}
+main.ecran{max-width:640px;padding:16px 16px 24px;margin:0 auto}
+.ecran h1{font-size:1.5rem;margin:6px 0 12px}
+.ecran h2{margin:22px 0 6px;font-size:1.1rem}
+.recherche-app{display:flex;gap:8px;position:sticky;top:calc(54px + env(safe-area-inset-top));z-index:4;background:var(--fond);padding:6px 0}
+.recherche-app input{flex:1;min-width:0;padding:13px 14px;border:1px solid var(--ligne);border-radius:14px;font:inherit;font-size:16px;background:var(--blanc);color:var(--navy)}
+.recherche-app input:focus{border-color:var(--or);outline:none;box-shadow:0 0 0 3px rgba(189,148,80,.2)}
+.recherche-app button{border-radius:14px;padding:0 18px}
+.puces{display:flex;gap:8px;overflow-x:auto;padding:8px 0;scrollbar-width:none}
+.puces::-webkit-scrollbar{display:none}
+.puces button{flex:none;border:1px solid var(--ligne);background:var(--blanc);color:var(--navy);border-radius:999px;padding:8px 14px;font:inherit;font-weight:600;font-size:.9rem;min-height:40px}
+.puces button[aria-checked=true]{background:var(--navy);border-color:var(--navy);color:var(--or-clair)}
+.plus-filtres{background:var(--blanc);border-radius:14px;padding:4px 14px;box-shadow:var(--ombre);margin:4px 0 10px}
+.plus-filtres summary{font-weight:700;padding:8px 0;margin:0}
+.plus-filtres summary::after{content:" ▾";color:var(--or)}
+.plus-filtres[open] summary::after{content:" ▴"}
+.plus-filtres label{display:block;font-weight:600;font-size:.88rem;margin:8px 0 4px}
+.plus-filtres select{width:100%;padding:12px;border:1px solid var(--ligne);border-radius:12px;font:inherit;font-size:16px;background:var(--blanc);color:var(--navy);margin-bottom:10px}
+.liste-offres{display:flex;flex-direction:column;gap:12px}
+.liste-offres .offre:hover{transform:none}
+.liste-offres .offre .action{min-height:42px;display:inline-flex;align-items:center}
+a.carte{text-decoration:none;color:inherit}
+.appli .cartes{grid-template-columns:1fr 1fr;gap:10px}
+.appli .carte{padding:16px 14px 14px}
+.appli .carte .nom{padding-right:0;margin-top:22px;font-size:.95rem}
+.appli .carte .detail{font-size:.82rem}
+.appli .carte .etiquette{top:10px;right:auto;left:12px}
+.appli .paliers{grid-template-columns:1fr}
+.appli .profil{background:var(--blanc);border-radius:var(--rayon);padding:20px;box-shadow:var(--ombre);border-top:3px solid var(--or);margin-bottom:14px}
+.appli .profil .nom{font-size:1.15rem;font-weight:800}
+.appli .profil .detail{color:var(--gris);margin:4px 0 12px}
+.appli .profil.sombre{background:linear-gradient(160deg,var(--navy),var(--navy3));color:var(--blanc)}
+.appli .profil.sombre .detail{color:#c9d2dd}
+.appli .profil.sombre .action.secondaire{background:transparent;color:var(--or-clair)}
+.action.large{display:block;width:100%;text-align:center;padding:14px;margin-top:10px}
+.centre{text-align:center;margin-top:18px}
+.vue-aide .chat-panneau.integre{position:static;width:100%;height:calc(100vh - 170px - env(safe-area-inset-bottom) - env(safe-area-inset-top));box-shadow:var(--ombre)}
+.chat-panneau.integre .chat-saisie input{font-size:16px}
+.onglets-bas{position:fixed;left:0;right:0;bottom:0;z-index:7;display:grid;gap:0;grid-template-columns:repeat(5,1fr);background:var(--navy);border-top:1px solid rgba(189,148,80,.35);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+.onglets-bas a{display:flex;flex-direction:column;align-items:center;gap:2px;color:#a9b5c3;text-decoration:none;font-size:.7rem;font-weight:600;padding:4px 0;min-height:48px;justify-content:center;border-radius:10px}
+.onglets-bas svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
+.onglets-bas a[aria-current=page]{color:var(--or-clair)}
+.onglets-bas a[aria-current=page] svg{stroke:var(--or)}
+@media (min-width:900px){
+  body.appli{padding-bottom:0}
+  .onglets-bas{top:auto;max-width:640px;margin:0 auto;border-radius:18px 18px 0 0}
+}

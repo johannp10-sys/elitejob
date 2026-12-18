@@ -15,22 +15,20 @@ const ACCUEIL = {
   recruteur: 'Bonjour ! Posez-moi vos questions sur les profils, les révélations, l’analyse de CV ou votre abonnement.',
 };
 
-/** Installe la bulle d'aide. `espace` : 'candidat', 'recruteur' ou null (visiteur). */
-export function installerChat(espace = null) {
+/** Discussion d'aide : fil, saisie et suggestions ; `integre` = dans la page (application), sans bulle. */
+function construireChat(espace, integre) {
   const qui = espace ?? 'visiteur';
   const fil = element('div', { classe: 'chat-fil', role: 'log', 'aria-live': 'polite' });
   const champ = element('input', { type: 'text', maxlength: '500', placeholder: 'Votre question…', 'aria-label': 'Votre question' });
   const envoyer = element('button', { type: 'submit' }, 'Envoyer');
-  const fermer = element('button', { type: 'button', 'aria-label': 'Fermer l’aide' }, '×');
+  const fermer = integre ? null : element('button', { type: 'button', 'aria-label': 'Fermer l’aide' }, '×');
   const panneau = element(
     'div',
-    { classe: 'chat-panneau', role: 'dialog', 'aria-label': 'Aide en ligne', hidden: true },
+    integre ? { classe: 'chat-panneau integre', role: 'region', 'aria-label': 'Aide en ligne' } : { classe: 'chat-panneau', role: 'dialog', 'aria-label': 'Aide en ligne', hidden: true },
     element('div', { classe: 'chat-entete' }, element('div', {}, element('div', { classe: 'nom' }, 'Assistant Elite Job'), element('div', { classe: 'statut' }, 'Réponses tirées de notre aide officielle')), fermer),
     fil,
     element('form', { classe: 'chat-saisie' }, champ, envoyer),
   );
-  const bouton = element('button', { type: 'button', classe: 'chat-bouton', 'aria-expanded': 'false', 'aria-haspopup': 'dialog' }, 'Une question ?');
-  document.body.append(bouton, panneau);
 
   const bulle = (texte, classe) => {
     const b = element('div', { classe: `chat-bulle ${classe}` }, texte);
@@ -62,6 +60,19 @@ export function installerChat(espace = null) {
     e.preventDefault();
     poser(champ.value);
   });
+  return { panneau, champ, fermer };
+}
+
+/** Aide dans la page (onglet Aide de l'application) : `espace` 'candidat', 'recruteur' ou null. */
+export function chatIntegre(conteneur, espace = null) {
+  conteneur.replaceChildren(construireChat(espace, true).panneau);
+}
+
+/** Installe la bulle d'aide. `espace` : 'candidat', 'recruteur' ou null (visiteur). */
+export function installerChat(espace = null) {
+  const { panneau, champ, fermer } = construireChat(espace, false);
+  const bouton = element('button', { type: 'button', classe: 'chat-bouton', 'aria-expanded': 'false', 'aria-haspopup': 'dialog' }, 'Une question ?');
+  document.body.append(bouton, panneau);
   bouton.addEventListener('click', () => {
     panneau.hidden = false;
     bouton.setAttribute('aria-expanded', 'true');
