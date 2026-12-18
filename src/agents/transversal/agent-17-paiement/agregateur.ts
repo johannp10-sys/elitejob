@@ -1,7 +1,7 @@
 import type { StatutPaiement } from '../agent-21-supabase';
 
 // Interface d'agrégateur unique (DT-018). L'Agent #17 ne connaît que cette interface ;
-// chaque agrégateur (démonstration aujourd'hui ; l'agrégateur réel n'est pas encore choisi) est un
+// chaque agrégateur (démonstration, PayDunya choisi le 18/12/2026) est un
 // adaptateur séparé. Changer d'agrégateur = écrire un adaptateur et changer un réglage
 // en base (agrégateur actif du pays), sans toucher au reste.
 // La plateforme n'encaisse jamais : l'agrégateur ouvre sa page de paiement (choix du
@@ -13,6 +13,8 @@ export interface DemandePaiement {
   devise: string;
   description: string;
   moyenPaiement?: string;
+  /** Espace où le client revient après la page de l'agrégateur. */
+  espace?: 'candidat' | 'recruteur';
 }
 
 export interface PaiementOuvert {
@@ -37,6 +39,8 @@ export interface NotificationPaiement {
 export interface AvisPaiement {
   reference: string;
   statut?: undefined;
+  /** Identifiant du paiement chez l'agrégateur, quand il en faut un pour lire le statut (PayDunya). */
+  jeton?: string;
 }
 
 export interface Agregateur {
@@ -52,8 +56,12 @@ export interface Agregateur {
     corpsBrut: string,
     entetes: Record<string, string | undefined>
   ): NotificationPaiement | AvisPaiement | null;
-  /** Statut d'un paiement interrogé chez l'agrégateur (relance quand une notification se perd). */
-  lireStatut(reference: string): Promise<NotificationPaiement | null>;
+  /**
+   * Statut d'un paiement interrogé chez l'agrégateur (relance quand une notification se perd).
+   * `jeton` : identifiant du paiement chez l'agrégateur, donné par l'avis, quand l'agrégateur ne
+   * sait pas retrouver un paiement par la seule référence de la plateforme (PayDunya).
+   */
+  lireStatut(reference: string, jeton?: string): Promise<NotificationPaiement | null>;
 }
 
 export class AgregateurNonConfigure extends Error {

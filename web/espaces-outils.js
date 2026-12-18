@@ -177,6 +177,16 @@ export function element(nom, attributs = {}, ...enfants) {
   return el;
 }
 
+/** Message au retour de la page de paiement de l'agrégateur (?paiement=retour ou annule). */
+export function messageRetourPaiement(recherche) {
+  const etat = new URLSearchParams(recherche ?? '').get('paiement');
+  if (etat === 'retour') {
+    return { texte: 'Merci : votre service s’active dès que l’agrégateur confirme le paiement. Rechargez la page dans quelques minutes.', type: 'succes' };
+  }
+  if (etat === 'annule') return { texte: 'Paiement annulé : votre commande est gardée, vous pouvez la régler plus tard.', type: 'erreur' };
+  return null;
+}
+
 export function afficherMessage(zone, texte, type = 'erreur') {
   zone.hidden = !texte;
   zone.className = `message ${type}`;

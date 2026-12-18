@@ -30,6 +30,8 @@ export const FONCTIONS_CONSOLE = [
   'fn_admin_changer_etat_pays',
   'fn_admin_lister_agregateurs',
   'fn_admin_changer_actif_agregateur',
+  'fn_admin_ajouter_agregateur',
+  'fn_admin_associer_agregateur_pays',
   'fn_admin_lister_ia',
   'fn_admin_journal_appels_ia',
   'fn_admin_modifier_route_ia',

@@ -20,6 +20,7 @@ import {
   libellePalier,
   libelleProduit,
   lireSession,
+  messageRetourPaiement,
   listePuces,
   oublierSession,
 } from './espaces-outils.js';
@@ -423,4 +424,9 @@ if (!lireSession('candidat')) allerConnexion('candidat');
 else {
   installerChat('candidat');
   await charger();
+  const retour = messageRetourPaiement(window.location.search);
+  if (retour) {
+    afficherMessage(message, retour.texte, retour.type);
+    window.history.replaceState(null, '', window.location.pathname);
+  }
 }

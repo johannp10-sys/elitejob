@@ -10,6 +10,7 @@ import {
   prixAnalyseMultiCv,
   etoiles,
   paquets,
+  messageRetourPaiement,
   libelleProduit,
   sessionValide,
   telephoneInternational,
@@ -75,4 +76,11 @@ test('étoiles et paquets', () => {
   assert.deepEqual(etoiles(4), { pleines: '★★★★', vides: '★' });
   assert.deepEqual(etoiles(9), { pleines: '★★★★★', vides: '' });
   assert.deepEqual(paquets([1, 2, 3, 4, 5], 2), [[1, 2], [3, 4], [5]]);
+});
+
+test('Retour de la page de paiement : message de confirmation ou d’annulation', () => {
+  assert.equal(messageRetourPaiement('?paiement=retour').type, 'succes');
+  assert.match(messageRetourPaiement('?paiement=annule').texte, /commande est gardée/);
+  assert.equal(messageRetourPaiement('?autre=1'), null);
+  assert.equal(messageRetourPaiement(''), null);
 });

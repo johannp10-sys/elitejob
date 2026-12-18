@@ -194,6 +194,13 @@
 - Assistant d'aide des visiteurs : limiter le nombre de questions par adresse IP.
 - Console : le super-administrateur qui perd son téléphone ne peut pas réinitialiser sa propre application depuis la console (procédure de secours à prévoir) ; publication du texte des CGU à l'adresse lue par les pages d'inscription (aujourd'hui seule l'empreinte est enregistrée).
 
+## Paiement PayDunya (18/12/2026, DT-044)
+
+- Relance d'un paiement dont la notification s'est perdue : PayDunya ne retrouve un paiement que par son jeton, que la base ne garde pas encore (colonne à ajouter à `commandes`, migration à proposer). En attendant, seule la notification confirme.
+- Format exact de la notification (formulaire ou JSON) à vérifier au premier essai dans le bac à sable : les deux sont lus.
+- Niger : aucun agrégateur connu ne le couvre (PayDunya non plus).
+- Barème de frais PayDunya à saisir dans la console quand le contrat est signé.
+
 ## Décisions en attente
 
 - ~~**DT-011, point 3** : relecture par un conseil local~~ — **tranché le 17/12/2026** : pas d'avocat, validation par le fondateur.

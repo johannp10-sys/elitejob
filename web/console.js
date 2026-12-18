@@ -455,7 +455,41 @@ async function ongletPays() {
       r.corps.agregateurs,
       'Aucun agrégateur branché pour le moment.',
     ),
+    ...(peut('agregateurs.gerer') ? formulairesAgregateurs(r.corps.pays ?? [], r.corps.agregateurs ?? []) : []),
   );
+}
+
+// Ajouter un agrégateur réel (code connu du serveur, ex. « paydunya ») et le relier à un pays.
+function formulairesAgregateurs(pays, agregateurs) {
+  const codeAg = element('input', { required: true, maxlength: '30', pattern: '[a-z0-9_]{2,30}', placeholder: 'paydunya' });
+  const nomAg = element('input', { required: true, maxlength: '120', placeholder: 'PayDunya' });
+  const ajout = element(
+    'form',
+    { classe: 'formulaire' },
+    element('h3', {}, 'Ajouter un agrégateur'),
+    element('div', { classe: 'ligne' }, element('label', {}, 'Code', codeAg), element('label', {}, 'Nom', nomAg)),
+    element('p', { classe: 'aide' }, 'Le code doit être celui que le serveur connaît (paydunya). L’agrégateur reste inactif tant que vous ne l’activez pas.'),
+    element('div', { classe: 'actions' }, element('button', { type: 'submit' }, 'Ajouter')),
+  );
+  ajout.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (await executer('agregateur-ajouter', { code: codeAg.value.trim().toLowerCase(), nom: nomAg.value }, 'Agrégateur ajouté.')) ongletPays();
+  });
+  if (!agregateurs.length) return [ajout];
+  const choixAg = element('select', { 'aria-label': 'Agrégateur' }, ...agregateurs.map((a) => element('option', { value: a.code }, a.nom)));
+  const choixPays = element('select', { 'aria-label': 'Pays' }, ...pays.map((p) => element('option', { value: p.code }, `${p.nom} (${p.code})`)));
+  const lien = element(
+    'form',
+    { classe: 'formulaire' },
+    element('h3', {}, 'Relier un agrégateur à un pays'),
+    element('div', { classe: 'ligne' }, element('label', {}, 'Agrégateur', choixAg), element('label', {}, 'Pays', choixPays)),
+    element('div', { classe: 'actions' }, element('button', { type: 'submit' }, 'Relier')),
+  );
+  lien.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (await executer('agregateur-pays', { agregateur: choixAg.value, pays: choixPays.value }, 'Pays relié à l’agrégateur.')) ongletPays();
+  });
+  return [ajout, lien];
 }
 
 async function ongletIa() {

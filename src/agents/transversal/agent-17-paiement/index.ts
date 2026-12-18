@@ -16,6 +16,8 @@ import type { Agregateur, NotificationPaiement } from './agregateur';
 export type { Agregateur, AvisPaiement, DemandePaiement, NotificationPaiement, PaiementOuvert } from './agregateur';
 export { AgregateurNonConfigure } from './agregateur';
 export { AgregateurSimule, ENTETE_SIGNATURE } from './adaptateur-simule';
+export { AgregateurPayDunya, agregateursDuServeur } from './adaptateur-paydunya';
+export type { ConfigurationPayDunya } from './adaptateur-paydunya';
 
 /** Accès base nécessaires à l'Agent #17 (fournis par l'Agent #21 en production, simulés en test). */
 export interface DepotPaiements {
@@ -74,7 +76,8 @@ export async function preparerFacture(
 export async function ouvrirPaiement(
   deps: DependancesPaiement,
   facture: Facture,
-  moyenPaiement?: string
+  moyenPaiement?: string,
+  espace?: 'candidat' | 'recruteur'
 ): Promise<{ urlPaiement: string }> {
   if (facture.montantTotal === 0) {
     throw new Error(`La commande ${facture.referencePaiement} est entièrement réglée par avoir : rien à payer`);
@@ -89,6 +92,7 @@ export async function ouvrirPaiement(
     devise: facture.devise,
     description,
     moyenPaiement,
+    espace,
   });
 }
 
@@ -116,7 +120,7 @@ export async function recevoirNotification(
   if (recue.statut === undefined) {
     let lue: NotificationPaiement | null;
     try {
-      lue = await agregateur.lireStatut(recue.reference);
+      lue = await agregateur.lireStatut(recue.reference, recue.jeton);
     } catch (e) {
       throw new StatutIndisponible(codeAgregateur, e);
     }

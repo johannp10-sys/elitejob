@@ -584,6 +584,15 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 - **Pourquoi pas Supabase Auth** : la plateforme n'utilise Supabase que par la clé `service_role` (DT-005) ; ajouter Supabase Auth ouvrirait un second chemin d'accès. Les deux facteurs restent tenus par le serveur.
 - **Migration** : section 9 de `20261218010000_espaces_connexion.sql` (non poussée).
 
+## DT-044 — Agrégateur de paiement : PayDunya (18/12/2026)
+
+- **Décision du fondateur** (18/12/2026) : « essayons paydunya ». InTouch, seul agrégateur agréé par la BCEAO au Burkina avec KERRY Payments, n'a pas encore répondu à son inscription.
+- **Faits vérifiés** : liste BCEAO des établissements de paiement au 31/08/2026 : Dunya Digital Payment (PayDunya) agréé en Côte d'Ivoire (EP.CI.008/2025) et au Sénégal (EP.SN.001/2025) ; chaque agrément vaut pour un pays. La documentation SOFTPAY de PayDunya montre Orange Money et Moov au Burkina et au Mali ; le Niger n'y figure pas. Le fondateur a noté une couverture du Burkina par partenariat bancaire : à confirmer par PayDunya à l'ouverture du compte.
+- **Code** : `agent-17-paiement/adaptateur-paydunya.ts`. Facture PayDunya (« checkout invoice ») avec la référence de la plateforme dans `custom_data` ; retour du client sur son espace (`?paiement=retour` ou `annule`). La notification n'est jamais crue : son `hash` (SHA-512 de la clé principale) prouve seulement qu'elle vient de PayDunya, puis la plateforme relit le statut par l'API (`confirm/<jeton>`), contrôle la référence, et la base contrôle montant et devise. Route `POST /api/paiement/notification/<code>` (`src/api/paiement.ts`).
+- **Réglages du serveur** (définis par le fondateur, jamais dans le chat) : `PAYDUNYA_MASTER_KEY`, `PAYDUNYA_PRIVATE_KEY`, `PAYDUNYA_TOKEN`, `PAYDUNYA_MODE` (`test` par défaut, `live` obligatoire en production), `ELITEJOB_URL_API` (adresse de la fonction, où PayDunya envoie ses notifications). Sans eux, le paiement répond « pas encore ouvert ». Barrière ESLint : adresse de l'API et noms des clés seulement dans l'adaptateur.
+- **Console** : onglet Pays : ajouter l'agrégateur `paydunya`, le relier à chaque pays, l'activer. Aucune migration.
+- **Ce qui ferait revenir sur cette décision** : PayDunya refuse une société enregistrée au Burkina, ou la BCEAO exige un agrément local ; InTouch reste prévu pour le Burkina et le Mali (un agrégateur par pays est déjà possible).
+
 ## Modèle d'entrée pour les futures décisions
 
 ```

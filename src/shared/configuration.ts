@@ -32,3 +32,15 @@ export function plafondIAJourUsd(env: Record<string, string | undefined> = proce
   const valeur = Number(env.ELITEJOB_PLAFOND_IA_JOUR_USD?.trim());
   return Number.isFinite(valeur) && valeur > 0 ? valeur : null;
 }
+
+/**
+ * Adresse de l'API (fonction Lambda), sans « / » final : l'agrégateur y envoie ses notifications
+ * de paiement. Variable ELITEJOB_URL_API, en https ; absente : null (paiement réel non branché).
+ */
+export function urlApiElitejob(env: Record<string, string | undefined> = process.env): string | null {
+  const valeur = env.ELITEJOB_URL_API?.trim();
+  if (!valeur) return null;
+  const url = new URL(valeur);
+  if (url.protocol !== 'https:') throw new ConfigurationManquanteError('ELITEJOB_URL_API doit être en https');
+  return `${url.origin}${url.pathname.replace(/\/+$/, '')}`;
+}

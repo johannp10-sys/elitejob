@@ -50,6 +50,19 @@ const REGLES_RECHERCHE_WEB = [
   },
 ];
 
+const REGLES_PAIEMENT = [
+  {
+    selector: 'Literal[value=/paydunya\\.com/]',
+    message:
+      "Adresse de l'API PayDunya interdite ici : seul agent-17-paiement/adaptateur-paydunya.ts " +
+      "parle à l'agrégateur (18/12/2026).",
+  },
+  {
+    selector: "Literal[value=/^PAYDUNYA_(MASTER_KEY|PRIVATE_KEY|TOKEN)$/]",
+    message: 'Les clés PayDunya ne se lisent que dans agent-17-paiement/adaptateur-paydunya.ts.',
+  },
+];
+
 export default tseslint.config(
   {
     ignores: ['dist/**', 'node_modules/**'],
@@ -83,8 +96,12 @@ export default tseslint.config(
   // des API Orange et Brevo et le nom des variables de leurs secrets.
   {
     rules: {
-      'no-restricted-syntax': ['error', ...REGLES_DEEPSEEK, ...REGLES_SMS_EMAIL, ...REGLES_RECHERCHE_WEB],
+      'no-restricted-syntax': ['error', ...REGLES_DEEPSEEK, ...REGLES_SMS_EMAIL, ...REGLES_RECHERCHE_WEB, ...REGLES_PAIEMENT],
     },
+  },
+  {
+    files: ['src/agents/transversal/agent-17-paiement/adaptateur-paydunya.ts'],
+    rules: { 'no-restricted-syntax': ['error', ...REGLES_DEEPSEEK, ...REGLES_SMS_EMAIL, ...REGLES_RECHERCHE_WEB] },
   },
   {
     files: ['src/agents/transversal/recherche-web/index.ts'],

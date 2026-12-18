@@ -32,7 +32,7 @@ flowchart TB
   OCI["OCI Ampere — Agent 24 sourcing d'offres (⬜ DT-003, DT-007)"]
   DB[("Supabase eu-west-1<br/>Postgres, RLS sans policy (DT-004)")]
   IA["DeepSeek texte et Vision"]
-  PAY["Agrégateur(s) de paiement<br/>(🔒 non encore choisi, interchangeable : CinetPay, LigdiCash…)"]
+  PAY["Agrégateur(s) de paiement<br/>(PayDunya, DT-044 ; un par pays possible)"]
   COM["E-mail (Brevo), SMS (Orange), messagerie interne (🟡 simulée)"]
 
   CAND --> WEB
@@ -114,7 +114,7 @@ flowchart LR
 | Écran candidat | `web/depot-pieces.html` : photo guidée de la pièce d'identité, CV et autres pièces, envoi direct dans l'espace privé ; API `src/api/` (préparer, soumettre) sur une URL de fonction Lambda (DT-024) | ✅ |
 | Espaces candidat et recruteur | `web/connexion.html` (code de 6 chiffres reçu par email), `inscription-candidat.html`, `inscription-recruteur.html` (une case : CGU du pays), `espace-candidat.html` (palier, niveaux, statistiques #18, commentaires filtrés, offres #11, services et commandes), `espace-recruteur.html` (entreprise, abonnement, offres, candidats anonymisés #12, réactions et commentaires #7, révélations, services et commandes) ; API `src/api/espaces.ts` sur la même fonction Lambda (DT-040) | ✅ codés le 18/12/2026, à héberger |
 | Communication | #16 notifications : e-mails par Brevo, SMS par Orange (DT-023, simulés sans réglage), messages internes simulés | 🟡 |
-| Paiement | #17 : facture calculée par la base (grille, palier en delta), page de paiement de l'agrégateur, notification signée, activation des services ; adaptateur de démonstration codé, agrégateur réel non choisi (DT-018, DT-020) | 🟡 codé, migration en base |
+| Paiement | #17 : facture calculée par la base (grille, palier en delta), page de paiement de l'agrégateur, notification signée, activation des services ; adaptateur de démonstration et adaptateur PayDunya codés (DT-018, DT-020, DT-044) | 🟡 codé, migration en base |
 | Certification des recruteurs | #6 : RCCM et IFU lus par l'IA, contrôlés par le code, signataire extrait, IFU vérifié en ligne sur le site officiel de chaque pays (DT-027, DT-037) | 🟡 codé, routes IA en base le 17/12/2026 |
 | Rédaction payante | #15 : CV, lettre, mail rédigés contre un paiement, à partir du CV seul, sans rien inventer ; table `redactions` proposée (DT-028) | 🟡 codé, migration en base |
 | Aide en ligne | #13 candidats, #14 recruteurs : réponses tirées des seules fiches validées par le fondateur, prix lus dans la grille, doute = pas de réponse et question notée (DT-029) | 🟡 codé, fiches à valider |
@@ -284,7 +284,7 @@ Contrôle fait le 06/11/2026 sur la vraie base : anon et authenticated ne lisent
 ## 7. Prochaines briques (ordre proposé, mis à jour le 15/12/2026 — détail : `PLAN_RELANCE.md`)
 1. ✅ Envoi des 6 migrations dans Supabase et création du super-administrateur (faits le 06/11/2026).
 2. Lot 2 Finance : ✅ phases 1 à 6, relecture SQL et avoirs (migrations `20261107…` à `20261211010000`) ; ✅ envoyées en base le 17/12/2026.
-3. Adaptateur de l'agrégateur réel, dès qu'il est choisi (comparatif du 15/12 : InTouch en tête, PayDunya en second, CinetPay à éviter).
+3. ~~Adaptateur de l'agrégateur réel~~ : PayDunya codé le 18/12/2026 (DT-044) ; InTouch en attente de réponse pour le Burkina et le Mali.
 4. ✅ **Codé le 16/12/2026, migration en base le 17/12/2026** (branche `claude/etape1-routeur-cgu`). **Routeur de modèles IA dans l'Agent #22** (DT-022, orchestration maison choisie le 16/12/2026) : routage selon la difficulté de la tâche (Flash, escalade vers Pro si la réponse est insuffisante), deepseek-flash par défaut, deepseek-v4-pro pour la rédaction et le juridique, Kimi K3 en secours, bascule automatique, journal des coûts, routes modifiables depuis la console. **Avec l'enregistrement de l'acceptation des CGU à l'inscription** (versions + `acceptations_cgu`, DT-017), que #22 lit pour lever son verrou.
 5. **Certification réelle des candidats** (N1 à N4 : ✅ vérificateurs IA de #1 à #4 branchés sur le routeur le 17/12/2026 ; ✅ stockage privé des pièces, liens temporaires et lecture des CV PDF/Word le 17/12/2026 ; ✅ envoi SMS (Orange) et email (Brevo) le 17/12/2026 ; ✅ écran d'envoi des pièces le 17/12/2026, DT-024 ; reste : mise en ligne), puis ✅ **#8** analyse de CV (#8a, #8b, 17/12/2026, DT-025 ; route IA en base le 17/12/2026), puis ✅ **#7** filtre des commentaires (17/12/2026, DT-026), puis ✅ **#6** certification des recruteurs (17/12/2026, DT-027 ; IFU vérifié en ligne par pays, DT-037), ✅ #15 rédaction payante (17/12/2026, DT-028), ✅ #13/#14 aide en ligne (17/12/2026, DT-029), ✅ #26 Pack RH (17/12/2026, DT-030), ✅ #18 statistiques (17/12/2026, DT-031), ✅ #20 supervision (17/12/2026, DT-032), ✅ #5 présence des employeurs (17/12/2026, DT-033), ✅ #24 recherche d'offres (17/12/2026, DT-034).
 6. ✅ **Agent #19 Juridique** avec sa base dédiée (schéma `juridique`), codé le 17/12/2026 (DT-035) ; à finir avant la mise en ligne (DT-017) : CGU par pays d'après les 5 lois, versions et mises à jour, engagements des recruteurs sur les données des candidats (dans leurs CGU, pas de contrat séparé), veille juridique ; validation par le fondateur (pas d'avocat).

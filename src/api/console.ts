@@ -373,6 +373,19 @@ async function action(
     case 'agregateur-actif':
       await appel('fn_admin_changer_actif_agregateur', { p_code: code(corps.code, 'Agrégateur'), p_actif: booleen(corps.actif, 'Actif') });
       return json(200, { ok: true });
+    case 'agregateur-ajouter':
+      // Un agrégateur ajouté depuis la console encaisse de l'argent réel ; le mode démonstration
+      // reste réservé au code d'origine (super-administrateur, en base).
+      await appel('fn_admin_ajouter_agregateur', { p_code: code(corps.code, 'Agrégateur'), p_nom: texte(corps.nom, 'Nom', 120), p_mode: 'reel' });
+      return json(200, { ok: true });
+    case 'agregateur-pays':
+      await appel('fn_admin_associer_agregateur_pays', {
+        p_agregateur: code(corps.agregateur, 'Agrégateur'),
+        p_pays: code(corps.pays, 'Pays').toUpperCase(),
+        p_priorite: nombre(corps.priorite ?? 1, 'Priorité', 1, 99, true),
+        p_actif: booleen(corps.actif ?? true, 'Actif'),
+      });
+      return json(200, { ok: true });
 
     case 'ia': {
       const depuis = new Date(maintenant.getTime() - JOUR).toISOString();

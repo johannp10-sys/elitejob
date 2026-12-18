@@ -18,6 +18,7 @@ import {
   libellePalier,
   libelleProduit,
   lireSession,
+  messageRetourPaiement,
   listePuces,
   oublierSession,
   paquets,
@@ -403,4 +404,9 @@ if (!lireSession('recruteur')) allerConnexion('recruteur');
 else {
   installerChat('recruteur');
   charger();
+  const retour = messageRetourPaiement(window.location.search);
+  if (retour) {
+    afficherMessage(message, retour.texte, retour.type);
+    window.history.replaceState(null, '', window.location.pathname);
+  }
 }

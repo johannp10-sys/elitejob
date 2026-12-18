@@ -36,6 +36,7 @@ import {
 } from '../agents/transversal/agent-21-supabase';
 import {
   AgregateurNonConfigure,
+  agregateursDuServeur,
   ouvrirPaiement,
   preparerFacture,
   type DependancesPaiement,
@@ -135,10 +136,11 @@ const baseParDefaut: BaseEspaces = {
   commandeDuCompte,
 };
 
-// Aucun agrégateur réel n'est encore branché (DT-018) : son adaptateur sera ajouté ici.
+// Agrégateurs réels réglés sur ce serveur (PayDunya, choisi le 18/12/2026) : branchés seulement
+// si leurs clés sont définies ; sinon le paiement répond « pas encore ouvert ».
 const paiementParDefaut: DependancesPaiement = {
   depot: { creerCommande, lireCommande, confirmerPaiement },
-  agregateurs: {},
+  agregateurs: agregateursDuServeur(),
 };
 
 /** Services des agents appelés par les espaces (réels en production, simulés en test). */
@@ -539,7 +541,7 @@ async function payer(
   const facture = await paiement.depot.lireCommande(commandeId);
   if (facture.montantTotal === 0) return json(200, { regle: true, message: 'Commande déjà réglée par vos avoirs.' });
   if (facture.statut !== 'en_attente') return json(409, { erreur: "Cette commande n'est plus à payer." });
-  const { urlPaiement } = await ouvrirPaiement(paiement, facture);
+  const { urlPaiement } = await ouvrirPaiement(paiement, facture, undefined, esp);
   return json(200, { urlPaiement });
 }
 
