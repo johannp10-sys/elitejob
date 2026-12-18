@@ -265,3 +265,16 @@ details>summary::-webkit-details-marker{display:none}
   .chat-bouton{right:12px;bottom:12px}
   .chat-panneau{right:12px;bottom:12px}
 }
+
+/* Console de l'équipe (DT-043) */
+.onglets{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 18px}
+.onglets button{background:var(--blanc);color:var(--navy);border:1px solid var(--ligne);box-shadow:none;padding:8px 16px}
+.onglets button[aria-selected=true]{background:var(--navy);color:var(--or-clair);border-color:var(--navy)}
+.cle-totp{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:1.15rem;letter-spacing:.12em;background:var(--fond);border:1px dashed var(--or);border-radius:10px;padding:12px 14px;word-break:break-all}
+.chiffre-grand{font-size:1.6rem;font-weight:800;letter-spacing:.3em}
+td input.prix-cellule{width:120px;padding:6px 8px;border:1px solid var(--ligne);border-radius:8px;font:inherit}
+td .actions{display:flex;gap:6px;flex-wrap:wrap}
+td button{padding:5px 12px;font-size:.84rem}
+.filtre-periode{display:flex;gap:10px;align-items:end;flex-wrap:wrap}
+.filtre-periode label{font-weight:600;font-size:.88rem}
+.filtre-periode input{padding:8px 10px;border:1px solid var(--ligne);border-radius:10px;font:inherit}

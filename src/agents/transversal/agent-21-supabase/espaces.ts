@@ -4,6 +4,8 @@ import { getSupabaseClient } from './client';
 // par email, données des tableaux de bord, offres. Toute la logique est dans la base (fn_*).
 
 export type Espace = 'candidat' | 'recruteur';
+/** Espaces où l'on se connecte par code email (la console de l'équipe en plus, DT-043). */
+export type EspaceConnexion = Espace | 'console';
 
 async function appeler<T>(fonction: string, params: Record<string, unknown>): Promise<T> {
   const { data, error } = await getSupabaseClient().rpc(fonction, params);
@@ -32,7 +34,7 @@ export async function creerCompteRecruteur(input: InscriptionRecruteur & {
 
 /** Compte à qui envoyer le code, ou null (adresse inconnue, ou trop de codes dans l'heure). */
 export async function demanderCodeConnexion(input: {
-  espace: Espace; email: string; empreinte: string; dureeMinutes: number;
+  espace: EspaceConnexion; email: string; empreinte: string; dureeMinutes: number;
 }): Promise<string | null> {
   return appeler<string | null>('fn_demander_code_connexion', {
     p_espace: input.espace, p_email: input.email, p_empreinte: input.empreinte, p_duree_minutes: input.dureeMinutes,
@@ -40,7 +42,7 @@ export async function demanderCodeConnexion(input: {
 }
 
 /** Compte si le code est bon, sinon null (un essai de plus est compté). */
-export async function verifierCodeConnexion(input: { espace: Espace; email: string; empreinte: string }): Promise<string | null> {
+export async function verifierCodeConnexion(input: { espace: EspaceConnexion; email: string; empreinte: string }): Promise<string | null> {
   return appeler<string | null>('fn_verifier_code_connexion', {
     p_espace: input.espace, p_email: input.email, p_empreinte: input.empreinte,
   });

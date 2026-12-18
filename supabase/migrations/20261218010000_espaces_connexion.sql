@@ -12,6 +12,9 @@
 -- 7. Analyse multi-CV des recruteurs (tables en 3b) : création, commande, résultats (DT-041).
 -- 8. Avis sur EliteJob (témoignages) : donnés par les candidats et les recruteurs connectés,
 --    filtrés par l'Agent #7, publiés seulement après relecture par le super-administrateur (DT-042).
+-- 9. Console de l'équipe de la plateforme (DT-043) : connexion par code email puis code à
+--    6 chiffres d'une application d'authentification (double vérification), lectures de la
+--    console (grille, équipe, IA, avis, CGU, journal). Les droits restent vérifiés ici.
 -- Aucune liste de pays codée en dur : les pays viennent de la table `pays`.
 -- ============================================================================
 
@@ -94,7 +97,7 @@ $$;
 
 create table codes_connexion (
   id          uuid primary key default gen_random_uuid(),
-  espace      text not null check (espace in ('candidat', 'recruteur')),
+  espace      text not null check (espace in ('candidat', 'recruteur', 'console')),
   compte_id   uuid not null,
   empreinte   text not null check (length(empreinte) between 32 and 128),
   expire_le   timestamptz not null,
@@ -114,6 +117,8 @@ set search_path = public, pg_temp as $$
   select case p_espace
     when 'candidat'  then (select id from candidats where email = lower(btrim(p_email)))
     when 'recruteur' then (select id from comptes_recruteurs where email = lower(btrim(p_email)))
+    -- Console (section 9) : seuls les comptes actifs de l'équipe de la plateforme.
+    when 'console'   then (select id from utilisateurs_plateforme where email = lower(btrim(p_email)) and actif)
   end;
 $$;
 
@@ -129,7 +134,7 @@ set search_path = public, pg_temp as $$
 declare
   v_compte uuid := fn_compte_par_email(p_espace, p_email);
 begin
-  if p_espace not in ('candidat', 'recruteur') then
+  if p_espace not in ('candidat', 'recruteur', 'console') then
     raise exception 'Espace inconnu';
   end if;
   if p_duree_minutes is null or p_duree_minutes not between 1 and 30 then
@@ -1006,5 +1011,227 @@ begin
   if not found then raise exception 'Avis introuvable'; end if;
   insert into journal_admin (acteur_id, action, detail)
   values (p_acteur, case when p_publier then 'publier_avis' else 'retirer_avis' end, jsonb_build_object('avis', p_avis));
+end;
+$$;
+
+
+-- ----------------------------------------------------------------------------
+-- 9. Console de l'équipe de la plateforme (DT-043)
+-- ----------------------------------------------------------------------------
+-- Double vérification : après le code envoyé par email (section 3, espace 'console'), un code
+-- à 6 chiffres d'une application d'authentification (TOTP, RFC 6238). La clé de l'application
+-- est chiffrée par le serveur (AES-GCM) avant d'arriver ici : la base ne la voit jamais en clair.
+-- Un même code ne sert qu'une fois (dernier pas accepté gardé). L'acteur de chaque fonction
+-- vient toujours de la session vérifiée par le serveur, jamais du navigateur.
+
+alter table utilisateurs_plateforme add column totp_secret_chiffre text;
+alter table utilisateurs_plateforme add column totp_active boolean not null default false;
+alter table utilisateurs_plateforme add column totp_dernier_pas bigint;
+alter table utilisateurs_plateforme add constraint chk_totp_secret
+  check (not totp_active or totp_secret_chiffre is not null);
+
+-- Profil du membre connecté (nom, droits) : la console n'affiche que ce qu'il peut ouvrir.
+create or replace function fn_console_profil(p_acteur uuid)
+returns jsonb
+language sql stable
+set search_path = public, pg_temp as $$
+  select jsonb_build_object(
+    'id', u.id, 'nom', u.nom, 'email', u.email, 'superAdmin', u.super_admin,
+    'droits', case when u.super_admin then (select coalesce(jsonb_agg(code order by code), '[]'::jsonb) from droits_plateforme)
+                   else (select coalesce(jsonb_agg(droit_code order by droit_code), '[]'::jsonb)
+                           from utilisateurs_droits where utilisateur_id = u.id) end
+  )
+    from utilisateurs_plateforme u
+   where u.id = p_acteur and u.actif;
+$$;
+
+-- Clé chiffrée de l'application d'authentification (null tant qu'aucune n'est préparée).
+create or replace function fn_console_totp_lire(p_acteur uuid)
+returns jsonb
+language sql stable
+set search_path = public, pg_temp as $$
+  select jsonb_build_object('secretChiffre', totp_secret_chiffre, 'active', totp_active)
+    from utilisateurs_plateforme where id = p_acteur and actif;
+$$;
+
+-- Première connexion : une nouvelle clé, gardée tant que l'application n'est pas confirmée.
+create or replace function fn_console_totp_preparer(p_acteur uuid, p_secret_chiffre text)
+returns void
+language plpgsql
+set search_path = public, pg_temp as $$
+begin
+  if p_secret_chiffre is null or length(p_secret_chiffre) not between 40 and 400 then
+    raise exception 'Clé chiffrée invalide';
+  end if;
+  update utilisateurs_plateforme
+     set totp_secret_chiffre = p_secret_chiffre, totp_dernier_pas = null
+   where id = p_acteur and actif and not totp_active;
+  if not found then
+    raise exception 'Application d''authentification déjà active';
+  end if;
+end;
+$$;
+
+-- Code accepté par le serveur pour le pas p_pas : refusé s'il a déjà servi (rejeu).
+-- p_activer = première confirmation de l'application.
+create or replace function fn_console_totp_accepter(p_acteur uuid, p_pas bigint, p_activer boolean)
+returns boolean
+language plpgsql
+set search_path = public, pg_temp as $$
+declare u utilisateurs_plateforme%rowtype;
+begin
+  select * into u from utilisateurs_plateforme where id = p_acteur and actif for update;
+  if not found or u.totp_secret_chiffre is null then return false; end if;
+  if u.totp_dernier_pas is not null and p_pas <= u.totp_dernier_pas then return false; end if;
+  if not u.totp_active and not p_activer then return false; end if;
+  update utilisateurs_plateforme
+     set totp_dernier_pas = p_pas, totp_active = true
+   where id = p_acteur;
+  insert into journal_admin (acteur_id, action, cible_id)
+  values (p_acteur, case when u.totp_active then 'connexion_console' else 'authentification_activee' end, p_acteur);
+  return true;
+end;
+$$;
+
+-- Téléphone perdu d'un membre : le super-administrateur efface sa clé ; le membre en prépare
+-- une nouvelle à sa prochaine connexion (après le code email).
+create or replace function fn_admin_reinitialiser_totp(p_acteur uuid, p_cible uuid)
+returns void
+language plpgsql
+set search_path = public, pg_temp as $$
+begin
+  perform fn_exiger_super_admin(p_acteur);
+  if p_cible = p_acteur then
+    raise exception 'Le super-administrateur ne réinitialise pas sa propre authentification depuis la console';
+  end if;
+  update utilisateurs_plateforme
+     set totp_secret_chiffre = null, totp_active = false, totp_dernier_pas = null
+   where id = p_cible;
+  if not found then raise exception 'Utilisateur introuvable'; end if;
+  insert into journal_admin (acteur_id, action, cible_id) values (p_acteur, 'authentification_reinitialisee', p_cible);
+end;
+$$;
+
+-- Grille tarifaire et tranches de l'analyse multi-CV (lecture).
+create or replace function fn_admin_lire_grille(p_acteur uuid)
+returns jsonb
+language plpgsql stable
+set search_path = public, pg_temp as $$
+begin
+  perform fn_exiger_droit(p_acteur, 'prix.lire');
+  return jsonb_build_object(
+    'grille', coalesce((select jsonb_agg(jsonb_build_object(
+                 'produit', produit, 'palierPays', palier_pays, 'prix', prix, 'devise', devise,
+                 'quotaCv30j', quota_cv_30j, 'quotaIllimite', quota_illimite,
+                 'utilisateursInclus', utilisateurs_inclus, 'modifieLe', updated_at)
+               order by produit, palier_pays) from grille_tarifaire), '[]'::jsonb),
+    'tranches', coalesce((select jsonb_agg(jsonb_build_object(
+                 'minCv', min_cv, 'maxCv', max_cv, 'prixParCv', prix_par_cv, 'modifieLe', updated_at)
+               order by min_cv) from grille_analyse_multi_cv), '[]'::jsonb)
+  );
+end;
+$$;
+
+-- Équipe (super-administrateur) : membres, droits, état de la double vérification.
+create or replace function fn_admin_lister_equipe(p_acteur uuid)
+returns jsonb
+language plpgsql stable
+set search_path = public, pg_temp as $$
+begin
+  perform fn_exiger_super_admin(p_acteur);
+  return jsonb_build_object(
+    'membres', coalesce((select jsonb_agg(jsonb_build_object(
+                  'id', u.id, 'nom', u.nom, 'email', u.email, 'superAdmin', u.super_admin, 'actif', u.actif,
+                  'authentification', u.totp_active, 'creeLe', u.created_at,
+                  'droits', (select coalesce(jsonb_agg(d.droit_code order by d.droit_code), '[]'::jsonb)
+                               from utilisateurs_droits d where d.utilisateur_id = u.id))
+                order by u.super_admin desc, u.nom) from utilisateurs_plateforme u), '[]'::jsonb),
+    'droits', coalesce((select jsonb_agg(jsonb_build_object('code', code, 'description', description) order by code)
+                          from droits_plateforme), '[]'::jsonb)
+  );
+end;
+$$;
+
+-- Routeur IA : routes par tâche et modèles (lecture).
+create or replace function fn_admin_lister_ia(p_acteur uuid)
+returns jsonb
+language plpgsql stable
+set search_path = public, pg_temp as $$
+begin
+  perform fn_exiger_droit(p_acteur, 'ia.journal.lire');
+  return jsonb_build_object(
+    'routes', coalesce((select jsonb_agg(jsonb_build_object(
+                 'tache', tache, 'difficulte', difficulte, 'avecImage', avec_image,
+                 'principal', modele_principal, 'escalade', modele_escalade, 'secours', modele_secours,
+                 'maxJetons', max_jetons_sortie, 'delaiMs', delai_ms, 'active', active) order by tache)
+               from routes_ia), '[]'::jsonb),
+    'modeles', coalesce((select jsonb_agg(jsonb_build_object(
+                 'code', code, 'fournisseur', fournisseur, 'litImages', lit_images,
+                 'prixEntree', prix_entree_hors_pointe_usd, 'prixSortie', prix_sortie_hors_pointe_usd,
+                 'actif', actif) order by code)
+               from modeles_ia), '[]'::jsonb)
+  );
+end;
+$$;
+
+-- Avis à relire (super-administrateur) : sans nom ni entreprise, comme à la publication.
+create or replace function fn_admin_lister_avis(p_acteur uuid, p_limite integer default 100)
+returns jsonb
+language plpgsql stable
+set search_path = public, pg_temp as $$
+begin
+  perform fn_exiger_super_admin(p_acteur);
+  return coalesce((
+    select jsonb_agg(jsonb_build_object(
+             'id', x.id, 'note', x.note, 'texte', x.texte, 'filtre', x.statut_filtre, 'publie', x.publie,
+             'auteur', x.auteur, 'pays', x.pays, 'le', x.updated_at)
+           order by x.publie, x.updated_at desc)
+      from (select a.*, case when a.candidat_id is not null then 'candidat' else 'recruteur' end as auteur,
+                   coalesce(c.pays_residence_declare, e.tariff_country) as pays
+              from avis_plateforme a
+              left join candidats c on c.id = a.candidat_id
+              left join comptes_recruteurs r on r.id = a.recruteur_id
+              left join entreprises e on e.id = r.entreprise_id
+             order by a.publie, a.updated_at desc
+             limit greatest(1, least(coalesce(p_limite, 100), 500))) x
+  ), '[]'::jsonb);
+end;
+$$;
+
+-- Versions des CGU publiées (lecture).
+create or replace function fn_admin_lister_versions_cgu(p_acteur uuid)
+returns jsonb
+language plpgsql stable
+set search_path = public, pg_temp as $$
+begin
+  perform fn_exiger_droit(p_acteur, 'cgu.publier');
+  return coalesce((
+    select jsonb_agg(jsonb_build_object(
+             'id', v.id, 'public', v.public, 'pays', v.pays, 'version', v.version,
+             'clauseIa', v.clause_analyse_ia, 'enVigueurLe', v.en_vigueur_le, 'empreinte', v.empreinte_texte,
+             'publieePar', u.nom)
+           order by v.en_vigueur_le desc)
+      from versions_cgu v join utilisateurs_plateforme u on u.id = v.publiee_par
+  ), '[]'::jsonb);
+end;
+$$;
+
+-- Journal d'administration (qui a fait quoi, quand).
+create or replace function fn_admin_lire_journal(p_acteur uuid, p_limite integer default 100)
+returns jsonb
+language plpgsql stable
+set search_path = public, pg_temp as $$
+begin
+  perform fn_exiger_droit(p_acteur, 'historique.lire');
+  return coalesce((
+    select jsonb_agg(jsonb_build_object('le', x.created_at, 'acteur', x.acteur, 'action', x.action,
+                                        'cible', x.cible, 'detail', x.detail) order by x.created_at desc)
+      from (select j.created_at, a.nom as acteur, j.action, c.nom as cible, j.detail
+              from journal_admin j
+              join utilisateurs_plateforme a on a.id = j.acteur_id
+              left join utilisateurs_plateforme c on c.id = j.cible_id
+             order by j.created_at desc
+             limit greatest(1, least(coalesce(p_limite, 100), 500))) x
+  ), '[]'::jsonb);
 end;
 $$;

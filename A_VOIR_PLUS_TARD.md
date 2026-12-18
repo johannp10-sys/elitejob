@@ -187,6 +187,13 @@
 - Hébergement des pages `web/` et réglage de `ELITEJOB_URL_PUBLIQUE` ; page de la version des CGU publiée par #19 à l'adresse attendue.
 - Bouton de désabonnement des relances dans l'espace candidat (voir DT-036 ci-dessus).
 
+## Services des espaces et console (18/12/2026, DT-041 à DT-043)
+
+- Analyse multi-CV : durée de conservation des résultats et des CV envoyés (rangés sous l'identifiant de l'analyse dans `pieces-candidats`) ; CV choisis avant paiement perdus après le passage par la page de paiement (à renvoyer).
+- Simulation d'entretien : une page rechargée au milieu des questions ne retrouve pas la question en cours (aucune route ne la rend).
+- Assistant d'aide des visiteurs : limiter le nombre de questions par adresse IP.
+- Console : le super-administrateur qui perd son téléphone ne peut pas réinitialiser sa propre application depuis la console (procédure de secours à prévoir) ; publication du texte des CGU à l'adresse lue par les pages d'inscription (aujourd'hui seule l'empreinte est enregistrée).
+
 ## Décisions en attente
 
 - ~~**DT-011, point 3** : relecture par un conseil local~~ — **tranché le 17/12/2026** : pas d'avocat, validation par le fondateur.

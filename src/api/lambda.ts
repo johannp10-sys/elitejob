@@ -1,3 +1,4 @@
+import { traiterRequeteConsole } from './console';
 import { traiterRequeteDepot } from './depot-pieces';
 import { traiterRequeteDesabonnement } from './desabonnement';
 import { traiterRequeteEspaces } from './espaces';
@@ -53,7 +54,9 @@ export async function handler(evenement: EvenementHttpLambda): Promise<ReponseHt
   const chemin = new URL(requete.url).pathname;
   const traiter = chemin.startsWith('/api/desabonnement')
     ? traiterRequeteDesabonnement
-    : /^\/api\/(connexion|candidat|recruteur)\//.test(chemin)
+    : chemin.startsWith('/api/console/')
+      ? traiterRequeteConsole
+      : /^\/api\/(connexion|candidat|recruteur)\//.test(chemin)
       ? traiterRequeteEspaces
       : traiterRequeteDepot;
   return versReponseLambda(await traiter(requete));

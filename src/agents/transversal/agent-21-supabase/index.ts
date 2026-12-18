@@ -232,3 +232,14 @@ export {
   publierOffreRecruteur,
   commandeDuCompte,
 } from './espaces';
+
+export type { EspaceConnexion } from './espaces';
+export type { FonctionConsole, ProfilConsole } from './console';
+export {
+  FONCTIONS_CONSOLE,
+  appelerFonctionConsole,
+  lireProfilConsole,
+  lireTotpConsole,
+  preparerTotpConsole,
+  accepterTotpConsole,
+} from './console';

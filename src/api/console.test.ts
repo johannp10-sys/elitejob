@@ -1,0 +1,154 @@
+import { test, beforeEach, afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { traiterRequeteConsole, type BaseConsole } from './console';
+import { handler } from './lambda';
+import { signerJeton } from '../shared/jetons';
+import { codeTotp, pasCourant } from '../shared/totp';
+import type { FonctionConsole, ProfilConsole } from '../agents/transversal/agent-21-supabase';
+
+// Console de l'équipe (DT-043) : code email, puis code de l'application d'authentification,
+// session de 2 heures, acteur pris dans la session, droits vérifiés par la base.
+
+const ADMIN = '11111111-1111-4111-8111-111111111111';
+const AUTRE = '22222222-2222-4222-8222-222222222222';
+const URL_API = 'https://elitejob.example/api/console';
+const CLE = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
+const MAINTENANT = new Date('2026-12-18T10:00:00Z');
+
+const sauve = { ...process.env };
+beforeEach(() => {
+  process.env.ELITEJOB_SECRET_JETONS = 's'.repeat(40);
+  delete process.env.ELITEJOB_URL_PUBLIQUE;
+  delete process.env.NODE_ENV;
+});
+afterEach(() => {
+  for (const cle of ['ELITEJOB_SECRET_JETONS', 'ELITEJOB_URL_PUBLIQUE', 'NODE_ENV']) {
+    if (sauve[cle] === undefined) delete process.env[cle];
+    else process.env[cle] = sauve[cle];
+  }
+});
+
+const PROFIL: ProfilConsole = { id: ADMIN, nom: 'Admin', email: 'admin@t.local', superAdmin: true, droits: ['prix.lire'] };
+
+function environnement() {
+  const codes: string[] = [];
+  const appels: { f: FonctionConsole; acteur: string; params: Record<string, unknown> }[] = [];
+  const etat = { secret: null as string | null, active: false, dernierPas: -1, actif: true };
+  const base: BaseConsole = {
+    demanderCodeConnexion: async ({ email }) => (email === 'admin@t.local' && etat.actif ? ADMIN : null),
+    verifierCodeConnexion: async ({ email, empreinte }) =>
+      email === 'admin@t.local' && empreinte.length === 64 && codes.length > 0 ? ADMIN : null,
+    lireProfilConsole: async (id) => (id === ADMIN && etat.actif ? PROFIL : null),
+    lireTotpConsole: async (id) => (id === ADMIN && etat.actif ? { secretChiffre: etat.secret, active: etat.active } : null),
+    preparerTotpConsole: async (_id, s) => {
+      etat.secret = s;
+    },
+    accepterTotpConsole: async (_id, pas, activer) => {
+      if (pas <= etat.dernierPas || (!etat.active && !activer)) return false;
+      etat.dernierPas = pas;
+      etat.active = true;
+      return true;
+    },
+    appeler: async (f, acteur, params = {}) => {
+      appels.push({ f, acteur, params });
+      if (f === 'fn_admin_lister_equipe') throw new Error(`${f} : Action réservée au super-administrateur`);
+      if (f === 'fn_admin_modifier_prix') throw new Error(`${f} : Produit x / palier palier_1 introuvable dans la grille`);
+      return [];
+    },
+  };
+  const deps = {
+    base,
+    envoyerCode: async ({ code }: { code: string }) => {
+      codes.push(code);
+    },
+    genererCode: () => '123456',
+    genererCleTotp: () => CLE,
+    maintenant: () => MAINTENANT,
+  };
+  const appeler = async (chemin: string, corps: unknown, jeton?: string) => {
+    const r = await traiterRequeteConsole(
+      new Request(`${URL_API}/${chemin}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...(jeton ? { Authorization: `Bearer ${jeton}` } : {}) },
+        body: JSON.stringify(corps),
+      }),
+      deps
+    );
+    return { statut: r.status, corps: (await r.json()) as Record<string, unknown> };
+  };
+  return { appeler, codes, appels, etat };
+}
+
+test('console : code email, enrôlement de l\'application, puis session', async () => {
+  const { appeler, codes, etat } = environnement();
+  const inconnu = await appeler('code', { email: 'pirate@t.local' });
+  const connu = await appeler('code', { email: 'admin@t.local' });
+  assert.deepEqual(inconnu.corps, connu.corps);
+  assert.deepEqual(codes, ['123456']);
+
+  const v = await appeler('verifier', { email: 'admin@t.local', code: '123456' });
+  assert.equal(v.statut, 200);
+  assert.equal(v.corps.enrolement, true);
+  assert.equal(v.corps.cle, CLE);
+  assert.match(String(v.corps.adresse), /^otpauth:\/\/totp\/Elite%20Job/);
+  assert.ok(etat.secret && !etat.secret.includes(CLE), 'clé gardée chiffrée');
+
+  // Le jeton d'étape n'ouvre pas la console.
+  assert.equal((await appeler('profil', {}, String(v.corps.etape))).statut, 401);
+
+  const bon = codeTotp(CLE, pasCourant(MAINTENANT));
+  assert.equal((await appeler('authentifier', { code: '000000' === bon ? '111111' : '000000' }, String(v.corps.etape))).statut, 401);
+  const a = await appeler('authentifier', { code: bon }, String(v.corps.etape));
+  assert.equal(a.statut, 200);
+  assert.equal((a.corps.profil as ProfilConsole).nom, 'Admin');
+  assert.equal(a.corps.expireLe, new Date(MAINTENANT.getTime() + 2 * 3600_000).toISOString());
+  // Même code une seconde fois : refusé (rejeu).
+  assert.equal((await appeler('authentifier', { code: bon }, String(v.corps.etape))).statut, 401);
+
+  // Connexion suivante : pas de nouvelle clé montrée.
+  const v2 = await appeler('verifier', { email: 'admin@t.local', code: '123456' });
+  assert.equal(v2.corps.enrolement, false);
+  assert.equal(v2.corps.cle, undefined);
+});
+
+test('console : acteur de la session, droits de la base, compte désactivé', async () => {
+  const { appeler, appels, etat } = environnement();
+  const session = signerJeton(ADMIN, 'session-console', new Date(MAINTENANT.getTime() + 3600_000));
+
+  assert.equal((await appeler('prix', {}, session)).statut, 200);
+  assert.equal(appels[0].acteur, ADMIN);
+  // L'acteur fourni par le navigateur est ignoré.
+  await appeler('avis-publier', { avis: AUTRE, publier: true, p_acteur: AUTRE, acteur: AUTRE }, session);
+  assert.equal(appels[1].acteur, ADMIN);
+  assert.deepEqual(appels[1].params, { p_avis: AUTRE, p_publier: true });
+
+  const refuse = await appeler('equipe', {}, session);
+  assert.equal(refuse.statut, 403);
+  const introuvable = await appeler('prix-modifier', { produit: 'x', palierPays: 'palier_1', prix: 10 }, session);
+  assert.equal(introuvable.statut, 422);
+  assert.match(String(introuvable.corps.erreur), /introuvable dans la grille/);
+  assert.equal((await appeler('prix-modifier', { produit: 'x', palierPays: 'palier_1', prix: -1 }, session)).statut, 400);
+  assert.equal((await appeler('inconnue', {}, session)).statut, 404);
+
+  const t = await appeler('tableau', { debut: '2026-12-01', fin: '2026-12-18' }, session);
+  assert.equal(t.statut, 200);
+  assert.equal((await appeler('tableau', { debut: '2025-01-01', fin: '2026-12-18' }, session)).statut, 400);
+
+  const cgu = await appeler('cgu-publier', { public: 'candidat', version: '1.0', texte: 'Texte', clauseIa: true }, session);
+  assert.equal(cgu.statut, 200);
+  assert.match(String(appels.at(-1)?.params.p_empreinte), /^[0-9a-f]{64}$/);
+
+  etat.actif = false;
+  assert.equal((await appeler('prix', {}, session)).statut, 401);
+  assert.equal((await appeler('prix', {})).statut, 401);
+});
+
+test('console : la fonction Lambda envoie /api/console/ à la console', async () => {
+  const r = await handler({
+    rawPath: '/api/console/profil',
+    headers: {},
+    body: '{}',
+    requestContext: { http: { method: 'POST', sourceIp: '10.0.0.1' } },
+  });
+  assert.equal(r.statusCode, 401);
+});

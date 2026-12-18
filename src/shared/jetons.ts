@@ -8,7 +8,15 @@ import { ConfigurationManquanteError, estEnProduction } from './configuration';
 // Sessions des espaces candidat et recruteur (18/12/2026, DT-040) : le jeton porte l'identifiant
 // du compte (candidat ou recruteur) et vaut 12 heures.
 
-export type UsageJeton = 'depot-pieces' | 'desabonnement-marketing' | 'session-candidat' | 'session-recruteur';
+// Console (18/12/2026, DT-043) : 'console-etape' (10 minutes, entre le code email et le code de
+// l'application d'authentification) puis 'session-console' (2 heures).
+export type UsageJeton =
+  | 'depot-pieces'
+  | 'desabonnement-marketing'
+  | 'session-candidat'
+  | 'session-recruteur'
+  | 'console-etape'
+  | 'session-console';
 
 export class JetonInvalideError extends Error {}
 
@@ -67,4 +75,9 @@ export function verifierJeton(jeton: string, usage: UsageJeton, maintenant: Date
 /** Empreinte d'un code de connexion (HMAC du serveur) : la base ne garde jamais le code. */
 export function empreinteCode(espace: string, email: string, code: string): string {
   return createHmac('sha256', secret()).update(`code-connexion:${espace}:${email.trim().toLowerCase()}:${code}`).digest('hex');
+}
+
+/** Clé de 32 octets dérivée du secret du serveur pour un usage donné (chiffrement des clés TOTP). */
+export function cleDerivee(usage: string): Buffer {
+  return createHmac('sha256', secret()).update(`cle-derivee:${usage}`).digest();
 }

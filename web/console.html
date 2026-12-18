@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0A192C">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://*.lambda-url.af-south-1.on.aws; form-action 'none'; base-uri 'none'; frame-ancestors 'none'">
+<!-- Adresse de l'API : vide = même site que cette page ; sinon l'adresse de la fonction Lambda (af-south-1). -->
+<meta name="elitejob-api" content="">
+<title>Console · Elite Job</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="console.js"></script>
+</head>
+<body>
+<header><a class="logo" href="./">Elite<span>Job</span></a>
+<nav id="nav-console" hidden><span id="qui" class="detail"></span><a href="#" id="deconnexion" class="bouton-nav">Me déconnecter</a></nav></header>
+
+<section class="hero">
+  <div class="dedans">
+    <span class="pastille">Console de l'équipe</span>
+    <h1>Piloter <em>Elite Job</em></h1>
+    <p id="resume">Prix, paiements, équipe, pays, IA, avis et CGU. Accès réservé à l'équipe, avec double vérification.</p>
+  </div>
+</section>
+
+<main>
+  <div id="message" class="message" hidden role="status" aria-live="polite"></div>
+
+  <!-- Connexion : code email, puis code de l'application d'authentification -->
+  <section id="connexion">
+    <form id="form-email" class="formulaire">
+      <h2>Connexion</h2>
+      <label for="email">Adresse email de l'équipe</label>
+      <input id="email" type="email" autocomplete="email" required maxlength="254">
+      <div class="actions"><button type="submit">Recevoir un code</button></div>
+    </form>
+
+    <form id="form-code" class="formulaire" hidden>
+      <h2>Code reçu par email</h2>
+      <label for="code">Code à 6 chiffres</label>
+      <input id="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
+      <div class="actions"><button type="submit">Valider</button></div>
+    </form>
+
+    <form id="form-totp" class="formulaire" hidden>
+      <h2>Deuxième vérification</h2>
+      <div id="enrolement" hidden>
+        <p>Première connexion : ajoutez Elite Job à votre application d'authentification (Google Authenticator, Microsoft Authenticator…). Choisissez « Saisir une clé », puis tapez cette clé :</p>
+        <p class="cle-totp" id="cle-totp"></p>
+        <p class="aide">Cette clé n'est montrée qu'une fois. Ne la donnez à personne.</p>
+      </div>
+      <label for="totp">Code affiché par l'application</label>
+      <input id="totp" class="chiffre-grand" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
+      <div class="actions"><button type="submit">Ouvrir la console</button></div>
+    </form>
+  </section>
+
+  <!-- Console -->
+  <section id="console" hidden>
+    <div class="onglets" role="tablist" id="onglets"></div>
+    <div id="contenu"></div>
+  </section>
+</main>
+<footer><div class="slogan">Connecting Talent. Creating Opportunities.</div>© 2026 Elite Job</footer>
+</body>
+</html>

@@ -565,6 +565,25 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 - **Anonymat** : le recruteur voit compétences, séniorité et scores ; l'identité n'arrive qu'après révélation (quota de l'abonnement, sinon facture `revelation_profil`). Commentaires filtrés par #7 avant enregistrement ; le candidat ne voit que les commentaires `ok`.
 - **Migration** : `20261218010000_espaces_connexion.sql`, proposée, à relire et pousser par le fondateur.
 
+## DT-041 — Analyse multi-CV des recruteurs dans leur espace (18/12/2026)
+
+- **Demande du fondateur** : « il manque des services au niveau des recruteurs : l'analyse multi-CV ».
+- Le recruteur envoie de 1 à 500 CV (PDF ou Word) pour une offre ou un poste saisi, avec des critères facultatifs ; mode classement ou tri. Prix par CV lu dans `grille_analyse_multi_cv` (tranches dégressives), compris dans l'abonnement qui l'inclut (`analyse_multi_cv_illimitee`). Facture par #17 avant toute lecture ; fichiers envoyés directement dans l'espace privé par lots de 10, lus par #8a, classés par le routeur IA. Résultats : rang, score, points forts et faibles.
+
+## DT-042 — Avis sur Elite Job, publiés après relecture (18/12/2026)
+
+- **Demande du fondateur** : « un espace avis et commentaires ».
+- Un avis par compte (note de 1 à 5 et texte), filtré par l'Agent #7 avant enregistrement (un avis « bloque » n'est jamais publié), puis publié ou retiré par le super-administrateur depuis la console. L'avis publié montre la note, le texte, le type de compte et le pays, jamais le nom ni l'entreprise. Un avis modifié repasse en relecture.
+
+## DT-043 — Console de l'équipe : double vérification et écran (18/12/2026)
+
+- **Demande du fondateur** : « n'oublie pas de coder l'interface super-administrateur ». Plan : `ARCHITECTURE.md` §5 et §7 point 7.
+- **Connexion** : code email (même mécanisme que DT-040, espace `console`, comptes actifs de l'équipe seulement), puis code à 6 chiffres d'une application d'authentification (TOTP, RFC 6238, codé avec `node:crypto`, sans bibliothèque). À la première connexion, la clé est montrée une seule fois pour l'ajouter à l'application ; elle est gardée chiffrée (AES-256-GCM, clé dérivée de `ELITEJOB_SECRET_JETONS`). Un code ne sert qu'une fois (dernier pas gardé en base). Session `session-console` de 2 heures.
+- **Droits** : l'acteur vient toujours de la session, jamais du navigateur ; chaque action appelle une fonction `fn_admin_*` d'une liste fermée (`agent-21-supabase/console.ts`) qui vérifie le droit en base. Le membre est relu à chaque requête (compte désactivé = console fermée aussitôt). Un membre qui perd son téléphone : le super-administrateur efface sa clé (`fn_admin_reinitialiser_totp`), il en ajoute une nouvelle après le code email.
+- **Écran** (`web/console.html`) : onglets selon les droits : tableau de bord et fil, prix et historique, finance, anomalies et avoirs, équipe, pays et agrégateurs, IA (routes, modèles, coûts), avis, CGU (publication d'une version validée : la base garde l'empreinte SHA-256 du texte), journal.
+- **Pourquoi pas Supabase Auth** : la plateforme n'utilise Supabase que par la clé `service_role` (DT-005) ; ajouter Supabase Auth ouvrirait un second chemin d'accès. Les deux facteurs restent tenus par le serveur.
+- **Migration** : section 9 de `20261218010000_espaces_connexion.sql` (non poussée).
+
 ## Modèle d'entrée pour les futures décisions
 
 ```
