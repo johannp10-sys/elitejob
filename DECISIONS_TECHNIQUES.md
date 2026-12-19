@@ -642,6 +642,23 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 
 **Ce qui ferait revenir sur cette décision :** la décision du fondateur sur le moment de facturation de la certification et sur la promesse de recherche.
 
+## DT-048 — Corrections de l'audit du 19/12/2026, lot 3 « Analyse multi-CV »
+
+**Statut :** obligatoire. Migration `20261219030000_audit_lot3_multi_cv.sql`, **à relire et à pousser par le fondateur**.
+
+**Constat :** une analyse pouvait être créée sans commande payable (pays tarifaire manquant) et rester bloquée (M1) ; la reprise renumérotait les fichiers selon l'ordre choisi (M2) ; un même numéro envoyé deux fois était lu deux fois par l'IA (M3) ; une ancienne commande confirmée après remplacement pouvait livrer en double ou se perdre (M4) ; une tâche IA dépassant son délai continuait en arrière-plan (I2) ; les CV de personnes extérieures pouvaient rester stockés sans suppression tracée, coordonnées comprises dans l'envoi à l'IA (I3).
+
+**Décision :**
+- **M1** : analyse refusée à la création si l'entreprise n'est pas facturable (`fn_exiger_facturable_entreprise`) ; une analyse « à régler » se règle depuis l'espace (route `analyse-payer`), jamais avec une seconde commande en attente.
+- **M4** : toutes les commandes d'une analyse sont gardées (`commandes_analyses_multi_cv`) ; une commande en attente n'en remplace pas une autre ; à la confirmation, l'analyse s'ouvre une seule fois, une confirmation tardive d'une analyse déjà réglée crée une anomalie `analyse_deja_reglee` pour le rapprochement.
+- **M2, M3** : chaque fichier est rattaché à son numéro et au nom du fichier dès sa préparation (`fichiers_analyse_multi_cv`) ; le numéro est réservé avant l'appel IA (`fn_reserver_position_analyse`, refus si déjà lu, en cours ou fichier d'un autre numéro), libéré si la lecture n'aboutit pas ; doublons d'un lot écartés ; état et CV manquants lus en base ; la reprise rattache les fichiers par nom.
+- **I2** : une tâche qui dépasse son délai est annulée (signal d'annulation) et garde sa place jusqu'à sa vraie fin.
+- **I3** : courriels, téléphones et liens masqués avant l'envoi à l'IA (dates gardées) ; chaque suppression tracée ; purge quotidienne (`analyse-multi-cv/purger.ts`) des fichiers lus, d'une analyse terminée, ou préparés depuis plus de 7 jours. **Ce délai de 7 jours est provisoire : la durée de conservation est à décider par le fondateur.**
+
+**Raisonnement :** chaque CV payé est lu une fois et une seule, la reprise ne dépend plus de l'ordre des fichiers, et aucun CV extérieur ne reste stocké sans trace.
+
+**Ce qui ferait revenir sur cette décision :** la décision du fondateur sur le délai de conservation ; le stockage du jeton de paiement (lot 4, F2) permettra de rouvrir la commande en attente au lieu de demander d'attendre.
+
 ## Modèle d'entrée pour les futures décisions
 
 ```

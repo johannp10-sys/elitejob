@@ -828,8 +828,25 @@ async function routeRecruteur(
       const fichiers = (corps.fichiers as Record<string, unknown>[]).map((f) => ({
         numero: entier(f?.numero, 'Numéro de CV', 1, 500),
         format: formatCv(f?.format),
+        // Nom du fichier sur l'appareil du recruteur : sert à reprendre l'envoi (M2).
+        nom: texte(f?.nom, 'Nom du fichier', 200, false),
       }));
       return json(200, { envois: await services.preparerEnvoisAnalyse(a, fichiers) });
+    }
+    // M1 : une analyse restée à payer (facture non créée, fenêtre fermée) se règle d'ici, avec
+    // une seule commande payable à la fois.
+    case 'analyse-payer': {
+      const a = await services.lireAnalyse(recruteur, identifiant(corps.analyseId, 'Analyse'));
+      if (!a) return json(404, { erreur: 'Analyse introuvable.' });
+      if (a.statut !== 'a_payer') return json(409, { erreur: 'Cette analyse est déjà réglée.' });
+      if (a.commandeActive) {
+        return json(409, {
+          erreur: 'Un paiement est déjà ouvert pour cette analyse. Terminez-le, ou attendez sa confirmation : l’analyse s’ouvrira toute seule.',
+        });
+      }
+      const entrepriseId = await entreprise(recruteur, base);
+      const facture = await preparerFacture(paiement, { entrepriseId, lignes: [{ produit: 'analyse_multi_cv', analyseId: a.id }] });
+      return json(201, { analyse: a, facture: factureAffichee(facture) });
     }
     case 'analyse-lancer': {
       const a = await services.lireAnalyse(recruteur, identifiant(corps.analyseId, 'Analyse'));

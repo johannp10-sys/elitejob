@@ -168,7 +168,7 @@ function environnement(surcharge: Partial<BaseEspaces> = {}) {
       },
       lireAnalyse: async (_r, id) => (id === ANALYSE ? analyseFictive({ statut: 'prete' }) : null),
       preparerEnvoisAnalyse: async (_a, f) => f.map((x) => ({ numero: x.numero, chemin: `${ANALYSE}/cv/x.${x.format}`, urlDepot: 'https://stockage.example/d', typeMime: 'application/pdf' })),
-      analyserLot: async (_a, lot) => { note('lot', lot); return { issues: lot.map((c) => ({ numero: c.numero, statut: 'ok' as const, score: 70, details: {} })), statut: 'prete' as const }; },
+      analyserLot: async (_a, lot) => { note('lot', lot); return { issues: lot.map((c) => ({ numero: c.numero, statut: 'ok' as const, score: 70, details: {} })), statut: 'prete' as const, faits: lot.length, manquants: [] }; },
     },
   };
   return { deps, codes, appels };
@@ -456,6 +456,31 @@ test('recruteur : analyse multi-CV facturée par la base, incluse sans facture, 
   assert.equal((await appel('/recruteur/analyse-lancer', { analyseId: ANALYSE, fichiers: trop })).status, 400);
   const lot = await corpsDe(await appel('/recruteur/analyse-lancer', { analyseId: ANALYSE, fichiers: trop.slice(0, 2) }));
   assert.equal(lot.issues.length, 2);
+});
+
+test('M1 (DT-048) : une analyse restée à régler se règle depuis l’espace, une commande payable à la fois', async () => {
+  let analyse = analyseFictive({ statut: 'a_payer' });
+  const { deps, appels } = environnement();
+  deps.services!.lireAnalyse = async (_r, id) => (id === ANALYSE ? analyse : null);
+  const auth = { Authorization: `Bearer ${signerJeton(RECRUTEUR, 'session-recruteur', new Date(Date.now() + 3600_000))}` };
+  const appel = (chemin: string, corps: unknown) => traiterRequeteEspaces(requete(chemin, corps, auth), deps);
+  const ouvert = await appel('/recruteur/analyse-payer', { analyseId: ANALYSE });
+  assert.equal(ouvert.status, 201);
+  assert.equal((await corpsDe(ouvert)).facture.commandeId, COMMANDE);
+  assert.equal(appels.commande.length, 1);
+  analyse = analyseFictive({ statut: 'a_payer', commandeActive: COMMANDE });
+  const deja = await appel('/recruteur/analyse-payer', { analyseId: ANALYSE });
+  assert.equal(deja.status, 409);
+  assert.match((await corpsDe(deja)).erreur, /déjà ouvert/);
+  analyse = analyseFictive({ statut: 'prete' });
+  assert.equal((await appel('/recruteur/analyse-payer', { analyseId: ANALYSE })).status, 409);
+  assert.equal(appels.commande.length, 1, 'aucune seconde commande');
+  // Le nom du fichier part avec le numéro (reprise d'un envoi interrompu).
+  let recu: unknown;
+  deps.services!.preparerEnvoisAnalyse = async (_a, f) => { recu = f; return []; };
+  analyse = analyseFictive({ statut: 'prete' });
+  await appel('/recruteur/analyse-fichiers', { analyseId: ANALYSE, fichiers: [{ numero: 2, format: 'pdf', nom: 'awa.pdf' }] });
+  assert.deepEqual(recu, [{ numero: 2, format: 'pdf', nom: 'awa.pdf' }]);
 });
 
 test('E1 (DT-046) : texte des CGU servi par version ou par public et pays ; motif clair sans version', async () => {

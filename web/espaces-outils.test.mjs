@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  associerFichiersAuxNumeros,
   codeValide,
   emailValide,
   formatDate,
@@ -100,4 +101,18 @@ test('interface 04 : marge de défilement = hauteur de l\'en-tête + 12 px', asy
   const { margeDefilement } = await import('./espaces-outils.js');
   assert.equal(margeDefilement(181.19), 194);
   assert.equal(margeDefilement(undefined), 12);
+});
+
+test('reprise multi-CV (M2) : numéros stables, fichiers déjà lus écartés, rattachement par nom', () => {
+  const f = (name) => ({ name });
+  const neufs = associerFichiersAuxNumeros([f('a.pdf'), f('b.pdf'), f('c.pdf')], 2);
+  assert.deepEqual(neufs.aTraiter.map((x) => [x.numero, x.fichier.name]), [[1, 'a.pdf'], [2, 'b.pdf']]);
+  assert.equal(neufs.enTrop, 1);
+  // Reprise avec les mêmes fichiers dans un autre ordre : a.pdf lu, b.pdf rattaché au n°2 mais
+  // non lu, n°3 jamais envoyé.
+  const etat = { resultats: [{ nom: 'a.pdf' }], manquants: [{ numero: 2, nom: 'b.pdf' }, { numero: 3, nom: null }] };
+  const r = associerFichiersAuxNumeros([f('c.pdf'), f('b.pdf'), f('a.pdf')], 3, etat);
+  assert.deepEqual(r.aTraiter.map((x) => [x.numero, x.fichier.name]), [[2, 'b.pdf'], [3, 'c.pdf']]);
+  assert.equal(r.dejaLus, 1);
+  assert.equal(r.enTrop, 0);
 });

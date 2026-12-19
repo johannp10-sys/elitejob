@@ -135,7 +135,18 @@ export {
 
 export type { TypePiece, FormatPiece, StockagePieces, PieceDeposee, DepotPrepare, PieceLue } from './pieces';
 
-export { creerAnalyseMultiCv, lireAnalyseMultiCv, enregistrerResultatAnalyseMultiCv } from './analyses-multi-cv';
+export {
+  creerAnalyseMultiCv,
+  lireAnalyseMultiCv,
+  enregistrerResultatAnalyseMultiCv,
+  preparerFichierAnalyse,
+  reserverPositionAnalyse,
+  libererPositionAnalyse,
+  etatAnalyseMultiCv,
+  marquerFichierAnalyseSupprime,
+  fichiersAnalyseAPurger,
+  commandeActiveAnalyse,
+} from './analyses-multi-cv';
 export { donnerAvis, lireMonAvis, lireAvisPublies } from './avis';
 export type { MonAvis, AvisPublies } from './avis';
 export type {

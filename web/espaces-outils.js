@@ -277,3 +277,26 @@ if (typeof document !== 'undefined' && typeof ResizeObserver !== 'undefined') {
     new ResizeObserver(regler).observe(entete);
   }
 }
+
+/**
+ * Associe les fichiers choisis aux numéros encore à lire (M2, DT-048). Première fois : numéros
+ * 1, 2, 3… dans l'ordre. Reprise : la liste des CV manquants vient du serveur ; un fichier déjà
+ * rattaché à un numéro reprend ce numéro (même nom), un fichier déjà lu est écarté, les autres
+ * prennent les numéros restants.
+ */
+export function associerFichiersAuxNumeros(fichiers, nbCv, etat = null) {
+  if (!etat) return { aTraiter: fichiers.slice(0, nbCv).map((f, i) => ({ fichier: f, numero: i + 1 })), dejaLus: 0, enTrop: Math.max(0, fichiers.length - nbCv) };
+  const lus = new Set((etat.resultats ?? []).map((r) => r.nom));
+  const libres = [...fichiers];
+  const aTraiter = [];
+  const sansNom = [];
+  for (const m of etat.manquants ?? []) {
+    const i = m.nom ? libres.findIndex((f) => f.name.slice(0, 200) === m.nom) : -1;
+    if (i >= 0) aTraiter.push({ fichier: libres.splice(i, 1)[0], numero: m.numero });
+    else sansNom.push(m.numero);
+  }
+  const dejaLus = libres.filter((f) => lus.has(f.name.slice(0, 200))).length;
+  const restants = libres.filter((f) => !lus.has(f.name.slice(0, 200)));
+  sansNom.forEach((numero, i) => { if (restants[i]) aTraiter.push({ fichier: restants[i], numero }); });
+  return { aTraiter: aTraiter.sort((a, b) => a.numero - b.numero), dejaLus, enTrop: Math.max(0, restants.length - sansNom.length) };
+}

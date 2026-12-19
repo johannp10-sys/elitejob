@@ -7,6 +7,7 @@ Toutes les preuves ci-dessous sont **locales** : base PostgreSQL en mémoire qui
 | --- | --- | --- | --- | --- |
 | 1 · Candidat | E1, C1, C2, V1, V2 (DT-046) | Voir ci-dessous | Migration à pousser par le fondateur | Recette sur la base de démonstration |
 | 2 · Recruteur | R1, R2, R3 (partie technique), V3 (DT-047) | Voir ci-dessous | Migration à pousser ; moment de facturation de la certification et promesse de recherche à décider | Comparaison du classement IA sur profils annotés |
+| 3 · Analyse multi-CV | M1, M2, M3, M4, I2, I3 (DT-048) | Voir ci-dessous | Migration à pousser ; délai de conservation des CV à décider (7 jours provisoires) | Réouverture d'un paiement en attente (lot 4, F2) |
 
 ## Lot 1 · Candidat
 
@@ -30,3 +31,17 @@ Limites de la preuve : l'enchaînement complet de l'Agent #23 (lecture IA réell
 | R2 | Historiques paginés avec recherche et totaux indépendants. | `audit-lot2-recruteur.test.ts` : 50, 51, 101 révélations sur 150 ; 3 pages ; recherche ; premier profil rouvert. | 101 profils consultables, 49 droits restants, aucun débit en plus. |
 | R3, S3 | « Être repéré pour cette offre » ; offre et service gardés à travers la connexion. | `web/offres-publiques.test.mjs`. | Le candidat ne contacte jamais le recruteur ; l'offre est rappelée. |
 | V3 | Moteur tracé par profil, repli tracé, deux scores expliqués. | `src/agents/matching/agent-10-matching/moteur.test.ts`. | Formule par défaut ; IA possible avec repli. |
+
+## Lot 3 · Analyse multi-CV
+
+| Réf. | Correction | Test qui reproduit le cas | Résultat |
+| --- | --- | --- | --- |
+| M1 | Analyse refusée si l'entreprise n'est pas facturable ; analyse à régler payable depuis l'espace, une commande en attente à la fois. | `src/test-support/audit-lot3-multi-cv.test.ts` (pays tarifaire manquant puis régularisé) ; `src/api/espaces.test.ts` (route `analyse-payer`). | Le nouvel essai produit une seule commande payable. |
+| M4 | Commandes de l'analyse gardées ; remplacement d'une commande en attente refusé ; confirmation tardive signalée. | `audit-lot3-multi-cv.test.ts` (ancienne commande confirmée après la nouvelle ; deux confirmations). | Livraison unique ; anomalie `analyse_deja_reglee` visible pour le rapprochement. |
+| M2, M3 | Numéro rattaché au fichier et à son nom ; réservation avant l'IA ; doublons écartés ; reprise par les CV manquants du serveur. | `audit-lot3-multi-cv.test.ts` (12 CV, coupure, reprise dans un autre ordre, double envoi) ; `src/agents/analyse-cv/analyse-multi-cv/analyse-multi-cv.test.ts` (doublon dans un lot, deux lots simultanés) ; `web/espaces-outils.test.mjs` (rattachement par nom). | 12 résultats, aucun doublon ; une seule lecture IA par numéro. |
+| I2 | Tâche IA annulée au délai, place gardée jusqu'à sa vraie fin. | `src/agents/transversal/agent-22-deepseek/orchestration.test.ts`. | Aucune tâche ne dépasse le plafond simultané. |
+| I3 | Coordonnées masquées avant l'IA ; suppressions tracées ; purge quotidienne. | `analyse-multi-cv.test.ts` (masquage, suppression échouée) ; `audit-lot3-multi-cv.test.ts` (abandon, purge). | Fichiers lus ou abandonnés repris par la purge ; échec compté. |
+
+Régression : suite complète verte (488 tests), vérification des types et lint sans erreur.
+
+Limites de la preuve : stockage et IA simulés ; la purge doit être planifiée sur le serveur (`npx tsx src/agents/analyse-cv/analyse-multi-cv/purger.ts`, une fois par jour). Le délai de 7 jours est provisoire. Une commande en attente ne peut pas encore être rouverte depuis l'espace (lot 4, F2).

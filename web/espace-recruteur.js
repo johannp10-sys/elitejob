@@ -4,6 +4,7 @@
 import { blocAvisPublies, blocMonAvis } from './avis.js';
 import { installerChat } from './chat-aide.js';
 import {
+  associerFichiersAuxNumeros,
   LIBELLES_STATUTS_COMMANDE,
   TAILLE_MAX_CV,
   afficherMessage,
@@ -299,19 +300,29 @@ function erreurAnalyse(zone, texte) {
 }
 
 /** Dépose les CV par lots de 10 dans l'espace privé, puis les fait lire ; affiche la progression. */
-async function lancerAnalyse(analyse, fichiers, zone, dejaFaits = 0) {
-  const restants = Math.max(0, analyse.nbCv - dejaFaits);
-  const aTraiter = fichiers.slice(0, restants).map((f, i) => ({ fichier: f, numero: dejaFaits + i + 1 }));
-  if (!aTraiter.length) return erreurAnalyse(zone, 'Tous les CV de cette analyse ont déjà été lus.');
+async function lancerAnalyse(analyse, fichiers, zone, reprise = false) {
+  let etat = null;
+  if (reprise) {
+    const r = await appeler('recruteur/analyse-resultats', { analyseId: analyse.id }, 'recruteur');
+    if (!r.ok) return erreurAnalyse(zone, r.corps.erreur ?? 'Analyse indisponible.');
+    etat = r.corps.analyse;
+  }
+  const { aTraiter, dejaLus, enTrop } = associerFichiersAuxNumeros(fichiers, analyse.nbCv, etat);
+  if (!aTraiter.length) return erreurAnalyse(zone, dejaLus ? 'Ces CV ont déjà été lus.' : 'Tous les CV de cette analyse ont déjà été lus.');
   const barre = element('span', {});
   const texte = element('p', { classe: 'aide' }, `Lecture des CV : 0 sur ${aTraiter.length}`);
   zone.replaceChildren(texte, element('div', { classe: 'progression' }, barre));
+  if (dejaLus) zone.append(element('p', { classe: 'aide' }, `${dejaLus} CV déjà lu(s) : ils ne sont pas relus.`));
+  if (enTrop) zone.append(element('p', { classe: 'aide' }, `${enTrop} fichier(s) en plus du nombre de CV réglés : ils ne sont pas lus.`));
   let faits = 0;
   let enAttente = 0;
   let refuses = 0;
   try {
     for (const lot of paquets(aTraiter, 10)) {
-      const p = await appeler('recruteur/analyse-fichiers', { analyseId: analyse.id, fichiers: lot.map((x) => ({ numero: x.numero, format: formatFichierCv(x.fichier.name) })) }, 'recruteur');
+      const p = await appeler('recruteur/analyse-fichiers', {
+        analyseId: analyse.id,
+        fichiers: lot.map((x) => ({ numero: x.numero, format: formatFichierCv(x.fichier.name), nom: x.fichier.name.slice(0, 200) })),
+      }, 'recruteur');
       if (!p.ok) throw new Error(p.corps.erreur ?? 'Envoi des CV impossible.');
       const parNumero = new Map(lot.map((x) => [x.numero, x.fichier]));
       const envoyes = [];
@@ -334,7 +345,7 @@ async function lancerAnalyse(analyse, fichiers, zone, dejaFaits = 0) {
     zone.append(element('p', { classe: 'message erreur' }, `${e.message} Les CV déjà lus sont gardés : relancez le reste depuis « Mes analyses ».`));
   }
   if (enAttente) zone.append(element('p', { classe: 'message erreur' }, `${enAttente} CV n’ont pas pu être lus pour le moment. Ils ne sont pas comptés : déposez-les à nouveau un peu plus tard.`));
-  if (refuses) zone.append(element('p', { classe: 'message erreur' }, `${refuses} fichier(s) refusé(s) (format ou contenu illisible).`));
+  if (refuses) zone.append(element('p', { classe: 'message erreur' }, `${refuses} fichier(s) refusé(s) : déjà lu, en cours de lecture, ou format non pris en charge.`));
   await voirResultats(analyse.id, zone, true);
   charger();
 }
@@ -391,18 +402,29 @@ function afficherAnalyses(analyses) {
           if (erreur) return erreurAnalyse(zone, erreur);
           deposer.disabled = true;
           fichiersRetenus.delete(a.id);
-          await lancerAnalyse({ id: a.id, nbCv: a.nbCv }, fichiers, zone, a.analyses);
+          await lancerAnalyse({ id: a.id, nbCv: a.nbCv }, fichiers, zone, !retenus || a.analyses > 0);
           deposer.disabled = false;
         });
         if (!retenus) actions.append(entree);
         actions.append(deposer);
+      }
+      // M1 : une analyse restée à régler se règle d'ici (une seule commande payable à la fois).
+      if (a.statut === 'a_payer') {
+        const payer = element('button', { type: 'button', classe: 'action' }, `Régler ${formatMontant(a.montant)}`);
+        payer.addEventListener('click', async () => {
+          payer.disabled = true;
+          const r = await appeler('recruteur/analyse-payer', { analyseId: a.id }, 'recruteur');
+          payer.disabled = false;
+          if (!r.ok) return erreurAnalyse(zone, r.corps.erreur ?? 'Le paiement n’a pas pu être ouvert.');
+          montrerFacture(r.corps.facture);
+        });
+        actions.append(payer);
       }
       return element(
         'li',
         {},
         element('div', { classe: 'titre' }, `${a.mode === 'classement' ? 'Classement' : 'Diagnostic'} · ${a.poste ?? 'Poste non précisé'} `, element('span', { classe: `badge ${statut[1]}` }, statut[0])),
         element('div', { classe: 'detail' }, [`${a.analyses} CV lus sur ${a.nbCv}`, a.incluse ? 'inclus dans l’abonnement' : formatMontant(a.montant), formatDate(a.le)].join(' · ')),
-        a.statut === 'a_payer' ? element('div', { classe: 'detail' }, 'La commande est dans « Mes commandes ».') : null,
         actions,
         zone,
       );

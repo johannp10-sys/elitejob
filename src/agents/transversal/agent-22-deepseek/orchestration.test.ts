@@ -59,3 +59,23 @@ test('paramètres invalides refusés', async () => {
   await assert.rejects(() => executerEnParallele([], { plafond: 0, delaiMs: 10 }), /plafond/);
   assert.deepEqual(await executerEnParallele([], { plafond: 2, delaiMs: 10 }), []);
 });
+
+test('I2 (DT-048) : plafond 1, tâche hors délai : place gardée jusqu\'à sa vraie fin, signal d\'annulation reçu', async () => {
+  let enCours = 0;
+  let maximum = 0;
+  let annulee = false;
+  const attendre = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const tache = (duree: number) => async (signal: AbortSignal) => {
+    enCours++;
+    maximum = Math.max(maximum, enCours);
+    signal.addEventListener('abort', () => { annulee = true; });
+    await attendre(duree);
+    enCours--;
+    return duree;
+  };
+  const r = await executerEnParallele([tache(45), tache(1)], { plafond: 1, delaiMs: 10 });
+  assert.equal(r[0].statut, 'echec');
+  assert.equal(r[1].statut, 'ok');
+  assert.equal(maximum, 1, 'jamais deux tâches en même temps avec un plafond de 1');
+  assert.equal(annulee, true);
+});
