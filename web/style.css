@@ -331,3 +331,6 @@ h2 .total{color:var(--gris);font-weight:600;font-size:.9em}
 .comment-ca-marche summary,.profil-anonyme details summary{cursor:pointer;font-weight:600;color:var(--bronze)}
 .profil-anonyme .explication p{margin:4px 0;color:var(--gris);font-size:.92rem}
 [aria-invalid="true"]{border-color:var(--rouge)!important;box-shadow:0 0 0 2px var(--rouge-pale)}
+
+/* Documents rédigés (S1, DT-049) */
+.document-redige { white-space: pre-wrap; background: #fff; border: 1px solid var(--ligne); border-radius: 10px; padding: 16px; font: inherit; line-height: 1.55; max-height: 60vh; overflow: auto; }

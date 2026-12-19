@@ -126,7 +126,7 @@ test('confirmation : services activés, palier payé mis à jour, source agréga
 
 test('confirmation refusée si le montant ou la devise diffèrent', async () => {
   const c = await candidat();
-  const id = await commander({ candidat: c }, [{ produit: 'correction_cv' }]);
+  const id = await commander({ candidat: c }, [{ produit: 'simulation_entretien' }]);
   await assert.rejects(() => confirmer(id, 'reussi', 1), /montant ou devise différents/);
   assert.equal((await commande(id)).statut, 'en_attente');
 });

@@ -20,7 +20,8 @@ import {
   libellePalier,
   libelleProduit,
   lireSession,
-  messageRetourPaiement,
+  allerPayer,
+  verifierRetourPaiement,
   listePuces,
   oublierSession,
 } from './espaces-outils.js';
@@ -170,6 +171,10 @@ function afficherSimulation() {
   const enCours = simulationEnCours();
   if (enCours?.evaluationEnAttente) return afficherReprise(zone, enCours);
   if (enCours?.question) return afficherQuestion(zone, enCours);
+  // S2 (DT-049) : un entretien commencé ailleurs (autre onglet, autre appareil) est renvoyé par
+  // le serveur ; il se reprend sans rachat.
+  const ouverte = (donnees?.simulations ?? []).find((x) => x.statut === 'en_cours');
+  if (ouverte) return afficherRepriseServeur(zone, ouverte);
   if (donnees?.simulationDisponible) return afficherDepartSimulation(zone);
   const tarif = (donnees?.tarifs ?? []).find((t) => t.produit === 'simulation_entretien');
   const bouton = element('button', { type: 'button', classe: 'action' }, 'Commander la simulation');
@@ -177,6 +182,7 @@ function afficherSimulation() {
   zone.replaceChildren(
     tarif ? element('p', { classe: 'montant' }, element('strong', {}, formatMontant(tarif.prix, tarif.devise))) : element('p', { classe: 'vide' }, 'Pas encore ouverte dans votre pays.'),
     tarif ? element('div', { classe: 'actions' }, bouton) : null,
+    blocEvaluationsPassees(),
   );
 }
 
@@ -268,6 +274,48 @@ function suiteSimulation(id, c) {
   }
   garderSimulation({ id, evaluationEnAttente: true });
   afficherSimulation();
+}
+
+function afficherRepriseServeur(zone, s) {
+  const bouton = element('button', { type: 'button', classe: 'action' }, s.repondues < s.total ? 'Reprendre l’entretien' : 'Voir mon évaluation');
+  const resultat = element('div', {});
+  bouton.addEventListener('click', async () => {
+    bouton.disabled = true;
+    attente(resultat, 'Reprise de votre entretien…');
+    const r = await appeler('candidat/simulation-suite', { simulationId: s.id }, 'candidat');
+    bouton.disabled = false;
+    if (!r.ok) return afficherErreur(resultat, r.corps.erreur ?? 'Entretien indisponible.');
+    suiteSimulation(s.id, r.corps);
+  });
+  zone.replaceChildren(
+    element('p', {}, `Entretien « ${s.poste} » commencé le ${formatDate(s.le)} : ${s.repondues} réponse(s) sur ${s.total}. Vos réponses sont gardées.`),
+    element('div', { classe: 'actions' }, bouton),
+    resultat,
+  );
+}
+
+/** Évaluations déjà faites, consultables à tout moment (S2). */
+function blocEvaluationsPassees() {
+  const finies = (donnees?.simulations ?? []).filter((x) => x.statut === 'terminee');
+  if (!finies.length) return null;
+  const zone = element('div', {});
+  return element(
+    'div',
+    { classe: 'bloc' },
+    element('h4', {}, 'Mes entretiens passés'),
+    element('ul', { classe: 'liste' }, ...finies.map((x) => {
+      const voir = element('button', { type: 'button', classe: 'action secondaire' }, 'Revoir l’évaluation');
+      voir.addEventListener('click', async () => {
+        voir.disabled = true;
+        const r = await appeler('candidat/simulation-suite', { simulationId: x.id }, 'candidat');
+        voir.disabled = false;
+        if (r.ok && r.corps.statut === 'terminee') afficherEvaluation(zone, r.corps.evaluation);
+        else afficherErreur(zone, r.corps.erreur ?? 'Évaluation indisponible.');
+      });
+      return element('li', {}, element('div', { classe: 'titre' }, x.poste), element('div', { classe: 'detail' }, `Terminé le ${formatDate(x.termineeLe ?? x.le)}`), element('div', { classe: 'actions' }, voir));
+    })),
+    zone,
+  );
 }
 
 function afficherReprise(zone, s) {
@@ -502,6 +550,8 @@ function afficher(d) {
     );
   } else $('#tarifs').replaceChildren(element('p', { classe: 'vide' }, 'Les services ne sont pas encore ouverts dans votre pays.'));
 
+  afficherDocuments(d.documents);
+
   if (d.commandes?.length) {
     $('#commandes').replaceChildren(
       ...d.commandes.map((x) => {
@@ -533,12 +583,72 @@ async function commander(produit, bouton) {
 async function payer(commandeId, bouton) {
   bouton.disabled = true;
   const r = await appeler('candidat/payer', { commandeId }, 'candidat');
-  if (r.ok && r.corps.urlPaiement) {
-    window.location.href = r.corps.urlPaiement;
-    return;
-  }
+  if (r.ok && r.corps.urlPaiement) return allerPayer('candidat', commandeId, r.corps.urlPaiement);
   afficherMessage(message, r.ok ? r.corps.message : r.corps.erreur ?? 'Le paiement n’a pas pu être ouvert.', r.ok ? 'succes' : 'erreur');
   bouton.disabled = false;
+}
+
+// --- Mes documents (S1, DT-049) : rédaction depuis le dernier CV lu, restitution persistante ---
+
+const DOCUMENTS = [
+  ['cv_personnalise', 'CV personnalisé'],
+  ['lettre_motivation', 'Lettre de motivation'],
+  ['mail_recruteur', 'Mail au recruteur'],
+];
+
+function afficherDocuments(info) {
+  const droits = info?.droits ?? {};
+  const zone = $('#documents-droits');
+  const resultat = element('div', {});
+  const offresExternes = (donnees?.offres ?? []).filter((o) => o.lien);
+  const cartes = DOCUMENTS.filter(([code]) => Number(droits[code] ?? 0) > 0).map(([code, nom]) => {
+    const choix = code === 'cv_personnalise' || offresExternes.length === 0 ? null
+      : element('select', { 'aria-label': `Offre visée pour ${nom.toLowerCase()}` }, element('option', { value: '' }, 'Sans offre précise'),
+        ...offresExternes.map((o) => element('option', { value: o.id }, o.titre)));
+    const bouton = element('button', { type: 'button', classe: 'action' }, `Rédiger ${nom.toLowerCase()}`);
+    bouton.addEventListener('click', async () => {
+      if (!info?.cvDisponible) return afficherErreur(resultat, 'Envoyez d’abord votre CV depuis l’écran des pièces : la rédaction part de votre CV.');
+      bouton.disabled = true;
+      attente(resultat, 'Rédaction à partir de votre CV… Cela peut prendre une minute.');
+      const r = await appeler('candidat/redaction', { produit: code, offreId: choix?.value || undefined }, 'candidat');
+      bouton.disabled = false;
+      if (r.statut === 202) return afficherErreur(resultat, r.corps.message);
+      if (!r.ok) return afficherErreur(resultat, r.corps.erreur ?? 'La rédaction n’a pas pu se faire.');
+      resultat.replaceChildren();
+      await charger();
+      ouvrirDocument(r.corps.document.id);
+    });
+    return element('div', { classe: 'carte' }, element('div', { classe: 'nom' }, nom), element('div', { classe: 'detail' }, `${droits[code]} à rédiger`), choix, bouton);
+  });
+  zone.replaceChildren(...(cartes.length ? [element('div', { classe: 'cartes' }, ...cartes), resultat] : []));
+  const liste = info?.liste ?? [];
+  if (!liste.length) return vide($('#liste-documents'), cartes.length ? 'Aucun document rédigé pour l’instant.' : 'Aucun document. Le CV personnalisé, la lettre, le mail et le pack se commandent dans les services payants.');
+  $('#liste-documents').replaceChildren(...liste.map((x) => {
+    const voir = element('button', { type: 'button', classe: 'action secondaire' }, 'Ouvrir');
+    voir.addEventListener('click', () => ouvrirDocument(x.id));
+    return element('li', {}, element('div', { classe: 'titre' }, libelleProduit(x.produit)), element('div', { classe: 'detail' }, [x.offre, `rédigé le ${formatDate(x.le)}`].filter(Boolean).join(' · ')), element('div', { classe: 'actions' }, voir));
+  }));
+}
+
+async function ouvrirDocument(id) {
+  const zone = $('#document-ouvert');
+  const r = await appeler('candidat/document', { documentId: id }, 'candidat');
+  if (!r.ok) return afficherErreur(zone, r.corps.erreur ?? 'Document indisponible.');
+  const d = r.corps.document;
+  const texte = element('pre', { classe: 'document-redige' }, d.contenu);
+  const copier = element('button', { type: 'button', classe: 'action secondaire' }, 'Copier');
+  copier.addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(d.contenu);
+      copier.textContent = 'Copié';
+    } catch {
+      copier.textContent = 'Sélectionnez le texte pour le copier';
+    }
+  });
+  const fichier = URL.createObjectURL(new Blob([d.contenu], { type: 'text/plain;charset=utf-8' }));
+  const telecharger = element('a', { href: fichier, download: `${libelleProduit(d.produit).toLowerCase().replace(/[^a-z0-9]+/gi, '-')}.txt`, classe: 'action secondaire' }, 'Télécharger');
+  zone.replaceChildren(element('h3', {}, libelleProduit(d.produit)), texte, element('div', { classe: 'actions' }, copier, telecharger));
+  zone.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 // Interface 04 : section demandée avant la connexion (#offres, #analyse…) ramenée à l'écran
@@ -562,8 +672,8 @@ async function charger() {
 if (!lireSession('candidat')) allerConnexion('candidat');
 else {
   installerChat('candidat');
+  const retour = await verifierRetourPaiement('candidat', window.location.search);
   await charger();
-  const retour = messageRetourPaiement(window.location.search);
   if (retour) {
     afficherMessage(message, retour.texte, retour.type);
     window.history.replaceState(null, '', window.location.pathname);

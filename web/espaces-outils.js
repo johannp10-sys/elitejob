@@ -193,6 +193,43 @@ export function element(nom, attributs = {}, ...enfants) {
   return el;
 }
 
+// F2 (DT-049) : la commande payée est retenue dans l'onglet avant d'aller chez l'agrégateur,
+// pour relire son statut au retour sans attendre la notification.
+const CLE_PAIEMENT = 'elitejob-paiement';
+
+export function allerPayer(espace, commandeId, url) {
+  try {
+    sessionStorage.setItem(CLE_PAIEMENT, JSON.stringify({ espace, commandeId }));
+  } catch {
+    // Stockage indisponible : la relance planifiée relira le paiement.
+  }
+  window.location.href = url;
+}
+
+/** Au retour de la page de paiement : statut relu chez l'agrégateur ; message à afficher ou null. */
+export async function verifierRetourPaiement(espace, recherche) {
+  const base = messageRetourPaiement(recherche);
+  if (!base || new URLSearchParams(recherche ?? '').get('paiement') !== 'retour') return base;
+  let retenu = null;
+  try {
+    retenu = JSON.parse(sessionStorage.getItem(CLE_PAIEMENT) ?? 'null');
+    sessionStorage.removeItem(CLE_PAIEMENT);
+  } catch {
+    retenu = null;
+  }
+  if (!retenu || retenu.espace !== espace) return base;
+  const r = await appeler(`${espace}/paiement-verifier`, { commandeId: retenu.commandeId }, espace);
+  return messagePaiementVerifie(r.ok ? r.corps.statut : null) ?? base;
+}
+
+export function messagePaiementVerifie(statut) {
+  if (statut === 'reussi') return { texte: 'Paiement confirmé : votre service est actif.', type: 'succes', regle: true };
+  if (statut === 'en_attente') {
+    return { texte: 'Notre partenaire n’a pas encore confirmé le paiement. Votre service s’active dès sa confirmation : inutile de payer une seconde fois.', type: 'succes' };
+  }
+  return null;
+}
+
 /** Message au retour de la page de paiement de l'agrégateur (?paiement=retour ou annule). */
 export function messageRetourPaiement(recherche) {
   const etat = new URLSearchParams(recherche ?? '').get('paiement');
@@ -229,10 +266,7 @@ export function blocFacture(espace, facture, zoneMessage) {
   bouton.addEventListener('click', async () => {
     bouton.disabled = true;
     const r = await appeler(`${espace}/payer`, { commandeId: facture.commandeId }, espace);
-    if (r.ok && r.corps.urlPaiement) {
-      window.location.href = r.corps.urlPaiement;
-      return;
-    }
+    if (r.ok && r.corps.urlPaiement) return allerPayer(espace, facture.commandeId, r.corps.urlPaiement);
     if (r.ok && r.corps.regle) afficherMessage(zoneMessage, r.corps.message, 'succes');
     else afficherMessage(zoneMessage, r.corps.erreur ?? 'Le paiement n’a pas pu être ouvert.');
     bouton.disabled = false;

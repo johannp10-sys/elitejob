@@ -41,6 +41,11 @@ import {
   deciderDemandeCertification,
   lirePieceDeposee,
   type TypeHistoriqueRecruteur,
+  enregistrerOuverturePaiement,
+  jetonsPaiement,
+  preparerReprisePaiement,
+  dernierCvCandidat,
+  lireDocumentCandidat,
 } from '../agents/transversal/agent-21-supabase';
 import { certifierEtEnregistrerEntreprise, type DecisionCertificationEntreprise } from '../agents/verification/agent-6-certif-recruteur';
 import {
@@ -49,9 +54,11 @@ import {
   ouvrirPaiement,
   preparerFacture,
   type DependancesPaiement,
+  relancerStatut,
 } from '../agents/transversal/agent-17-paiement';
 import { notifierCodeConnexion, type NotificationCodeConnexion } from '../agents/communication/agent-16-notification';
 import { enregistrerReaction, recommanderCandidats } from '../agents/matching/agent-12-recommandation-candidats';
+import { redigerDocument } from '../agents/communication/agent-15-redaction';
 import { statistiquesCandidat } from '../agents/transversal/agent-18-analytics';
 import { diagnosticCvGratuit } from '../agents/analyse-cv/agent-8-analyse-cv';
 import {
@@ -103,8 +110,10 @@ const LONGUEUR_QUESTION_AIDE_MAX = 500;
 const LONGUEUR_REPONSE_SIMULATION_MAX = 4000;
 const FORMATS_CV: FormatPiece[] = ['pdf', 'docx'];
 
+// S1 (DT-049) : la correction de CV par la plateforme n'est pas commandable tant qu'elle n'est
+// pas livrée (la base la refuse aussi).
 const PRODUITS_CANDIDAT = [
-  'bronze', 'argent', 'or', 'diamant', 'correction_cv', 'cv_personnalise', 'lettre_motivation',
+  'bronze', 'argent', 'or', 'diamant', 'cv_personnalise', 'lettre_motivation',
   'mail_recruteur', 'pack_complet', 'simulation_entretien',
 ];
 const PRODUITS_RECRUTEUR = [
@@ -135,6 +144,9 @@ export interface BaseEspaces {
   publierOffreRecruteur: typeof publierOffreRecruteur;
   revelerProfilQuota: typeof revelerProfilQuota;
   commandeDuCompte: typeof commandeDuCompte;
+  preparerReprisePaiement: typeof preparerReprisePaiement;
+  dernierCvCandidat: typeof dernierCvCandidat;
+  lireDocumentCandidat: typeof lireDocumentCandidat;
 }
 
 const baseParDefaut: BaseEspaces = {
@@ -156,12 +168,15 @@ const baseParDefaut: BaseEspaces = {
   publierOffreRecruteur,
   revelerProfilQuota,
   commandeDuCompte,
+  preparerReprisePaiement,
+  dernierCvCandidat,
+  lireDocumentCandidat,
 };
 
 // Agrégateurs réels réglés sur ce serveur (PayDunya, choisi le 18/12/2026) : branchés seulement
 // si leurs clés sont définies ; sinon le paiement répond « pas encore ouvert ».
 const paiementParDefaut: DependancesPaiement = {
-  depot: { creerCommande, lireCommande, confirmerPaiement },
+  depot: { creerCommande, lireCommande, confirmerPaiement, enregistrerOuverture: enregistrerOuverturePaiement, jetonsPaiement },
   agregateurs: agregateursDuServeur(),
 };
 
@@ -190,6 +205,7 @@ export interface ServicesEspaces {
   preparerDepotEntreprise: (entrepriseId: string, type: 'rccm' | 'ifu', format: FormatPiece) => ReturnType<typeof preparerDepotPiece>;
   certifierEntreprise: (input: DemandeCertificationEntreprise) => Promise<DecisionCertificationEntreprise>;
   historiqueRecruteur: typeof lireHistoriqueRecruteur;
+  rediger: typeof redigerDocument;
 }
 
 export interface DemandeCertificationEntreprise {
@@ -255,6 +271,7 @@ const servicesParDefaut: ServicesEspaces = {
   preparerDepotEntreprise: (entrepriseId, type, format) => preparerDepotPiece({ candidatId: entrepriseId, type, format }),
   certifierEntreprise: certifierEntrepriseParDefaut,
   historiqueRecruteur: lireHistoriqueRecruteur,
+  rediger: (d, o) => redigerDocument(d, o),
 };
 
 export interface DependancesEspaces {
@@ -380,6 +397,8 @@ const MESSAGES_BASE: [RegExp, string, number][] = [
   [/Analyse multi-CV introuvable/i, 'Analyse introuvable.', 404],
   [/Analyse multi-CV non réglée/i, "Réglez d'abord l'analyse.", 409],
   [/Simulation introuvable/i, 'Simulation introuvable.', 404],
+  [/avoir prévu pour cette commande a déjà servi/i, 'L’avoir prévu pour cette commande a déjà servi : refaites votre commande pour obtenir le bon montant.', 409],
+  [/pas encore disponible/i, 'Ce service n’est pas encore disponible.', 409],
 ];
 
 function reponseErreur(e: unknown): Response {
@@ -673,8 +692,34 @@ async function payer(
   const facture = await paiement.depot.lireCommande(commandeId);
   if (facture.montantTotal === 0) return json(200, { regle: true, message: 'Commande déjà réglée par vos avoirs.' });
   if (facture.statut !== 'en_attente') return json(409, { erreur: "Cette commande n'est plus à payer." });
+  // F3 : un avoir rendu (nouveau panier, délai dépassé) est repris s'il est encore libre.
+  await base.preparerReprisePaiement(commandeId);
   const { urlPaiement } = await ouvrirPaiement(paiement, facture, undefined, esp);
-  return json(200, { urlPaiement });
+  return json(200, { urlPaiement, commandeId });
+}
+
+/**
+ * F2 : au retour de la page de paiement, la plateforme relit le statut chez l'agrégateur, sans
+ * attendre sa notification (perdue ou en retard). Une relance qui échoue laisse la commande
+ * telle quelle ; la tâche planifiée relira plus tard.
+ */
+async function verifierPaiement(
+  esp: Espace,
+  compte: string,
+  corps: Record<string, unknown>,
+  base: BaseEspaces,
+  paiement: DependancesPaiement
+): Promise<Response> {
+  const commandeId = identifiant(corps.commandeId, 'Commande');
+  if (!(await base.commandeDuCompte(esp, compte, commandeId))) return json(404, { erreur: 'Commande introuvable' });
+  const facture = await paiement.depot.lireCommande(commandeId);
+  let statut = facture.statut;
+  try {
+    statut = await relancerStatut(paiement, facture);
+  } catch {
+    // L'agrégateur ne répond pas : rien n'est décidé.
+  }
+  return json(200, { statut });
 }
 
 // ----------------------------------------------------------------------------
@@ -756,6 +801,37 @@ async function routeCandidat(
     }
     case 'payer':
       return payer('candidat', candidat, corps, base, paiement);
+    case 'paiement-verifier':
+      return verifierPaiement('candidat', candidat, corps, base, paiement);
+    // Documents rédigés (S1, DT-049) : rédaction depuis le dernier CV lu, retrouvée à chaque
+    // connexion ; le droit n'est consommé qu'au document enregistré.
+    case 'redaction': {
+      const produit = corps.produit;
+      if (produit !== 'cv_personnalise' && produit !== 'lettre_motivation' && produit !== 'mail_recruteur') {
+        throw new RequeteInvalideError('Document : CV personnalisé, lettre de motivation ou mail au recruteur');
+      }
+      const offreId = corps.offreId ? identifiant(corps.offreId, 'Offre') : undefined;
+      const chemin = await base.dernierCvCandidat(candidat);
+      if (!chemin) return json(409, { erreur: 'Envoyez d’abord votre CV depuis l’écran des pièces : la rédaction part de votre CV.' });
+      const r = await services.rediger({ candidatId: candidat, produit, cv: await services.documentCv(chemin), offreId });
+      switch (r.statut) {
+        case 'livre':
+          return json(201, { document: { id: r.redactionId, contenu: r.contenu, manques: r.manques ?? [] } });
+        case 'non_paye':
+          return json(402, { erreur: 'Ce document n’est pas encore payé.' });
+        case 'en_attente':
+          return json(202, { message: 'La rédaction n’a pas pu se faire pour le moment. Votre droit est gardé : réessayez dans quelques minutes.' });
+        case 'illisible':
+          return json(422, { erreur: 'Votre CV n’a pas pu être lu. Envoyez une version PDF ou Word plus nette depuis l’écran des pièces.' });
+        default:
+          return json(422, { erreur: r.motif });
+      }
+    }
+    case 'document': {
+      const d = await base.lireDocumentCandidat(candidat, identifiant(corps.documentId, 'Document'));
+      if (!d) return json(404, { erreur: 'Document introuvable.' });
+      return json(200, { document: d });
+    }
     default:
       return json(404, { erreur: 'Adresse inconnue' });
   }
@@ -980,6 +1056,8 @@ async function routeRecruteur(
     }
     case 'payer':
       return payer('recruteur', recruteur, corps, base, paiement);
+    case 'paiement-verifier':
+      return verifierPaiement('recruteur', recruteur, corps, base, paiement);
     default:
       return json(404, { erreur: 'Adresse inconnue' });
   }

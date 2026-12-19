@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   associerFichiersAuxNumeros,
+  messagePaiementVerifie,
   codeValide,
   emailValide,
   formatDate,
@@ -115,4 +116,10 @@ test('reprise multi-CV (M2) : numéros stables, fichiers déjà lus écartés, r
   assert.deepEqual(r.aTraiter.map((x) => [x.numero, x.fichier.name]), [[2, 'b.pdf'], [3, 'c.pdf']]);
   assert.equal(r.dejaLus, 1);
   assert.equal(r.enTrop, 0);
+});
+
+test('F2 : message au retour de paiement selon le statut relu chez l’agrégateur', () => {
+  assert.equal(messagePaiementVerifie('reussi').regle, true);
+  assert.match(messagePaiementVerifie('en_attente').texte, /inutile de payer une seconde fois/);
+  assert.equal(messagePaiementVerifie(null), null);
 });

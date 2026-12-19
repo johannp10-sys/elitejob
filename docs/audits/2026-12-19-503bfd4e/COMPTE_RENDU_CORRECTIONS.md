@@ -8,6 +8,7 @@ Toutes les preuves ci-dessous sont **locales** : base PostgreSQL en mémoire qui
 | 1 · Candidat | E1, C1, C2, V1, V2 (DT-046) | Voir ci-dessous | Migration à pousser par le fondateur | Recette sur la base de démonstration |
 | 2 · Recruteur | R1, R2, R3 (partie technique), V3 (DT-047) | Voir ci-dessous | Migration à pousser ; moment de facturation de la certification et promesse de recherche à décider | Comparaison du classement IA sur profils annotés |
 | 3 · Analyse multi-CV | M1, M2, M3, M4, I2, I3 (DT-048) | Voir ci-dessous | Migration à pousser ; délai de conservation des CV à décider (7 jours provisoires) | Réouverture d'un paiement en attente (lot 4, F2) |
+| 4 · Services payés | F2, F3, S1, S2, S4 (DT-049) | Voir ci-dessous | Migration à pousser ; durée de réservation des avoirs à décider (24 h provisoires) ; correction payante fermée en attendant sa livraison | Même test de notification perdue avec le prestataire retenu |
 
 ## Lot 1 · Candidat
 
@@ -45,3 +46,17 @@ Limites de la preuve : l'enchaînement complet de l'Agent #23 (lecture IA réell
 Régression : suite complète verte (488 tests), vérification des types et lint sans erreur.
 
 Limites de la preuve : stockage et IA simulés ; la purge doit être planifiée sur le serveur (`npx tsx src/agents/analyse-cv/analyse-multi-cv/purger.ts`, une fois par jour). Le délai de 7 jours est provisoire. Une commande en attente ne peut pas encore être rouverte depuis l'espace (lot 4, F2).
+
+## Lot 4 · Services payés et récupération
+
+| Réf. | Correction | Test qui reproduit le cas | Résultat |
+| --- | --- | --- | --- |
+| F2 | Jeton gardé à l'ouverture ; relance par jeton ; statut relu au retour de paiement ; tâche planifiée. | `src/agents/transversal/agent-17-paiement/adaptateur-paydunya.test.ts` (adaptateur réel, transport fictif : notification perdue, puis tardive et répétée) ; `src/test-support/audit-lot4-services.test.ts` (jetons, relances espacées) ; `src/api/espaces.test.ts` (`paiement-verifier`). | Le rattrapage relit `confirm/<jeton>` et confirme ; une commande réglée n'est plus relue. |
+| F3 | Avoir réservé puis consommé ; libéré par un nouveau panier ou le délai ; repris s'il est libre. | `audit-lot4-services.test.ts` : panier abandonné, nouveau panier, paiement tardif de l'ancien ; délai dépassé, reprise, avoir pris ailleurs. | L'avoir de 500 F n'a qu'une destination vérifiable ; écart signalé (`avoir_deja_utilise`). |
+| S1 | Correction payante fermée (écran, API, base, courriels) ; « Mes documents » : rédaction, droits restants, ouverture, copie, téléchargement. | `audit-lot4-services.test.ts` (pack : trois droits, document retrouvé, document d'un autre refusé) ; `espaces.test.ts` (rédaction depuis le dernier CV lu, sans CV, document). | Les trois documents du pack se retrouvent depuis une nouvelle session. |
+| S2 | Entretiens en cours et terminés renvoyés par l'espace ; reprise sans rachat. | `audit-lot4-services.test.ts` (entretien commencé, droit utilisé, session renvoyée). | Reprise possible sur un second appareil. |
+| S4 | File de relecture des commentaires, responsable, décision tracée. | `audit-lot4-services.test.ts` (prise en charge, transmission, double décision refusée, sans droit refusé) ; `src/api/console.test.ts`. | Le commentaire transmis apparaît chez le candidat. |
+
+Régression : suite complète verte (499 tests), vérification des types et lint sans erreur. Un ancien test commandait la correction payante : il commande désormais la simulation.
+
+Limites de la preuve : PayDunya en bac à sable simulé (aucun appel réel) ; tâches planifiées à installer sur le serveur (`npx tsx src/agents/transversal/agent-17-paiement/relancer.ts` toutes les 5 minutes). Le tableau de bord de la console compte encore une réservation d'avoir comme « utilisée » (à distinguer avec l'interface 01). Rédaction IA simulée ; écrans non vus dans un vrai navigateur.

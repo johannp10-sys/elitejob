@@ -659,6 +659,23 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 
 **Ce qui ferait revenir sur cette décision :** la décision du fondateur sur le délai de conservation ; le stockage du jeton de paiement (lot 4, F2) permettra de rouvrir la commande en attente au lieu de demander d'attendre.
 
+## DT-049 — Corrections de l'audit du 19/12/2026, lot 4 « Services payés et récupération »
+
+**Statut :** obligatoire. Migration `20261219040000_audit_lot4_services.sql`, **à relire et à pousser par le fondateur**.
+
+**Constat :** la relance d'un paiement PayDunya n'avait que la référence et ne relisait rien (F2) ; un avoir était bloqué dès la facture, sans retour sur panier abandonné (F3) ; CV personnalisé, lettre, mail et pack se vendaient sans écran pour les obtenir, la correction payante sans livraison du tout (S1) ; un entretien commencé n'était retrouvé que dans l'onglet (S2) ; les commentaires recruteurs « à relire » n'avaient ni file ni responsable (S4).
+
+**Décision :**
+- **F2** : le jeton de l'agrégateur est gardé dès l'ouverture (`ouvertures_paiement`), avant d'envoyer le client payer ; la relance relit chaque jeton gardé ; au retour de la page de paiement, l'espace relit le statut (`paiement-verifier`) ; tâche planifiée toutes les 5 minutes (`agent-17-paiement/relancer.ts`), espacée à 1 h après la première heure, arrêtée à 7 jours. La base reste seule juge (confirmation idempotente).
+- **F3** : un avoir est **réservé** par la commande en attente et **consommé** à sa confirmation. Une nouvelle commande du client rend la réservation de l'ancienne ; une réservation de plus de **24 heures (délai provisoire, à décider par le fondateur)** est rendue. Reprendre un paiement reprend l'avoir s'il est libre, sinon refus clair (« refaites votre commande »). Paiement tardif d'une commande dont l'avoir a servi ailleurs : service livré, anomalie `avoir_deja_utilise` pour le rapprochement ; l'avoir garde une seule destination.
+- **S1** : la correction de CV par la plateforme n'est plus proposée, ni commandable (refus de la base), et les deux courriels qui l'annonçaient avec un prix écrit dans le code ne la proposent plus ; la correction gratuite reste. CV personnalisé, lettre et mail (et pack) se rédigent depuis « Mes documents » à partir du dernier CV lu, sont retrouvés à chaque connexion (ouvrir, copier, télécharger), avec les droits restants. Toujours pas de lettre ni de mail pour une offre Elite Job (anonymat).
+- **S2** : l'espace renvoie les entretiens en cours et terminés ; reprise sur un autre appareil sans rachat ; évaluations passées consultables.
+- **S4** : file « Commentaires de recruteurs à relire » dans la console (droit `commentaires.moderer`) : responsable qui s'en occupe, transmission ou refus avec motif, décision gardée au journal.
+
+**Raisonnement :** chaque achat se retrouve depuis le compte, un paiement perdu se rattrape sans intervention, et un avoir n'a jamais deux destinations.
+
+**Ce qui ferait revenir sur cette décision :** la durée de réservation des avoirs fixée par le fondateur ; la décision de livrer la correction payante (il faudra alors la rouvrir dans la base et l'écran) ; le prestataire de paiement finalement retenu (même test de notification perdue à rejouer).
+
 ## Modèle d'entrée pour les futures décisions
 
 ```

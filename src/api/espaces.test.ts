@@ -106,6 +106,9 @@ function environnement(surcharge: Partial<BaseEspaces> = {}) {
     async commandeDuCompte(_e, _c, commandeId) {
       return commandeId === COMMANDE;
     },
+    async preparerReprisePaiement() {},
+    async dernierCvCandidat() { return null; },
+    async lireDocumentCandidat() { return null; },
     ...surcharge,
   };
   const paiement: DependancesPaiement = {
@@ -375,6 +378,76 @@ test('paiement : sans agrégateur branché, la commande est gardée et un messag
   const p = await traiterRequeteEspaces(requete('/candidat/payer', { commandeId: COMMANDE }, auth), deps);
   assert.equal(p.status, 503);
   assert.match((await corpsDe(p)).erreur, /pas encore ouvert/);
+  // S1 : la correction de CV par la plateforme n'est pas commandable.
+  assert.equal((await traiterRequeteEspaces(requete('/candidat/commande', { produits: ['correction_cv'] }, auth), deps)).status, 400);
+});
+
+test('F2, F3 (DT-049) : statut relu au retour de paiement ; avoir déjà servi = refus clair avant l’ouverture', async () => {
+  let reprise = async (): Promise<void> => {};
+  const { deps } = environnement({ async preparerReprisePaiement() { return reprise(); } });
+  const lus: (string | undefined)[] = [];
+  const confirmes: unknown[] = [];
+  const depotInitial = deps.paiement!.depot;
+  deps.paiement = {
+    depot: {
+      ...depotInitial,
+      lireCommande: async () => ({ ...(await depotInitial.lireCommande(COMMANDE)), agregateur: 'agg', statut: 'en_attente' as const }),
+      jetonsPaiement: async () => ['tok_recent', 'tok_ancien'],
+      confirmerPaiement: async (x) => { confirmes.push(x); return 'reussi'; },
+    },
+    agregateurs: {
+      agg: {
+        code: 'agg',
+        ouvrirPaiement: async () => ({ urlPaiement: 'https://pay.example/x' }),
+        verifierNotification: () => null,
+        lireStatut: async (reference, jeton) => {
+          lus.push(jeton);
+          return jeton === 'tok_ancien' ? { reference, statut: 'reussi' as const, montant: 1000, devise: 'XOF' } : { reference, statut: 'en_attente' as const, montant: 1000, devise: 'XOF' };
+        },
+      },
+    },
+  };
+  const auth = { Authorization: `Bearer ${signerJeton(CANDIDAT, 'session-candidat', new Date(Date.now() + 3600_000))}` };
+  const appel = (chemin: string, corps: unknown) => traiterRequeteEspaces(requete(chemin, corps, auth), deps);
+  assert.equal((await appel('/candidat/paiement-verifier', { commandeId: OFFRE })).status, 404);
+  const v = await corpsDe(await appel('/candidat/paiement-verifier', { commandeId: COMMANDE }));
+  assert.equal(v.statut, 'reussi');
+  assert.deepEqual(lus, ['tok_recent', 'tok_ancien'], 'chaque jeton gardé est relu');
+  assert.equal(confirmes.length, 1);
+  reprise = async () => { throw new Error('fn_preparer_reprise_paiement : L\'avoir prévu pour cette commande a déjà servi : refaites votre commande'); };
+  const refus = await appel('/candidat/payer', { commandeId: COMMANDE });
+  assert.equal(refus.status, 409);
+  assert.match((await corpsDe(refus)).erreur, /refaites votre commande/);
+});
+
+test('S1 (DT-049) : document rédigé depuis le dernier CV lu, retrouvé ensuite ; sans CV, message clair', async () => {
+  const CHEMIN = `${CANDIDAT}/cv/44444444-4444-4444-8444-444444444444.pdf`;
+  let cv: string | null = null;
+  const { deps } = environnement({
+    async dernierCvCandidat() { return cv; },
+    async lireDocumentCandidat(c, id) {
+      return c === CANDIDAT && id === COMMANDE ? { id, produit: 'lettre_motivation' as const, offre: null, contenu: 'Objet : candidature', le: '2026-12-19' } : null;
+    },
+  });
+  const demandes: unknown[] = [];
+  deps.services = {
+    ...deps.services,
+    documentCv: async (chemin) => ({ type: 'cv', chemin, url: 'https://stockage.example/l' }),
+    rediger: async (d) => { demandes.push(d); return { statut: 'livre' as const, redactionId: COMMANDE, contenu: 'Objet : candidature' }; },
+  };
+  const auth = { Authorization: `Bearer ${signerJeton(CANDIDAT, 'session-candidat', new Date(Date.now() + 3600_000))}` };
+  const appel = (chemin: string, corps: unknown) => traiterRequeteEspaces(requete(chemin, corps, auth), deps);
+  assert.equal((await appel('/candidat/redaction', { produit: 'correction_cv' })).status, 400);
+  const sansCv = await appel('/candidat/redaction', { produit: 'lettre_motivation' });
+  assert.equal(sansCv.status, 409);
+  assert.match((await corpsDe(sansCv)).erreur, /écran des pièces/);
+  cv = CHEMIN;
+  const fait = await appel('/candidat/redaction', { produit: 'lettre_motivation' });
+  assert.equal(fait.status, 201);
+  assert.equal((await corpsDe(fait)).document.id, COMMANDE);
+  assert.equal((demandes[0] as { cv: { chemin: string } }).cv.chemin, CHEMIN);
+  assert.equal((await corpsDe(await appel('/candidat/document', { documentId: COMMANDE }))).document.contenu, 'Objet : candidature');
+  assert.equal((await appel('/candidat/document', { documentId: OFFRE })).status, 404);
 });
 
 test('candidat : diagnostic CV gratuit et simulation sur son seul CV, conseils RH, aide au prix de son palier', async () => {

@@ -88,3 +88,27 @@ export async function lireRedactionsCandidat(candidatId: string): Promise<Redact
     creeLe: new Date(r.created_at),
   }));
 }
+
+// --- Audit du 19/12/2026, lot 4 (S1, DT-049) : restitution des documents rédigés ---
+
+export interface DocumentRedige {
+  id: string;
+  produit: ProduitRedaction;
+  offre: string | null;
+  contenu: string;
+  le: string;
+}
+
+/** Dernier CV lu du candidat (écran des pièces) : source des rédactions ; null s'il n'en a pas. */
+export async function dernierCvCandidat(candidatId: string): Promise<string | null> {
+  const { data, error } = await getSupabaseClient().rpc('fn_dernier_cv_candidat', { p_candidat: candidatId });
+  if (error) throw error;
+  return (data as string | null) ?? null;
+}
+
+/** Document rédigé du candidat (jamais celui d'un autre) ; null s'il n'existe pas. */
+export async function lireDocumentCandidat(candidatId: string, documentId: string): Promise<DocumentRedige | null> {
+  const { data, error } = await getSupabaseClient().rpc('fn_document_candidat', { p_candidat: candidatId, p_document: documentId });
+  if (error) throw error;
+  return (data as DocumentRedige | null) ?? null;
+}

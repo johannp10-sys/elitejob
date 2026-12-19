@@ -422,6 +422,20 @@ async function action(
       await appel('fn_admin_publier_avis', { p_avis: identifiant(corps.avis, 'Avis'), p_publier: booleen(corps.publier, 'Publier') });
       return json(200, { ok: true });
 
+    // S4 (DT-049) : commentaires des recruteurs que le filtre n'a pas su trancher.
+    case 'commentaires':
+      return json(200, await appel('fn_admin_commentaires_a_relire', { p_limite: 100 }));
+    case 'commentaire-prendre':
+      await appel('fn_admin_prendre_commentaire', { p_reaction: identifiant(corps.commentaire, 'Commentaire') });
+      return json(200, { ok: true });
+    case 'commentaire-decider':
+      await appel('fn_admin_decider_commentaire', {
+        p_reaction: identifiant(corps.commentaire, 'Commentaire'),
+        p_transmettre: booleen(corps.transmettre, 'Transmettre'),
+        p_motif: corps.motif === undefined || corps.motif === null || corps.motif === '' ? null : texte(corps.motif, 'Motif', 300),
+      });
+      return json(200, { ok: true });
+
     case 'cgu':
       return json(200, await appel('fn_admin_lister_versions_cgu'));
     case 'cgu-publier': {

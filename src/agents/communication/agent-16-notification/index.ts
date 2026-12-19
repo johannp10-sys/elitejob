@@ -103,9 +103,10 @@ export interface NotificationRapportCv {
 }
 
 // Niveau 1 : UN SEUL rapport, général et complet (DT-015, règle A5), qui regroupe toutes les
-// anomalies du CV. S'il y a des incohérences, le niveau 1 est suspendu et deux options sont
-// proposées (gratuite, ou correction par la plateforme pour 1 000 F, produit correction_cv) ;
-// s'il n'y a que des fautes, le niveau 1 est validé et la correction est seulement proposée.
+// anomalies du CV. S'il y a des incohérences, le niveau 1 est suspendu et le candidat corrige et
+// renvoie son CV (gratuit) ; s'il n'y a que des fautes, le niveau 1 est validé.
+// Audit du 19/12/2026 (S1, DT-049) : la correction payante par la plateforme n'est plus proposée
+// tant qu'elle n'est pas livrée (et aucun prix n'est écrit dans le code).
 export async function notifierRapportCv(
   input: NotificationRapportCv,
   envoyeur: EnvoyeurEmail = envoyeurEmailParDefaut()
@@ -122,10 +123,8 @@ export async function notifierRapportCv(
     lignes('Incohérences entre votre CV et votre identité :', input.ecarts) +
       lignes('Fautes et améliorations possibles :', input.fautes) +
       (bloquant
-        ? `Deux options :\n1. Corrigez et renvoyez votre CV vous-même (gratuit).\n` +
-          `2. Laissez notre équipe corriger pour vous (1 000 F) : votre nom, votre email et votre ` +
-          `téléphone seront alignés sur ceux confirmés, et la vérification reprendra dès le paiement confirmé.`
-        : `Notre équipe peut corriger ces points pour 1 000 F. Votre niveau 1 est déjà validé.`)
+        ? `Corrigez ces points et renvoyez votre CV depuis votre espace (gratuit) : la vérification reprendra aussitôt.`
+        : `Votre niveau 1 est déjà validé. Vous pouvez corriger ces points et renvoyer votre CV quand vous le souhaitez.`)
   );
 }
 
@@ -184,9 +183,9 @@ export interface NotificationChoixCorrection {
   motif: string;
 }
 
-// Incohérence "corrigible" (Agent #2/#3) : propose les 2 options (gratuite
-// par le candidat, ou payante 1 000 F via Agent #15) plutôt que la simple
-// notification DT-006.
+// Incohérence "corrigible" (Agent #2/#3) : le candidat corrige et resoumet (gratuit) plutôt que
+// la simple notification DT-006. La correction payante n'est plus proposée tant qu'elle n'est pas
+// livrée (audit du 19/12/2026, S1, DT-049).
 export async function notifierChoixCorrection(
   input: NotificationChoixCorrection,
   envoyeur: EnvoyeurEmail = envoyeurEmailParDefaut()
@@ -198,10 +197,7 @@ export async function notifierChoixCorrection(
     `Certification niveau ${input.niveau} — correction nécessaire`,
     `Une incohérence a été détectée sur ${libelle}.\n\n` +
       `Motif : ${input.motif}\n\n` +
-      `Deux options :\n` +
-      `1. Corrigez et resoumettez votre CV vous-même (gratuit).\n` +
-      `2. Laissez notre équipe corriger pour vous (1 000 F) — la vérification ` +
-      `reprendra automatiquement dès le paiement confirmé.`
+      `Corrigez ce point et renvoyez la pièce depuis votre espace (gratuit) : la vérification reprendra aussitôt.`
   );
 }
 

@@ -102,7 +102,7 @@ const ONGLETS = [
   { id: 'equipe', titre: 'Équipe', droit: null, afficher: ongletEquipe },
   { id: 'pays', titre: 'Pays et paiement', droit: 'pays.lire', afficher: ongletPays },
   { id: 'ia', titre: 'IA', droit: 'ia.journal.lire', afficher: ongletIa },
-  { id: 'avis', titre: 'Avis', droit: null, afficher: ongletAvis },
+  { id: 'avis', titre: 'Avis et commentaires', droit: 'commentaires.moderer', afficher: ongletAvis },
   { id: 'cgu', titre: 'CGU', droit: 'cgu.publier', afficher: ongletCgu },
   { id: 'journal', titre: 'Journal', droit: 'historique.lire', afficher: ongletJournal },
 ];
@@ -549,9 +549,47 @@ async function ongletIa() {
   );
 }
 
+/** S4 (DT-049) : commentaires des recruteurs en attente, avec leur responsable et la décision. */
+async function blocCommentaires() {
+  const r = await appelerConsole('commentaires');
+  if (!r.ok) return element('div', {}, element('h2', {}, 'Commentaires de recruteurs à relire'), erreurLecture(r));
+  const lignes = (r.corps ?? []).map((c) => {
+    const motif = element('input', { type: 'text', maxlength: '300', placeholder: 'Motif du refus (facultatif)', 'aria-label': 'Motif du refus' });
+    const actions = element('div', { classe: 'actions' });
+    if (!c.responsable) {
+      const prendre = element('button', { type: 'button', classe: 'secondaire' }, 'Je m’en occupe');
+      prendre.addEventListener('click', async () => {
+        if (await executer('commentaire-prendre', { commentaire: c.id }, 'Commentaire pris en charge.')) ongletAvis();
+      });
+      actions.append(prendre);
+    }
+    const transmettre = element('button', { type: 'button' }, 'Transmettre au candidat');
+    transmettre.addEventListener('click', async () => {
+      if (await executer('commentaire-decider', { commentaire: c.id, transmettre: true }, 'Commentaire transmis.')) ongletAvis();
+    });
+    const refuser = element('button', { type: 'button', classe: 'secondaire' }, 'Refuser');
+    refuser.addEventListener('click', async () => {
+      if (await executer('commentaire-decider', { commentaire: c.id, transmettre: false, motif: motif.value.trim() }, 'Commentaire refusé.')) ongletAvis();
+    });
+    actions.append(transmettre, refuser);
+    const suivi = c.responsable ? `Pris en charge par ${c.responsable}${c.prisLe ? ` le ${formatDate(c.prisLe)}` : ''}` : 'Personne ne s’en occupe encore';
+    return element('li', {}, element('div', { classe: 'titre' }, `${c.entreprise} · reçu le ${formatDate(c.le)} `, element('span', { classe: 'badge attente' }, 'À relire')),
+      element('p', {}, c.texte), element('div', { classe: 'detail' }, suivi), motif, actions);
+  });
+  return element(
+    'div',
+    {},
+    element('h2', {}, 'Commentaires de recruteurs à relire'),
+    element('p', { classe: 'aide' }, 'Le filtre n’a pas su trancher ces commentaires. Un commentaire transmis apparaît chez le candidat, sans l’identité de l’entreprise. Chaque décision est gardée au journal.'),
+    lignes.length ? element('ul', { classe: 'liste' }, ...lignes) : element('p', { classe: 'aide' }, 'Aucun commentaire en attente.'),
+  );
+}
+
 async function ongletAvis() {
+  const commentaires = await blocCommentaires();
+  if (!profil?.superAdmin) return contenu.replaceChildren(commentaires);
   const r = await appelerConsole('avis');
-  if (!r.ok) return contenu.replaceChildren(erreurLecture(r));
+  if (!r.ok) return contenu.replaceChildren(commentaires, erreurLecture(r));
   const lignes = (r.corps ?? []).map((a) => {
     const etat = a.publie
       ? element('span', { classe: 'badge ok' }, 'Publié')
@@ -569,6 +607,7 @@ async function ongletAvis() {
     return element('li', {}, element('div', { classe: 'titre' }, `${'★'.repeat(a.note)}${'☆'.repeat(5 - a.note)} · ${a.auteur === 'candidat' ? 'Candidat' : 'Recruteur'}${a.pays ? ` · ${a.pays}` : ''} `, etat), element('p', {}, a.texte), element('div', { classe: 'detail' }, formatDate(a.le)), actions);
   });
   contenu.replaceChildren(
+    commentaires,
     element('h2', {}, 'Avis à relire'),
     element('p', { classe: 'aide' }, 'Un avis n’apparaît sur le site qu’après votre accord. Le nom et l’entreprise ne sont jamais montrés.'),
     lignes.length ? element('ul', { classe: 'liste' }, ...lignes) : element('p', { classe: 'aide' }, 'Aucun avis pour le moment.'),

@@ -140,6 +140,15 @@ test('console : acteur de la session, droits de la base, compte désactivé', as
   assert.equal(appels.at(-1)?.f, 'fn_admin_publier_cgu_avec_texte');
   assert.equal(appels.at(-1)?.params.p_texte, 'Texte');
 
+  // S4 (DT-049) : décision sur un commentaire en attente, motif facultatif borné.
+  const ID = '55555555-5555-4555-8555-555555555555';
+  assert.equal((await appeler('commentaire-decider', { commentaire: ID, transmettre: false, motif: 'Contact déguisé' }, session)).statut, 200);
+  assert.equal(appels.at(-1)?.f, 'fn_admin_decider_commentaire');
+  assert.deepEqual([appels.at(-1)?.params.p_reaction, appels.at(-1)?.params.p_transmettre, appels.at(-1)?.params.p_motif], [ID, false, 'Contact déguisé']);
+  assert.equal((await appeler('commentaire-decider', { commentaire: ID, transmettre: 'oui' }, session)).statut, 400);
+  assert.equal((await appeler('commentaire-prendre', { commentaire: ID }, session)).statut, 200);
+  assert.equal(appels.at(-1)?.f, 'fn_admin_prendre_commentaire');
+
   etat.actif = false;
   assert.equal((await appeler('prix', {}, session)).statut, 401);
   assert.equal((await appeler('prix', {})).statut, 401);

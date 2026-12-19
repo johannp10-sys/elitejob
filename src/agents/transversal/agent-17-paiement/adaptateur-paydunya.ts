@@ -100,7 +100,10 @@ export class AgregateurPayDunya implements Agregateur {
     if (url.protocol !== 'https:' || !(url.hostname === 'paydunya.com' || url.hostname.endsWith('.paydunya.com'))) {
       throw new PayDunyaRefuseError('Adresse de paiement PayDunya inattendue');
     }
-    return { urlPaiement: url.toString() };
+    // F2 (audit du 19/12/2026) : le jeton de la facture est rendu pour être gardé en base ; sans
+    // lui, une notification perdue ne pourrait plus être rattrapée.
+    const jeton = typeof reponse.token === 'string' && /^[A-Za-z0-9_-]{1,100}$/.test(reponse.token) ? reponse.token : undefined;
+    return jeton ? { urlPaiement: url.toString(), jeton } : { urlPaiement: url.toString() };
   }
 
   verifierNotification(corpsBrut: string, entetes: Record<string, string | undefined>): AvisPaiement | null {

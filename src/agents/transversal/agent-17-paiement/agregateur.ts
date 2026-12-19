@@ -20,6 +20,8 @@ export interface DemandePaiement {
 export interface PaiementOuvert {
   /** Page de paiement de l'agrégateur, où le client choisit son moyen et valide avec son code. */
   urlPaiement: string;
+  /** Identifiant du paiement chez l'agrégateur (PayDunya : jeton de facture), gardé dès l'ouverture (F2). */
+  jeton?: string;
 }
 
 /** Notification de l'agrégateur, déjà authentifiée par l'adaptateur. */

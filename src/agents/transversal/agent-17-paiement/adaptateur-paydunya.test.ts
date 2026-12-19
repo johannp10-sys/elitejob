@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { AgregateurPayDunya, agregateursDuServeur, lireFormulaire } from './adaptateur-paydunya';
 import type { ConfigurationPayDunya } from './adaptateur-paydunya';
-import { NotificationRejetee, StatutIndisponible, recevoirNotification } from '.';
+import { NotificationRejetee, StatutIndisponible, ouvrirPaiement, recevoirNotification, relancerPaiementsEnAttente, relancerStatut } from '.';
 import type { DependancesPaiement } from '.';
 
 // Adaptateur PayDunya : facture, notification (hash puis relecture du statut), réglages du serveur.
@@ -134,4 +134,46 @@ test('PayDunya : branché seulement avec ses clés et l’adresse de l’API ; j
     if (urlAvant === undefined) delete process.env.ELITEJOB_URL_PUBLIQUE;
     else process.env.ELITEJOB_URL_PUBLIQUE = urlAvant;
   }
+});
+
+// F2 (audit du 19/12/2026, DT-049) : le rattrapage n'avait que la référence et ne relisait rien.
+test('F2 : jeton gardé à l’ouverture ; notification perdue rattrapée, répétée ou tardive = une seule confirmation', async () => {
+  const confirm = (statut: string) => () => json({ response_code: '00', status: statut, custom_data: { reference: 'EJ-7' }, invoice: { total_amount: 4900 } });
+  const reseau = fauxReseau([
+    () => json({ response_code: '00', response_text: 'https://paydunya.com/sandbox-checkout/invoice/tok_7', token: 'tok_7' }),
+    confirm('pending'),
+    confirm('completed'),
+    confirm('completed'),
+  ]);
+  const ouvertures: unknown[][] = [];
+  const confirmations: unknown[] = [];
+  let statutBase: 'en_attente' | 'reussi' = 'en_attente';
+  const facture = () => ({
+    commandeId: 'c7', referencePaiement: 'EJ-7', agregateur: 'paydunya', pays: 'CI', devise: 'XOF', montantTotal: 4900,
+    montantAvoir: 0, statut: statutBase, lignes: [{ produit: 'bronze', montant: 4900, montantAvoir: 0, palierAvant: null, cibleCandidatId: null }],
+  });
+  const deps: DependancesPaiement = {
+    depot: {
+      creerCommande: async () => 'c7',
+      lireCommande: async () => facture(),
+      confirmerPaiement: async (x) => { confirmations.push(x); statutBase = 'reussi'; return 'reussi'; },
+      enregistrerOuverture: async (...a) => { ouvertures.push(a); },
+      jetonsPaiement: async () => ouvertures.map((o) => o[1] as string),
+    },
+    agregateurs: { paydunya: new AgregateurPayDunya(CONFIG, reseau.fetch) },
+  };
+  await ouvrirPaiement(deps, facture(), undefined, 'candidat');
+  assert.deepEqual(ouvertures, [['c7', 'tok_7', 'https://paydunya.com/sandbox-checkout/invoice/tok_7']]);
+  // Notification perdue : la tâche relit avec le jeton (encore en attente, puis réglée).
+  const relances = { commandesARelancer: async () => ['c7'], noterRelance: async () => undefined, libererReservationsEchues: async () => 0 };
+  assert.deepEqual(await relancerPaiementsEnAttente(deps, relances), { relancees: 1, reglees: 0, erreurs: 0, avoirsRendus: 0 });
+  assert.deepEqual(await relancerPaiementsEnAttente(deps, relances), { relancees: 1, reglees: 1, erreurs: 0, avoirsRendus: 0 });
+  assert.equal(reseau.appels[2].url, 'https://app.paydunya.com/sandbox-api/v1/checkout-invoice/confirm/tok_7');
+  // Notification tardive puis répétée : la base reçoit la confirmation (idempotente) ; une
+  // commande déjà réglée n'est plus relancée.
+  const corps = JSON.stringify({ data: { hash: HASH, custom_data: { reference: 'EJ-7' }, invoice: { token: 'tok_7' } } });
+  await recevoirNotification(deps, 'paydunya', corps, { 'content-type': 'application/json' });
+  assert.equal(await relancerStatut(deps, facture()), 'reussi');
+  assert.equal(reseau.appels.length, 4, 'aucune relecture pour une commande déjà réglée');
+  assert.equal(confirmations.length, 2, 'la base tranche : une seule fourniture (idempotence vérifiée en SQL)');
 });

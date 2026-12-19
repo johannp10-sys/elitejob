@@ -100,6 +100,12 @@ export {
   lireCommande,
   mapFacture,
   confirmerPaiement,
+  enregistrerOuverturePaiement,
+  jetonsPaiement,
+  commandesARelancer,
+  noterRelancePaiement,
+  preparerReprisePaiement,
+  libererReservationsEchues,
   revelerProfilQuota,
   lireTableauDeBord,
   lireFilActivite,
@@ -177,8 +183,10 @@ export {
   fournitureRedactionDisponible,
   enregistrerRedaction,
   lireRedactionsCandidat,
+  dernierCvCandidat,
+  lireDocumentCandidat,
 } from './redactions';
-export type { ProduitRedaction, Redaction } from './redactions';
+export type { ProduitRedaction, Redaction, DocumentRedige } from './redactions';
 
 export { lireFichesAideValidees, noterQuestionOuverte, lirePrixParPalier } from './faq';
 export type { FicheAide, PublicAide, PalierPays } from './faq';
