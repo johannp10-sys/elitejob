@@ -18,7 +18,7 @@ function offre(dateLimite: Date | null): Offre {
 }
 
 function resultat(id: string, score: number): ResultatMatching {
-  return { candidat: { candidatId: id, competences: [], niveauSeniorite: null, scoreProfil: null }, scoreCompatibilite: score };
+  return { candidat: { candidatId: id, competences: [], niveauSeniorite: null, scoreProfil: null }, scoreCompatibilite: score, moteur: 'formule' };
 }
 
 test('seuil par défaut : seuls les candidats >= 70 sont notifiés, tous paliers confondus', async () => {

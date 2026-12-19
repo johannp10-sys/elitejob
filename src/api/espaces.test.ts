@@ -130,7 +130,7 @@ function environnement(surcharge: Partial<BaseEspaces> = {}) {
       codes.push({ email: n.email, code: n.code });
     },
     statistiques: async () => ({ vues: 3 }) as never,
-    recommander: async () => [{ reference: CANDIDAT, competences: ['AutoCAD'], niveauSeniorite: 'senior', scoreProfil: 80, scoreCompatibilite: 90 }],
+    recommander: async () => [{ reference: CANDIDAT, competences: ['AutoCAD'], niveauSeniorite: 'senior', scoreProfil: 80, scoreCompatibilite: 90, moteur: 'formule' }],
     reagir: async (r) => ({ commentaireFiltreStatut: r.commentaireTexte?.includes('70') ? 'bloque' : 'ok' }),
     services: {
       lireMonAvis: async () => null,
@@ -501,4 +501,56 @@ test('C1 (DT-046) : code SMS demandé puis confirmé depuis l\'espace ; code fau
   assert.equal((await traiterRequeteEspaces(requete('/candidat/telephone-confirmer', { code: '99999' }, session), deps)).status, 422);
   assert.equal((await traiterRequeteEspaces(requete('/candidat/telephone-confirmer', { code: '12345' }, session), deps)).status, 200);
   assert.equal((await traiterRequeteEspaces(requete('/candidat/telephone-code', {}), deps)).status, 401, 'session exigée');
+});
+
+test('R1 (DT-047) : pièces de l\'entreprise envoyées puis lues par #6 ; chemins d\'une autre entreprise refusés', async () => {
+  const demandes: unknown[] = [];
+  let certifiee = false;
+  const { deps } = environnement({
+    async lireEspaceRecruteur() {
+      return { recruteur: { prenoms: 'Issa', nom: 'Sawadogo' }, entreprise: { id: ENTREPRISE, nom: 'Bâtir SA', certifiee } };
+    },
+  });
+  deps.services = {
+    ...deps.services,
+    async preparerDepotEntreprise(entrepriseId, type, format) {
+      return { chemin: `${entrepriseId}/${type}/99999999-9999-4999-8999-999999999999.${format === 'jpeg' ? 'jpeg' : format}`, type, format, urlDepot: 'https://stockage.example/depot', typeMime: 'image/jpeg' };
+    },
+    async certifierEntreprise(d) {
+      demandes.push(d);
+      return { statut: 'a_corriger', motifs: ['Le recruteur n\'apparaît pas parmi les dirigeants'] };
+    },
+  };
+  const auth = { Authorization: `Bearer ${signerJeton(RECRUTEUR, 'session-recruteur', new Date(Date.now() + 3600_000))}` };
+  assert.equal((await traiterRequeteEspaces(requete('/recruteur/certification-depot', { format: 'pdf' }, auth), deps)).status, 400);
+  const depot = await corpsDe(await traiterRequeteEspaces(requete('/recruteur/certification-depot', { format: 'jpeg' }, auth), deps));
+  const corps = { rccm: depot.rccm.chemin, ifu: depot.ifu.chemin };
+  const r = await traiterRequeteEspaces(requete('/recruteur/certification-soumettre', corps, auth), deps);
+  assert.equal(r.status, 200);
+  assert.equal((await corpsDe(r)).statut, 'a_corriger');
+  assert.equal((demandes[0] as { denomination: string }).denomination, 'Bâtir SA');
+  const etranger = { rccm: depot.rccm.chemin.replace(ENTREPRISE, CANDIDAT), ifu: depot.ifu.chemin };
+  assert.equal((await traiterRequeteEspaces(requete('/recruteur/certification-soumettre', etranger, auth), deps)).status, 400);
+  const inverse = { rccm: depot.ifu.chemin, ifu: depot.rccm.chemin };
+  assert.equal((await traiterRequeteEspaces(requete('/recruteur/certification-soumettre', inverse, auth), deps)).status, 400);
+  certifiee = true;
+  assert.equal((await traiterRequeteEspaces(requete('/recruteur/certification-soumettre', corps, auth), deps)).status, 409);
+});
+
+test('R2 (DT-047) : historique paginé avec recherche ; type et bornes contrôlés', async () => {
+  const appels: unknown[] = [];
+  const { deps } = environnement();
+  deps.services = {
+    ...deps.services,
+    async historiqueRecruteur(r, type, options) {
+      appels.push({ r, type, options });
+      return { total: 101, decalage: options?.decalage ?? 0, limite: options?.limite ?? 20, elements: [] };
+    },
+  };
+  const auth = { Authorization: `Bearer ${signerJeton(RECRUTEUR, 'session-recruteur', new Date(Date.now() + 3600_000))}` };
+  const r = await corpsDe(await traiterRequeteEspaces(requete('/recruteur/historique', { type: 'revelations', recherche: 'Awa', decalage: 100, limite: 50 }, auth), deps));
+  assert.equal(r.total, 101);
+  assert.deepEqual(appels[0], { r: RECRUTEUR, type: 'revelations', options: { recherche: 'Awa', decalage: 100, limite: 50 } });
+  assert.equal((await traiterRequeteEspaces(requete('/recruteur/historique', { type: 'candidats' }, auth), deps)).status, 400);
+  assert.equal((await traiterRequeteEspaces(requete('/recruteur/historique', { type: 'offres', limite: 500 }, auth), deps)).status, 400);
 });

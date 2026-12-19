@@ -6,6 +6,7 @@ Toutes les preuves ci-dessous sont **locales** : base PostgreSQL en mémoire qui
 | Lot | Réalisé et commit | Vérifié et preuve | Bloqué et motif | Restant |
 | --- | --- | --- | --- | --- |
 | 1 · Candidat | E1, C1, C2, V1, V2 (DT-046) | Voir ci-dessous | Migration à pousser par le fondateur | Recette sur la base de démonstration |
+| 2 · Recruteur | R1, R2, R3 (partie technique), V3 (DT-047) | Voir ci-dessous | Migration à pousser ; moment de facturation de la certification et promesse de recherche à décider | Comparaison du classement IA sur profils annotés |
 
 ## Lot 1 · Candidat
 
@@ -20,3 +21,12 @@ Toutes les preuves ci-dessous sont **locales** : base PostgreSQL en mémoire qui
 Régression : suite complète verte (voir le dernier commit). Deux anciens tests posaient un palier validé à la main sans niveaux validés ; ils déclarent désormais les niveaux, la base calculant le palier.
 
 Limites de la preuve : l'enchaînement complet de l'Agent #23 (lecture IA réelle) n'est pas rejoué ici ; les comparaisons, la base et les routes le sont séparément. L'écran candidat n'a pas pu être vu dans un vrai navigateur dans cet environnement.
+
+## Lot 2 · Recruteur
+
+| Réf. | Correction | Test qui reproduit le cas | Résultat |
+| --- | --- | --- | --- |
+| R1 | RCCM et IFU envoyés depuis l'espace, lus par l'Agent #6 ; demande gardée et montrée (statut, motifs, responsable). | `src/test-support/audit-lot2-recruteur.test.ts` (demande, recruteur étranger refusé, décision unique) ; `src/api/espaces.test.ts` (dépôt, chemins d'une autre entreprise ou inversés refusés, entreprise déjà certifiée). | Publication fermée tant que #6 n'a pas certifié ; motif visible. |
+| R2 | Historiques paginés avec recherche et totaux indépendants. | `audit-lot2-recruteur.test.ts` : 50, 51, 101 révélations sur 150 ; 3 pages ; recherche ; premier profil rouvert. | 101 profils consultables, 49 droits restants, aucun débit en plus. |
+| R3, S3 | « Être repéré pour cette offre » ; offre et service gardés à travers la connexion. | `web/offres-publiques.test.mjs`. | Le candidat ne contacte jamais le recruteur ; l'offre est rappelée. |
+| V3 | Moteur tracé par profil, repli tracé, deux scores expliqués. | `src/agents/matching/agent-10-matching/moteur.test.ts`. | Formule par défaut ; IA possible avec repli. |

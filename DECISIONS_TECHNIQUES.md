@@ -625,6 +625,23 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 
 **Ce qui ferait revenir sur cette décision :** des suspensions injustifiées en recette sur des noms d'établissements ou d'employeurs (affiner `nomsProches`), ou une règle de visibilité différente décidée par le fondateur.
 
+## DT-047 — Corrections de l'audit du 19/12/2026, lot 2 « Recruteur »
+
+**Statut :** obligatoire. Migration `20261219020000_audit_lot2_recruteur.sql`, **à relire et à pousser par le fondateur**.
+
+**Constat :** une entreprise nouvelle ne pouvait pas envoyer son RCCM et son IFU depuis son espace, ni être certifiée par l'Agent #6 (R1) ; l'espace ne montrait que 50 profils révélés et comptait la liste affichée (R2) ; le bouton public « Postuler avec mon compte » perdait l'offre et promettait une candidature que l'anonymat interdit (R3, S3) ; le moteur de classement et la signification des deux scores n'étaient pas visibles (V3).
+
+**Décision :**
+- **R1** : photos du RCCM et de l'IFU envoyées depuis l'espace recruteur dans l'espace privé (rangées sous l'identifiant de l'entreprise), contrôlées puis lues par l'Agent #6 (`certifierEtEnregistrerEntreprise`). Chaque demande est gardée (`demandes_certification_entreprise` : en cours, certifiée, à corriger, en attente, motifs, responsable) et montrée au recruteur. Le pays de facturation vient toujours du registre vérifié. Publication refusée avant certification (inchangé). **Le moment où la certification est facturée reste à décider par le fondateur** : aujourd'hui, la certification ne dépend que des documents.
+- **R2** : `fn_historique_recruteur` (révélations, offres, commandes, analyses) : total indépendant de la page, pages, recherche (caractères spéciaux pris à la lettre). L'espace renvoie des totaux. Un profil déjà acquis se rouvre sans nouvelle consommation (inchangé, vérifié à 101 révélations sur 150).
+- **R3 et S3** : le bouton d'une offre Elite Job devient « Être repéré pour cette offre » ; l'offre et le service choisis avant la connexion sont gardés dans l'onglet (même après une création de compte) et rappelés dans l'espace. Le candidat ne contacte toujours jamais le recruteur. La promesse commerciale (recherche dans tout le vivier, API) reste à décider par le fondateur.
+- **V3** : le moteur qui a donné chaque score est tracé (`moteur` : formule ou IA ; `repli` si l'IA demandée n'a pas pu noter un profil). La formule (compétences retrouvées dans l'offre 70 %, score du profil 30 %) reste le défaut ; `ELITEJOB_CLASSEMENT=ia` branche le scoreur IA, avec repli par profil. Les deux scores sont expliqués au recruteur. Protocole de comparaison avant tout changement de défaut : 20 profils fictifs annotés par le fondateur (pertinent ou non) pour 3 offres, classement par la formule puis par l'IA, comparaison des 5 premiers ; on bascule si l'IA fait mieux sans coût excessif.
+- **Écran recruteur** : forfait lisible (« Abonnement Or », révélations restantes à part), actions fréquentes en tête (publier, analyser), explications repliées ; profils anonymes numérotés avec l'effet de la révélation sur le forfait ou le prix affiché avant le clic ; commentaire gardé en cas d'erreur, erreur sous le champ, « Réessayer ».
+
+**Raisonnement :** le recruteur voit à chaque étape qui traite sa demande et ce qui manque ; aucun historique ne disparaît au-delà d'une page.
+
+**Ce qui ferait revenir sur cette décision :** la décision du fondateur sur le moment de facturation de la certification et sur la promesse de recherche.
+
 ## Modèle d'entrée pour les futures décisions
 
 ```

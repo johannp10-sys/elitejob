@@ -84,3 +84,20 @@ test('Retour de la page de paiement : message de confirmation ou d’annulation'
   assert.equal(messageRetourPaiement('?autre=1'), null);
   assert.equal(messageRetourPaiement(''), null);
 });
+
+test('interface 02 : forfait lisible, révélations restantes (Or, Platinium, épuisé, illimité, aucun)', async () => {
+  const { libelleAbonnement, revelationsRestantes } = await import('./espaces-outils.js');
+  assert.equal(libelleAbonnement('abonnement_or'), 'Or');
+  assert.equal(libelleAbonnement('abonnement_platinium'), 'Platinium');
+  assert.equal(libelleAbonnement(null), 'Aucun');
+  assert.deepEqual(revelationsRestantes({ quota: 150, utilises: 3 }), { restantes: 147, illimite: false, quota: 150, utilises: 3 });
+  assert.equal(revelationsRestantes({ quota: 50, utilises: 50 }).restantes, 0);
+  assert.equal(revelationsRestantes({ quotaIllimite: true, utilises: 12 }).illimite, true);
+  assert.equal(revelationsRestantes(null).restantes, 0);
+});
+
+test('interface 04 : marge de défilement = hauteur de l\'en-tête + 12 px', async () => {
+  const { margeDefilement } = await import('./espaces-outils.js');
+  assert.equal(margeDefilement(181.19), 194);
+  assert.equal(margeDefilement(undefined), 12);
+});

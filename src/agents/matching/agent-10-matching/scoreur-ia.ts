@@ -6,12 +6,15 @@ import { normaliserTexte } from '../../../shared/normalisation';
 // principe que les vérificateurs d'Agent #1-#4.
 // TODO : brancher Agent #22 ici quand il sera construit.
 export interface ScoreurCompatibilite {
+  /** Moteur réellement utilisé, montré au recruteur et tracé (V3, audit du 19/12/2026). */
+  moteur?: 'formule' | 'ia';
   scorer(offre: Offre, candidat: CandidatPreFiltre): Promise<number>;
 }
 
 // Bouchon déterministe : part des compétences du candidat retrouvées dans la
 // description de l'offre (70 %), mêlée au score de profil (30 %).
 export const scoreurCompatibiliteSimule: ScoreurCompatibilite = {
+  moteur: 'formule',
   async scorer(offre, candidat) {
     const description = normaliserTexte(`${offre.titre} ${offre.description}`) ?? '';
     const competences = candidat.competences

@@ -10,6 +10,31 @@ const formCode = $('#etape-code');
 const params = new URLSearchParams(window.location.search);
 let espace = params.get('espace') === 'recruteur' ? 'recruteur' : 'candidat';
 
+// Interface 04 (audit du 19/12/2026) : le service ou l'offre choisi avant la connexion est
+// retrouvé après (même après une création de compte dans cet onglet). Liste fermée de sections.
+const SUITES = {
+  candidat: ['certification', 'gratuits', 'simulation', 'offres', 'services', 'avis'],
+  recruteur: ['offres', 'analyse', 'revelations', 'services', 'avis'],
+};
+const CLE_SUITE = 'elitejob-suite';
+if (params.get('suite') || params.get('offre')) {
+  const offre = /^[0-9a-f-]{36}$/i.test(params.get('offre') ?? '') ? params.get('offre') : null;
+  sessionStorage.setItem(CLE_SUITE, JSON.stringify({ espace, suite: params.get('suite'), offre }));
+}
+function destination(esp) {
+  let s = null;
+  try {
+    s = JSON.parse(sessionStorage.getItem(CLE_SUITE) ?? 'null');
+  } catch {
+    s = null;
+  }
+  const suite = s && s.espace === esp && SUITES[esp].includes(s.suite) ? `#${s.suite}` : '';
+  return `espace-${esp}.html${suite}`;
+}
+if (params.get('offre')) {
+  afficherMessage(message, 'Vous avez choisi une offre : connectez-vous ou créez votre compte candidat. Elle vous sera rappelée dans votre espace.', 'succes');
+}
+
 // Une inscription qui vient d'aboutir passe l'adresse ici (jamais dans l'adresse de la page).
 const adresseInscrite = sessionStorage.getItem('elitejob-email-inscrit');
 if (adresseInscrite) {
@@ -20,7 +45,7 @@ if (adresseInscrite) {
 function choisirEspace(nouvel) {
   espace = nouvel;
   for (const b of document.querySelectorAll('[data-espace]')) b.setAttribute('aria-pressed', String(b.dataset.espace === espace));
-  if (lireSession(espace)) window.location.href = `espace-${espace}.html`;
+  if (lireSession(espace)) window.location.href = destination(espace);
 }
 for (const b of document.querySelectorAll('[data-espace]')) b.addEventListener('click', () => choisirEspace(b.dataset.espace));
 choisirEspace(espace);
@@ -53,7 +78,7 @@ formCode.addEventListener('submit', async (e) => {
   const r = await appeler('connexion/verifier', { espace, email: $('#email').value.trim(), code });
   if (!r.ok) return afficherMessage(message, r.corps.erreur ?? 'Connexion impossible.');
   garderSession(espace, r.corps.session, r.corps.expireLe);
-  window.location.href = `espace-${espace}.html`;
+  window.location.href = destination(espace);
 });
 
 // Visiteur : assistant d'aide (fiches validées, sans IA) et avis publiés.

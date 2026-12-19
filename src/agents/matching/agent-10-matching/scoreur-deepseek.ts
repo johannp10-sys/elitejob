@@ -21,6 +21,7 @@ export function creerScoreurCompatibiliteIA(
   deps: DependancesRouteurIA = dependancesRouteurIAParDefaut()
 ): ScoreurCompatibilite {
   return {
+    moteur: 'ia',
     async scorer(offre, candidat) {
       const texte =
         `OFFRE : ${offre.titre} — ${offre.secteur} — ${offre.typeContrat} — ${offre.pays}\n` +

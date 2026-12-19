@@ -30,6 +30,9 @@ export {
 export type { DiplomeDeclare, ExperienceDeclaree, DeclarationsCv } from './declarations-cv';
 export { enregistrerDeclarationsCv, lireDernieresDeclarationsCv } from './declarations-cv';
 
+export type { TypeHistoriqueRecruteur, PageHistorique } from './certification-entreprise';
+export { ouvrirDemandeCertification, deciderDemandeCertification, lireHistoriqueRecruteur } from './certification-entreprise';
+
 export type { CanalVerification, VerificationContact } from './verifications-contact';
 export {
   creerVerificationContact,

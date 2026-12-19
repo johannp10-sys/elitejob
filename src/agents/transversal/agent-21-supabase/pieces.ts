@@ -19,7 +19,10 @@ export type TypePiece =
   | 'cv'
   | 'diplome'
   | 'attestation_travail'
-  | 'casier_judiciaire';
+  | 'casier_judiciaire'
+  // Pièces de l'entreprise (R1, audit du 19/12/2026) : rangées sous l'identifiant de l'entreprise.
+  | 'rccm'
+  | 'ifu';
 
 export type FormatPiece = 'jpeg' | 'png' | 'webp' | 'pdf' | 'docx';
 
@@ -43,6 +46,8 @@ export const FORMATS_ACCEPTES: Record<TypePiece, FormatPiece[]> = {
   diplome: IMAGES,
   attestation_travail: IMAGES,
   casier_judiciaire: IMAGES,
+  rccm: IMAGES,
+  ifu: IMAGES,
 };
 
 export class PieceRefuseeError extends Error {}

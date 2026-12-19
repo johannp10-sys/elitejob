@@ -37,6 +37,22 @@ export function libelleProduit(code) {
   return LIBELLES_PRODUITS[code] ?? code;
 }
 
+/** Forfait du recruteur : « abonnement_or » → « Or » (interface 02, audit du 19/12/2026). */
+export function libelleAbonnement(code) {
+  if (!code) return 'Aucun';
+  const palier = String(code).replace(/^abonnement_/, '');
+  return LIBELLES_PALIERS[palier] ?? palier;
+}
+
+/** Révélations restantes d'un forfait : nombre, « illimité », ou 0 si épuisé ou absent. */
+export function revelationsRestantes(abonnement) {
+  if (!abonnement) return { restantes: 0, illimite: false, quota: 0, utilises: 0 };
+  if (abonnement.quotaIllimite) return { restantes: Infinity, illimite: true, quota: null, utilises: Number(abonnement.utilises ?? 0) };
+  const quota = Number(abonnement.quota ?? 0);
+  const utilises = Number(abonnement.utilises ?? 0);
+  return { restantes: Math.max(0, quota - utilises), illimite: false, quota, utilises };
+}
+
 export function libellePalier(code) {
   return code ? (LIBELLES_PALIERS[code] ?? code) : 'Aucun';
 }

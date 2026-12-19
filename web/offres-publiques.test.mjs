@@ -10,10 +10,12 @@ const base = {
   dateLimite: '2027-01-10', publieeLe: '2026-12-17', entreprise: null, lien: null,
 };
 
-test('offre Elite Job : sans entreprise, on postule par son compte (jamais de contact direct)', () => {
+test('offre Elite Job : sans entreprise, le candidat se fait repérer par son compte (jamais de contact direct)', () => {
   const r = resumeOffre({ ...base, source: 'plateforme', entreprise: 'Fuite SA', lien: 'https://fuite.example' }, NOMS, '../');
   assert.equal(r.ligne, 'Ouagadougou, Burkina Faso · CDI');
-  assert.deepEqual(r.action, { libelle: 'Postuler avec mon compte', href: '../inscription-candidat.html', externe: false });
+  assert.deepEqual(r.action, {
+    libelle: 'Être repéré pour cette offre', href: '../connexion.html?espace=candidat&suite=offres&offre=o1', externe: false,
+  });
   assert.equal(r.echeance, 'Jusqu’au 10/01/2027');
 });
 

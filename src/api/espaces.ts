@@ -36,7 +36,13 @@ import {
   type PublicCgu,
   lireTexteCgu,
   lireTexteCguEnVigueur,
+  lireHistoriqueRecruteur,
+  ouvrirDemandeCertification,
+  deciderDemandeCertification,
+  lirePieceDeposee,
+  type TypeHistoriqueRecruteur,
 } from '../agents/transversal/agent-21-supabase';
+import { certifierEtEnregistrerEntreprise, type DecisionCertificationEntreprise } from '../agents/verification/agent-6-certif-recruteur';
 import {
   AgregateurNonConfigure,
   agregateursDuServeur,
@@ -181,6 +187,48 @@ export interface ServicesEspaces {
   analyserLot: typeof analyserLotMultiCv;
   envoyerCodeTelephone: (candidatId: string) => Promise<void>;
   confirmerTelephone: (candidatId: string, code: string) => Promise<void>;
+  preparerDepotEntreprise: (entrepriseId: string, type: 'rccm' | 'ifu', format: FormatPiece) => ReturnType<typeof preparerDepotPiece>;
+  certifierEntreprise: (input: DemandeCertificationEntreprise) => Promise<DecisionCertificationEntreprise>;
+  historiqueRecruteur: typeof lireHistoriqueRecruteur;
+}
+
+export interface DemandeCertificationEntreprise {
+  entrepriseId: string;
+  recruteurId: string;
+  denomination: string;
+  recruteur: { nom: string; prenoms: string };
+  cheminRccm: string;
+  cheminIfu: string;
+}
+
+/**
+ * R1 (DT-047) : pièces de l'entreprise relues et contrôlées, demande gardée, décision de
+ * l'Agent #6 enregistrée (certifiée, à corriger ou en attente) ; le pays de facturation
+ * vient du registre vérifié. Une panne laisse la demande « en attente », sans pénalité.
+ */
+async function certifierEntrepriseParDefaut(d: DemandeCertificationEntreprise): Promise<DecisionCertificationEntreprise> {
+  await lirePieceDeposee({ candidatId: d.entrepriseId, type: 'rccm', chemin: d.cheminRccm });
+  await lirePieceDeposee({ candidatId: d.entrepriseId, type: 'ifu', chemin: d.cheminIfu });
+  const demande = await ouvrirDemandeCertification(d);
+  let decision: DecisionCertificationEntreprise;
+  try {
+    const [rccm, ifu] = await Promise.all([
+      documentPourLecture({ chemin: d.cheminRccm, type: 'rccm' }),
+      documentPourLecture({ chemin: d.cheminIfu, type: 'ifu' }),
+    ]);
+    decision = await certifierEtEnregistrerEntreprise({
+      entrepriseId: d.entrepriseId,
+      denominationDeclaree: d.denomination,
+      rccmUrl: rccm.url,
+      ifuUrl: ifu.url,
+      recruteur: d.recruteur,
+    });
+  } catch (e) {
+    await deciderDemandeCertification(demande, 'en_attente', ['Vérification momentanément impossible : elle sera reprise sans nouvel envoi de votre part']);
+    throw e;
+  }
+  await deciderDemandeCertification(demande, decision.statut, decision.motifs);
+  return decision;
 }
 
 const servicesParDefaut: ServicesEspaces = {
@@ -204,6 +252,9 @@ const servicesParDefaut: ServicesEspaces = {
   analyserLot: (a, l, d) => analyserLotMultiCv(a, l, d),
   envoyerCodeTelephone: (c) => envoyerCodeTelephoneInscrit(c),
   confirmerTelephone: (c, code) => confirmerCodeTelephone(c, code),
+  preparerDepotEntreprise: (entrepriseId, type, format) => preparerDepotPiece({ candidatId: entrepriseId, type, format }),
+  certifierEntreprise: certifierEntrepriseParDefaut,
+  historiqueRecruteur: lireHistoriqueRecruteur,
 };
 
 export interface DependancesEspaces {
@@ -792,6 +843,59 @@ async function routeRecruteur(
         chemin: exige(f?.chemin, 'Fichier', 300),
       }));
       return json(200, await services.analyserLot(a, lot));
+    }
+    // Certification de l'entreprise (R1, DT-047) : photos du RCCM et de l'IFU envoyées
+    // directement dans l'espace privé, puis lues par l'Agent #6.
+    case 'certification-depot': {
+      const entrepriseId = await entreprise(recruteur, base);
+      const format = corps.format;
+      if (format !== 'jpeg' && format !== 'png' && format !== 'webp') {
+        throw new RequeteInvalideError('Les pièces de l’entreprise sont des photos (JPEG, PNG ou WebP)');
+      }
+      const [rccm, ifu] = await Promise.all([
+        services.preparerDepotEntreprise(entrepriseId, 'rccm', format),
+        services.preparerDepotEntreprise(entrepriseId, 'ifu', format),
+      ]);
+      return json(200, {
+        rccm: { chemin: rccm.chemin, urlDepot: rccm.urlDepot, typeMime: rccm.typeMime },
+        ifu: { chemin: ifu.chemin, urlDepot: ifu.urlDepot, typeMime: ifu.typeMime },
+      });
+    }
+    case 'certification-soumettre': {
+      const espaceRecruteur = (await base.lireEspaceRecruteur(recruteur)) as
+        | { entreprise?: { id?: string; nom?: string; certifiee?: boolean }; recruteur?: { nom?: string; prenoms?: string } }
+        | null;
+      const ent = espaceRecruteur?.entreprise;
+      if (!ent?.id || !ent.nom) throw new JetonInvalideError('Compte introuvable');
+      if (ent.certifiee) return json(409, { erreur: 'Votre entreprise est déjà certifiée.' });
+      const cheminRccm = exige(corps.rccm, 'Extrait RCCM', 300);
+      const cheminIfu = exige(corps.ifu, 'Attestation IFU', 300);
+      for (const [chemin, type] of [[cheminRccm, 'rccm'], [cheminIfu, 'ifu']] as const) {
+        if (!cheminPieceValide(chemin) || chemin.split('/')[0] !== ent.id || chemin.split('/')[1] !== type) {
+          throw new RequeteInvalideError('Pièce introuvable : envoyez-la à nouveau');
+        }
+      }
+      const decision = await services.certifierEntreprise({
+        entrepriseId: ent.id,
+        recruteurId: recruteur,
+        denomination: ent.nom,
+        recruteur: { nom: espaceRecruteur?.recruteur?.nom ?? '', prenoms: espaceRecruteur?.recruteur?.prenoms ?? '' },
+        cheminRccm,
+        cheminIfu,
+      });
+      return json(200, { statut: decision.statut, motifs: decision.motifs });
+    }
+    // Historiques complets (R2, DT-047) : pages, recherche, total indépendant de la page.
+    case 'historique': {
+      const types: TypeHistoriqueRecruteur[] = ['revelations', 'offres', 'commandes', 'analyses'];
+      const type = corps.type as TypeHistoriqueRecruteur;
+      if (!types.includes(type)) throw new RequeteInvalideError('Historique inconnu');
+      const page = await services.historiqueRecruteur(recruteur, type, {
+        recherche: filtreTexte(corps.recherche, 'Recherche', RECHERCHE_OFFRES_MAX),
+        decalage: corps.decalage === undefined ? 0 : entier(corps.decalage, 'Décalage', 0, 100_000),
+        limite: corps.limite === undefined ? 20 : entier(corps.limite, 'Limite', 1, 100),
+      });
+      return json(200, page);
     }
     // Assistant d'aide (#14).
     case 'aide': {

@@ -15,8 +15,10 @@ import {
   formatDate,
   formatFichierCv,
   formatMontant,
+  libelleAbonnement,
   libellePalier,
   libelleProduit,
+  revelationsRestantes,
   lireSession,
   messageRetourPaiement,
   listePuces,
@@ -55,26 +57,18 @@ function afficher(d) {
   const badge = $('#certification');
   badge.textContent = e.certifiee ? 'Entreprise certifiée' : 'Certification en attente';
   badge.className = `badge ${e.certifiee ? 'ok' : 'attente'}`;
-  $('#resume').textContent = e.certifiee
-    ? e.nom
-    : `${e.nom} · Votre entreprise doit être certifiée (RCCM et IFU) avant de publier une offre. Nous vous écrirons pour l'envoi des documents.`;
+  $('#resume').textContent = e.certifiee ? e.nom : `${e.nom} · certification de l’entreprise à faire avant de publier une offre`;
 
   if (d.abonnements?.length) {
     $('#abonnements').replaceChildren(
-      ...d.abonnements.map((a) =>
-        element('li', {}, element('div', { classe: 'titre' }, `Abonnement ${libellePalier(a.niveau)}`), element('div', { classe: 'detail' }, `${a.quotaIllimite ? 'Révélations illimitées' : `${a.utilises} révélation(s) utilisée(s) sur ${a.quota}`} · jusqu’au ${formatDate(a.fin)}`)),
-      ),
+      ...d.abonnements.map((a) => {
+        const q = revelationsRestantes(a);
+        return element('li', {}, element('div', { classe: 'titre' }, `Abonnement ${libelleAbonnement(a.niveau)}`),
+          element('div', { classe: 'detail' }, `${q.illimite ? 'Révélations illimitées' : `${q.restantes} révélation(s) restante(s) sur ${q.quota}`} · jusqu’au ${formatDate(a.fin)}`));
+      }),
     );
   } else vide($('#abonnements'), 'Aucun abonnement en cours : chaque révélation est payée à l’unité.');
-  const a = d.abonnements?.[0];
-  $('#abonnement-resume').replaceChildren(
-    ...[
-      ['Abonnement', a ? libellePalier(a.niveau) : 'Aucun'],
-      ['Révélations restantes', a ? (a.quotaIllimite ? '∞' : String(Math.max(0, a.quota - a.utilises))) : '0'],
-      ['Offres publiées', String(d.offres?.length ?? 0)],
-      ['Profils révélés', String(d.revelations?.length ?? 0)],
-    ].map(([nom, valeur]) => element('div', { classe: 'compteur' }, element('div', { classe: 'valeur' }, valeur), element('div', { classe: 'nom' }, nom))),
-  );
+  afficherTete(d);
 
   const ref = d.referentiel ?? { secteurs: [], typesContrat: [], pays: [], nomsPays: {} };
   options($('#secteur'), ref.secteurs);
@@ -92,11 +86,8 @@ function afficher(d) {
     );
   } else vide($('#liste-offres'), e.certifiee ? 'Aucune offre publiée.' : 'Vous pourrez publier des offres une fois l’entreprise certifiée.');
 
-  if (d.revelations?.length) {
-    $('#liste-revelations').replaceChildren(
-      ...d.revelations.map((r) => element('li', {}, element('div', { classe: 'titre' }, `${r.prenoms} ${r.nom}`), element('div', { classe: 'detail' }, [r.email, r.telephone, `Palier ${libellePalier(r.palier)}`, `révélé le ${formatDate(r.le)}`].filter(Boolean).join(' · ')))),
-    );
-  } else vide($('#liste-revelations'), 'Aucun profil révélé.');
+  historiques.revelations.recherche = '';
+  afficherPage('revelations', { total: d.totaux?.revelations ?? d.revelations?.length ?? 0, decalage: 0, limite: 50, elements: d.revelations ?? [] });
 
   if (d.tarifs?.length) {
     $('#tarifs').replaceChildren(
@@ -109,25 +100,7 @@ function afficher(d) {
     );
   } else $('#tarifs').replaceChildren(element('p', { classe: 'vide' }, 'Les services ne sont pas encore ouverts dans le pays de votre entreprise.'));
 
-  if (d.commandes?.length) {
-    $('#commandes').replaceChildren(
-      ...d.commandes.map((x) => {
-        const li = element('li', {}, element('div', { classe: 'titre' }, `${formatMontant(x.montant, x.devise)} · ${LIBELLES_STATUTS_COMMANDE[x.statut] ?? x.statut}`), element('div', { classe: 'detail' }, `Référence ${x.reference} · ${formatDate(x.le)}`));
-        if (x.statut === 'en_attente' && x.montant > 0) {
-          const bouton = element('button', { type: 'button', classe: 'action secondaire' }, 'Payer');
-          bouton.addEventListener('click', async () => {
-            bouton.disabled = true;
-            const r = await appeler('recruteur/payer', { commandeId: x.id }, 'recruteur');
-            if (r.ok && r.corps.urlPaiement) return void (window.location.href = r.corps.urlPaiement);
-            afficherMessage(message, r.ok ? r.corps.message : r.corps.erreur ?? 'Le paiement n’a pas pu être ouvert.', r.ok ? 'succes' : 'erreur');
-            bouton.disabled = false;
-          });
-          li.append(element('div', { classe: 'actions' }, bouton));
-        }
-        return li;
-      }),
-    );
-  } else vide($('#commandes'), 'Aucune commande.');
+  afficherPage('commandes', { total: d.totaux?.commandes ?? d.commandes?.length ?? 0, decalage: 0, limite: 10, elements: d.commandes ?? [] });
 
   $('#analyse-offre').replaceChildren(element('option', { value: '' }, 'Aucune'), ...(d.offres ?? []).map((o) => element('option', { value: o.id }, o.titre)));
   afficherPrixAnalyse();
@@ -165,32 +138,75 @@ async function reveler(candidatId, bouton) {
   montrerFacture(r.corps.facture);
 }
 
+let rangProfil = 0;
+
+/** Effet d'une révélation, montré avant le clic (interface 06) : forfait ou prix à l'unité. */
+function effetRevelation() {
+  const q = revelationsRestantes(donnees?.abonnements?.[0]);
+  if (q.illimite) return 'Incluse dans votre abonnement (illimité)';
+  if (q.restantes > 0) return `Utilise 1 révélation de votre abonnement (${q.restantes} restante${q.restantes > 1 ? 's' : ''})`;
+  const prix = donnees?.tarifs?.find((t) => t.produit === 'revelation_profil');
+  return prix ? `Payante : ${formatMontant(prix.prix, prix.devise)} (aucune révélation restante)` : 'Payante (aucune révélation restante)';
+}
+
 function carteCandidat(c) {
-  const commentaire = element('textarea', { maxlength: '1000', placeholder: 'Votre commentaire au candidat (sans coordonnées)', 'aria-label': 'Commentaire' });
+  rangProfil += 1;
+  const idChamp = `commentaire-${rangProfil}`;
+  const commentaire = element('textarea', { id: idChamp, maxlength: '1000', placeholder: 'Sans coordonnées : elles ne seraient pas transmises' });
+  const erreur = element('p', { classe: 'erreur-champ', id: `${idChamp}-erreur`, role: 'alert', hidden: true });
   const envoyer = element('button', { type: 'button', classe: 'action secondaire' }, 'Envoyer le commentaire');
   envoyer.addEventListener('click', async () => {
-    if (!commentaire.value.trim()) return;
+    erreur.hidden = true;
+    commentaire.removeAttribute('aria-invalid');
+    if (!commentaire.value.trim()) {
+      erreur.textContent = 'Écrivez votre commentaire avant de l’envoyer.';
+      erreur.hidden = false;
+      commentaire.setAttribute('aria-invalid', 'true');
+      commentaire.setAttribute('aria-describedby', erreur.id);
+      return commentaire.focus();
+    }
     envoyer.disabled = true;
-    await reagir(c.reference, 'commentaire', commentaire.value.trim());
-    commentaire.value = '';
+    const r = await appeler('recruteur/reaction', { candidatId: c.reference, type: 'commentaire', commentaire: commentaire.value.trim() }, 'recruteur');
     envoyer.disabled = false;
+    // Interface 03 : en cas d'échec, le texte reste, l'erreur s'affiche sous le champ et l'envoi se refait.
+    if (!r.ok) {
+      erreur.textContent = `${r.corps.erreur ?? 'Envoi impossible pour le moment.'} Votre texte est gardé : réessayez.`;
+      erreur.hidden = false;
+      commentaire.setAttribute('aria-invalid', 'true');
+      commentaire.setAttribute('aria-describedby', erreur.id);
+      envoyer.textContent = 'Réessayer';
+      return commentaire.focus();
+    }
+    envoyer.textContent = 'Envoyer le commentaire';
+    commentaire.value = '';
+    afficherMessage(erreur, r.corps.message ?? 'Commentaire envoyé.', r.corps.statut === 'bloque' ? 'erreur' : 'succes');
   });
-  const bouton = (texte, action) => {
-    const b = element('button', { type: 'button', classe: 'action secondaire' }, texte);
+  const bouton = (texte, action, classe = 'action secondaire') => {
+    const b = element('button', { type: 'button', classe }, texte);
     b.addEventListener('click', () => action(b));
     return b;
   };
   return element(
     'li',
-    {},
-    element('div', { classe: 'titre' }, `Compatibilité ${c.scoreCompatibilite} % · Profil ${c.scoreProfil ?? '–'}/100`),
+    { classe: 'profil-anonyme' },
+    element('div', { classe: 'titre' }, `Profil anonyme n°${rangProfil} · `, element('strong', {}, `${c.scoreCompatibilite} % compatible avec l’offre`)),
     element('div', { classe: 'detail' }, [c.niveauSeniorite ? `Séniorité : ${c.niveauSeniorite}` : null, (c.competences ?? []).join(', ')].filter(Boolean).join(' · ')),
-    element('div', { classe: 'actions' }, bouton('J’aime', () => reagir(c.reference, 'like')), bouton('Favori', () => reagir(c.reference, 'favori')), bouton('Révéler le profil', (b) => reveler(c.reference, b))),
-    element('div', { classe: 'formulaire' }, commentaire, element('div', { classe: 'actions' }, envoyer)),
+    element('details', { classe: 'explication' },
+      element('summary', {}, 'Que signifient les deux scores ?'),
+      element('p', {}, `Compatibilité avec l’offre : part des compétences du profil retrouvées dans votre offre, ${c.moteur === 'ia' ? 'évaluée par l’IA' : 'calculée par comparaison des compétences'}${c.repli ? ` (${c.repli})` : ''}.`),
+      element('p', {}, `Score du profil : ${c.scoreProfil ?? '–'}/100, complétude et cohérence du dossier, le même pour toutes les offres.`)),
+    element('p', { classe: 'detail' }, effetRevelation()),
+    element('div', { classe: 'actions' },
+      bouton('Révéler le profil', (b) => reveler(c.reference, b), 'action'),
+      bouton('J’aime', () => reagir(c.reference, 'like')),
+      bouton('Favori', () => reagir(c.reference, 'favori'))),
+    element('details', { classe: 'formulaire' }, element('summary', {}, 'Laisser un commentaire au candidat'),
+      element('label', { for: idChamp }, 'Votre commentaire'), commentaire, erreur, element('div', { classe: 'actions' }, envoyer)),
   );
 }
 
 async function voirCandidats(offre) {
+  rangProfil = 0;
   $('#candidats-titre').hidden = false;
   $('#candidats-aide').hidden = false;
   $('#offre-choisie').textContent = offre.titre;
@@ -394,9 +410,169 @@ function afficherAnalyses(analyses) {
   );
 }
 
+// --- Tête de l'espace (interfaces 02 et 05, R1) ----------------------------------------
+
+const LIBELLES_CERTIF = {
+  en_cours: 'Contrôle en cours',
+  en_attente: 'Contrôle en attente',
+  a_corriger: 'Pièces à corriger',
+  certifiee: 'Entreprise certifiée',
+};
+
+function afficherTete(d) {
+  const zone = $('#tete-recruteur');
+  zone.hidden = false;
+  if (!d.entreprise.certifiee) return zone.replaceChildren(...blocCertification(d));
+  const a = d.abonnements?.[0];
+  const q = revelationsRestantes(a);
+  const publier = element('button', { type: 'button', classe: 'action' }, 'Publier une offre');
+  publier.addEventListener('click', () => {
+    $('#bloc-publier').open = true;
+    $('#titre').focus();
+    $('#bloc-publier').scrollIntoView({ block: 'start' });
+  });
+  zone.replaceChildren(
+    element('p', { classe: 'surtitre' }, a ? `Abonnement ${libelleAbonnement(a.niveau)}` : 'Sans abonnement'),
+    element('h2', { id: 'titre-tete' },
+      a ? (q.illimite ? 'Révélations illimitées' : element('span', {}, element('span', { classe: 'grand-nombre' }, String(q.restantes)), ` révélation${q.restantes > 1 ? 's' : ''} restante${q.restantes > 1 ? 's' : ''} sur ${q.quota}`))
+        : 'Chaque révélation est payée à l’unité'),
+    element('p', { classe: 'detail' }, `${d.totaux?.revelations ?? d.revelations?.length ?? 0} profil(s) révélé(s) · ${d.totaux?.offres ?? d.offres?.length ?? 0} offre(s) publiée(s)${a ? ` · jusqu’au ${formatDate(a.fin)}` : ''}`),
+    element('div', { classe: 'actions' }, publier, element('a', { classe: 'action secondaire', href: '#analyse' }, 'Analyser des CV')),
+  );
+}
+
+/** R1 : photos du RCCM et de l'IFU, envoyées dans l'espace privé, puis lues par l'Agent #6. */
+function blocCertification(d) {
+  const c = d.certification;
+  const entrees = ['rccm', 'ifu'].map((type) => element('input', { id: `piece-${type}`, type: 'file', accept: 'image/jpeg,image/png,image/webp', capture: 'environment' }));
+  const zone = element('div', { classe: 'resultat', 'aria-live': 'polite' });
+  const envoyer = element('button', { type: 'submit', classe: 'action' }, c?.statut === 'a_corriger' ? 'Renvoyer mes pièces' : 'Envoyer mes pièces');
+  const formulaire = element('form', { novalidate: true },
+    element('label', { for: 'piece-rccm' }, 'Extrait du RCCM (photo nette de la page entière)'), entrees[0],
+    element('label', { for: 'piece-ifu' }, 'Attestation IFU (photo nette)'), entrees[1],
+    element('div', { classe: 'actions' }, envoyer), zone);
+  formulaire.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fichiers = entrees.map((x) => x.files?.[0]);
+    const manquant = entrees.find((x, i) => !fichiers[i]);
+    if (manquant) {
+      afficherMessage(zone, 'Ajoutez la photo du RCCM et celle de l’IFU.');
+      return manquant.focus();
+    }
+    const formats = fichiers.map((f) => ({ 'image/jpeg': 'jpeg', 'image/png': 'png', 'image/webp': 'webp' })[f.type]);
+    if (formats.some((f) => !f) || formats[0] !== formats[1]) {
+      return afficherMessage(zone, 'Les deux pièces doivent être des photos du même format (JPEG, PNG ou WebP).');
+    }
+    if (fichiers.some((f) => f.size > TAILLE_MAX_CV)) return afficherMessage(zone, 'Chaque photo doit faire 10 Mo au plus.');
+    envoyer.disabled = true;
+    afficherMessage(zone, 'Envoi des photos…', 'succes');
+    try {
+      const depot = await appeler('recruteur/certification-depot', { format: formats[0] }, 'recruteur');
+      if (!depot.ok) throw new Error(depot.corps.erreur ?? 'Envoi impossible pour le moment.');
+      await envoyerFichier(depot.corps.rccm.urlDepot, depot.corps.rccm.typeMime, fichiers[0]);
+      await envoyerFichier(depot.corps.ifu.urlDepot, depot.corps.ifu.typeMime, fichiers[1]);
+      afficherMessage(zone, 'Lecture du registre et vérification de l’IFU… cela peut prendre une minute.', 'succes');
+      const r = await appeler('recruteur/certification-soumettre', { rccm: depot.corps.rccm.chemin, ifu: depot.corps.ifu.chemin }, 'recruteur');
+      if (!r.ok) throw new Error(r.corps.erreur ?? 'Vérification impossible pour le moment.');
+      await charger();
+    } catch (err) {
+      afficherMessage(zone, err instanceof Error ? err.message : 'Envoi impossible pour le moment.');
+      envoyer.disabled = false;
+    }
+  });
+  return [
+    element('p', { classe: 'surtitre' }, c ? LIBELLES_CERTIF[c.statut] ?? c.statut : 'Étape 1 sur 2 · certification de l’entreprise'),
+    element('h2', { id: 'titre-tete' }, c?.statut === 'en_cours' ? 'Vos pièces sont en cours de vérification' : 'Certifiez votre entreprise pour publier vos offres'),
+    element('p', {}, 'Le pays de facturation et le droit de publier viennent du registre vérifié : extrait RCCM et attestation IFU de l’entreprise. Le recruteur doit figurer parmi les dirigeants.'),
+    c?.motifs?.length ? listePuces(c.motifs) : null,
+    c ? element('p', { classe: 'detail' }, `Responsable : ${c.responsable} · demande du ${formatDate(c.le)}${c.decideLe ? ` · décision du ${formatDate(c.decideLe)}` : ''}`) : null,
+    c?.statut === 'en_cours' ? null : formulaire,
+  ];
+}
+
+// --- Historiques complets (R2) ----------------------------------------------------------
+
+const historiques = {
+  revelations: { recherche: '', liste: '#liste-revelations', pages: '#pages-revelations', total: '#total-revelations', vide: 'Aucun profil révélé.' },
+  commandes: { recherche: '', liste: '#commandes', pages: '#pages-commandes', total: '#total-commandes', vide: 'Aucune commande.' },
+};
+
+function ligneRevelation(r) {
+  return element('li', {}, element('div', { classe: 'titre' }, `${r.prenoms} ${r.nom}`),
+    element('div', { classe: 'detail' }, [r.email, r.telephone, `Palier ${libellePalier(r.palier)}`, `révélé le ${formatDate(r.le)}`].filter(Boolean).join(' · ')));
+}
+
+function ligneCommande(x) {
+  const li = element('li', {}, element('div', { classe: 'titre' }, `${formatMontant(x.montant, x.devise)} · ${LIBELLES_STATUTS_COMMANDE[x.statut] ?? x.statut}`), element('div', { classe: 'detail' }, `Référence ${x.reference} · ${formatDate(x.le)}`));
+  if (x.statut === 'en_attente' && x.montant > 0) {
+    const bouton = element('button', { type: 'button', classe: 'action secondaire' }, 'Payer');
+    bouton.addEventListener('click', async () => {
+      bouton.disabled = true;
+      const r = await appeler('recruteur/payer', { commandeId: x.id }, 'recruteur');
+      if (r.ok && r.corps.urlPaiement) return void (window.location.href = r.corps.urlPaiement);
+      afficherMessage(message, r.ok ? r.corps.message : r.corps.erreur ?? 'Le paiement n’a pas pu être ouvert.', r.ok ? 'succes' : 'erreur');
+      bouton.disabled = false;
+    });
+    li.append(element('div', { classe: 'actions' }, bouton));
+  }
+  return li;
+}
+
+function afficherPage(type, page) {
+  const h = historiques[type];
+  const total = Number(page.total ?? 0);
+  $(h.total).textContent = total ? `(${total})` : '';
+  const elements = page.elements ?? [];
+  if (elements.length) $(h.liste).replaceChildren(...elements.map(type === 'revelations' ? ligneRevelation : ligneCommande));
+  else vide($(h.liste), h.recherche ? 'Aucun résultat pour cette recherche.' : h.vide);
+  const debut = Number(page.decalage ?? 0);
+  const limite = Number(page.limite ?? 20);
+  const boutons = [];
+  if (debut > 0) {
+    const b = element('button', { type: 'button', classe: 'action secondaire' }, 'Page précédente');
+    b.addEventListener('click', () => chargerPage(type, Math.max(0, debut - limite), limite));
+    boutons.push(b);
+  }
+  if (debut + elements.length < total) {
+    const b = element('button', { type: 'button', classe: 'action secondaire' }, 'Page suivante');
+    b.addEventListener('click', () => chargerPage(type, debut + limite, limite));
+    boutons.push(b);
+  }
+  $(h.pages).replaceChildren(
+    total > elements.length ? element('p', { classe: 'detail' }, `${elements.length ? debut + 1 : 0} à ${debut + elements.length} sur ${total}`) : '',
+    ...boutons,
+  );
+}
+
+async function chargerPage(type, decalage, limite) {
+  const h = historiques[type];
+  const r = await appeler('recruteur/historique', { type, decalage, limite, recherche: h.recherche || undefined }, 'recruteur');
+  if (!r.ok) return afficherMessage(message, r.corps.erreur ?? 'Historique indisponible pour le moment.');
+  afficherPage(type, r.corps);
+  $(h.liste).focus?.();
+}
+
+$('#form-revelations').addEventListener('submit', (e) => {
+  e.preventDefault();
+  historiques.revelations.recherche = $('#recherche-revelations').value.trim();
+  chargerPage('revelations', 0, 50);
+});
+
+// Interface 04 : section demandée avant la connexion (#offres, #analyse…) ramenée à l'écran
+// une fois le contenu chargé (le contenu ajouté au-dessus l'aurait décalée), une seule fois.
+let sectionRamenee = false;
+function ramenerALaSection() {
+  if (sectionRamenee || !window.location.hash) return;
+  sectionRamenee = true;
+  document.getElementById(decodeURIComponent(window.location.hash.slice(1)))?.scrollIntoView({ block: 'start' });
+}
+
 async function charger() {
   const r = await appeler('recruteur/espace', {}, 'recruteur');
-  if (r.ok) afficher(r.corps);
+  if (r.ok) {
+    afficher(r.corps);
+    ramenerALaSection();
+  }
   else if (r.statut !== 401) afficherMessage(message, r.corps.erreur ?? 'Votre espace n’a pas pu être chargé.');
 }
 

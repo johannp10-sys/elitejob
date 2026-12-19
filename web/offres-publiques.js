@@ -31,7 +31,13 @@ export function resumeOffre(offre, nomsPays = {}, racine = '') {
     origine: offre.source === 'agent_24' ? 'Offre relayée' : 'Offre Elite Job',
     action: lien
       ? { libelle: 'Voir l’offre', href: lien, externe: true }
-      : { libelle: 'Postuler avec mon compte', href: `${racine}inscription-candidat.html`, externe: false },
+      // S3 et interface 04 (audit du 19/12/2026) : le recruteur prend le premier contact ; le
+      // candidat se fait repérer par son profil certifié, l'offre choisie est rappelée après connexion.
+      : {
+          libelle: 'Être repéré pour cette offre',
+          href: `${racine}connexion.html?espace=candidat&suite=offres&offre=${encodeURIComponent(offre.id)}`,
+          externe: false,
+        },
   };
 }
 

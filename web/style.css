@@ -320,3 +320,14 @@ td button{padding:5px 12px;font-size:.84rem}
 /* E1 · Texte des CGU : affiché tel que publié, lisible. */
 .texte-cgu{background:var(--blanc);border-radius:var(--rayon);box-shadow:var(--ombre);padding:24px;max-width:78ch}
 .texte-cgu p{white-space:pre-line;margin:0 0 14px}
+/* 02 et 06 · Forfait et profils anonymes. */
+.grand-nombre{font-size:2.2rem;font-weight:850;letter-spacing:-.03em;color:var(--or-clair);margin-right:6px}
+.erreur-champ{color:var(--rouge);font-size:.9rem;margin:6px 0 0}
+.erreur-champ.message{padding:8px 12px}
+.pages{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:8px 0 18px}
+.pages .detail{margin:0;color:var(--gris)}
+h2 .total{color:var(--gris);font-weight:600;font-size:.9em}
+.comment-ca-marche{margin:10px 0 18px}
+.comment-ca-marche summary,.profil-anonyme details summary{cursor:pointer;font-weight:600;color:var(--bronze)}
+.profil-anonyme .explication p{margin:4px 0;color:var(--gris);font-size:.92rem}
+[aria-invalid="true"]{border-color:var(--rouge)!important;box-shadow:0 0 0 2px var(--rouge-pale)}

@@ -394,6 +394,24 @@ function prochaineEtape(d) {
     texte: 'Envoyez les pièces du niveau suivant pour progresser.', action: ['Compléter mes pièces', d.lienDepotPieces] };
 }
 
+// Offre choisie avant la connexion (S3, interface 04) : rappelée une fois, puis oubliée.
+function rappelerOffreChoisie(d) {
+  let s = null;
+  try {
+    s = JSON.parse(sessionStorage.getItem('elitejob-suite') ?? 'null');
+  } catch {
+    s = null;
+  }
+  sessionStorage.removeItem('elitejob-suite');
+  if (!s?.offre) return;
+  const offre = (d.offres ?? []).find((o) => o.id === s.offre);
+  afficherMessage(
+    message,
+    `${offre ? `Offre choisie : ${offre.titre}. ` : 'Vous avez choisi une offre. '}Le recruteur vous repère et vous contacte lui-même quand votre profil est certifié Or et correspond à son offre.`,
+    'succes',
+  );
+}
+
 function afficherAFaire(d) {
   const e = prochaineEtape(d);
   const zone = $('#a-faire');
@@ -422,6 +440,7 @@ function afficher(d) {
   $('#resume').textContent = `Palier payé : ${libellePalier(c.palierPaye)} · Palier validé : ${libellePalier(c.palierValide)}`;
 
   afficherAFaire(d);
+  rappelerOffreChoisie(d);
   // Statistiques montrées quand elles ont un sens : profil visible ou premières réactions.
   const s = d.statistiques ?? {};
   const utiles = c.visibleRecruteur || [s.vues, s.likes, s.favoris, s.commentaires].some((v) => Number(v) > 0);
@@ -522,9 +541,21 @@ async function payer(commandeId, bouton) {
   bouton.disabled = false;
 }
 
+// Interface 04 : section demandée avant la connexion (#offres, #analyse…) ramenée à l'écran
+// une fois le contenu chargé (le contenu ajouté au-dessus l'aurait décalée), une seule fois.
+let sectionRamenee = false;
+function ramenerALaSection() {
+  if (sectionRamenee || !window.location.hash) return;
+  sectionRamenee = true;
+  document.getElementById(decodeURIComponent(window.location.hash.slice(1)))?.scrollIntoView({ block: 'start' });
+}
+
 async function charger() {
   const r = await appeler('candidat/espace', {}, 'candidat');
-  if (r.ok) afficher(r.corps);
+  if (r.ok) {
+    afficher(r.corps);
+    ramenerALaSection();
+  }
   else if (r.statut !== 401) afficherMessage(message, r.corps.erreur ?? 'Votre espace n’a pas pu être chargé.');
 }
 

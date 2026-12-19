@@ -22,21 +22,26 @@
     <span class="pastille">Espace recruteur</span>
     <h1 id="bonjour">Mon espace</h1>
     <div class="bandeau"><p id="resume"></p><span id="certification" class="badge"></span></div>
-    <div class="compteurs" id="abonnement-resume"></div>
   </div>
 </section>
 
 <main>
   <div id="message" class="message" hidden role="status" aria-live="polite"></div>
+  <!-- Interfaces 02 et 05, R1 (audit du 19/12/2026) : forfait lisible, actions fréquentes en tête,
+       ou certification de l'entreprise pour un compte qui n'est pas encore certifié. -->
+  <section class="a-faire" id="tete-recruteur" aria-labelledby="titre-tete" hidden></section>
 
   <p class="surtitre">Des recrutements simplifiés</p>
   <h2 id="offres">Mes offres et les candidats</h2>
-  <div class="cartes">
-    <div class="carte"><span class="etiquette gratuit">Gratuit</span><div class="icone">◎</div><div class="nom">Consultation anonyme des profils</div><div class="detail">Compétences, séniorité et score de compatibilité, sans identité.</div></div>
-    <div class="carte"><span class="etiquette gratuit">Gratuit</span><div class="icone">↕</div><div class="nom">Recherche et tri personnalisés</div><div class="detail">Les profils certifiés Or et Diamant classés pour chacune de vos offres.</div></div>
-    <div class="carte"><span class="etiquette inclus">Abonnement</span><div class="icone">✦</div><div class="nom">Mise en relation maîtrisée</div><div class="detail">Révélez un profil : nom et coordonnées. Vous seul prenez le premier contact.</div></div>
-  </div>
   <ul class="liste" id="liste-offres"></ul>
+  <details class="comment-ca-marche">
+    <summary>Comment fonctionnent la recherche et la révélation ?</summary>
+    <div class="cartes">
+      <div class="carte"><span class="etiquette gratuit">Gratuit</span><div class="icone">◎</div><div class="nom">Consultation anonyme des profils</div><div class="detail">Pour chacune de vos offres : compétences, séniorité et compatibilité avec le poste, sans identité.</div></div>
+      <div class="carte"><span class="etiquette gratuit">Gratuit</span><div class="icone">↕</div><div class="nom">Classement pour chaque offre</div><div class="detail">Les profils certifiés Or et Diamant qui correspondent à l’offre, classés par compatibilité.</div></div>
+      <div class="carte"><span class="etiquette inclus">Abonnement</span><div class="icone">✦</div><div class="nom">Mise en relation maîtrisée</div><div class="detail">Révélez un profil : nom et coordonnées. Vous seul prenez le premier contact.</div></div>
+    </div>
+  </details>
   <details id="bloc-publier">
     <summary class="action">Publier une offre</summary>
     <form id="form-offre" class="formulaire" novalidate>
@@ -86,8 +91,13 @@
   <h3>Mes analyses</h3>
   <ul class="liste" id="liste-analyses"></ul>
 
-  <h2 id="revelations">Profils révélés</h2>
+  <h2 id="revelations">Profils révélés <span class="total" id="total-revelations"></span></h2>
+  <form class="recherche-historique" id="form-revelations" role="search" novalidate>
+    <label for="recherche-revelations">Rechercher un profil révélé (nom ou email)</label>
+    <div class="ligne-code"><input id="recherche-revelations" maxlength="80" type="search"><button type="submit" class="action secondaire">Rechercher</button></div>
+  </form>
   <ul class="liste" id="liste-revelations"></ul>
+  <div class="pages" id="pages-revelations"></div>
 
   <h2 id="services">Abonnements et services</h2>
   <p class="aide">Prix du pays de votre entreprise, lus dans la grille en vigueur.</p>
@@ -95,8 +105,9 @@
   <div class="cartes" id="tarifs"></div>
   <div id="facture"></div>
 
-  <h2>Mes commandes</h2>
+  <h2>Mes commandes <span class="total" id="total-commandes"></span></h2>
   <ul class="liste" id="commandes"></ul>
+  <div class="pages" id="pages-commandes"></div>
 
   <h2 id="avis">Avis et commentaires</h2>
   <div id="mon-avis"></div>

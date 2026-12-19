@@ -22,6 +22,8 @@ export interface CandidatAnonymise {
   niveauSeniorite: string | null;
   scoreProfil: number | null;
   scoreCompatibilite: number;
+  moteur: 'formule' | 'ia';
+  repli?: string;
 }
 
 export interface DependancesRecommandationCandidats {
@@ -44,6 +46,8 @@ export async function recommanderCandidats(
     niveauSeniorite: r.candidat.niveauSeniorite,
     scoreProfil: r.candidat.scoreProfil,
     scoreCompatibilite: r.scoreCompatibilite,
+    moteur: r.moteur,
+    ...(r.repli ? { repli: r.repli } : {}),
   }));
 }
 
