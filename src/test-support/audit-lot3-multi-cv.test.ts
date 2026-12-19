@@ -2,6 +2,9 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import type { PGlite } from '@electric-sql/pglite';
 import { creerBaseDeTest } from './base-de-test';
+import { analyserLotMultiCv, preparerEnvoisMultiCv } from '../agents/analyse-cv/analyse-multi-cv';
+import { creerRouteurDeTest, routeDeTest } from '../agents/transversal/agent-22-deepseek/routeur-de-test';
+import type { AnalyseMultiCv, StockagePieces } from '../agents/transversal/agent-21-supabase';
 
 // Audit du 19/12/2026, lot 3 « Analyse multi-CV » (migration 20261219030000, DT-048).
 // M1 : pas d'analyse à payer sans commande possible. M2/M3 : numéros stables, réservation avant
@@ -140,4 +143,77 @@ test('I3 : fichier jamais lu d\'une analyse abandonnée purgé après le délai,
   assert.ok(!(await purge()).includes(c), 'lecture en cours : jamais supprimé');
   await db.query(`update fichiers_analyse_multi_cv set reserve_le = null where chemin = $1`, [c]);
   assert.ok((await purge()).includes(c));
+});
+
+// Essai demandé par le plan (lot 3) : 500 fichiers avec un moteur fictif, une panne de route
+// IA sur 23 lectures, un double envoi d'un lot sur 10, puis reprises par les CV manquants lus en
+// base. On relève manquants, doublons et appels ; aucune capacité de production n'en est déduite.
+test('M2/M3 : essai de 500 CV avec moteur fictif, pannes, doubles envois et reprises', async () => {
+  const { recruteurId, entrepriseId } = await recruteur('cinq-cents@sahel.bf');
+  const a0 = await analyse(recruteurId, 500);
+  await confirmer(await commander(entrepriseId, a0.id));
+  const a: AnalyseMultiCv = {
+    id: a0.id, mode: 'diagnostic', offreId: null, poste: 'Agent administratif', description: null, criteres: [],
+    nbCv: 500, montant: 0, incluse: false, statut: 'prete', commandeId: null, le: '2026-12-19', resultats: [],
+  };
+  const rpc = async (f: string, args: unknown[]) =>
+    (await db.query<{ v: unknown }>(`select ${f}(${args.map((_, i) => '$' + (i + 1)).join(', ')}) as v`, args)).rows[0].v;
+  const supprimes: string[] = [];
+  const stockage: StockagePieces = {
+    deposer: async () => undefined,
+    lienTemporaire: async () => 'https://stockage.example/l',
+    telecharger: async () => new TextEncoder().encode('%PDF-1.7 fictif'),
+    lienDepot: async (c) => 'https://stockage.example/d/' + c,
+    supprimer: async (c) => { supprimes.push(...c); },
+  };
+  let lectures = 0;
+  const routeur = creerRouteurDeTest(Array.from({ length: 1000 }, (_, i) => ({ lisible: true, score: 40 + (i % 50) })), {
+    route: (t) => (lectures++ % 23 === 7 ? null : routeDeTest(t)),
+  });
+  type Etat = { statut: 'prete' | 'terminee'; faits: number; manquants: { numero: number; nom: string | null }[] };
+  const deps = {
+    stockage,
+    routeur: routeur.deps,
+    extraireTexte: async () => 'Agent administratif, 4 ans, Ouagadougou, 2019-2023',
+    reserver: async (id: string, n: number, c: string, d: number) => (await rpc('fn_reserver_position_analyse', [id, n, c, d])) as boolean,
+    liberer: async (id: string, c: string) => { await rpc('fn_liberer_position_analyse', [id, c]); },
+    enregistrer: async (x: { analyseId: string; numero: number; nom: string; statut: 'ok' | 'illisible'; score: number | null; details: Record<string, unknown> }) =>
+      (await rpc('fn_enregistrer_resultat_analyse_multi_cv', [x.analyseId, x.numero, x.nom, x.statut, x.score, JSON.stringify(x.details)])) as 'prete',
+    etat: async (id: string): Promise<Etat> => {
+      const e = (await rpc('fn_etat_analyse_multi_cv', [id])) as Etat;
+      return { ...e, faits: Number(e.faits) };
+    },
+    marquerSupprime: async (c: string, ok: boolean) => { await rpc('fn_marquer_fichier_analyse_supprime', [c, ok]); },
+  };
+  const enregistrerFichier = async (id: string, n: number, c: string, nom: string | null) => { await rpc('fn_preparer_fichier_analyse', [id, n, c, nom]); };
+
+  const debut = Date.now();
+  let aEnvoyer = Array.from({ length: 500 }, (_, i) => i + 1);
+  let passes = 0;
+  let refusDoublons = 0;
+  while (aEnvoyer.length && passes < 6) {
+    passes++;
+    for (let i = 0; i < aEnvoyer.length; i += 10) {
+      const numeros = aEnvoyer.slice(i, i + 10);
+      const envois = await preparerEnvoisMultiCv(a, numeros.map((n) => ({ numero: n, format: 'pdf' as const, nom: 'cv-' + n + '.pdf' })), stockage, enregistrerFichier);
+      const lot = envois.map((e) => ({ numero: e.numero, nom: 'cv-' + e.numero + '.pdf', chemin: e.chemin }));
+      const doubler = (i / 10) % 10 === 3;
+      const reponses = await Promise.all(doubler ? [analyserLotMultiCv(a, lot, deps), analyserLotMultiCv(a, lot, deps)] : [analyserLotMultiCv(a, lot, deps)]);
+      refusDoublons += reponses.flatMap((r) => r.issues).filter((x) => x.statut === 'refuse').length;
+    }
+    aEnvoyer = (await deps.etat(a.id)).manquants.map((m) => m.numero);
+  }
+  const duree = Date.now() - debut;
+  const etat = await deps.etat(a.id);
+  const lignes = (await db.query<{ numero: number; n: string }>(
+    'select numero, count(*) as n from resultats_analyse_multi_cv where analyse_id = $1 group by numero', [a.id])).rows;
+  assert.equal(etat.statut, 'terminee');
+  assert.deepEqual(etat.manquants, []);
+  assert.equal(lignes.length, 500, 'aucune position manquante');
+  assert.equal(lignes.filter((l) => Number(l.n) > 1).length, 0, 'aucun doublon');
+  assert.equal(routeur.appels.length, 500, 'une seule lecture IA par CV payé');
+  assert.ok(refusDoublons > 0, 'les doubles envois ont été écartés');
+  assert.equal(supprimes.length, 500, 'chaque fichier lu supprimé');
+  console.log('[essai 500 CV] passes=' + passes + ' appels_ia=' + routeur.appels.length + ' doubles_ecartes=' + refusDoublons +
+    ' pannes_de_route=' + (lectures - routeur.appels.length) + ' duree_ms=' + duree);
 });
