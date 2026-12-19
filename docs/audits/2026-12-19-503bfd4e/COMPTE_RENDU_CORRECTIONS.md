@@ -8,6 +8,7 @@ Toutes les preuves ci-dessous sont **locales** : base PostgreSQL en mémoire qui
 | 1 · Candidat | E1, C1, C2, V1, V2 (DT-046) | Voir ci-dessous | Migration à pousser par le fondateur | Recette sur la base de démonstration |
 | 2 · Recruteur | R1, R2, R3 (partie technique), V3 (DT-047) | Voir ci-dessous | Migration à pousser ; moment de facturation de la certification et promesse de recherche à décider | Comparaison du classement IA sur profils annotés |
 | 3 · Analyse multi-CV | M1, M2, M3, M4, I2, I3 (DT-048) | Voir ci-dessous | Migration à pousser ; délai de conservation des CV à décider (7 jours provisoires) | Réouverture d'un paiement en attente (lot 4, F2) |
+| 5 · Avant le pilote | I1, E2, E3 (DT-050) | Voir ci-dessous | Migration à pousser ; plafond IA strict à décider ; contrôles en ligne à faire (VERIFICATION_RECETTE.md) | Comptes Brevo, Orange et agrégateur |
 | 4 · Services payés | F2, F3, S1, S2, S4 (DT-049) | Voir ci-dessous | Migration à pousser ; durée de réservation des avoirs à décider (24 h provisoires) ; correction payante fermée en attendant sa livraison | Même test de notification perdue avec le prestataire retenu |
 
 ## Lot 1 · Candidat
@@ -60,3 +61,15 @@ Limites de la preuve : stockage et IA simulés ; la purge doit être planifiée 
 Régression : suite complète verte (499 tests), vérification des types et lint sans erreur. Un ancien test commandait la correction payante : il commande désormais la simulation.
 
 Limites de la preuve : PayDunya en bac à sable simulé (aucun appel réel) ; tâches planifiées à installer sur le serveur (`npx tsx src/agents/transversal/agent-17-paiement/relancer.ts` toutes les 5 minutes). Le tableau de bord de la console compte encore une réservation d'avoir comme « utilisée » (à distinguer avec l'interface 01). Rédaction IA simulée ; écrans non vus dans un vrai navigateur.
+
+## Lot 5 · Avant le pilote
+
+| Réf. | Correction | Test qui reproduit le cas | Résultat |
+| --- | --- | --- | --- |
+| I1 | Priorités décrites (console) ; supervision illisible = prudence. | `src/agents/transversal/agent-20-supervision/supervision.test.ts` (plafond atteint : #1 admis, #8 différé ; journal illisible : #25 et #26a attendent, #1 et #15 passent, relecture après une minute). | Aucune dépense facultative quand la dépense du jour est inconnue. |
+| E2 | Appels SQL du code comparés au catalogue après migrations. | `src/test-support/appels-sql.test.ts`. | Aucun écart ; chaque fonction de la console exige un acteur. |
+| E3 | Conditions d'ouverture d'un pays vérifiées par la base et montrées dans la console. | `src/test-support/audit-lot5-exploitation.test.ts` (base neuve : manques nommés ; tout réuni : prêt ; droit exigé). | Le Burkina n'est « prêt » qu'avec CGU, agrégateur réel, lois et règles, source active et FAQ. |
+
+Régression : suite complète verte (503 tests), vérification des types et lint sans erreur.
+
+Limites : les contrôles sur la base en ligne, le stockage et les prestataires sont listés dans `VERIFICATION_RECETTE.md`.

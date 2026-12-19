@@ -422,8 +422,19 @@ async function ongletPays() {
     });
     return element('div', { classe: 'actions' }, badge, choix);
   };
+  // E3 (DT-050) : ce qui manque à chaque pays pour accueillir de vrais clients.
+  const prets = r.corps.prets ?? [];
+  const blocPrets = prets.length
+    ? element('div', {},
+      element('h3', {}, 'Pays prêts à ouvrir'),
+      element('p', { classe: 'aide' }, 'Contrôlé par la base : CGU publiées avec leur texte pour chaque public, agrégateur réel actif, tarifs, lois et règles validées, sources d’offres, FAQ validées.'),
+      element('ul', { classe: 'liste' }, ...prets.map((x) => element('li', {},
+        element('div', { classe: 'titre' }, `${x.nom} `, element('span', { classe: `badge ${x.pret ? 'ok' : 'attente'}` }, x.pret ? 'Prêt' : `${x.manques.length} point(s) manquant(s)`)),
+        x.pret ? null : element('div', { classe: 'detail' }, `À faire : ${x.manques.join(' ; ')}.`)))))
+    : null;
   contenu.replaceChildren(
     element('h2', {}, 'Pays'),
+    blocPrets,
     tableau(
       [
         { titre: 'Pays', rendu: (l) => `${l.nom} (${l.code})` },
@@ -509,6 +520,12 @@ async function ongletIa() {
   contenu.replaceChildren(
     element('h2', {}, 'Routeur IA'),
     element('div', { classe: 'compteurs' }, element('div', {}, element('strong', {}, `${cout.toFixed(2)} $`), element('span', {}, 'Coût estimé des dernières 24 h'))),
+    // I1 (DT-050) : ce qui passe en premier quand la dépense du jour atteint le plafond.
+    element('details', { classe: 'bloc' },
+      element('summary', {}, 'Quand le plafond de dépense du jour est atteint'),
+      element('p', {}, 'Seules les tâches prioritaires partent : certification, paiement, filtre des commentaires, notifications et lois. Les services payés des clients (rédaction, simulation, analyse de CV, recommandations) attendent ; rien n’est consommé et ils repartent le lendemain ou dès que le plafond est relevé.'),
+      element('p', {}, 'Si beaucoup d’appels échouent, le marketing, les statistiques, les conseils gratuits et la revérification des entreprises attendent. Si la supervision ne peut pas lire la dépense, ces mêmes tâches attendent par prudence, une minute au moins.'),
+      element('p', { classe: 'aide' }, 'Le plafond est une priorité, pas une limite stricte : les tâches prioritaires peuvent le dépasser. Le coût affiché est une estimation à partir des prix des modèles.')),
     element('h3', {}, 'Appels des dernières 24 heures'),
     tableau(
       [

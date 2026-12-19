@@ -364,8 +364,11 @@ async function action(
       return json(200, { ok: true });
 
     case 'pays': {
-      const [pays, agregateurs] = await Promise.all([appel('fn_admin_lister_pays'), appel('fn_admin_lister_agregateurs')]);
-      return json(200, { pays, agregateurs });
+      // E3 (DT-050) : conditions d'ouverture vérifiées par la base, pays par pays.
+      const [pays, agregateurs, prets] = await Promise.all([
+        appel('fn_admin_lister_pays'), appel('fn_admin_lister_agregateurs'), appel('fn_admin_pays_prets'),
+      ]);
+      return json(200, { pays, agregateurs, prets });
     }
     case 'pays-etat':
       await appel('fn_admin_changer_etat_pays', { p_code: code(corps.code, 'Pays'), p_etat: choix(corps.etat, 'État', ETATS_PAYS) });

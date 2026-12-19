@@ -118,20 +118,26 @@ export function admettre(agent: string, etat: EtatPlateforme): boolean {
 }
 
 // État de santé gardé 5 minutes en mémoire : le journal n'est pas relu à chaque appel IA.
-// Si la supervision ne peut pas lire le journal, l'état retenu est « normal » (elle ne
-// bloque jamais la plateforme) et la lecture est retentée au bout de 5 minutes.
+// Audit du 19/12/2026 (I1, DT-050) : si la supervision ne peut pas lire le journal, la dépense
+// du jour est inconnue. L'état retenu est alors « dégradé » par prudence : la certification,
+// le paiement, les notifications et les services payés continuent ; le marketing (#25), les
+// statistiques (#18), les conseils gratuits (#26a) et la revérification (#5) attendent. La
+// lecture est retentée au bout d'une minute.
 const DUREE_CACHE_MS = 5 * 60 * 1000;
+const DUREE_CACHE_ECHEC_MS = 60 * 1000;
 
 export function creerAdmissionAvecCache(
   deps: DependancesSupervision = {},
   dureeMs = DUREE_CACHE_MS
 ): (agent: string) => Promise<boolean> {
-  let cache: { etat: EtatPlateforme; lu: number } | null = null;
+  let cache: { etat: EtatPlateforme; lu: number; duree: number } | null = null;
   return async (agent) => {
     const maintenant = (deps.maintenant ?? (() => new Date()))().getTime();
-    if (!cache || maintenant - cache.lu > dureeMs) {
-      const etat = await evaluerSante(deps).then((s) => s.etat, (): EtatPlateforme => 'normal');
-      cache = { etat, lu: maintenant };
+    if (!cache || maintenant - cache.lu > cache.duree) {
+      cache = await evaluerSante(deps).then(
+        (s) => ({ etat: s.etat, lu: maintenant, duree: dureeMs }),
+        () => ({ etat: 'degrade' as EtatPlateforme, lu: maintenant, duree: Math.min(dureeMs, DUREE_CACHE_ECHEC_MS) })
+      );
     }
     return admettre(agent, cache.etat);
   };

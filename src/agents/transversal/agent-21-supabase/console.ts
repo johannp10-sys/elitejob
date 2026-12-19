@@ -28,6 +28,7 @@ export const FONCTIONS_CONSOLE = [
   'fn_admin_reinitialiser_totp',
   'fn_admin_lister_pays',
   'fn_admin_changer_etat_pays',
+  'fn_admin_pays_prets',
   'fn_admin_lister_agregateurs',
   'fn_admin_changer_actif_agregateur',
   'fn_admin_ajouter_agregateur',

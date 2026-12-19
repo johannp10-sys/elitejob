@@ -676,6 +676,21 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 
 **Ce qui ferait revenir sur cette décision :** la durée de réservation des avoirs fixée par le fondateur ; la décision de livrer la correction payante (il faudra alors la rouvrir dans la base et l'écran) ; le prestataire de paiement finalement retenu (même test de notification perdue à rejouer).
 
+## DT-050 — Corrections de l'audit du 19/12/2026, lot 5 « Avant le pilote »
+
+**Statut :** obligatoire. Migration `20261219050000_audit_lot5_exploitation.sql`, **à relire et à pousser par le fondateur**.
+
+**Constat :** quand la supervision ne pouvait pas lire la dépense IA, tout restait permis, marketing compris (I1) ; rien ne comparait automatiquement les appels SQL du code aux fonctions de la base (E2) ; rien ne disait quels pays étaient réellement prêts à ouvrir (E3).
+
+**Décision :**
+- **I1** : le plafond IA du jour reste une **priorité**, pas une limite stricte : plafond atteint, seules les tâches haute priorité partent (certification, paiement, filtre, notifications, lois) ; les services payés attendent sans rien consommer. Supervision illisible : état « dégradé » par prudence (marketing, statistiques, conseils gratuits et revérification attendent), relu au bout d'une minute. Règles affichées dans l'onglet IA de la console. **Un plafond strict (budget réservé avant chaque appel) reste une décision du fondateur.**
+- **E2** : test automatique : chaque fonction SQL appelée par le code existe et connaît ses paramètres ; chaque fonction de la console exige un acteur. Liste des contrôles à faire sur la recette : `docs/audits/2026-12-19-503bfd4e/VERIFICATION_RECETTE.md`.
+- **E3** : `fn_admin_pays_prets` (droit `pays.lire`) : par pays, CGU publiées avec leur texte pour chaque public, agrégateur réel actif, tarifs, lois chargées et règles validées, source d'offres active, FAQ validées ; ce qui manque est nommé dans l'onglet « Pays et paiement ».
+
+**Raisonnement :** une dépense inconnue ne doit pas laisser partir les dépenses facultatives ; une ouverture de pays se décide sur des conditions vérifiées par la base, pas de mémoire.
+
+**Ce qui ferait revenir sur cette décision :** le choix d'un plafond strict par le fondateur ; une condition d'ouverture qu'il juge facultative.
+
 ## Modèle d'entrée pour les futures décisions
 
 ```

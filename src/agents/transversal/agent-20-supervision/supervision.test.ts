@@ -84,7 +84,7 @@ test('#20 (base) : santé lue dans le journal des appels IA, heure et jour', asy
   }
 });
 
-test('#20 : admission branchée dans le routeur, mise en cache, panne de supervision sans effet', async () => {
+test('#20 : admission branchée dans le routeur, mise en cache, panne de supervision prudente (I1)', async () => {
   const { creerAdmissionAvecCache } = await import('.');
   const { executerTacheIA } = await import('../agent-22-deepseek/routeur');
   const { creerRouteurDeTest } = await import('../agent-22-deepseek/routeur-de-test');
@@ -104,9 +104,27 @@ test('#20 : admission branchée dans le routeur, mise en cache, panne de supervi
   await admission('#1');
   assert.equal(lectures, 4);
 
-  // Journal illisible : la plateforme reste ouverte.
-  const aveugle = creerAdmissionAvecCache({ plafondJourUsd: null, lireSante: async () => { throw new Error('fonction absente'); } });
-  assert.equal(await aveugle('#26a'), true);
+  // Journal illisible (I1, DT-050) : dépense inconnue, donc prudence. Certification, paiement et
+  // services payés continuent ; marketing, statistiques et conseils gratuits attendent ; la
+  // lecture est retentée au bout d'une minute.
+  let panneLecture = true;
+  let lecturesAveugle = 0;
+  instant = new Date('2026-12-17T13:00:00Z');
+  const aveugle = creerAdmissionAvecCache({
+    maintenant: () => instant,
+    plafondJourUsd: null,
+    lireSante: async () => { lecturesAveugle++; if (panneLecture) throw new Error('fonction absente'); return []; },
+  });
+  assert.equal(await aveugle('#26a'), false);
+  assert.equal(await aveugle('#25'), false);
+  assert.equal(await aveugle('#1'), true);
+  assert.equal(await aveugle('#15'), true, 'un document payé se rédige');
+  panneLecture = false;
+  instant = new Date('2026-12-17T13:00:30Z');
+  assert.equal(await aveugle('#25'), false, 'avant une minute, pas de nouvelle lecture');
+  instant = new Date('2026-12-17T13:01:01Z');
+  assert.equal(await aveugle('#25'), true, 'journal relu : plateforme normale');
+  assert.equal(lecturesAveugle, 4);
 
   const routeur = creerRouteurDeTest([{ conseils: ['Préparer des exemples'] }]);
   const demande = {
