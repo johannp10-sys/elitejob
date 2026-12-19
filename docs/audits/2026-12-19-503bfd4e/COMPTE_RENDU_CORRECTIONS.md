@@ -1,0 +1,22 @@
+# Elite Job • Compte rendu des corrections de l'audit du 19 décembre 2026
+
+Branche de travail : `claude/corrections-audit-2026-12-19` (partie de `claude/etape1-routeur-cgu`, version auditée 503bfd4e).
+Toutes les preuves ci-dessous sont **locales** : base PostgreSQL en mémoire qui rejoue les vraies migrations, services simulés, aucun envoi, paiement ou appel IA réel. Aucune vérification n'a été faite sur la base Supabase en ligne ni sur un téléphone physique.
+
+| Lot | Réalisé et commit | Vérifié et preuve | Bloqué et motif | Restant |
+| --- | --- | --- | --- | --- |
+| 1 · Candidat | E1, C1, C2, V1, V2 (DT-046) | Voir ci-dessous | Migration à pousser par le fondateur | Recette sur la base de démonstration |
+
+## Lot 1 · Candidat
+
+| Réf. | Correction | Test qui reproduit le cas | Résultat |
+| --- | --- | --- | --- |
+| V1 | Palier validé recalculé par la base à chaque niveau écrit et à chaque paiement confirmé (`fn_recalculer_palier_valide`, déclencheurs). L'Agent #23 n'a plus de calcul propre. | `src/test-support/audit-lot1-candidat.test.ts` : pièces puis Or payé deux fois ; Or payé puis pièces ; plafond, trou et suspension. | Or validé et visible dans les deux ordres, une seule fourniture ; suspension = rétrogradation immédiate. |
+| V2 | CV envoyé par l'écran des pièces lu par l'Agent #8 : profil et score enregistrés. Diagnostic gratuit toujours sans enregistrement. | Même fichier : offre compatible, offre incompatible, niveau suspendu (fonction SQL réelle de pré-filtrage). | Profil Or remonté par l'offre compatible, exclu sinon. |
+| C1 | Code de connexion = email confirmé ; téléphone confirmé par SMS depuis l'espace (une minute entre deux envois, cinq essais par code). | `audit-lot1-candidat.test.ts` (code faux puis bon) ; `src/api/espaces.test.ts` (envoi, trop rapproché, déjà confirmé, code faux, code bon, session exigée). | L'email seul ne valide jamais le téléphone. |
+| C2 | Déclarations du CV rangées par version (`declarations_cv`) et comparées aux pièces des niveaux 2 et 3 ; pièce déposée avant le CV relue à l'arrivée du CV. | `src/agents/certification/declarations.test.ts` (dossier conforme, contradictoire, incomplet) ; `src/agents/analyse-cv/analyse-cv.test.ts` (déclarations enregistrées). | CV non lu = en attente ; contradiction = suspendu et corrigible ; correspondance = validé. |
+| E1 | Version des CGU publiée avec son texte (empreinte contrôlée par la base, texte jamais modifié) ; page `web/cgu.html` ; motif clair sans version ; CGU fictives de recette pour la base de démonstration. | `audit-lot1-candidat.test.ts`, `src/api/espaces.test.ts`, `src/api/console.test.ts`, `src/test-support/donnees-fictives.test.ts`. | Texte servi par version ou par public et pays ; refus d'un texte différent de l'empreinte. |
+
+Régression : suite complète verte (voir le dernier commit). Deux anciens tests posaient un palier validé à la main sans niveaux validés ; ils déclarent désormais les niveaux, la base calculant le palier.
+
+Limites de la preuve : l'enchaînement complet de l'Agent #23 (lecture IA réelle) n'est pas rejoué ici ; les comparaisons, la base et les routes le sont séparément. L'écran candidat n'a pas pu être vu dans un vrai navigateur dans cet environnement.

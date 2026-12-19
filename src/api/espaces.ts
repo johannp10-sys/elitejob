@@ -34,6 +34,8 @@ import {
   type PalierPays,
   type InscriptionCandidat,
   type PublicCgu,
+  lireTexteCgu,
+  lireTexteCguEnVigueur,
 } from '../agents/transversal/agent-21-supabase';
 import {
   AgregateurNonConfigure,
@@ -64,6 +66,13 @@ import { repondreCandidat, repondreVisiteur } from '../agents/communication/agen
 import { repondreRecruteur } from '../agents/communication/agent-14-aide-recruteurs';
 import { creerFiltreCommentaireAntiFraude } from '../agents/verification/agent-7-anti-fraude';
 import { documentPourLecture } from '../agents/certification/documents';
+import {
+  CodeInvalideOuExpireError,
+  CodeTropRapprocheError,
+  confirmerCodeTelephone,
+  envoyerCodeTelephoneInscrit,
+  TelephoneDejaVerifieError,
+} from '../agents/certification/agent-1-identite';
 import type { TypeReaction } from '../shared/types';
 import { urlPubliqueElitejob } from '../shared/configuration';
 import { empreinteCode, JetonInvalideError, signerJeton, verifierJeton } from '../shared/jetons';
@@ -105,6 +114,8 @@ export interface BaseEspaces {
   demanderCodeConnexion: typeof demanderCodeConnexion;
   verifierCodeConnexion: typeof verifierCodeConnexion;
   lireVersionCguEnVigueur: typeof lireVersionCguEnVigueur;
+  lireTexteCgu: typeof lireTexteCgu;
+  lireTexteCguEnVigueur: typeof lireTexteCguEnVigueur;
   creerCompteCandidat: typeof creerCompteCandidat;
   creerCompteRecruteur: typeof creerCompteRecruteur;
   lireEspaceCandidat: typeof lireEspaceCandidat;
@@ -124,6 +135,8 @@ const baseParDefaut: BaseEspaces = {
   demanderCodeConnexion,
   verifierCodeConnexion,
   lireVersionCguEnVigueur,
+  lireTexteCgu,
+  lireTexteCguEnVigueur,
   creerCompteCandidat,
   creerCompteRecruteur,
   lireEspaceCandidat,
@@ -166,6 +179,8 @@ export interface ServicesEspaces {
   lireAnalyse: typeof lireAnalyseMultiCv;
   preparerEnvoisAnalyse: typeof preparerEnvoisMultiCv;
   analyserLot: typeof analyserLotMultiCv;
+  envoyerCodeTelephone: (candidatId: string) => Promise<void>;
+  confirmerTelephone: (candidatId: string, code: string) => Promise<void>;
 }
 
 const servicesParDefaut: ServicesEspaces = {
@@ -187,6 +202,8 @@ const servicesParDefaut: ServicesEspaces = {
   lireAnalyse: lireAnalyseMultiCv,
   preparerEnvoisAnalyse: (a, f, st) => preparerEnvoisMultiCv(a, f, st),
   analyserLot: (a, l, d) => analyserLotMultiCv(a, l, d),
+  envoyerCodeTelephone: (c) => envoyerCodeTelephoneInscrit(c),
+  confirmerTelephone: (c, code) => confirmerCodeTelephone(c, code),
 };
 
 export interface DependancesEspaces {
@@ -318,6 +335,9 @@ function reponseErreur(e: unknown): Response {
   if (e instanceof RequeteInvalideError) return json(e.statut, { erreur: e.message });
   if (e instanceof JetonInvalideError) return json(401, { erreur: 'Session expirée : reconnectez-vous.' });
   if (e instanceof PieceRefuseeError || e instanceof AnalyseNonPreteError) return json(422, { erreur: e.message });
+  if (e instanceof CodeInvalideOuExpireError) return json(422, { erreur: 'Code faux ou expiré. Demandez un nouveau code.' });
+  if (e instanceof CodeTropRapprocheError) return json(429, { erreur: e.message });
+  if (e instanceof TelephoneDejaVerifieError) return json(409, { erreur: 'Votre numéro est déjà confirmé.' });
   if (e instanceof AgregateurNonConfigure) {
     return json(503, { erreur: "Le paiement en ligne n'est pas encore ouvert. Votre commande est gardée." });
   }
@@ -487,10 +507,31 @@ async function offresPubliques(corps: Record<string, unknown>, base: BaseEspaces
 async function versionCgu(publicCgu: PublicCgu, corps: Record<string, unknown>, base: BaseEspaces): Promise<Response> {
   const p = pays(corps.pays);
   const v = await base.lireVersionCguEnVigueur(publicCgu, p);
-  if (!v) return json(503, { erreur: "Les inscriptions ne sont pas encore ouvertes dans ce pays." });
-  // Le texte publié par l'Agent #19 est servi à cette adresse, à côté des pages.
-  const lien = `${urlPubliqueElitejob()}/cgu/${publicCgu}-${(v.pays ?? 'commun').toLowerCase()}-${encodeURIComponent(v.version)}.html`;
+  if (!v) {
+    return json(503, {
+      erreur: 'Les conditions générales de ce pays ne sont pas encore publiées : les inscriptions y ouvriront dès leur publication.',
+    });
+  }
+  // E1 (DT-046) : le texte de la version, publié depuis la console avec son empreinte, est
+  // servi par la page cgu.html (lien vers cette version précise).
+  const lien = `${urlPubliqueElitejob()}/cgu.html?version=${encodeURIComponent(v.id)}`;
   return json(200, { versionCguId: v.id, version: v.version, lien });
+}
+
+/** Texte des CGU : une version précise (lien de l'inscription) ou la version en vigueur d'un public et d'un pays. */
+async function texteCgu(corps: Record<string, unknown>, base: BaseEspaces): Promise<Response> {
+  const t = corps.version
+    ? await base.lireTexteCgu(identifiant(corps.version, 'Version des CGU'))
+    : await base.lireTexteCguEnVigueur(
+        espace(corps.public) as PublicCgu,
+        corps.pays ? pays(corps.pays) : null
+      );
+  if (!t) {
+    return json(404, {
+      erreur: 'Les conditions générales demandées ne sont pas encore publiées pour ce pays. Les inscriptions y ouvriront dès leur publication.',
+    });
+  }
+  return json(200, t);
 }
 
 const CIVILITES = ['mr', 'mlle', 'mme'];
@@ -617,6 +658,17 @@ async function routeCandidat(
     case 'cv': {
       const d = await services.preparerDepotCv(candidat, formatCv(corps.format));
       return json(200, { chemin: d.chemin, urlDepot: d.urlDepot, typeMime: d.typeMime });
+    }
+    // Confirmation du numéro par SMS (C1, DT-046) : condition du niveau 1. L'email est
+    // confirmé par le code de connexion ; le téléphone, seulement par ce code SMS.
+    case 'telephone-code':
+      await services.envoyerCodeTelephone(candidat);
+      return json(200, { ok: true, message: 'Un code à 5 chiffres vient de partir par SMS. Il est valable 2 minutes.' });
+    case 'telephone-confirmer': {
+      const code = exige(corps.code, 'Code', 5);
+      if (!/^[0-9]{5}$/.test(code)) throw new RequeteInvalideError('Le code a 5 chiffres');
+      await services.confirmerTelephone(candidat, code);
+      return json(200, { ok: true, message: 'Numéro confirmé.' });
     }
     // Diagnostic du CV gratuit (#8b) : rien n'est enregistré.
     case 'diagnostic': {
@@ -835,6 +887,7 @@ export async function traiterRequeteEspaces(requete: Request, deps: DependancesE
       else if (action === 'pays') reponse = await listePays(base);
       else if (action === 'referentiel') reponse = await referentielPublic(base);
       else if (action === 'offres') reponse = await offresPubliques(corps, base);
+      else if (action === 'cgu-texte') reponse = await texteCgu(corps, base);
       // Visiteur du site : assistant d'aide sur les fiches seulement (sans IA) et avis publiés.
       else if (action === 'aide') {
         const q = exige(corps.question, 'Question', LONGUEUR_QUESTION_AIDE_MAX);

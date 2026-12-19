@@ -243,3 +243,21 @@ export function listePuces(items) {
   if (!items?.length) return null;
   return element('ul', {}, ...items.map((x) => element('li', {}, String(x))));
 }
+
+/** Hauteur à réserver au défilement sous l'en-tête fixe : sa hauteur réelle + 12 px (interface 04). */
+export function margeDefilement(hauteurEntete) {
+  return Math.ceil(Math.max(0, Number(hauteurEntete) || 0)) + 12;
+}
+
+// Interface 04 (audit du 19/12/2026) : un lien interne ne cache plus le titre visé sous
+// l'en-tête fixe, y compris quand l'en-tête change de hauteur (menu sur deux lignes, rotation).
+if (typeof document !== 'undefined' && typeof ResizeObserver !== 'undefined') {
+  const entete = document.querySelector('body > header');
+  if (entete) {
+    const regler = () => {
+      document.documentElement.style.scrollPaddingTop = `${margeDefilement(entete.getBoundingClientRect().height)}px`;
+    };
+    regler();
+    new ResizeObserver(regler).observe(entete);
+  }
+}

@@ -1,4 +1,4 @@
-import { createHash, randomInt } from 'node:crypto';
+import { randomInt } from 'node:crypto';
 import {
   accepterTotpConsole,
   appelerFonctionConsole,
@@ -425,13 +425,14 @@ async function action(
     case 'cgu':
       return json(200, await appel('fn_admin_lister_versions_cgu'));
     case 'cgu-publier': {
-      // Le texte validé est collé ici : la base garde son empreinte SHA-256 (preuve de la version).
+      // Le texte validé est collé ici : la base le garde avec la version et contrôle son
+      // empreinte SHA-256 (preuve de ce qui est accepté) ; la page publique le sert (E1, DT-046).
       const t = texte(corps.texte, 'Texte des CGU', 200_000);
-      const id = await appel('fn_admin_publier_version_cgu', {
+      const id = await appel('fn_admin_publier_cgu_avec_texte', {
         p_public: choix(corps.public, 'Public', PUBLICS_CGU),
         p_pays: corps.pays ? code(corps.pays, 'Pays').toUpperCase() : null,
         p_version: texte(corps.version, 'Version', 40),
-        p_empreinte: createHash('sha256').update(t, 'utf8').digest('hex'),
+        p_texte: t,
         p_clause_ia: booleen(corps.clauseIa, 'Clause IA'),
         p_en_vigueur_le: dateFacultative(corps.enVigueurLe, 'Entrée en vigueur'),
       });

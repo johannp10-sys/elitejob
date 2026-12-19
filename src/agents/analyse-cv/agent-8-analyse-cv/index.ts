@@ -1,4 +1,5 @@
 import {
+  enregistrerDeclarationsCv,
   enregistrerNiveauSeniorite,
   lirePreferencesProfil,
   type PreferencesProfil,
@@ -37,7 +38,12 @@ export interface DependancesAnalyseCv extends OptionsLectureCv {
   lirePreferences?: (candidatId: string) => Promise<PreferencesProfil | null>;
   enregistrerProfil?: (candidatId: string, profil: ProfilNormalise) => Promise<number>;
   enregistrerSeniorite?: (candidatId: string, niveau: NiveauSeniorite) => Promise<void>;
+  enregistrerDeclarations?: typeof enregistrerDeclarationsCv;
   maintenant?: Date;
+}
+
+function mois(d: Date | undefined): string | undefined {
+  return d ? `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}` : undefined;
 }
 
 async function lire(candidatId: string, document: DocumentSoumis, deps: OptionsLectureCv) {
@@ -87,6 +93,18 @@ export async function analyserCv(
   );
   if (niveauSeniorite) {
     await (deps.enregistrerSeniorite ?? enregistrerNiveauSeniorite)(candidatId, niveauSeniorite);
+  }
+  // Déclarations rattachées à cette version du CV (C2, DT-046) : les niveaux 2 et 3 les
+  // comparent aux pièces, même déposées plus tard. Seul un CV rangé dans l'espace privé en a.
+  if (document.chemin) {
+    await (deps.enregistrerDeclarations ?? enregistrerDeclarationsCv)(
+      candidatId,
+      document.chemin,
+      lecture.profil.diplomes.map((d) => ({ intitule: d.intitule, etablissement: d.etablissement, annee: d.annee })),
+      lecture.profil.experiences.map((e) => ({
+        poste: e.poste, entreprise: e.entreprise, debut: mois(e.debut), fin: mois(e.fin), enCours: e.enCours,
+      }))
+    );
   }
   return {
     statut: 'ok',

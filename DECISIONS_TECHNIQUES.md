@@ -608,6 +608,23 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 
 **Refonte du design (18/12/2026, même jour).** Premier jet jugé insuffisant par le fondateur (« ça va effrayer mes clients »). Design refait sur le modèle d'elitejob.online : en-tête blanc et logo carré « E », grand titre Inter très gras « Des talents révélés. Des recrutements simplifiés. » sur fond bleu nuit `#0A192C`, boutons or, sections alternées blanc et sable, photos de professionnels reprises du site du fondateur (`web/images/`), police Inter servie par le site (`web/polices/`, licence OFL, aucune police externe). Accueil : `web/accueil.css` ; base commune `web/style.css` (pages de connexion, d'inscription et espaces héritent du nouveau style). Application : écrans refaits (en-tête bleu nuit, recherche en carte, raccourcis, liste de services, parcours de certification, onglets du bas clairs), cache `elitejob-app-v2`. Rendu vérifié en captures d'un vrai Chromium (ordinateur 1440 px, téléphone 390 px).
 
+## DT-046 — Corrections de l'audit du 19/12/2026, lot 1 « Candidat »
+
+**Statut :** obligatoire. Migration `20261219010000_audit_lot1_candidat.sql`, **à relire et à pousser par le fondateur**.
+
+**Constat :** audit indépendant de la version 503bfd4e (`docs/audits/2026-12-19-503bfd4e/`). Un candidat pouvait payer Or après la validation de ses pièces et rester invisible (V1) ; le profil exploitable par la recherche n'était jamais créé par le parcours public (V2) ; le numéro de téléphone ne pouvait pas être confirmé depuis l'espace, bloquant le niveau 1 (C1) ; les niveaux 2 et 3 validaient une pièce sans aucune déclaration du CV (C2) ; aucun texte de CGU n'était servi, le lien d'inscription menait à une page absente (E1).
+
+**Décision :**
+- **V1** : une seule règle du palier validé, dans la base (`fn_recalculer_palier_valide`) : plus haut niveau validé sans trou, plafonné au palier payé, rien sans palier payé. Appliquée par déclencheurs à chaque niveau écrit ou retiré et à chaque changement du palier payé (paiement confirmé), dans la même transaction. L'Agent #23 n'a plus de calcul propre (`recalculerPalierValide`). Une confirmation répétée ne crée toujours qu'une fourniture.
+- **V2 et C2** : un CV envoyé par l'écran des pièces est lu par l'Agent #8 (`analyserCv`) : profil et score (#9) pour la recherche des recruteurs, et études et expériences déclarées, rangées par version de CV (`declarations_cv`). Les niveaux 2 et 3 comparent la pièce à ces déclarations (`certification/declarations.ts`) : CV non lu = en attente (indéterminé), pièce absente du CV ou dates différentes = suspendu et corrigible, correspondance = validé. Établissements et employeurs comparés souplement (sigles, mots en commun), dates au mois près (à l'année pour un diplôme). Une pièce envoyée avant le CV est relue quand le CV arrive. Le diagnostic gratuit (#8b) n'enregistre toujours rien.
+- **C1** : un code de connexion valable prouve l'adresse email (`email_verifie`) ; le téléphone n'est confirmé que par le code SMS, demandé et saisi dans l'espace candidat (routes `candidat/telephone-code` et `candidat/telephone-confirmer`), une minute au moins entre deux envois, cinq essais par code.
+- **E1** : la console publie la version des CGU avec son texte (`fn_admin_publier_cgu_avec_texte`) ; la base recalcule et contrôle l'empreinte, le texte n'est jamais modifié (`textes_cgu`, ajout seul). Page publique `web/cgu.html` (une version précise, ou la version en vigueur par public et pays) ; sans version publiée, inscription bloquée avec un motif clair. Base de démonstration : `supabase/demo/cgu_fictives.sql` (texte annoncé sans valeur juridique).
+- **Écran candidat** : bloc « prochaine étape » en tête (confirmer le numéro, corriger la pièce signalée avec lien direct vers elle, commencer, attendre, choisir un palier, profil visible) ; statistiques montrées quand elles ont un sens ; défilement sous l'en-tête fixe ; noms des niveaux en bleu nuit.
+
+**Raisonnement :** la règle du palier et la comparaison CV/pièces vivent chacune à un seul endroit ; l'ordre des événements ne peut plus produire deux résultats différents. Une donnée absente n'est jamais prise pour une correspondance.
+
+**Ce qui ferait revenir sur cette décision :** des suspensions injustifiées en recette sur des noms d'établissements ou d'employeurs (affiner `nomsProches`), ou une règle de visibilité différente décidée par le fondateur.
+
 ## Modèle d'entrée pour les futures décisions
 
 ```

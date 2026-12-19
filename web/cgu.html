@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0A192C">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://*.lambda-url.af-south-1.on.aws; form-action 'none'; base-uri 'none'">
+<!-- Adresse de l'API : vide = même site que cette page ; sinon l'adresse de la fonction Lambda (af-south-1). -->
+<meta name="elitejob-api" content="">
+<title>Conditions générales d’utilisation · Elite Job</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="cgu.js"></script>
+</head>
+<body>
+<header><a class="logo" href="./">Elite<span>Job</span></a>
+<nav><a href="connexion.html">Mon espace</a></nav></header>
+<main>
+  <h1 id="titre-cgu">Conditions générales d’utilisation</h1>
+  <p class="aide" id="reference-cgu"></p>
+  <form class="service" id="choix-cgu" hidden novalidate>
+    <p class="aide">Les conditions dépendent de votre profil et de votre pays.</p>
+    <div class="ligne">
+      <div><label for="public-cgu">Je suis</label>
+        <select id="public-cgu"><option value="candidat">Candidat</option><option value="recruteur">Recruteur</option></select></div>
+      <div><label for="pays-cgu">Pays</label><select id="pays-cgu"><option value="">Choisir</option></select></div>
+    </div>
+    <div class="actions"><button type="submit" class="action">Lire les conditions</button></div>
+  </form>
+  <div id="message" class="message" hidden role="status" aria-live="polite"></div>
+  <article class="texte-cgu" id="texte-cgu" aria-labelledby="titre-cgu"></article>
+</main>
+<footer><div class="slogan">Connecting Talent. Creating Opportunities.</div>© 2026 Elite Job · <a href="cgu.html">CGU</a></footer>
+</body>
+</html>

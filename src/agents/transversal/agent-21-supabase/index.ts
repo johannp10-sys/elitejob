@@ -24,8 +24,11 @@ export {
   marquerEmailVerifie,
   appliquerChangementContact,
   commiterTariffCountrySiAbsent,
-  setPalierValideActuel,
+  recalculerPalierValide,
 } from './candidats';
+
+export type { DiplomeDeclare, ExperienceDeclaree, DeclarationsCv } from './declarations-cv';
+export { enregistrerDeclarationsCv, lireDernieresDeclarationsCv } from './declarations-cv';
 
 export type { CanalVerification, VerificationContact } from './verifications-contact';
 export {
@@ -107,6 +110,7 @@ export {
 export type {
   PublicCgu,
   VersionCgu,
+  TexteCgu,
   InscriptionCandidat,
   DifficulteIA,
   RoleAppelIA,
@@ -116,6 +120,8 @@ export type {
 } from './cgu-ia';
 export {
   lireVersionCguEnVigueur,
+  lireTexteCgu,
+  lireTexteCguEnVigueur,
   publierVersionCgu,
   creerCompteCandidat,
   analyseIAAutorisee,

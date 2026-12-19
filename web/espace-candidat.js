@@ -304,6 +304,110 @@ function afficherEvaluation(zone, ev) {
 
 // --- Tableau de bord ------------------------------------------------------------------
 
+// --- Prochaine étape (C1 et interface 05, audit du 19/12/2026) ---------------------------
+
+const PIECE_PAR_NIVEAU = { 1: 'identite', 2: 'diplome', 3: 'attestation_travail', 4: 'casier_judiciaire' };
+const PIECE_LIBELLE = { 1: 'ma pièce d’identité', 2: 'mon diplôme', 3: 'mon attestation', 4: 'mon casier judiciaire' };
+const PALIER_PAR_NIVEAU = { 1: 'Bronze', 2: 'Argent', 3: 'Or', 4: 'Diamant' };
+
+function lienPiece(d, piece) {
+  return piece ? `${d.lienDepotPieces}&piece=${piece}` : d.lienDepotPieces;
+}
+
+function blocTelephone() {
+  const zone = element('div', { classe: 'resultat', 'aria-live': 'polite' });
+  const code = element('input', {
+    id: 'code-sms', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: '5', pattern: '[0-9]{5}',
+    'aria-describedby': 'aide-code-sms',
+  });
+  const envoyer = element('button', { type: 'button', classe: 'action' }, 'Recevoir le code par SMS');
+  const confirmer = element('button', { type: 'submit', classe: 'action secondaire' }, 'Confirmer');
+  envoyer.addEventListener('click', async () => {
+    envoyer.disabled = true;
+    const r = await appeler('candidat/telephone-code', {}, 'candidat');
+    envoyer.disabled = false;
+    afficherMessage(zone, r.ok ? r.corps.message : r.corps.erreur ?? 'Envoi impossible pour le moment.', r.ok ? 'succes' : 'erreur');
+    if (r.ok) code.focus();
+  });
+  const formulaire = element(
+    'form',
+    { novalidate: true },
+    element('div', { classe: 'actions' }, envoyer),
+    element('label', { for: 'code-sms' }, 'Code reçu (5 chiffres)'),
+    element('p', { id: 'aide-code-sms', classe: 'aide' }, 'Valable 2 minutes. Le SMS part au numéro donné à l’inscription.'),
+    element('div', { classe: 'ligne-code' }, code, confirmer),
+    zone,
+  );
+  formulaire.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!/^[0-9]{5}$/.test(code.value.trim())) {
+      afficherMessage(zone, 'Le code a 5 chiffres.');
+      code.setAttribute('aria-invalid', 'true');
+      code.focus();
+      return;
+    }
+    confirmer.disabled = true;
+    const r = await appeler('candidat/telephone-confirmer', { code: code.value.trim() }, 'candidat');
+    confirmer.disabled = false;
+    if (!r.ok) {
+      code.setAttribute('aria-invalid', 'true');
+      afficherMessage(zone, r.corps.erreur ?? 'Confirmation impossible pour le moment.');
+      code.focus();
+      return;
+    }
+    charger();
+  });
+  return formulaire;
+}
+
+/** Une seule action principale, choisie d'après l'état du dossier. */
+function prochaineEtape(d) {
+  const c = d.candidat;
+  const niveaux = new Map((d.niveaux ?? []).map((n) => [n.niveau, n]));
+  if (!c.telephoneVerifie) {
+    return { surtitre: 'Niveau 1 · Bronze · à faire', titre: 'Confirmez votre numéro de téléphone',
+      texte: 'Votre certification commence par ce code SMS. Votre email est confirmé par votre code de connexion.', contenu: blocTelephone() };
+  }
+  const aCorriger = [1, 2, 3, 4].map((n) => niveaux.get(n)).find((n) => n && n.statut === 'suspendu');
+  if (aCorriger) {
+    return { surtitre: `Certification ${PALIER_PAR_NIVEAU[aCorriger.niveau]} · à corriger`, titre: `Vérifiez ${PIECE_LIBELLE[aCorriger.niveau]}`,
+      texte: aCorriger.motif ?? 'Une incohérence a été trouvée.', action: [`Corriger ${PIECE_LIBELLE[aCorriger.niveau]}`, lienPiece(d, PIECE_PAR_NIVEAU[aCorriger.niveau])] };
+  }
+  if (niveaux.size === 0) {
+    return { surtitre: 'Niveau 1 · Bronze', titre: 'Commencez votre certification',
+      texte: 'Photo de votre pièce d’identité et votre CV : quelques minutes suffisent.', action: ['Envoyer mes pièces', lienPiece(d, 'identite')] };
+  }
+  if (c.visibleRecruteur) {
+    return { surtitre: `Certification ${libellePalier(c.palierValide)}`, titre: 'Votre profil est visible des recruteurs',
+      texte: 'Les recruteurs certifiés voient vos compétences et votre score, jamais votre identité sans votre révélation.', action: ['Voir les offres pour mon profil', '#offres'] };
+  }
+  const enCours = [...niveaux.values()].some((n) => n.statut === 'en_attente');
+  if (enCours) {
+    return { surtitre: 'Dossier en cours', titre: 'Vos pièces sont en cours de vérification',
+      texte: 'Vous recevrez un email dès qu’un niveau change. Vous pouvez compléter vos pièces en attendant.', action: ['Compléter mes pièces', d.lienDepotPieces] };
+  }
+  if (!c.palierPaye) {
+    return { surtitre: 'Palier à choisir', titre: 'Choisissez votre palier de certification',
+      texte: 'Les recruteurs vous voient à partir du palier Or validé.', action: ['Voir les prix de mon pays', '#services'] };
+  }
+  return { surtitre: 'Prochaine étape', titre: 'Complétez vos pièces',
+    texte: 'Envoyez les pièces du niveau suivant pour progresser.', action: ['Compléter mes pièces', d.lienDepotPieces] };
+}
+
+function afficherAFaire(d) {
+  const e = prochaineEtape(d);
+  const zone = $('#a-faire');
+  zone.hidden = false;
+  zone.replaceChildren(
+    element('p', { classe: 'surtitre' }, e.surtitre),
+    element('h2', { id: 'titre-a-faire' }, e.titre),
+    element('p', {}, e.texte),
+    e.contenu ?? null,
+    e.action ? element('p', {}, element('a', { classe: 'action', href: e.action[1] }, e.action[0])) : null,
+    element('p', { classe: 'detail' }, `Palier payé · ${libellePalier(d.candidat.palierPaye)} — Palier validé · ${libellePalier(d.candidat.palierValide)}`),
+  );
+}
+
 function optionsOffres() {
   return [element('option', { value: '' }, 'Aucune'), ...(donnees?.offres ?? []).map((o) => element('option', { value: o.id }, o.titre))];
 }
@@ -317,7 +421,11 @@ function afficher(d) {
   visible.className = `badge ${c.visibleRecruteur ? 'ok' : 'attente'}`;
   $('#resume').textContent = `Palier payé : ${libellePalier(c.palierPaye)} · Palier validé : ${libellePalier(c.palierValide)}`;
 
+  afficherAFaire(d);
+  // Statistiques montrées quand elles ont un sens : profil visible ou premières réactions.
   const s = d.statistiques ?? {};
+  const utiles = c.visibleRecruteur || [s.vues, s.likes, s.favoris, s.commentaires].some((v) => Number(v) > 0);
+  $('#compteurs').hidden = !utiles;
   $('#compteurs').replaceChildren(
     ...[['Vues', s.vues], ['J’aime', s.likes], ['Favoris', s.favoris], ['Commentaires', s.commentaires], ['Recruteurs', s.recruteursDistincts]].map(([nom, valeur]) =>
       element('div', { classe: 'compteur' }, element('div', { classe: 'valeur' }, String(valeur ?? 0)), element('div', { classe: 'nom' }, nom)),

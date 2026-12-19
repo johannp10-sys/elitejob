@@ -375,16 +375,29 @@ formulaire.addEventListener('submit', async (e) => {
   }
 });
 
+function ouvrirPieceVisee(piece) {
+  if (!piece) return;
+  const cible = piece === 'identite' ? $('#t-identite') : piece === 'cv' ? $('#t-cv') : document.querySelector(`[data-piece="${CSS.escape(piece)}"]`);
+  if (!cible) return;
+  cible.classList.add('a-corriger');
+  cible.scrollIntoView({ block: 'center' });
+  (cible.querySelector('button') ?? cible.closest('section')?.querySelector('button'))?.focus({ preventScroll: true });
+}
+
 // --- Démarrage --------------------------------------------------------------------------
 
 // Le jeton est lu après « # » (jamais envoyé au serveur qui sert la page), gardé pour la
 // durée de l'onglet, puis retiré de l'adresse affichée.
+// Pièce à corriger choisie depuis l'espace candidat (« Corriger ma pièce ») : ouverte et
+// signalée directement (interface 05, audit du 19/12/2026).
+const pieceVisee = /(?:^#|&)piece=([a-z_]+)/.exec(window.location.hash)?.[1] ?? null;
 jeton = jetonDepuisAdresse(window.location.hash) ?? sessionStorage.getItem(CLE_JETON);
 if (jeton) {
   sessionStorage.setItem(CLE_JETON, jeton);
   history.replaceState(null, '', window.location.pathname);
   formulaire.hidden = false;
   afficherTypePiece();
+  ouvrirPieceVisee(pieceVisee);
 } else {
   $('#erreur-lien').hidden = false;
 }

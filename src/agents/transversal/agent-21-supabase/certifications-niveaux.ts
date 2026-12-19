@@ -33,15 +33,15 @@ export async function upsertCertificationNiveau(
 
 export async function getCertificationsNiveaux(
   candidatId: string
-): Promise<Array<{ niveau: 1 | 2 | 3 | 4; statut: StatutCertificationNiveau }>> {
+): Promise<Array<{ niveau: 1 | 2 | 3 | 4; statut: StatutCertificationNiveau; documentUrl?: string | null; motifBlocage?: string | null }>> {
   const { data, error } = await getSupabaseClient()
     .from('certifications_niveaux')
-    .select('niveau, statut')
+    .select('niveau, statut, documentUrl:document_url, motifBlocage:motif_blocage')
     .eq('candidat_id', candidatId);
 
   if (error) {
     throw error;
   }
 
-  return (data ?? []) as Array<{ niveau: 1 | 2 | 3 | 4; statut: StatutCertificationNiveau }>;
+  return (data ?? []) as Array<{ niveau: 1 | 2 | 3 | 4; statut: StatutCertificationNiveau; documentUrl?: string | null; motifBlocage?: string | null }>;
 }

@@ -124,3 +124,27 @@ test('refus : déjà chargées, ou base contenant un vrai client', async () => {
     await vide.close();
   }
 });
+
+test('E1 (DT-046) : CGU fictives de recette publiées après l\'administrateur, jamais hors de la démo', async () => {
+  const CGU = readFileSync(fileURLToPath(new URL('../../supabase/demo/cgu_fictives.sql', import.meta.url)), 'utf8');
+  const vide = await creerBaseDeTest();
+  try {
+    await assert.rejects(() => vide.exec(CGU), /Base de démonstration introuvable/);
+  } finally {
+    await vide.close();
+  }
+  const db = await baseChargee();
+  try {
+    await assert.rejects(() => db.exec(CGU), /administrateur/);
+    await superAdmin(db);
+    await db.exec(CGU);
+    for (const publicCgu of ['candidat', 'recruteur']) {
+      const t = (await db.query<{ t: { version: string; texte: string } }>(
+        `select fn_texte_cgu_en_vigueur($1, 'BF') as t`, [publicCgu])).rows[0].t;
+      assert.equal(t.version, 'recette-fictive');
+      assert.match(t.texte, /aucune valeur juridique/);
+    }
+  } finally {
+    await db.close();
+  }
+});

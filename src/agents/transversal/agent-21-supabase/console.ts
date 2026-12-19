@@ -40,6 +40,7 @@ export const FONCTIONS_CONSOLE = [
   'fn_admin_publier_avis',
   'fn_admin_lister_versions_cgu',
   'fn_admin_publier_version_cgu',
+  'fn_admin_publier_cgu_avec_texte',
   'fn_admin_lire_journal',
 ] as const;
 

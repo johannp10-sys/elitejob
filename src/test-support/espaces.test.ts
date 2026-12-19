@@ -108,7 +108,9 @@ test('code expiré : refusé', async () => {
 test('tableau de bord candidat : niveaux, profil, seuls les commentaires « ok », sans recruteur', async () => {
   const candidat = await insererCandidat(db, 900003, { palierPaye: 'or', palierValide: 'or' });
   await insererProfil(db, candidat, { secteurs: ['BTP et génie civil'], paysCibles: ['CI'], competences: ['AutoCAD'] });
-  await db.query(`insert into certifications_niveaux (candidat_id, niveau, statut) values ($1, 1, 'valide'), ($1, 2, 'en_attente')`, [candidat]);
+  // Palier validé recalculé par la base (DT-046) : Or exige les niveaux 1 à 3 validés.
+  await db.query(`insert into certifications_niveaux (candidat_id, niveau, statut) values
+                    ($1, 1, 'valide'), ($1, 2, 'valide'), ($1, 3, 'valide'), ($1, 4, 'en_attente')`, [candidat]);
   const { recruteurId } = await inscrireRecruteur('rh2@batir.bf');
   await db.query(
     `insert into reactions_profil (candidat_id, recruteur_id, type, commentaire_texte, commentaire_filtre_statut) values
@@ -120,7 +122,7 @@ test('tableau de bord candidat : niveaux, profil, seuls les commentaires « ok �
   const espace = await un<Json>(`select fn_espace_candidat($1) as v`, [candidat]);
   assert.equal(espace.candidat.palierValide, 'or');
   assert.equal(espace.candidat.visibleRecruteur, true);
-  assert.deepEqual(espace.niveaux.map((n: { niveau: number; statut: string }) => [n.niveau, n.statut]), [[1, 'valide'], [2, 'en_attente']]);
+  assert.deepEqual(espace.niveaux.map((n: { niveau: number; statut: string }) => [n.niveau, n.statut]), [[1, 'valide'], [2, 'valide'], [3, 'valide'], [4, 'en_attente']]);
   assert.deepEqual(espace.profil.competences, ['AutoCAD']);
   assert.deepEqual(espace.commentaires.map((c: { texte: string }) => c.texte), ['Beau parcours']);
   assert.ok(!JSON.stringify(espace.commentaires).includes(recruteurId));

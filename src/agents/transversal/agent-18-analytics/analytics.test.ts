@@ -82,7 +82,10 @@ test('#18 (base) : tableau de bord agrégé sur la période', async () => {
     const c1 = await insererCandidat(db, 1);
     await insererCandidat(db, 2);
     await db.query(`update candidats set consentement_non_remboursement = true where id = $1`, [c1]);
-    await db.query(`update candidats set palier_paye = 'or', palier_valide_actuel = 'or' where id = $1`, [c1]);
+    // Palier validé recalculé par la base (DT-046) : niveaux 1 à 3 validés, Or payé.
+    await db.query(`insert into certifications_niveaux (candidat_id, niveau, statut)
+                    values ($1, 1, 'valide'), ($1, 2, 'valide'), ($1, 3, 'valide')`, [c1]);
+    await db.query(`update candidats set palier_paye = 'or' where id = $1`, [c1]);
     await db.query(`insert into agregateurs (code, nom, mode) values ('agg', 'Test', 'reel')`);
     const payer = (produit: string, montant: number, ref: string, statut = 'reussi') =>
       db.query(

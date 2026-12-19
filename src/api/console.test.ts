@@ -136,7 +136,9 @@ test('console : acteur de la session, droits de la base, compte désactivé', as
 
   const cgu = await appeler('cgu-publier', { public: 'candidat', version: '1.0', texte: 'Texte', clauseIa: true }, session);
   assert.equal(cgu.statut, 200);
-  assert.match(String(appels.at(-1)?.params.p_empreinte), /^[0-9a-f]{64}$/);
+  // E1 (DT-046) : le texte part avec la version ; la base calcule et contrôle son empreinte.
+  assert.equal(appels.at(-1)?.f, 'fn_admin_publier_cgu_avec_texte');
+  assert.equal(appels.at(-1)?.params.p_texte, 'Texte');
 
   etat.actif = false;
   assert.equal((await appeler('prix', {}, session)).statut, 401);

@@ -228,3 +228,26 @@ test('migration : routes « analyse-cv » et « filtre-commentaire » en texte s
     await db.close();
   }
 });
+
+test('#8 (C2, DT-046) : CV rangé dans l\'espace privé = études et expériences déclarées enregistrées pour cette version', async () => {
+  const routeur = creerRouteurDeTest([REPONSE]);
+  const declarations: unknown[][] = [];
+  const issue = await analyserCv(CANDIDAT, { ...DOCUMENT, chemin: `${CANDIDAT}/cv/33333333-3333-4333-8333-333333333333.pdf` }, {
+    extracteur: extracteur(),
+    deps: routeur.deps,
+    maintenant: MAINTENANT,
+    lirePreferences: async () => null,
+    enregistrerProfil: async () => 50,
+    enregistrerSeniorite: async () => {},
+    enregistrerDeclarations: async (...args) => {
+      declarations.push(args);
+    },
+  });
+  assert.equal(issue.statut, 'ok');
+  assert.equal(declarations.length, 1);
+  const [candidat, chemin, diplomes, experiences] = declarations[0] as [string, string, { etablissement?: string }[], { debut?: string }[]];
+  assert.equal(candidat, CANDIDAT);
+  assert.equal(chemin, `${CANDIDAT}/cv/33333333-3333-4333-8333-333333333333.pdf`);
+  assert.ok(diplomes.length > 0);
+  assert.ok(experiences.every((e) => e.debut === undefined || /^\d{4}-\d{2}$/.test(e.debut)));
+});

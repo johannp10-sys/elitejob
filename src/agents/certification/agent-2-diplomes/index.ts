@@ -2,6 +2,7 @@ import type { DocumentSoumis, ResultatVerificationNiveau } from '../types';
 import { datesIncoherentes, textesIncoherents } from '../coherence';
 import { DUREE_SUSPENSION_MS } from '../constants';
 import { lireOuAttendre } from '../attente-ia';
+import { comparerDiplome, type DeclarationsDiplomes } from '../declarations';
 import {
   VerificateurDiplome,
   verificateurDiplomeSimule,
@@ -17,6 +18,8 @@ export { verificateurDiplomeSimule } from './verificateur-diplome';
 export interface DonneesCvPourDiplome {
   dateDiplomeDeclaree?: Date;
   nomEtablissementDeclare?: string;
+  /** Diplômes lus au CV (C2, DT-046). Fournis par l'Agent #23 : ils remplacent les deux champs ci-dessus. */
+  declarations?: DeclarationsDiplomes;
 }
 
 function suspendu(motif: string, corrigible: boolean, champCorrige?: ResultatVerificationNiveau['champCorrige']): ResultatVerificationNiveau {
@@ -45,6 +48,8 @@ export async function verifierDiplome(
   }
 
   const donnees = resultat.donnees ?? {};
+
+  if (donneesCv.declarations) return comparerDiplome(donnees, donneesCv.declarations);
 
   if (
     donnees.dateDiplome &&

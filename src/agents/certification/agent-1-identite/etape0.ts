@@ -31,6 +31,7 @@ import { urlPubliqueElitejob } from '../../../shared/configuration';
 
 const TAILLE_CODE_SMS = 5;
 const DUREE_EXPIRATION_SMS_MS = 120_000; // 120s, BACKEND_SPEC.md §4
+const TENTATIVES_MAX_CODE = 5;
 // Durée non spécifiée par BACKEND_SPEC.md pour le lien email — choix
 // raisonnable (24h), à ajuster si besoin.
 const DUREE_EXPIRATION_EMAIL_MS = 24 * 60 * 60 * 1000;
@@ -41,6 +42,11 @@ const FORMAT_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export class TelephoneOuEmailDejaUtiliseError extends Error {}
 export class CodeInvalideOuExpireError extends Error {}
 export class ContactInvalideError extends Error {}
+export class TelephoneDejaVerifieError extends Error {}
+export class CodeTropRapprocheError extends Error {}
+
+// Délai minimal entre deux envois de code au même numéro (coût des SMS, abus).
+const DELAI_ENTRE_DEUX_CODES_MS = 60_000;
 
 export type CanalContact = 'telephone' | 'email' | 'whatsapp';
 
@@ -92,6 +98,25 @@ export function demarrerVerificationTelephone(
   return demarrerVerificationNumero(candidatId, 'telephone', telephone, envoyeur);
 }
 
+// Espace candidat (C1, audit du 19/12/2026, DT-046) : envoie le code SMS au numéro de
+// l'inscription. Refusé si le numéro est déjà confirmé ou si un code vient de partir.
+export async function envoyerCodeTelephoneInscrit(
+  candidatId: string,
+  envoyeur: EnvoyeurSms = envoyeurSmsNiveau1ParDefaut(),
+  maintenant: Date = new Date()
+): Promise<void> {
+  const candidat = await getCandidat(candidatId);
+  if (candidat.telephoneVerifie) throw new TelephoneDejaVerifieError('Numéro déjà confirmé');
+  const precedent = await getVerificationActive(candidatId, 'telephone');
+  if (precedent && precedent.cible === candidat.telephone) {
+    const envoyeLe = precedent.expireLe.getTime() - DUREE_EXPIRATION_SMS_MS;
+    if (maintenant.getTime() - envoyeLe < DELAI_ENTRE_DEUX_CODES_MS) {
+      throw new CodeTropRapprocheError('Un code vient d\'être envoyé : attendez une minute avant d\'en demander un autre');
+    }
+  }
+  await demarrerVerificationNumero(candidatId, 'telephone', candidat.telephone, envoyeur);
+}
+
 export function demarrerVerificationWhatsapp(
   candidatId: string,
   numeroWhatsapp: string,
@@ -139,6 +164,10 @@ export async function confirmerCodeContact(
   }
   if (verification.expireLe.getTime() < Date.now()) {
     throw new CodeInvalideOuExpireError('Code expiré');
+  }
+  // Cinq essais au plus par code (un code à 5 chiffres ne doit pas pouvoir être deviné).
+  if (verification.tentatives >= TENTATIVES_MAX_CODE) {
+    throw new CodeInvalideOuExpireError('Trop d\'essais : demandez un nouveau code');
   }
   if (verification.valeur !== code) {
     await incrementerTentativesVerification(verification.id);

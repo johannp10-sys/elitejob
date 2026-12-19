@@ -163,3 +163,21 @@ export async function modifierRouteIA(input: {
     p_active: input.active,
   });
 }
+
+/** Texte publié d'une version des CGU (E1, audit du 19/12/2026) : null si la version n'a pas de texte publié. */
+export interface TexteCgu {
+  id: string;
+  public: PublicCgu;
+  pays: string | null;
+  version: string;
+  enVigueurLe: string;
+  texte: string;
+}
+
+export async function lireTexteCgu(versionId: string): Promise<TexteCgu | null> {
+  return (await appeler<TexteCgu | null>('fn_texte_cgu', { p_version: versionId })) ?? null;
+}
+
+export async function lireTexteCguEnVigueur(publicCgu: PublicCgu, pays: string | null): Promise<TexteCgu | null> {
+  return (await appeler<TexteCgu | null>('fn_texte_cgu_en_vigueur', { p_public: publicCgu, p_pays: pays })) ?? null;
+}

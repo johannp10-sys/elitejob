@@ -17,17 +17,19 @@
 <header><a class="logo" href="./">Elite<span>Job</span></a>
 <nav><a href="#certification">Certification</a><a href="#gratuits">Services gratuits</a><a href="#simulation">Entretien</a><a href="#offres">Offres</a><a href="#avis">Avis</a><a href="#" id="deconnexion" class="bouton-nav">Me déconnecter</a></nav></header>
 
-<section class="hero">
+<section class="hero compact">
   <div class="dedans">
     <span class="pastille">Espace candidat</span>
     <h1 id="bonjour">Mon espace</h1>
     <div class="bandeau"><p id="resume"></p><span id="visibilite" class="badge"></span></div>
-    <div class="compteurs" id="compteurs" aria-label="Mes statistiques du mois"></div>
   </div>
 </section>
 
 <main>
   <div id="message" class="message" hidden role="status" aria-live="polite"></div>
+  <!-- Prochaine étape selon l'état du dossier (C1 et interface 05, audit du 19/12/2026). -->
+  <section class="a-faire" id="a-faire" aria-labelledby="titre-a-faire" hidden></section>
+  <div class="compteurs clair" id="compteurs" aria-label="Mes statistiques du mois" hidden></div>
 
   <p class="surtitre">Des talents révélés</p>
   <h2 id="certification">Ma certification</h2>

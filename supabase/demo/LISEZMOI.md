@@ -26,6 +26,10 @@ Dans le projet **elitejob-demo** (bien vérifier le nom en haut de l'écran), SQ
    (le script refuse de tourner s'il existe déjà un compte d'administration : c'est ce qui
    l'empêche de tourner sur la production).
 
+3. pour la recette des inscriptions, publier les **CGU fictives** : coller et exécuter
+   `supabase/demo/cgu_fictives.sql` (version commune « recette-fictive », texte sans valeur
+   juridique ; le script refuse de tourner hors de la base de démonstration).
+
 ## 3. Purger (remise à zéro)
 ```
 npx supabase db reset --db-url "$env:DEMO_DB_URL"

@@ -277,8 +277,10 @@ test('inscription candidat : version des CGU en vigueur, IP vue par AWS, code en
   const { deps, codes, appels } = environnement();
   const cgu = await corpsDe(await traiterRequeteEspaces(requete('/candidat/cgu', { pays: 'bf' }), deps));
   assert.equal(cgu.versionCguId, VERSION);
-  assert.match(cgu.lien, /\/cgu\/candidat-bf-1\.0\.html$/);
-  assert.equal((await traiterRequeteEspaces(requete('/candidat/cgu', { pays: 'XX' }), deps)).status, 503);
+  assert.match(cgu.lien, new RegExp(`/cgu\\.html\\?version=${VERSION}$`));
+  const sansVersion = await traiterRequeteEspaces(requete('/candidat/cgu', { pays: 'XX' }), deps);
+  assert.equal(sansVersion.status, 503);
+  assert.match(String((await corpsDe(sansVersion)).erreur), /pas encore publiées/, 'motif compréhensible');
 
   const identite = {
     telephone: '+22670000000', numero_whatsapp: '+22670000000', email: 'awa@test.bf', civilite: 'mme', nom: 'Ouédraogo',
@@ -454,4 +456,49 @@ test('recruteur : analyse multi-CV facturée par la base, incluse sans facture, 
   assert.equal((await appel('/recruteur/analyse-lancer', { analyseId: ANALYSE, fichiers: trop })).status, 400);
   const lot = await corpsDe(await appel('/recruteur/analyse-lancer', { analyseId: ANALYSE, fichiers: trop.slice(0, 2) }));
   assert.equal(lot.issues.length, 2);
+});
+
+test('E1 (DT-046) : texte des CGU servi par version ou par public et pays ; motif clair sans version', async () => {
+  const TEXTE = { id: VERSION, public: 'candidat' as const, pays: 'BF', version: '1.0', enVigueurLe: '2026-12-18', texte: 'Texte fictif' };
+  const { deps } = environnement({
+    async lireTexteCgu(id) { return id === VERSION ? TEXTE : null; },
+    async lireTexteCguEnVigueur(publicCgu, pays) { return publicCgu === 'candidat' && pays === 'BF' ? TEXTE : null; },
+  });
+  const parVersion = await traiterRequeteEspaces(requete('/connexion/cgu-texte', { version: VERSION }), deps);
+  assert.equal(parVersion.status, 200);
+  assert.equal((await corpsDe(parVersion)).texte, 'Texte fictif');
+  assert.equal((await traiterRequeteEspaces(requete('/connexion/cgu-texte', { public: 'candidat', pays: 'bf' }), deps)).status, 200);
+  const absent = await traiterRequeteEspaces(requete('/connexion/cgu-texte', { public: 'recruteur', pays: 'NE' }), deps);
+  assert.equal(absent.status, 404);
+  assert.match(String((await corpsDe(absent)).erreur), /pas encore publiées/);
+  assert.equal((await traiterRequeteEspaces(requete('/connexion/cgu-texte', { version: 'x' }), deps)).status, 400);
+});
+
+test('C1 (DT-046) : code SMS demandé puis confirmé depuis l\'espace ; code faux, trop rapproché ou déjà confirmé expliqués', async () => {
+  const { CodeInvalideOuExpireError, CodeTropRapprocheError, TelephoneDejaVerifieError } = await import('../agents/certification/agent-1-identite');
+  const envois: string[] = [];
+  let etat: 'ok' | 'rapproche' | 'deja' = 'ok';
+  const { deps } = environnement();
+  deps.services = {
+    ...deps.services,
+    async envoyerCodeTelephone(c) {
+      if (etat === 'rapproche') throw new CodeTropRapprocheError('Un code vient d\'être envoyé : attendez une minute avant d\'en demander un autre');
+      if (etat === 'deja') throw new TelephoneDejaVerifieError('x');
+      envois.push(c);
+    },
+    async confirmerTelephone(_c, code) {
+      if (code !== '12345') throw new CodeInvalideOuExpireError('Code incorrect');
+    },
+  };
+  const session = { Authorization: `Bearer ${signerJeton(CANDIDAT, 'session-candidat', new Date(Date.now() + 3600_000))}` };
+  assert.equal((await traiterRequeteEspaces(requete('/candidat/telephone-code', {}, session), deps)).status, 200);
+  assert.deepEqual(envois, [CANDIDAT]);
+  etat = 'rapproche';
+  assert.equal((await traiterRequeteEspaces(requete('/candidat/telephone-code', {}, session), deps)).status, 429);
+  etat = 'deja';
+  assert.equal((await traiterRequeteEspaces(requete('/candidat/telephone-code', {}, session), deps)).status, 409);
+  assert.equal((await traiterRequeteEspaces(requete('/candidat/telephone-confirmer', { code: '1234' }, session), deps)).status, 400);
+  assert.equal((await traiterRequeteEspaces(requete('/candidat/telephone-confirmer', { code: '99999' }, session), deps)).status, 422);
+  assert.equal((await traiterRequeteEspaces(requete('/candidat/telephone-confirmer', { code: '12345' }, session), deps)).status, 200);
+  assert.equal((await traiterRequeteEspaces(requete('/candidat/telephone-code', {}), deps)).status, 401, 'session exigée');
 });
