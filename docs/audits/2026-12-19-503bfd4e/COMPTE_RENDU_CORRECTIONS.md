@@ -1,6 +1,16 @@
 # Elite Job • Compte rendu des corrections de l'audit du 19 décembre 2026
 
 Branche de travail : `claude/corrections-audit-2026-12-19` (partie de `claude/etape1-routeur-cgu`, version auditée 503bfd4e).
+**À faire par le fondateur :** pousser les migrations `20261219010000` à `20261219050000` (dans l'ordre, `npx supabase db push`), installer les tâches planifiées listées dans `VERIFICATION_RECETTE.md`, puis trancher les décisions ci-dessous.
+
+**Décisions du fondateur (valeurs provisoires dans le code en attendant) :**
+- F1 · Prix de l'analyse multi-CV : le total baisse en passant de 5 à 6, 20 à 21, 50 à 51 et 100 à 101 CV.
+- C3 · Niveau Diamant : réexamen avant un rejet définitif.
+- R3, S3 · Promesse au recruteur (accès, API, signal d'intérêt d'un candidat).
+- R1 · Moment où la certification d'entreprise est facturée.
+- F2 · Prestataire de paiement retenu ; F3 · durée de réservation des avoirs (24 heures provisoires).
+- I1 · Plafond IA strict ou priorités (priorités en place) ; I3 · conservation des CV d'analyse (7 jours provisoires).
+
 Toutes les preuves ci-dessous sont **locales** : base PostgreSQL en mémoire qui rejoue les vraies migrations, services simulés, aucun envoi, paiement ou appel IA réel. Aucune vérification n'a été faite sur la base Supabase en ligne ni sur un téléphone physique.
 
 | Lot | Réalisé et commit | Vérifié et preuve | Bloqué et motif | Restant |
@@ -8,8 +18,8 @@ Toutes les preuves ci-dessous sont **locales** : base PostgreSQL en mémoire qui
 | 1 · Candidat | E1, C1, C2, V1, V2 (DT-046) | Voir ci-dessous | Migration à pousser par le fondateur | Recette sur la base de démonstration |
 | 2 · Recruteur | R1, R2, R3 (partie technique), V3 (DT-047) | Voir ci-dessous | Migration à pousser ; moment de facturation de la certification et promesse de recherche à décider | Comparaison du classement IA sur profils annotés |
 | 3 · Analyse multi-CV | M1, M2, M3, M4, I2, I3 (DT-048) | Voir ci-dessous | Migration à pousser ; délai de conservation des CV à décider (7 jours provisoires) | Réouverture d'un paiement en attente (lot 4, F2) |
-| 5 · Avant le pilote | I1, E2, E3 (DT-050) | Voir ci-dessous | Migration à pousser ; plafond IA strict à décider ; contrôles en ligne à faire (VERIFICATION_RECETTE.md) | Comptes Brevo, Orange et agrégateur |
 | 4 · Services payés | F2, F3, S1, S2, S4 (DT-049) | Voir ci-dessous | Migration à pousser ; durée de réservation des avoirs à décider (24 h provisoires) ; correction payante fermée en attendant sa livraison | Même test de notification perdue avec le prestataire retenu |
+| 5 · Avant le pilote | I1, E2, E3 (DT-050) | Voir ci-dessous | Migration à pousser ; plafond IA strict à décider ; contrôles en ligne à faire (VERIFICATION_RECETTE.md) | Comptes Brevo, Orange et agrégateur |
 
 ## Lot 1 · Candidat
 
