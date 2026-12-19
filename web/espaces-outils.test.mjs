@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   associerFichiersAuxNumeros,
+  libelleIndicateur,
   messagePaiementVerifie,
   codeValide,
   emailValide,
@@ -122,4 +123,14 @@ test('F2 : message au retour de paiement selon le statut relu chez l’agrégate
   assert.equal(messagePaiementVerifie('reussi').regle, true);
   assert.match(messagePaiementVerifie('en_attente').texte, /inutile de payer une seconde fois/);
   assert.equal(messagePaiementVerifie(null), null);
+});
+
+test('interface 01 : indicateurs de la console en français, période et « à ce jour » séparés', () => {
+  assert.deepEqual(libelleIndicateur('paiements_reussis'), { libelle: 'Paiements reçus', portee: 'periode', simule: false });
+  assert.deepEqual(libelleIndicateur('paiements_simules_en_attente'), { libelle: 'Paiements en attente (démonstration)', portee: 'a_date', simule: true });
+  assert.equal(libelleIndicateur('avoirs_simules_en_cours').libelle, 'Avoirs non utilisés (dette client) (démonstration)');
+  assert.equal(libelleIndicateur('commandes_simulees_reglees_par_avoir').libelle, 'Commandes réglées par avoir (démonstration)');
+  assert.equal(libelleIndicateur('anomalies_paiement_simulees').simule, true);
+  assert.equal(libelleIndicateur('abonnements_expirant_7j').portee, 'a_date');
+  assert.equal(libelleIndicateur('indicateur_inconnu').libelle, 'indicateur inconnu');
 });

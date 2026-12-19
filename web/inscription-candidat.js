@@ -1,6 +1,6 @@
 // Inscription d'un candidat (DT-040) : le compte et l'acceptation des CGU sont enregistrés ensemble,
 // puis un code de connexion part par email.
-import { afficherMessage, appeler, emailValide, telephoneInternational } from './espaces-outils.js';
+import { afficherMessage, appeler, emailValide, signalerChamps, telephoneInternational } from './espaces-outils.js';
 import { apresInscription, preparerInscription } from './inscription-commune.js';
 
 const $ = (s) => document.querySelector(s);
@@ -13,10 +13,17 @@ $('#formulaire').addEventListener('submit', async (e) => {
   const v = (id) => $(`#${id}`).value.trim();
   const telephone = telephoneInternational(v('telephone'));
   const whatsapp = telephoneInternational(v('numero_whatsapp'));
-  const manquants = ['civilite', 'statut_matrimonial', 'nom', 'prenoms', 'date_naissance', 'lieu_naissance', 'nationalite', 'pays'].filter((id) => !v(id));
-  if (manquants.length) return afficherMessage(message, 'Remplissez tous les champs.');
-  if (!emailValide(v('email'))) return afficherMessage(message, 'Adresse email invalide.');
-  if (!telephone || !whatsapp) return afficherMessage(message, 'Écrivez les numéros avec l’indicatif du pays, par exemple +226 70 00 00 00.');
+  const obligatoires = {
+    civilite: 'Choisissez votre civilité.', statut_matrimonial: 'Choisissez votre statut matrimonial.',
+    nom: 'Écrivez votre nom.', prenoms: 'Écrivez vos prénoms.', date_naissance: 'Indiquez votre date de naissance.',
+    lieu_naissance: 'Indiquez votre lieu de naissance.', nationalite: 'Indiquez votre nationalité.', pays: 'Choisissez votre pays.',
+  };
+  const erreurs = Object.entries(obligatoires).filter(([id]) => !v(id)).map(([id, texte]) => ({ id, texte }));
+  if (!emailValide(v('email'))) erreurs.push({ id: 'email', texte: 'Adresse email invalide, par exemple awa@exemple.com.' });
+  if (!telephone) erreurs.push({ id: 'telephone', texte: 'Écrivez le numéro avec l’indicatif du pays, par exemple +226 70 00 00 00.' });
+  if (!whatsapp) erreurs.push({ id: 'numero_whatsapp', texte: 'Écrivez le numéro WhatsApp avec l’indicatif du pays.' });
+  if (!$('#accepte').checked) erreurs.push({ id: 'accepte', texte: 'Acceptez les conditions générales pour créer votre compte.' });
+  if (signalerChamps(erreurs, message)) return;
   bouton.disabled = true;
   const r = await appeler('candidat/inscription', {
     versionCguId: etat.versionCguId,

@@ -73,3 +73,17 @@ Limites de la preuve : PayDunya en bac à sable simulé (aucun appel réel) ; t�
 Régression : suite complète verte (503 tests), vérification des types et lint sans erreur.
 
 Limites : les contrôles sur la base en ligne, le stockage et les prestataires sont listés dans `VERIFICATION_RECETTE.md`.
+
+## Corrections d'interface (01 à 07)
+
+| Lot | Correction | Où | Preuve |
+| --- | --- | --- | --- |
+| 01 · Console | Indicateurs en français ; « Sur la période » et « À ce jour » séparés ; nombre, libellé et montant distincts ; tiret quand un montant est sans objet, zéro gardé ; données de démonstration à part ; libellés longs sans chevauchement. | `web/console.js`, `web/espaces-outils.js` (`libelleIndicateur`), `web/style.css` | `web/espaces-outils.test.mjs` |
+| 02 · Recruteur | Forfait lisible, révélations restantes à part (lot 2). | `web/espace-recruteur.js` | `web/espaces-outils.test.mjs` |
+| 03 · Erreurs | Commentaire gardé après une erreur, « Réessayer » (lot 2) ; inscriptions : message sous chaque champ à corriger, focus sur le premier, valeurs gardées, lien message-champ pour les lecteurs d'écran. | `web/inscription-*.js`, `web/espaces-outils.js` (`signalerChamps`) | Relecture du code |
+| 04 · Navigation | Défilement sous l'en-tête fixe, service et offre retrouvés après connexion (lots 1 et 2). | `web/espaces-outils.js`, `web/connexion.js` | `web/offres-publiques.test.mjs` |
+| 05 · Accueils | Action principale selon l'état du compte (lots 1 et 2). | Deux espaces | Relecture du code |
+| 06 · Comparaison et réglages | Résultats multi-CV en fiches (rang, nom, note, points forts et faibles ensemble) ; bulle d'aide qui ne cache plus la fin de page ; console : filtre de la grille, tranches numérotées, ligne gardée en place, ancienne et nouvelle valeur avec l'heure ; pays et routes IA : nouvelle valeur et heure dans le message, retour à l'ancienne valeur si l'enregistrement échoue. | `web/espace-recruteur.js`, `web/console.js`, `web/style.css` | Relecture du code |
+| 07 · Lisibilité et clavier | Noms des niveaux en bleu nuit (lot 1) ; texte bronze assombri (contraste 4,5:1 atteint sur fond crème) ; dépôt mobile : intitulé et statut sur leur ligne, bouton dessous ; onglets de la console : un seul arrêt de tabulation, flèches, Début et Fin, panneau relié à son onglet. | `web/style.css`, `web/console.js` | Relecture du code |
+
+Limites : aucun navigateur n'est disponible dans cet environnement (téléchargement de Chromium bloqué) : les écrans n'ont pas été vus ni mesurés aux quatre largeurs. La recette visuelle reste à faire sur un téléphone et un ordinateur.

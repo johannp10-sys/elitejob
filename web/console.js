@@ -1,5 +1,6 @@
 import {
   adresseApi,
+  libelleIndicateur,
   afficherMessage,
   codeValide,
   element,
@@ -87,6 +88,11 @@ async function executer(action, corps, reussite) {
   return null;
 }
 
+/** Heure de l'enregistrement, montrée avec la nouvelle valeur (interface 06). */
+function heure() {
+  return new Date().toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+}
+
 function erreurLecture(r) {
   return element('p', { classe: 'message erreur' }, r.corps.erreur ?? 'Lecture impossible.');
 }
@@ -112,11 +118,29 @@ function ongletsVisibles() {
 }
 
 function ouvrirOnglet(id) {
-  for (const b of document.querySelectorAll('#onglets button')) b.setAttribute('aria-selected', String(b.dataset.onglet === id));
+  // Interface 07 : onglets accessibles au clavier (un seul arrêt de tabulation, flèches).
+  for (const b of document.querySelectorAll('#onglets button')) {
+    const choisi = b.dataset.onglet === id;
+    b.setAttribute('aria-selected', String(choisi));
+    b.tabIndex = choisi ? 0 : -1;
+  }
+  contenu.setAttribute('role', 'tabpanel');
+  contenu.setAttribute('aria-labelledby', `onglet-${id}`);
+  contenu.tabIndex = 0;
   afficherMessage(message, '');
   contenu.replaceChildren(element('p', { classe: 'aide' }, 'Chargement…'));
   const o = ONGLETS.find((x) => x.id === id);
   o?.afficher().catch(() => contenu.replaceChildren(element('p', { classe: 'message erreur' }, 'Affichage impossible.')));
+}
+
+function carteIndicateur(i) {
+  const { libelle } = libelleIndicateur(i.indicateur);
+  const nombre = i.nombre == null ? '—' : String(i.nombre);
+  const montantTexte = i.montant == null ? null : formatMontant(Number(i.montant), i.devise ?? 'XOF');
+  return element('div', { classe: 'compteur' },
+    element('div', { classe: 'valeur' }, nombre),
+    element('div', { classe: 'nom' }, libelle),
+    element('div', { classe: 'montant-compteur' }, montantTexte ?? '—'));
 }
 
 async function ongletTableau() {
@@ -125,15 +149,18 @@ async function ongletTableau() {
     const r = await appelerConsole('tableau', p);
     if (!r.ok) return contenu.replaceChildren(periode.bloc, erreurLecture(r));
     const indicateurs = r.corps.indicateurs ?? [];
+    const groupe = (portee) => indicateurs.filter((i) => libelleIndicateur(i.indicateur).portee === portee)
+      .sort((a, b) => Number(libelleIndicateur(a.indicateur).simule) - Number(libelleIndicateur(b.indicateur).simule));
+    const surPeriode = groupe('periode');
+    const aDate = groupe('a_date');
     contenu.replaceChildren(
       element('h2', {}, 'Tableau de bord'),
       periode.bloc,
-      element(
-        'div',
-        { classe: 'compteurs' },
-        ...indicateurs.slice(0, 8).map((i) => element('div', {}, element('strong', {}, i.montant != null ? formatMontant(Number(i.montant), i.devise ?? 'XOF') : String(i.nombre ?? 0)), element('span', {}, i.indicateur))),
-      ),
-      tableau([{ titre: 'Indicateur', cle: 'indicateur' }, { titre: 'Nombre', cle: 'nombre' }, { titre: 'Montant', rendu: montant('montant') }], indicateurs),
+      element('h3', {}, 'Sur la période choisie'),
+      surPeriode.length ? element('div', { classe: 'compteurs clair' }, ...surPeriode.map(carteIndicateur)) : element('p', { classe: 'aide' }, 'Rien sur la période.'),
+      element('h3', {}, 'À ce jour'),
+      aDate.length ? element('div', { classe: 'compteurs clair' }, ...aDate.map(carteIndicateur)) : element('p', { classe: 'aide' }, 'Rien en cours.'),
+      element('p', { classe: 'aide' }, 'Un tiret signifie « sans objet ». Les avoirs déduits comptent aussi ceux réservés par une commande pas encore payée.'),
       element('h3', {}, 'Fil d’activité'),
       tableau(
         [
@@ -155,37 +182,60 @@ async function ongletPrix() {
   const r = await appelerConsole('prix');
   if (!r.ok) return contenu.replaceChildren(erreurLecture(r));
   const modifiable = peut('prix.modifier');
-  const cellulePrix = (valeur, enregistrer) => {
+  // Interface 06 : la ligne reste en place ; la nouvelle valeur et l'heure s'affichent à côté.
+  const cellulePrix = (valeur, enregistrer, nom) => {
     if (!modifiable) return formatMontant(Number(valeur));
-    const champ = element('input', { type: 'number', min: '0', step: '1', value: String(valeur), classe: 'prix-cellule', 'aria-label': 'Nouveau prix' });
+    const champ = element('input', { type: 'number', min: '0', step: '1', value: String(valeur), classe: 'prix-cellule', 'aria-label': `Nouveau prix : ${nom}` });
     const bouton = element('button', { type: 'button', classe: 'secondaire' }, 'Enregistrer');
+    const note = element('span', { classe: 'note-enregistrement', role: 'status' });
+    let actuel = Number(valeur);
     bouton.addEventListener('click', async () => {
+      const nouveau = Number(champ.value);
+      if (nouveau === actuel) return void (note.textContent = 'Inchangé.');
       bouton.disabled = true;
-      await enregistrer(Number(champ.value));
+      const ok = await enregistrer(nouveau);
       bouton.disabled = false;
+      if (ok) {
+        note.textContent = `Enregistré : ${formatMontant(actuel)} → ${formatMontant(nouveau)} à ${heure()}`;
+        actuel = nouveau;
+      } else note.textContent = 'Non enregistré.';
     });
-    return element('div', { classe: 'actions' }, champ, bouton);
+    return element('div', { classe: 'actions' }, champ, bouton, note);
   };
+  const filtre = element('input', { type: 'search', placeholder: 'Filtrer : service ou palier', 'aria-label': 'Filtrer la grille' });
+  const zoneGrille = element('div', {});
+  const grille = r.corps.grille ?? [];
+  const afficherGrille = () => {
+    const q = filtre.value.trim().toLowerCase();
+    const lignes = q ? grille.filter((l) => `${libelleProduit(l.produit)} ${l.produit} ${l.palierPays}`.toLowerCase().includes(q)) : grille;
+    zoneGrille.replaceChildren(
+      element('p', { classe: 'aide' }, `${lignes.length} ligne(s) sur ${grille.length}`),
+      tableau(
+        [
+          { titre: 'Service', rendu: (l) => libelleProduit(l.produit) },
+          { titre: 'Palier', cle: 'palierPays' },
+          { titre: 'Prix', rendu: (l) => cellulePrix(l.prix, (prix) => executer('prix-modifier', { produit: l.produit, palierPays: l.palierPays, prix }, `${libelleProduit(l.produit)} (${l.palierPays}) : ${formatMontant(prix)} enregistré à ${heure()}.`), `${libelleProduit(l.produit)}, ${l.palierPays}`) },
+          { titre: 'Modifié le', rendu: date('modifieLe') },
+        ],
+        lignes,
+        'Aucune ligne pour ce filtre.',
+      ),
+    );
+  };
+  filtre.addEventListener('input', afficherGrille);
+  afficherGrille();
   const historique = peut('historique.lire') ? await appelerConsole('historique') : null;
   contenu.replaceChildren(
     element('h2', {}, 'Grille tarifaire'),
     element('p', { classe: 'aide' }, 'Un prix enregistré s’applique tout de suite et reste dans l’historique.'),
+    filtre,
+    zoneGrille,
+    element('h3', {}, 'Analyse multi-CV : prix par CV selon la tranche'),
     tableau(
       [
-        { titre: 'Service', rendu: (l) => libelleProduit(l.produit) },
-        { titre: 'Palier', cle: 'palierPays' },
-        { titre: 'Prix', rendu: (l) => cellulePrix(l.prix, (prix) => executer('prix-modifier', { produit: l.produit, palierPays: l.palierPays, prix }, 'Prix enregistré.')) },
-        { titre: 'Modifié le', rendu: date('modifieLe') },
-      ],
-      r.corps.grille,
-      'La grille est vide.',
-    ),
-    element('h3', {}, 'Analyse multi-CV (prix par CV selon la tranche)'),
-    tableau(
-      [
-        { titre: 'De', cle: 'minCv' },
-        { titre: 'À', cle: 'maxCv' },
-        { titre: 'Prix par CV', rendu: (l) => cellulePrix(l.prixParCv, (prixParCv) => executer('tranche-modifier', { minCv: l.minCv, prixParCv }, 'Tranche enregistrée.')) },
+        { titre: 'Tranche', rendu: (l) => `Tranche ${(r.corps.tranches ?? []).indexOf(l) + 1}` },
+        { titre: 'Nombre de CV', rendu: (l) => (l.maxCv ? `${l.minCv} à ${l.maxCv}` : `${l.minCv} et plus`) },
+        { titre: 'Prix par CV', rendu: (l) => cellulePrix(l.prixParCv, (prixParCv) => executer('tranche-modifier', { minCv: l.minCv, prixParCv }, `Tranche à partir de ${l.minCv} CV : ${formatMontant(prixParCv)} par CV, enregistré à ${heure()}.`), `tranche à partir de ${l.minCv} CV`) },
       ],
       r.corps.tranches,
     ),
@@ -418,7 +468,9 @@ async function ongletPays() {
     if (!peut('pays.gerer')) return badge;
     const choix = element('select', { 'aria-label': `État de ${l.nom}` }, ...['en_preparation', 'ouvert', 'ferme'].map((e) => element('option', { value: e, selected: e === l.etat }, { ouvert: 'Ouvert', ferme: 'Fermé', en_preparation: 'En préparation' }[e])));
     choix.addEventListener('change', async () => {
-      if (await executer('pays-etat', { code: l.code, etat: choix.value }, 'État du pays enregistré.')) ongletPays();
+      const libelle = { ouvert: 'Ouvert', ferme: 'Fermé', en_preparation: 'En préparation' }[choix.value];
+      if (await executer('pays-etat', { code: l.code, etat: choix.value }, `${l.nom} : « ${libelle} » enregistré à ${heure()}.`)) ongletPays();
+      else choix.value = l.etat;
     });
     return element('div', { classe: 'actions' }, badge, choix);
   };
@@ -511,8 +563,10 @@ async function ongletIa() {
     if (!peut('ia.routes.modifier')) return l.principal;
     const choix = element('select', { 'aria-label': `Modèle de ${l.tache}` }, ...modeles.map((c) => element('option', { value: c, selected: c === l.principal }, c)));
     choix.addEventListener('change', async () => {
-      await executer('route-ia', { ...l, principal: choix.value, escalade: l.escalade === choix.value ? null : l.escalade, secours: l.secours === choix.value ? null : l.secours }, 'Route enregistrée.');
-      ongletIa();
+      const ok = await executer('route-ia', { ...l, principal: choix.value, escalade: l.escalade === choix.value ? null : l.escalade, secours: l.secours === choix.value ? null : l.secours },
+        `Tâche « ${l.tache} » : modèle ${choix.value} (avant ${l.principal}) enregistré à ${heure()}.`);
+      if (ok) ongletIa();
+      else choix.value = l.principal;
     });
     return choix;
   };
@@ -710,8 +764,18 @@ function montrerConsole() {
   const visibles = ongletsVisibles();
   document.getElementById('onglets').replaceChildren(
     ...visibles.map((o) => {
-      const b = element('button', { type: 'button', role: 'tab', 'data-onglet': o.id, 'aria-selected': 'false' }, o.titre);
+      const b = element('button', { type: 'button', role: 'tab', id: `onglet-${o.id}`, 'data-onglet': o.id, 'aria-selected': 'false', 'aria-controls': 'contenu' }, o.titre);
       b.addEventListener('click', () => ouvrirOnglet(o.id));
+      b.addEventListener('keydown', (e) => {
+        const boutons = [...document.querySelectorAll('#onglets button')];
+        const i = boutons.indexOf(b);
+        const cible = { ArrowRight: i + 1, ArrowDown: i + 1, ArrowLeft: i - 1, ArrowUp: i - 1, Home: 0, End: boutons.length - 1 }[e.key];
+        if (cible === undefined) return;
+        e.preventDefault();
+        const suivant = boutons[(cible + boutons.length) % boutons.length];
+        suivant.focus();
+        ouvrirOnglet(suivant.dataset.onglet);
+      });
       return b;
     }),
   );

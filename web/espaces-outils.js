@@ -334,3 +334,53 @@ export function associerFichiersAuxNumeros(fichiers, nbCv, etat = null) {
   sansNom.forEach((numero, i) => { if (restants[i]) aTraiter.push({ fichier: restants[i], numero }); });
   return { aTraiter: aTraiter.sort((a, b) => a.numero - b.numero), dejaLus, enTrop: Math.max(0, restants.length - sansNom.length) };
 }
+
+// Interface 01 (audit du 19/12/2026) : libellés français, période et « à ce jour » séparés,
+// nombre, libellé et montant distincts ; tiret quand un montant n'a pas de sens, zéro gardé
+// quand il est mesuré.
+const INDICATEURS = {
+  inscriptions_candidats: ['Inscriptions de candidats', 'periode'],
+  inscriptions_recruteurs: ['Inscriptions d’entreprises', 'periode'],
+  paiements_reussis: ['Paiements reçus', 'periode'],
+  commandes_reglees_par_avoir: ['Commandes réglées par avoir', 'periode'],
+  anomalies_paiement: ['Anomalies de paiement', 'periode'],
+  avoirs_emis: ['Avoirs émis', 'periode'],
+  avoirs_utilises: ['Avoirs déduits des commandes', 'periode'],
+  avoirs_expires: ['Avoirs expirés', 'periode'],
+  paiements_en_attente: ['Paiements en attente', 'a_date'],
+  abonnements_actifs: ['Abonnements actifs', 'a_date'],
+  abonnements_expirant_7j: ['Abonnements finissant sous 7 jours', 'a_date'],
+  avoirs_en_cours: ['Avoirs non utilisés (dette client)', 'a_date'],
+};
+
+export function libelleIndicateur(code) {
+  const simule = /_simule(e)?s?_|_simulees?$|_simules?$/.test(code);
+  const base = code.replace(/_simulees?_/, '_').replace(/_simules?_/, '_').replace(/_simulees?$/, '').replace(/_simules?$/, '');
+  const [libelle, portee] = INDICATEURS[base] ?? [code.replace(/_/g, ' '), 'periode'];
+  return { libelle: simule ? `${libelle} (démonstration)` : libelle, portee, simule };
+}
+
+// Interface 03 (audit du 19/12/2026) : chaque champ à corriger reçoit son message juste sous
+// lui (lu par les lecteurs d'écran), le focus va au premier ; les valeurs saisies sont gardées.
+export function signalerChamps(erreurs, zoneMessage) {
+  for (const ancien of document.querySelectorAll('.erreur-champ')) ancien.remove();
+  for (const champ of document.querySelectorAll('[aria-invalid="true"]')) {
+    champ.removeAttribute('aria-invalid');
+    champ.removeAttribute('aria-describedby');
+  }
+  if (!erreurs.length) {
+    afficherMessage(zoneMessage, '');
+    return false;
+  }
+  for (const { id, texte } of erreurs) {
+    const champ = document.getElementById(id);
+    if (!champ) continue;
+    const note = element('p', { classe: 'erreur-champ', id: `${id}-erreur` }, texte);
+    champ.setAttribute('aria-invalid', 'true');
+    champ.setAttribute('aria-describedby', note.id);
+    (champ.closest('label.case') ?? champ).after(note);
+  }
+  afficherMessage(zoneMessage, erreurs.length === 1 ? 'Un champ est à corriger.' : `${erreurs.length} champs sont à corriger.`);
+  document.getElementById(erreurs[0].id)?.focus();
+  return true;
+}

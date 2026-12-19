@@ -3,7 +3,7 @@
    Style oui, interactions non (DESIGN_SYSTEM.md). */
 @font-face{font-family:"Inter";font-style:normal;font-weight:100 900;font-display:swap;src:url(polices/inter.woff2) format("woff2")}
 :root{
-  --navy:#0A192C;--navy2:#10243d;--navy3:#1a3354;--or:#BD9450;--or-clair:#D9B36A;--or-pale:#f7f0e3;--bronze:#94692c;
+  --navy:#0A192C;--navy2:#10243d;--navy3:#1a3354;--or:#BD9450;--or-clair:#D9B36A;--or-pale:#f7f0e3;--bronze:#7f5a24;
   --fond:#ffffff;--creme:#f6f2ec;--creme2:#ece6dd;--ligne:#e3dcd1;--texte:#0A192C;--gris:#566275;--blanc:#fff;
   --vert:#1c7a46;--vert-pale:#e4f4ea;--rouge:#b33a3a;--rouge-pale:#fbeaea;--attente-pale:#fdf3dc;
   --ombre:0 1px 2px rgba(10,25,44,.05),0 6px 20px rgba(10,25,44,.06);--ombre-forte:0 24px 60px rgba(10,25,44,.18);--rayon:16px;
@@ -334,3 +334,29 @@ h2 .total{color:var(--gris);font-weight:600;font-size:.9em}
 
 /* Documents rédigés (S1, DT-049) */
 .document-redige { white-space: pre-wrap; background: #fff; border: 1px solid var(--ligne); border-radius: 10px; padding: 16px; font: inherit; line-height: 1.55; max-height: 60vh; overflow: auto; }
+
+/* Interface 01 : nombre, libellé et montant séparés ; pas de chevauchement sur libellé long. */
+.compteur .nom{overflow-wrap:anywhere;hyphens:auto}
+.compteur .montant-compteur{color:var(--gris);font-size:.88rem;margin-top:4px;overflow-wrap:anywhere}
+/* Interface 03 : message sous le champ à corriger. */
+.erreur-champ{color:#8f2525;font-size:.88rem;margin:4px 0 0}
+[aria-invalid="true"]{border-color:#b33a3a !important;box-shadow:0 0 0 2px rgba(179,58,58,.15)}
+/* Interface 06 : nouvelle valeur et heure de l'enregistrement à côté de la ligne. */
+.note-enregistrement{color:var(--gris);font-size:.85rem}
+/* Interface 06 : résultats multi-CV en fiches (rang, nom, note, points forts et faibles). */
+.fiches-cv{list-style:none;padding:0}
+.fiche-cv .tete-fiche{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.fiche-cv .rang{font-weight:800;color:var(--navy);min-width:3ch}
+.fiche-cv .nom-cv{flex:1 1 12ch;overflow-wrap:anywhere}
+.points-cv{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:8px}
+.points-cv h4{margin:0 0 4px;font-size:.9rem}
+/* Interface 06 : la bulle d'aide ne cache jamais la dernière ligne d'une page. */
+body:has(.chat-bouton) main{padding-bottom:96px}
+@media (max-width:560px){.chat-bouton{right:12px;bottom:12px;padding:10px 14px 10px 10px}}
+/* Interface 07 : sur téléphone, l'intitulé et son statut tiennent sur leur ligne ; la vignette et
+   le bouton passent dessous, le bouton prend toute la largeur. */
+@media (max-width:560px){
+  .piece{flex-wrap:wrap;align-items:flex-start}
+  .piece .libelle{flex:1 1 100%;order:-1}
+  .piece .action{flex:1 1 auto}
+}

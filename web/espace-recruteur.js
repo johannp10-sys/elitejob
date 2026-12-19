@@ -355,24 +355,31 @@ async function voirResultats(analyseId, zone, ajouter = false) {
   const r = await appeler('recruteur/analyse-resultats', { analyseId }, 'recruteur');
   if (!r.ok) return erreurAnalyse(zone, r.corps.erreur ?? 'Résultats indisponibles.');
   const a = r.corps.analyse;
-  const lignes = a.resultats.map((x, i) => {
+  // Interface 06 : une fiche par CV (rang, nom du fichier, note, points forts et faibles
+  // ensemble), lisible sur téléphone sans défilement de côté.
+  let rang = 0;
+  const fiches = a.resultats.map((x) => {
     const d = x.details ?? {};
+    const lu = x.statut === 'ok';
+    if (lu) rang++;
     const score = x.score === null ? '–' : String(x.score);
     return element(
-      'tr',
-      {},
-      element('td', {}, x.statut === 'ok' ? String(i + 1) : '–'),
-      element('td', {}, element('strong', {}, x.nom), d.resume ? element('div', { classe: 'aide' }, d.resume) : null, x.statut === 'illisible' ? element('div', { classe: 'aide' }, 'CV illisible (scan ou fichier abîmé)') : null),
-      element('td', {}, element('span', { classe: `score ${x.score >= 70 ? 'haut' : x.score !== null && x.score < 40 ? 'bas' : ''}` }, score)),
-      element('td', {}, listePuces(d.pointsForts) ?? '–'),
-      element('td', {}, listePuces(d.pointsFaibles) ?? '–'),
+      'li',
+      { classe: 'fiche-cv' },
+      element('div', { classe: 'tete-fiche' },
+        element('span', { classe: 'rang' }, lu ? `n°${rang}` : '–'),
+        element('strong', { classe: 'nom-cv' }, x.nom),
+        element('span', { classe: `score ${x.score >= 70 ? 'haut' : x.score !== null && x.score < 40 ? 'bas' : ''}`, 'aria-label': `Note ${score} sur 100` }, score)),
+      d.resume ? element('p', { classe: 'aide' }, d.resume) : null,
+      x.statut === 'illisible' ? element('p', { classe: 'aide' }, 'CV illisible (scan ou fichier abîmé)') : null,
+      d.pointsForts?.length || d.pointsFaibles?.length
+        ? element('div', { classe: 'points-cv' },
+          element('div', {}, element('h4', {}, 'Points forts'), listePuces(d.pointsForts) ?? element('p', { classe: 'aide' }, '–')),
+          element('div', {}, element('h4', {}, 'Points faibles'), listePuces(d.pointsFaibles) ?? element('p', { classe: 'aide' }, '–')))
+        : null,
     );
   });
-  const tableau = element(
-    'div',
-    { classe: 'tableau-defile' },
-    element('table', {}, element('thead', {}, element('tr', {}, ...['Rang', 'CV', 'Score', 'Points forts', 'Points faibles'].map((t) => element('th', {}, t)))), element('tbody', {}, ...lignes)),
-  );
+  const tableau = element('ol', { classe: 'liste fiches-cv' }, ...fiches);
   const titre = element('h3', {}, `${a.mode === 'classement' ? 'Classement' : 'Diagnostic'} · ${a.resultats.length} CV lus sur ${a.nbCv}`);
   if (ajouter) zone.append(titre, a.resultats.length ? tableau : element('p', { classe: 'vide' }, 'Aucun résultat pour l’instant.'));
   else zone.replaceChildren(titre, a.resultats.length ? tableau : element('p', { classe: 'vide' }, 'Aucun résultat pour l’instant.'));
