@@ -1,6 +1,6 @@
 import {
   dependancesRouteurIAParDefaut,
-  lisibiliteRenseignee,
+  analyseCvComplete,
   obtenirResultatTacheIA,
   PROMPT_ANALYSE_CV,
   type DependancesRouteurIA,
@@ -10,6 +10,7 @@ import { creerExtracteurTexteCv } from '../../certification/agent-1-identite/ext
 import type { ExtracteurTexteCv } from '../../certification/agent-1-identite/cv';
 import type { DocumentSoumis } from '../../certification/types';
 import type { NiveauSeniorite } from '../../../shared/types';
+import { masquerCoordonneesCv } from '../../../shared/masquage';
 
 // Agent #8a — Extraction structurée du CV (usage interne). Une seule lecture IA (tâche
 // « analyse-cv », Flash puis Pro une fois) donne le parcours (#8a) et la qualité du CV
@@ -146,8 +147,10 @@ export async function lireCvStructure(
       agent: '#8a',
       candidatId,
       prompt: PROMPT_ANALYSE_CV,
-      contenu: { texte: contenu },
-      suffisant: lisibiliteRenseignee,
+      // A1 (20/12/2026) : les coordonnées sont inutiles à l'extraction du parcours.
+      contenu: { texte: masquerCoordonneesCv(contenu) },
+      // A3 : structure complète exigée, confiance trop basse refusée (escalade, sinon attente).
+      suffisant: (r) => analyseCvComplete(r),
     },
     options.deps ?? dependancesRouteurIAParDefaut()
   );

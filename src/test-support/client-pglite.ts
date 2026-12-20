@@ -18,6 +18,8 @@ interface FonctionSql {
 export interface RequeteTablePglite {
   select(colonnes: string, options?: { count?: 'exact'; head?: boolean }): RequeteTablePglite;
   insert(valeurs: Record<string, unknown>): RequeteTablePglite;
+  upsert(valeurs: Record<string, unknown>, options?: { onConflict?: string }): RequeteTablePglite;
+  in(colonne: string, valeurs: unknown[]): RequeteTablePglite;
   limit(n: number): RequeteTablePglite;
   single(): RequeteTablePglite;
   maybeSingle(): RequeteTablePglite;
@@ -39,14 +41,35 @@ function verifier(nom: string): string {
   return nom;
 }
 
+// Comme PostgREST : une colonne `date` arrive en « AAAA-MM-JJ », un horodatage en texte ISO.
+function commePostgrest(r: { rows: Record<string, unknown>[]; fields: { name: string; dataTypeID: number }[] }): Record<string, unknown>[] {
+  const dates = r.fields.filter((f) => f.dataTypeID === 1082).map((f) => f.name);
+  const horodatages = r.fields.filter((f) => f.dataTypeID === 1114 || f.dataTypeID === 1184).map((f) => f.name);
+  if (dates.length === 0 && horodatages.length === 0) return r.rows;
+  return r.rows.map((ligne) => {
+    const copie = { ...ligne };
+    for (const n of dates) if (copie[n] instanceof Date) copie[n] = (copie[n] as Date).toISOString().slice(0, 10);
+    for (const n of horodatages) if (copie[n] instanceof Date) copie[n] = (copie[n] as Date).toISOString();
+    return copie;
+  });
+}
+
+// « alias:colonne » (renommage de PostgREST) ou « colonne ».
+function colonneSelect(c: string): string {
+  const [alias, colonne] = c.includes(':') ? c.split(':').map((x) => x.trim()) : [null, c];
+  if (alias !== null && !/^[A-Za-z_][A-Za-z0-9_]*$/.test(alias)) throw new Error(`Nom SQL refusé : ${alias}`);
+  return alias ? `${verifier(colonne)} as "${alias}"` : verifier(colonne);
+}
+
 function requeteTable(db: PGlite, table: string, appels: string[]): RequeteTablePglite {
   let colonnes: string[] | null = null;
   let compter = false;
   let valeurs: Record<string, unknown> | null = null;
   let insertion: Record<string, unknown> | null = null;
+  let conflit: string[] | null = null;
   let limite: number | null = null;
   let une: 'single' | 'maybe' | null = null;
-  const conditions: { colonne: string; operateur: '=' | '<>' | '>=' | 'is null'; valeur: unknown }[] = [];
+  const conditions: { colonne: string; operateur: '=' | '<>' | '>=' | 'is null' | 'in'; valeur: unknown }[] = [];
   const tris: string[] = [];
   const executer = async (): Promise<{ data: unknown; error: { message: string } | null; count?: number }> => {
     try {
@@ -57,11 +80,18 @@ function requeteTable(db: PGlite, table: string, appels: string[]): RequeteTable
       };
       const where = () => conditions.length === 0 ? '' : ` where ${conditions.map((c) => c.operateur === 'is null'
         ? `${verifier(c.colonne)} is null`
-        : `${verifier(c.colonne)} ${c.operateur} ${valeur(c.valeur)}`).join(' and ')}`;
+        : c.operateur === 'in'
+          ? `${verifier(c.colonne)} = any(${valeur(c.valeur)})`
+          : `${verifier(c.colonne)} ${c.operateur} ${valeur(c.valeur)}`).join(' and ')}`;
       let sql: string;
       if (insertion) {
         const cles = Object.keys(insertion).map(verifier);
         sql = `insert into ${verifier(table)} (${cles.join(', ')}) values (${cles.map((c) => valeur(insertion![c])).join(', ')})`;
+        if (conflit) {
+          const autres = cles.filter((c) => !conflit!.includes(c));
+          sql += ` on conflict (${conflit.map(verifier).join(', ')}) do ${autres.length === 0 ? 'nothing'
+            : `update set ${autres.map((c) => `${c} = excluded.${c}`).join(', ')}`}`;
+        }
       } else if (valeurs) {
         if (conditions.length === 0) throw new Error('Client de test : mise à jour sans condition refusée');
         sql = `update ${verifier(table)} set ${Object.keys(valeurs).map((c) => `${verifier(c)} = ${valeur(valeurs![c])}`).join(', ')}`;
@@ -69,7 +99,7 @@ function requeteTable(db: PGlite, table: string, appels: string[]): RequeteTable
       } else if (colonnes) {
         sql = compter
           ? `select count(*)::int as n from ${verifier(table)}`
-          : `select ${colonnes.map(verifier).join(', ')} from ${verifier(table)}`;
+          : `select ${colonnes.map(colonneSelect).join(', ')} from ${verifier(table)}`;
         sql += where();
         if (!compter && tris.length > 0) sql += ` order by ${tris.join(', ')}`;
         if (!compter && limite !== null) sql += ` limit ${Number(limite)}`;
@@ -77,7 +107,8 @@ function requeteTable(db: PGlite, table: string, appels: string[]): RequeteTable
         throw new Error('Client de test : select, insert ou update attendu');
       }
       appels.push(`${insertion ? 'insert' : valeurs ? 'update' : 'select'} ${table}`);
-      const r = await db.query<Record<string, unknown>>(sql, params);
+      const brut = await db.query<Record<string, unknown>>(sql, params);
+      const r = { ...brut, rows: commePostgrest(brut) };
       if (compter) return { data: null, error: null, count: Number(r.rows[0].n) };
       if (insertion || valeurs) return { data: null, error: null };
       if (une === 'single') {
@@ -96,6 +127,12 @@ function requeteTable(db: PGlite, table: string, appels: string[]): RequeteTable
       return requete;
     },
     insert(v) { insertion = v; return requete; },
+    upsert(v, options) {
+      insertion = v;
+      conflit = (options?.onConflict ?? 'id').split(',').map((x) => x.trim());
+      return requete;
+    },
+    in(colonne, v) { conditions.push({ colonne, operateur: 'in', valeur: v }); return requete; },
     update(v) { valeurs = v; return requete; },
     eq(colonne, v) { conditions.push({ colonne, operateur: '=', valeur: v }); return requete; },
     neq(colonne, v) { conditions.push({ colonne, operateur: '<>', valeur: v }); return requete; },

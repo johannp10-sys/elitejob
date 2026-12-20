@@ -1,11 +1,12 @@
 import {
+  enregistrerAnalyseCv,
   enregistrerDeclarationsCv,
   enregistrerNiveauSeniorite,
   lirePreferencesProfil,
   type PreferencesProfil,
 } from '../../transversal/agent-21-supabase';
 import { estAnalyseIAEnAttente } from '../../transversal/agent-22-deepseek';
-import { enregistrerProfilEtScore, type ProfilNormalise } from '../../matching/agent-9-scoring';
+import { calculerScoreProfil, enregistrerProfilEtScore, type ProfilNormalise } from '../../matching/agent-9-scoring';
 import {
   calculerNiveauSeniorite,
   lireCvStructure,
@@ -39,6 +40,9 @@ export interface DependancesAnalyseCv extends OptionsLectureCv {
   enregistrerProfil?: (candidatId: string, profil: ProfilNormalise) => Promise<number>;
   enregistrerSeniorite?: (candidatId: string, niveau: NiveauSeniorite) => Promise<void>;
   enregistrerDeclarations?: typeof enregistrerDeclarationsCv;
+  // A3 : écriture groupée (profil, score, séniorité, déclarations) en une transaction ; utilisée
+  // par défaut, sauf si un test injecte les trois écritures séparées ci-dessus.
+  enregistrerAnalyse?: typeof enregistrerAnalyseCv;
   maintenant?: Date;
 }
 
@@ -87,24 +91,36 @@ export async function analyserCv(
 
   const niveauSeniorite = calculerNiveauSeniorite(lecture.profil.experiences, maintenant);
   const preferences = await (deps.lirePreferences ?? lirePreferencesProfil)(candidatId);
-  const scoreProfil = await (deps.enregistrerProfil ?? enregistrerProfilEtScore)(
-    candidatId,
-    versProfilNormalise(lecture.profil, preferences, niveauSeniorite)
-  );
-  if (niveauSeniorite) {
-    await (deps.enregistrerSeniorite ?? enregistrerNiveauSeniorite)(candidatId, niveauSeniorite);
-  }
-  // Déclarations rattachées à cette version du CV (C2, DT-046) : les niveaux 2 et 3 les
-  // comparent aux pièces, même déposées plus tard. Seul un CV rangé dans l'espace privé en a.
-  if (document.chemin) {
-    await (deps.enregistrerDeclarations ?? enregistrerDeclarationsCv)(
-      candidatId,
-      document.chemin,
-      lecture.profil.diplomes.map((d) => ({ intitule: d.intitule, etablissement: d.etablissement, annee: d.annee })),
-      lecture.profil.experiences.map((e) => ({
-        poste: e.poste, entreprise: e.entreprise, debut: mois(e.debut), fin: mois(e.fin), enCours: e.enCours,
-      }))
-    );
+  const profil = versProfilNormalise(lecture.profil, preferences, niveauSeniorite);
+  const diplomes = lecture.profil.diplomes.map((d) => ({ intitule: d.intitule, etablissement: d.etablissement, annee: d.annee }));
+  const experiences = lecture.profil.experiences.map((e) => ({
+    poste: e.poste, entreprise: e.entreprise, debut: mois(e.debut), fin: mois(e.fin), enCours: e.enCours,
+  }));
+  let scoreProfil: number;
+  if (!deps.enregistrerProfil && !deps.enregistrerSeniorite && !deps.enregistrerDeclarations) {
+    // A3 : tout ou rien. Déclarations rattachées à cette version du CV (C2, DT-046) : seul un CV
+    // rangé dans l'espace privé en a.
+    scoreProfil = calculerScoreProfil(profil);
+    await (deps.enregistrerAnalyse ?? enregistrerAnalyseCv)(candidatId, {
+      secteurs: profil.secteurs,
+      competences: profil.competences,
+      typesContrat: profil.typesContrat,
+      localisations: profil.localisations,
+      paysCibles: profil.paysCibles,
+      scoreProfil,
+      niveauSeniorite,
+      cheminCv: document.chemin,
+      diplomes,
+      experiences,
+    });
+  } else {
+    scoreProfil = await (deps.enregistrerProfil ?? enregistrerProfilEtScore)(candidatId, profil);
+    if (niveauSeniorite) {
+      await (deps.enregistrerSeniorite ?? enregistrerNiveauSeniorite)(candidatId, niveauSeniorite);
+    }
+    if (document.chemin) {
+      await (deps.enregistrerDeclarations ?? enregistrerDeclarationsCv)(candidatId, document.chemin, diplomes, experiences);
+    }
   }
   return {
     statut: 'ok',

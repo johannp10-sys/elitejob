@@ -27,8 +27,10 @@ export {
   recalculerPalierValide,
 } from './candidats';
 
-export type { DiplomeDeclare, ExperienceDeclaree, DeclarationsCv } from './declarations-cv';
-export { enregistrerDeclarationsCv, lireDernieresDeclarationsCv } from './declarations-cv';
+export type { DiplomeDeclare, ExperienceDeclaree, DeclarationsCv, AnalyseCvPersistee } from './declarations-cv';
+export { enregistrerDeclarationsCv, lireDernieresDeclarationsCv, enregistrerAnalyseCv } from './declarations-cv';
+export type { StatutCvCertification, CvCertification } from './cv-certification';
+export { enregistrerCvCertification, statutCvCertification, lireCvCertificationCourant } from './cv-certification';
 
 export type { TypeHistoriqueRecruteur, PageHistorique } from './certification-entreprise';
 export { ouvrirDemandeCertification, deciderDemandeCertification, lireHistoriqueRecruteur } from './certification-entreprise';

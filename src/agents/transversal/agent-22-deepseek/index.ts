@@ -59,6 +59,7 @@ export {
   obtenirResultatTacheIA,
   estAnalyseIAEnAttente,
   lisibiliteRenseignee,
+  analyseCvComplete,
   TacheIAEnAttenteError,
 } from './tache';
 

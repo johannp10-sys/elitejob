@@ -37,6 +37,9 @@ export interface ResultatVerificationNiveau {
   rapportCv?: RapportCv;
   // Niveau 1 : CV illisible ou lecture indisponible — à renvoyer, pas une suspension.
   cvIllisible?: boolean;
+  // Niveau 1 : la pièce d'identité a été jugée conforme dans cet envoi (le CV a pu être lu).
+  // Sans elle, aucune lecture IA du CV dans le dossier de certification (A1, 20/12/2026).
+  pieceConforme?: boolean;
 }
 
 export interface RapportCv {

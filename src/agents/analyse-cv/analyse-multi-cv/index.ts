@@ -1,3 +1,4 @@
+import { masquerCoordonneesCv } from '../../../shared/masquage';
 import {
   enregistrerResultatAnalyseMultiCv,
   etatAnalyseMultiCv,
@@ -77,15 +78,8 @@ export interface DependancesMultiCv {
   marquerSupprime?: typeof marquerFichierAnalyseSupprime;
 }
 
-/** Coordonnées d'une personne extérieure masquées avant l'IA (I3) ; les dates restent lisibles. */
-export function masquerCoordonneesCv(texte: string): string {
-  return texte
-    .replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, '[coordonnée masquée]')
-    .replace(/https?:\/\/\S+|www\.\S+|(?:linkedin|facebook|twitter|instagram)\.com\/\S*/gi, '[coordonnée masquée]')
-    .replace(/(?:\+|\b00)\d{1,3}[\s.-]?(?:\d[\s.-]?){7,12}\d/g, '[coordonnée masquée]')
-    .replace(/\b\d{2}(?:[\s.-]\d{2}){3,4}\b/g, '[coordonnée masquée]')
-    .replace(/\b0\d{9}\b/g, '[coordonnée masquée]');
-}
+/** Coordonnées d'une personne extérieure masquées avant l'IA (I3) : voir `shared/masquage`. */
+export { masquerCoordonneesCv };
 
 export class AnalyseNonPreteError extends Error {}
 

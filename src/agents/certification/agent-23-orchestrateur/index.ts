@@ -11,6 +11,10 @@ import {
   getCorrectionCv,
   setStatutCorrectionCv,
   corrigerCiviliteCandidat,
+  enregistrerCvCertification,
+  statutCvCertification,
+  lireCvCertificationCourant,
+  type StatutCvCertification,
 } from '../../transversal/agent-21-supabase';
 import { creerLecteurCvIA, type LecteurCv } from '../agent-1-identite';
 import { verifierNiveau1, verifierNiveau1CvSeul, type ContexteNiveau1 } from '../agent-1-identite/niveau1';
@@ -66,6 +70,9 @@ export interface UploadDocumentsInput {
 export interface ResultatOrchestrationCertification {
   resultats: ResultatVerificationNiveau[];
   palierValideActuel: PalierCandidat | null;
+  // État du CV traité par cet envoi (A6) : reçu mais en attente de la pièce d'identité,
+  // en attente de l'analyse IA, analysé, ou illisible. Absent si aucun CV n'est en jeu.
+  cv?: { statut: StatutCvCertification };
 }
 
 // Lecteurs et vérificateurs, créés pour un candidat donné. Par défaut (étape 2, 17/12/2026) :
@@ -83,18 +90,31 @@ export interface DependancesOrchestrateur {
   analyseCv?: (candidatId: string, document: DocumentSoumis) => Promise<IssueAnalyseCv>;
   // Dernières déclarations du CV (C2) ; null si aucun CV n'a encore été lu.
   lireDeclarations?: typeof lireDernieresDeclarationsCv;
-  // Pièce déjà déposée, relue quand le CV arrive après elle (C2).
+  // Pièce déjà déposée, relue quand le CV arrive après elle (C2), ou CV déposé avant une
+  // pièce conforme, relu quand elle arrive (A1).
   relirePiece?: (chemin: string, type: TypePiece) => Promise<DocumentSoumis>;
+  // CV déposés pour la certification et leur état (A1, A2, A6).
+  cvCertification?: {
+    enregistrer: typeof enregistrerCvCertification;
+    statut: typeof statutCvCertification;
+    lireCourant: typeof lireCvCertificationCourant;
+  };
 }
 
 const MOTIF_CV_NON_LU = /CV n'a pas encore été lu/;
 
+// A2 : les pièces des niveaux 2 et 3 ne se comparent qu'aux déclarations du CV courant (le
+// dernier envoyé). Si ce CV n'a pas encore été lu (illisible, analyse en attente, pièce
+// d'identité pas encore conforme), elles restent en attente, jamais comparées à un ancien CV.
 async function declarationsDuCv(
   candidatId: string,
-  lire: typeof lireDernieresDeclarationsCv
+  lire: typeof lireDernieresDeclarationsCv,
+  cheminCvCourant: string | null
 ): Promise<{ diplomes: DeclarationsDiplomes; experiences: DeclarationsExperiences }> {
   const d = await lire(candidatId);
-  if (!d) return { diplomes: { cvLu: false }, experiences: { cvLu: false } };
+  if (!d || (cheminCvCourant !== null && d.cheminCv !== cheminCvCourant)) {
+    return { diplomes: { cvLu: false }, experiences: { cvLu: false } };
+  }
   return { diplomes: { cvLu: true, diplomes: d.diplomes }, experiences: { cvLu: true, experiences: d.experiences } };
 }
 
@@ -105,6 +125,25 @@ export async function traiterUploadDocuments(
 ): Promise<ResultatOrchestrationCertification> {
   const candidat = await getCandidat(input.candidatId);
   const resultats: ResultatVerificationNiveau[] = [];
+  const cvs = dependances.cvCertification ?? {
+    enregistrer: enregistrerCvCertification,
+    statut: statutCvCertification,
+    lireCourant: lireCvCertificationCourant,
+  };
+  const relire = dependances.relirePiece ?? ((chemin: string, type: TypePiece) => documentPourLecture({ chemin, type }));
+
+  // Un CV envoyé devient le CV courant (A2, A6).
+  if (input.documentCv?.chemin) {
+    await cvs.enregistrer(input.candidatId, input.documentCv.chemin);
+  }
+  // A1 : pièce d'identité envoyée seule, CV reçu plus tôt (en attente d'une pièce conforme) :
+  // le CV courant est repris, pour la confirmation du niveau 1 puis l'analyse du CV.
+  let cvCourantAvant = input.documentCv ? null : await cvs.lireCourant(input.candidatId);
+  if (input.dossierPieceIdentite && !input.documentCv && cvCourantAvant) {
+    input.documentCv = await relire(cvCourantAvant.cheminCv, 'cv');
+  } else {
+    cvCourantAvant = null;
+  }
 
   let resultatNiveau1: ResultatVerificationNiveau | undefined;
   const contexteNiveau1: ContexteNiveau1 = {
@@ -149,22 +188,44 @@ export async function traiterUploadDocuments(
     await traiterResultatNiveau(input.candidatId, candidat.email, resultatNiveau1);
   }
 
-  // CV envoyé : lecture par l'Agent #8 (V2 : profil et score pour la recherche des recruteurs ;
-  // C2 : études et expériences déclarées, rattachées à cette version du CV). Une lecture
-  // impossible (clause IA, panne) laisse les niveaux 2 et 3 « indéterminés », sans pénalité.
+  // A1 : dans un dossier de certification, aucune lecture IA du CV (ni par le niveau 1, ni par
+  // l'Agent #8) tant que la pièce d'identité n'est pas conforme : conforme dans cet envoi
+  // (le niveau 1 a pu passer à la confirmation du CV), ou niveau 1 déjà validé.
+  const niveauxAvant = await getCertificationsNiveaux(input.candidatId);
+  const pieceConforme =
+    resultatNiveau1?.pieceConforme === true || niveauxAvant.some((n) => n.niveau === 1 && n.statut === 'valide');
+
+  // CV envoyé, pièce conforme : lecture par l'Agent #8 (V2 : profil et score pour la recherche
+  // des recruteurs ; C2 : études et expériences déclarées, rattachées à cette version du CV).
+  // Une lecture impossible (clause IA, panne) laisse les niveaux 2 et 3 « indéterminés ».
   let cvLuMaintenant = false;
+  let statutCv: StatutCvCertification | undefined;
   if (input.documentCv) {
-    try {
-      const issue = await (dependances.analyseCv ?? ((c, d) => analyserCv(c, d)))(input.candidatId, input.documentCv);
-      cvLuMaintenant = issue.statut === 'ok';
-    } catch (erreur) {
-      console.error('[#23] lecture du CV par #8 impossible', erreur instanceof Error ? erreur.name : typeof erreur);
+    if (!pieceConforme) {
+      statutCv = 'en_attente_piece';
+    } else if (cvCourantAvant?.statut === 'analyse') {
+      statutCv = 'analyse'; // CV déjà lu par #8 : rien à relire
+    } else {
+      statutCv = 'en_attente_analyse';
+      try {
+        const issue = await (dependances.analyseCv ?? ((c, d) => analyserCv(c, d)))(input.candidatId, input.documentCv);
+        cvLuMaintenant = issue.statut === 'ok';
+        statutCv = issue.statut === 'ok' ? 'analyse' : issue.statut === 'illisible' ? 'illisible' : 'en_attente_analyse';
+      } catch (erreur) {
+        console.error('[#23] lecture du CV par #8 impossible', erreur instanceof Error ? erreur.name : typeof erreur);
+      }
     }
+    // Le niveau 1 a jugé le CV illisible : même état, même si #8 n'a pas pu conclure.
+    if (resultatNiveau1?.cvIllisible && resultatNiveau1.pieceConforme && statutCv !== 'analyse') statutCv = 'illisible';
+    if (input.documentCv.chemin) await cvs.statut(input.candidatId, input.documentCv.chemin, statutCv);
   }
   const lireDeclarations = dependances.lireDeclarations ?? lireDernieresDeclarationsCv;
+  const cvCourant = input.documentDiplome || input.documentAttestationTravail || cvLuMaintenant
+    ? await cvs.lireCourant(input.candidatId)
+    : null;
   const declarations =
     input.documentDiplome || input.documentAttestationTravail || cvLuMaintenant
-      ? await declarationsDuCv(input.candidatId, lireDeclarations)
+      ? await declarationsDuCv(input.candidatId, lireDeclarations, cvCourant?.cheminCv ?? null)
       : null;
 
   // Pièce des niveaux 2 ou 3 déposée avant le CV : relue maintenant que le CV est lu.
@@ -172,7 +233,6 @@ export async function traiterUploadDocuments(
     const enAttenteDuCv = (await getCertificationsNiveaux(input.candidatId)).filter(
       (n) => (n.niveau === 2 || n.niveau === 3) && n.statut === 'en_attente' && n.documentUrl && MOTIF_CV_NON_LU.test(n.motifBlocage ?? '')
     );
-    const relire = dependances.relirePiece ?? ((chemin: string, type: TypePiece) => documentPourLecture({ chemin, type }));
     for (const n of enAttenteDuCv) {
       if (n.niveau === 2 && !input.documentDiplome) input.documentDiplome = await relire(n.documentUrl as string, 'diplome');
       if (n.niveau === 3 && !input.documentAttestationTravail) {
@@ -261,7 +321,7 @@ export async function traiterUploadDocuments(
   // TODO (hors scope) : si palierValideActuel < candidat.palierPaye, rapport
   // PDF détaillé des pièces manquantes (§3.2) — reste à construire.
 
-  return { resultats, palierValideActuel };
+  return { resultats, palierValideActuel, ...(statutCv ? { cv: { statut: statutCv } } : {}) };
 }
 
 // Traite un résultat de niveau individuel : persistance + notification.
