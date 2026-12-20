@@ -7,6 +7,7 @@ import {
   detecterFormat,
   lienTemporairePiece,
   PieceRefuseeError,
+  stockagePiecesSupabase,
   TAILLE_MAX_PIECE,
   telechargerPiece,
   type StockagePieces,
@@ -109,4 +110,41 @@ test('lien temporaire : 10 minutes par défaut, une heure au plus, chemin contr�
     await assert.rejects(() => telechargerPiece(mauvais, stockage), PieceRefuseeError);
   }
   assert.deepEqual(await telechargerPiece(piece.chemin, stockage), PNG_MINIMAL);
+});
+
+test('point 7 de la recette : l’espace des pièces est créé privé, et refusé s’il est public', async () => {
+  const { remplacerClientSupabasePourTests } = await import('./client');
+  const creations: unknown[] = [];
+  let seau: { public: boolean } | null = { public: true };
+  const faux = {
+    storage: {
+      async getBucket() {
+        return seau ? { data: seau, error: null } : { data: null, error: { message: 'Bucket not found' } };
+      },
+      async createBucket(nom: string, options: unknown) {
+        creations.push({ nom, options });
+        return { data: { name: nom }, error: null };
+      },
+      from() {
+        return { async createSignedUploadUrl(chemin: string) { return { data: { signedUrl: `https://stockage.test/${chemin}` }, error: null }; } };
+      },
+    },
+  };
+  remplacerClientSupabasePourTests(faux as unknown as Parameters<typeof remplacerClientSupabasePourTests>[0]);
+  try {
+    const stockage = stockagePiecesSupabase();
+    const chemin = '11111111-1111-4111-8111-111111111111/cv/22222222-2222-4222-8222-222222222222.pdf';
+    // Espace public : aucun lien d'envoi n'est donné.
+    await assert.rejects(stockage.lienDepot(chemin), /est public : il doit être privé/);
+    // Espace absent : il est créé privé, avec la taille et les formats limités.
+    seau = null;
+    assert.match(await stockage.lienDepot(chemin), /^https:\/\/stockage\.test\//);
+    assert.equal(creations.length, 1);
+    const options = (creations[0] as { nom: string; options: { public: boolean; fileSizeLimit: number } });
+    assert.equal(options.nom, 'pieces-candidats');
+    assert.equal(options.options.public, false);
+    assert.equal(options.options.fileSizeLimit, 10 * 1024 * 1024);
+  } finally {
+    remplacerClientSupabasePourTests(null);
+  }
 });
