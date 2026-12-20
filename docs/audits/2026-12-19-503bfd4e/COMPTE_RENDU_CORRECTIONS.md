@@ -28,8 +28,6 @@ Branche de travail : `claude/corrections-audit-2026-12-19` (partie de `claude/et
 16. ⬜ Essais sur téléphone physique (Android, iPhone) et avec un lecteur d'écran réel (impossible ici).
 17. ⬜ À décider : en-tête sur téléphone (menu sur 2 à 3 lignes, 153 à 181 px) et slogan en anglais du pied de page.
 18. ⬜ Mise en ligne : règle `frame-ancestors` de la console à envoyer en en-tête HTTP (la balise `<meta>` est ignorée).
-19. ⬜ Aiguillage selon l'appareil (téléphone → `app/`, ordinateur → `index.html`) : attend le go et la décision tablette.
-20. ⬜ Versions Android et iPhone (Capacitor) : plan et 5 décisions dans le doc « Elite Job — versions Android et iPhone ».
 
 ### Historique (texte d'origine, conservé)
 ~~**À faire par le fondateur :** pousser les migrations~~ (fait le 20/12/2026, point 4) ; installer les tâches planifiées listées dans `VERIFICATION_RECETTE.md` (point 14) ; ~~trancher les décisions ci-dessous~~ (fait).
