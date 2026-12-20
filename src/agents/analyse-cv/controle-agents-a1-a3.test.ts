@@ -113,3 +113,16 @@ test('A3 : profil, séniorité et déclarations écrits ensemble ; une écriture
   assert.deepEqual(await profil(id), avant);
   assert.equal(await seniorite(), 'confirme');
 });
+
+test('Relecture : confiance NaN refusée ; séniorité effacée si le nouveau CV n’a aucune expérience datée', async () => {
+  assert.equal(analyseCvComplete({ ...COMPLET, confiance: Number.NaN }), false);
+  index += 1;
+  const id = await insererCandidat(db, index);
+  await analyserCv(id, { type: 'cv', url: 'https://x.test/a.pdf', chemin: chemin(id, 1) },
+    { extracteur: extracteur('CV A'), deps: creerRouteurDeTest([COMPLET]).deps });
+  const sansDates = { ...COMPLET, experiences: [{ poste: 'Stagiaire', entreprise: 'X', debut: null, fin: null, enCours: false }] };
+  await analyserCv(id, { type: 'cv', url: 'https://x.test/b.pdf', chemin: chemin(id, 2) },
+    { extracteur: extracteur('CV B'), deps: creerRouteurDeTest([sansDates]).deps });
+  const r = (await db.query<{ niveau_seniorite: string | null }>('select niveau_seniorite from candidats where id = $1', [id])).rows[0];
+  assert.equal(r.niveau_seniorite, null, 'jamais la séniorité de l’ancien CV');
+});

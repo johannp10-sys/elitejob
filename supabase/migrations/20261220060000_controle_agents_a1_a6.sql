@@ -98,9 +98,8 @@ begin
   on conflict (candidat_id) do update
      set secteurs = excluded.secteurs, competences = excluded.competences, types_contrat = excluded.types_contrat,
          localisations = excluded.localisations, pays_cibles = excluded.pays_cibles, score_profil = excluded.score_profil;
-  if p_niveau_seniorite is not null then
-    update candidats set niveau_seniorite = p_niveau_seniorite where id = p_candidat;
-  end if;
+  -- Séniorité du CV lu, même absente (aucune expérience datée) : jamais celle d'un ancien CV.
+  update candidats set niveau_seniorite = p_niveau_seniorite where id = p_candidat;
   if p_chemin_cv is not null then
     perform fn_enregistrer_declarations_cv(p_candidat, p_chemin_cv, p_diplomes, p_experiences);
   end if;
@@ -279,4 +278,34 @@ set search_path = public, pg_temp as $$
      set statut = 'envoyee', envoyee_le = now(), envoyes = p_envoyes, echecs = p_echecs,
          simulations = greatest(coalesce(p_simulations, 0), 0)
    where id = p_campagne and statut = 'validee'
+$$;
+
+-- ----------------------------------------------------------------------------
+-- Accès réservé au backend (comme 20261211010000 et 20261216010000)
+-- ----------------------------------------------------------------------------
+-- fn_cloturer_campagne à 3 paramètres (20261217080000) est gardée : rien n'est supprimé sans
+-- l'accord du fondateur. Le code appelle désormais la version à 4 paramètres.
+
+do $$
+declare r record;
+begin
+  for r in
+    select p.oid::regprocedure as sig
+      from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+     where n.nspname = 'public' and p.prokind = 'f'
+       and p.proname in ('fn_enregistrer_cv_certification', 'fn_statut_cv_certification', 'fn_cv_certification_courant',
+                         'fn_enregistrer_analyse_cv', 'fn_deposer_message_interne', 'fn_messages_candidat',
+                         'fn_marquer_message_lu', 'fn_sollicitation_compte', 'fn_issue_sollicitation',
+                         'fn_cibles_activation', 'fn_noter_sollicitation', 'fn_cloturer_campagne')
+  loop
+    execute format('revoke execute on function %s from public', r.sig);
+  end loop;
+  if exists (select 1 from pg_roles where rolname = 'anon') then
+    execute 'revoke all on cv_certification, messages_internes, sollicitations_issues from anon, authenticated';
+  end if;
+  if exists (select 1 from pg_roles where rolname = 'service_role') then
+    execute 'grant all on cv_certification, messages_internes, sollicitations_issues to service_role';
+    execute 'grant execute on all functions in schema public to service_role';
+  end if;
+end;
 $$;

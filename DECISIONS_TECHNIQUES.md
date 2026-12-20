@@ -748,6 +748,24 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 
 **Non fait (à connaître) :** l'ancien email n'est pas prévenu d'un changement d'email ; le téléphone actuel du recruteur n'est pas affiché dans le formulaire (non renvoyé par l'espace) ; si une revérification IFU retire la certification, le nom redevient modifiable (le pays reste figé, certification payée).
 
+## DT-055 — Corrections du contrôle des agents du 20/12/2026 (A1 à A6, PR #9)
+
+**Statut :** obligatoire. Migration `20261220060000_controle_agents_a1_a6.sql`, **à relire et à pousser par le fondateur** (relecture `ecc:database-reviewer` à faire sur son PC avant le push).
+
+**Constat :** contrôle des agents du 20/12/2026 (`docs/audits/2026-12-20-47e3e1f3/`), six écarts reproduits en local : le CV partait à l'IA avant une pièce d'identité conforme (A1) ; les niveaux 2 et 3 se validaient contre un ancien CV quand le nouveau était illisible (A2) ; une réponse IA « lisible » mais incomplète effaçait le profil (A3) ; un score IA de 140 devenait 100/100 (A4) ; une simulation de message interne comptait comme un envoi et bloquait les relances 14 jours, et #11 répétait la même offre (A5) ; l'écran de dépôt ne disait pas si le CV avait été analysé (A6).
+
+**Décision :**
+- **A1** : dans un dossier de certification, aucune lecture IA du CV (niveau 1 ou Agent #8) tant que la pièce n'est pas conforme (dans l'envoi, niveau 1 validé, ou niveau 1 qui attend le CV après une pièce conforme) ; un CV reçu plus tôt est repris quand la pièce devient conforme, sauf s'il a été jugé illisible. Coordonnées masquées avant l'extraction #8a (`shared/masquage.ts`, formats de numéros de la zone). Le reste du texte du CV (nom, adresse s'ils y figurent) part toujours à l'IA.
+- **A2** : chaque CV envoyé est noté (`cv_certification`, état : reçu, en attente de la pièce, en attente de l'analyse, analysé, illisible) ; le plus récent est le CV courant ; les niveaux 2 et 3 ne se comparent qu'à ses déclarations, sinon en attente, relus quand il devient lisible.
+- **A3** : la lecture « analyse-cv » exige les listes du parcours et refuse une confiance trop basse ou non numérique (escalade, sinon attente) ; profil, score, séniorité et déclarations s'écrivent en une transaction (`fn_enregistrer_analyse_cv`) ; la séniorité suit toujours le CV lu.
+- **A4** : un score IA hors de 0 à 100 est refusé (seconde lecture si prévue, sinon formule avec le motif « réponse IA invalide »), plus jamais ramené à 100 ou 0.
+- **A5** : messagerie interne réelle (`messages_internes`, routes `candidat/messages` et `candidat/message-lu`) ; une offre recommandée une seule fois par candidat ; #25 compte à part livrés, simulés et échecs ; seule une sollicitation livrée (ou en cours) écarte des relances 14 jours (`sollicitations_issues`). `fn_cloturer_campagne` à 3 paramètres gardée (rien n'est supprimé sans accord), le code appelle la version à 4.
+- **A6** : l'état du CV est renvoyé par l'API de dépôt et affiché, avec l'action attendue.
+
+**Raisonnement :** chaque contrôle repose sur la bonne version du CV et sur une réponse IA complète ; une simulation n'est jamais présentée comme un service rendu.
+
+**Ce qui ferait revenir sur cette décision :** une recette en ligne (vrais appels DeepSeek, comptes fictifs annotés) qui montrerait des attentes trop fréquentes (règle de suffisance trop stricte) ou un format de numéro encore non masqué.
+
 ## Modèle d'entrée pour les futures décisions
 
 ```

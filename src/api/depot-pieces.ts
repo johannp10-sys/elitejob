@@ -171,7 +171,7 @@ function messagePourCandidat(r: ResultatVerificationNiveau): string {
 const MESSAGES_CV: Record<StatutCvCertification, string> = {
   recu: 'CV reçu.',
   en_attente_piece: "CV reçu. Il sera lu dès que votre pièce d'identité sera validée : envoyez-la, ou reprenez sa photo si elle est demandée.",
-  en_attente_analyse: "CV reçu, analyse en attente. Elle reprendra d'elle-même, rien à faire de votre côté. Vous recevrez un email.",
+  en_attente_analyse: "CV reçu, mais il n'a pas pu être analysé pour le moment. Renvoyez-le un peu plus tard depuis cette page.",
   analyse: 'CV analysé.',
   illisible: "CV illisible : envoyez un PDF ou un Word avec du texte, pas une photo scannée.",
 };

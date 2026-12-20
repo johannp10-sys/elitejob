@@ -33,7 +33,7 @@ flowchart TB
   DB[("Supabase eu-west-1<br/>Postgres, RLS sans policy (DT-004)")]
   IA["DeepSeek texte et Vision"]
   PAY["Agrégateur(s) de paiement<br/>(PayDunya, DT-044 ; un par pays possible)"]
-  COM["E-mail (Brevo), SMS (Orange), messagerie interne (🟡 simulée)"]
+  COM["E-mail (Brevo), SMS (Orange), messagerie interne (table messages_internes, A5, migration non poussée)"]
 
   CAND --> WEB
   REC --> WEB
@@ -114,7 +114,7 @@ flowchart LR
 | Écran candidat | `web/depot-pieces.html` : photo guidée de la pièce d'identité, CV et autres pièces, envoi direct dans l'espace privé ; API `src/api/` (préparer, soumettre) sur une URL de fonction Lambda (DT-024) | ✅ |
 | Site public et application | `web/index.html` (accueil pour ordinateur : recherche d'offres, certification, services, avis, aide) et `web/app/` (application téléphone installable, PWA : onglets en bas, hors connexion, à emballer pour Android et iOS) ; offres et listes publiques par `connexion/referentiel` et `connexion/offres` (DT-045) | ✅ codés le 18/12/2026, à héberger |
 | Espaces candidat et recruteur | `web/connexion.html` (code de 6 chiffres reçu par email), `inscription-candidat.html`, `inscription-recruteur.html` (une case : CGU du pays), `espace-candidat.html` (palier, niveaux, statistiques #18, commentaires filtrés, offres #11, services et commandes), `espace-recruteur.html` (entreprise, abonnement, offres, candidats anonymisés #12, réactions et commentaires #7, révélations, services et commandes) ; API `src/api/espaces.ts` sur la même fonction Lambda (DT-040) | ✅ codés le 18/12/2026, à héberger |
-| Communication | #16 notifications : e-mails par Brevo, SMS par Orange (DT-023, simulés sans réglage), messages internes simulés | 🟡 |
+| Communication | #16 notifications : e-mails par Brevo, SMS par Orange (DT-023, simulés sans réglage) ; messagerie interne réelle (table `messages_internes`, section « Mes messages » de l'espace candidat), une simulation n'est jamais comptée comme un envoi (DT-055, migration `20261220060000` non poussée) | 🟡 |
 | Paiement | #17 : facture calculée par la base (grille, palier en delta), page de paiement de l'agrégateur, notification signée, activation des services ; adaptateur de démonstration et adaptateur PayDunya codés (DT-018, DT-020, DT-044) | 🟡 codé, migration en base |
 | Certification des recruteurs | #6 : RCCM et IFU lus par l'IA, contrôlés par le code, signataire extrait, IFU vérifié en ligne sur le site officiel de chaque pays (DT-027, DT-037) | 🟡 codé, routes IA en base le 17/12/2026 |
 | Rédaction payante | #15 : CV, lettre, mail rédigés contre un paiement, à partir du CV seul, sans rien inventer ; table `redactions` proposée (DT-028) | 🟡 codé, migration en base |
@@ -279,6 +279,7 @@ Offre → pré-filtrage SQL (normalisé, DT-001) → ≤ 50 candidats scorés pa
 | 20261210010000 | lot 2 : corrections de la relecture SQL (anonymat à la confirmation, anomalies de paiement, droits d'exécution, frais, index) | ✅ poussée le 17/12/2026 |
 | 20261211010000 | avoirs (DT-021) : émission automatique sur anomalie, 12 mois, déduits d'office à la facture, complément chez l'agrégateur, console et états financiers | ✅ poussée le 17/12/2026 |
 | 20261216010000 | étape 1 (DT-017, DT-022) : versions et acceptations des CGU, création de compte candidat liée aux CGU en vigueur, autorisation d'analyse IA, modèles et routes IA (historique), journal des appels IA sans contenu | ✅ poussée le 17/12/2026 |
+| 20261220060000 | contrôle des agents du 20/12/2026 (DT-055) : CV déposés et leur état (`cv_certification`), écriture groupée de l'analyse du CV, messagerie interne (`messages_internes`), issue des sollicitations (`sollicitations_issues`) | ⬜ écrite le 20/12/2026, à relire et pousser par le fondateur |
 
 Contrôle fait le 06/11/2026 sur la vraie base : anon et authenticated ne lisent ni les transactions ni les vues et ne peuvent pas appeler les fonctions d administration ; seul service_role y accède. **Super-administrateur créé le 06/11/2026** (`fn_creer_super_admin`) : Johann MOUTOME, fondateur et promoteur, manager@elitejob.online. Aucune connexion branchée pour l instant.
 

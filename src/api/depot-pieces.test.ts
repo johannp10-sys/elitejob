@@ -262,7 +262,7 @@ test('A6 (contrôle des agents du 20/12/2026) : CV seul → l’état du CV et l
   }
   assert.deepEqual(corpsRecus.map((c) => c.cv?.statut), [...etats], 'lecture réussie et IA absente ne donnent plus la même réponse');
   assert.match(corpsRecus[0].cv?.message ?? '', /CV analysé/);
-  assert.match(corpsRecus[1].cv?.message ?? '', /analyse en attente/);
+  assert.match(corpsRecus[1].cv?.message ?? '', /pas pu être analysé pour le moment/);
   assert.match(corpsRecus[2].cv?.message ?? '', /PDF ou un Word avec du texte/);
   assert.match(corpsRecus[3].cv?.message ?? '', /pièce d'identité sera validée/);
 });

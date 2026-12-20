@@ -215,3 +215,39 @@ test('A6 : CV seul, niveau 1 validé → « analysé » si la lecture réussit, 
   const lu = await traiterUploadDocuments({ candidatId: c.id, documentCv: c.cv('A') }, dependances(c.id, { analyse: lectureReussie(c.id) }).deps);
   assert.deepEqual(lu.cv, { statut: 'analyse' });
 });
+
+test('Relecture : CV illisible avec une pièce conforme, puis nouveau CV seul → confirmé par le niveau 1 et analysé', async () => {
+  const c = await candidat(true);
+  // Pièce conforme + CV illisible pour le niveau 1.
+  const illisible = dependances(c.id, { analyse: async () => ({ statut: 'illisible' }) });
+  illisible.deps.lecteurCv = () => ({ lire: async () => ({ lisible: false }) as LectureCv });
+  const r1 = await traiterUploadDocuments({ candidatId: c.id, dossierPieceIdentite: PASSEPORT, documentCv: c.cv('A') }, illisible.deps);
+  assert.equal(r1.resultats[0].cvIllisible, true);
+  assert.deepEqual(r1.cv, { statut: 'illisible' });
+
+  // Pièce renvoyée seule : le CV illisible n'est pas relu.
+  const piece = dependances(c.id);
+  await traiterUploadDocuments({ candidatId: c.id, dossierPieceIdentite: PASSEPORT }, piece.deps);
+  assert.deepEqual(piece.compte.relus, [], 'CV illisible jamais relu');
+  assert.equal(piece.compte.lecturesCvNiveau1, 0);
+
+  // Nouveau CV seul : la pièce a déjà été jugée conforme, donc pas « en attente de la pièce ».
+  const nouveau = dependances(c.id, { analyse: lectureReussie(c.id) });
+  const r3 = await traiterUploadDocuments({ candidatId: c.id, documentCv: c.cv('B') }, nouveau.deps);
+  assert.equal(nouveau.compte.lecturesCvNiveau1, 1, 'confirmation du CV par le niveau 1');
+  assert.deepEqual(r3.cv, { statut: 'analyse' });
+  assert.equal(await niveau(c.id, 1), 'valide');
+});
+
+test('Relecture : CV lu sans emplacement dans l’espace privé → les pièces en attente ne sont pas relues contre l’ancien CV', async () => {
+  const c = await candidat(true);
+  await db.query(`insert into certifications_niveaux (candidat_id, niveau, statut) values ($1, 1, 'valide')`, [c.id]);
+  await traiterUploadDocuments({ candidatId: c.id, documentCv: c.cv('A') }, dependances(c.id, { analyse: lectureReussie(c.id) }).deps);
+  await traiterUploadDocuments({ candidatId: c.id, documentCv: c.cv('B') }, dependances(c.id, { analyse: async () => ({ statut: 'illisible' }) }).deps);
+  await traiterUploadDocuments({ candidatId: c.id, documentDiplome: c.piece('diplome') }, dependances(c.id).deps);
+  assert.equal(await niveau(c.id, 2), 'en_attente');
+  const sansChemin = dependances(c.id, { analyse: async () => ({ statut: 'ok', diagnostic: {} as never }) });
+  await traiterUploadDocuments({ candidatId: c.id, documentCv: { type: 'cv', url: 'https://signed.test/corrige.pdf' } }, sansChemin.deps);
+  assert.deepEqual(sansChemin.compte.relus, [], 'aucune relecture contre le CV A');
+  assert.equal(await niveau(c.id, 2), 'en_attente');
+});

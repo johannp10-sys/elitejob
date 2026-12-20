@@ -103,6 +103,16 @@ export interface DependancesOrchestrateur {
 
 const MOTIF_CV_NON_LU = /CV n'a pas encore été lu/;
 
+// Niveau 1 en attente du CV après une pièce conforme : ces motifs ne sont écrits que par la
+// confirmation du CV, qui suit toujours une pièce conforme (niveau1.ts).
+const MOTIF_NIVEAU1_ATTEND_CV = /^(CV illisible|Lecture du CV indisponible|CV requis)/;
+
+async function niveau1AttendLeCv(candidatId: string): Promise<boolean> {
+  return (await getCertificationsNiveaux(candidatId)).some(
+    (n) => n.niveau === 1 && n.statut === 'en_attente' && MOTIF_NIVEAU1_ATTEND_CV.test(n.motifBlocage ?? '')
+  );
+}
+
 // A2 : les pièces des niveaux 2 et 3 ne se comparent qu'aux déclarations du CV courant (le
 // dernier envoyé). Si ce CV n'a pas encore été lu (illisible, analyse en attente, pièce
 // d'identité pas encore conforme), elles restent en attente, jamais comparées à un ancien CV.
@@ -138,8 +148,9 @@ export async function traiterUploadDocuments(
   }
   // A1 : pièce d'identité envoyée seule, CV reçu plus tôt (en attente d'une pièce conforme) :
   // le CV courant est repris, pour la confirmation du niveau 1 puis l'analyse du CV.
+  // Un CV déjà jugé illisible n'est pas relu : le candidat doit en envoyer un nouveau.
   let cvCourantAvant = input.documentCv ? null : await cvs.lireCourant(input.candidatId);
-  if (input.dossierPieceIdentite && !input.documentCv && cvCourantAvant) {
+  if (input.dossierPieceIdentite && !input.documentCv && cvCourantAvant && cvCourantAvant.statut !== 'illisible') {
     input.documentCv = await relire(cvCourantAvant.cheminCv, 'cv');
   } else {
     cvCourantAvant = null;
@@ -171,9 +182,12 @@ export async function traiterUploadDocuments(
   if (input.dossierPieceIdentite) {
     const lecteur = (dependances.lecteurPieceIdentite ?? creerLecteurPieceIdentiteIA)(input.candidatId);
     resultatNiveau1 = await verifierNiveau1(input.dossierPieceIdentite, contexteNiveau1, lecteur, confirmationCv);
-  } else if (confirmationCv && (await getCorrectionCvOuverte(input.candidatId, 1))) {
-    // Resoumission du seul CV corrigé : la pièce a déjà été jugée conforme (une correction de
-    // niveau 1 n'est ouverte qu'après une pièce conforme).
+  } else if (
+    confirmationCv &&
+    ((await getCorrectionCvOuverte(input.candidatId, 1)) || (await niveau1AttendLeCv(input.candidatId)))
+  ) {
+    // Resoumission du seul CV : la pièce a déjà été jugée conforme (une correction de niveau 1
+    // n'est ouverte, et un niveau 1 n'attend le CV, qu'après une pièce conforme).
     resultatNiveau1 = await verifierNiveau1CvSeul(contexteNiveau1, confirmationCv);
   }
 
@@ -191,9 +205,9 @@ export async function traiterUploadDocuments(
   // A1 : dans un dossier de certification, aucune lecture IA du CV (ni par le niveau 1, ni par
   // l'Agent #8) tant que la pièce d'identité n'est pas conforme : conforme dans cet envoi
   // (le niveau 1 a pu passer à la confirmation du CV), ou niveau 1 déjà validé.
-  const niveauxAvant = await getCertificationsNiveaux(input.candidatId);
+  const niveauxApresNiveau1 = await getCertificationsNiveaux(input.candidatId);
   const pieceConforme =
-    resultatNiveau1?.pieceConforme === true || niveauxAvant.some((n) => n.niveau === 1 && n.statut === 'valide');
+    resultatNiveau1?.pieceConforme === true || niveauxApresNiveau1.some((n) => n.niveau === 1 && n.statut === 'valide');
 
   // CV envoyé, pièce conforme : lecture par l'Agent #8 (V2 : profil et score pour la recherche
   // des recruteurs ; C2 : études et expériences déclarées, rattachées à cette version du CV).
@@ -209,7 +223,9 @@ export async function traiterUploadDocuments(
       statutCv = 'en_attente_analyse';
       try {
         const issue = await (dependances.analyseCv ?? ((c, d) => analyserCv(c, d)))(input.candidatId, input.documentCv);
-        cvLuMaintenant = issue.statut === 'ok';
+        // Un CV sans emplacement dans l'espace privé n'a pas de déclarations rangées (A2) : il ne
+        // déclenche pas la relecture des pièces des niveaux 2 et 3.
+        cvLuMaintenant = issue.statut === 'ok' && Boolean(input.documentCv.chemin);
         statutCv = issue.statut === 'ok' ? 'analyse' : issue.statut === 'illisible' ? 'illisible' : 'en_attente_analyse';
       } catch (erreur) {
         console.error('[#23] lecture du CV par #8 impossible', erreur instanceof Error ? erreur.name : typeof erreur);

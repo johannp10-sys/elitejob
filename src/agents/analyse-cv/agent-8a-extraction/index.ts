@@ -14,8 +14,10 @@ import { masquerCoordonneesCv } from '../../../shared/masquage';
 
 // Agent #8a — Extraction structurée du CV (usage interne). Une seule lecture IA (tâche
 // « analyse-cv », Flash puis Pro une fois) donne le parcours (#8a) et la qualité du CV
-// (#8b, DT-016). Minimisation : aucune donnée d'identité ni de contact n'est demandée ;
-// l'identité reste le rôle du niveau 1 (#1). La séniorité est calculée ici, par le code,
+// (#8b, DT-016). Minimisation : aucune donnée d'identité ni de contact n'est demandée à l'IA,
+// et les coordonnées (courriels, téléphones, liens) sont masquées avant l'envoi (A1, 20/12/2026).
+// Le reste du texte du CV part tel quel : un nom, une adresse ou une date de naissance écrits
+// dans le CV peuvent donc être lus par l'IA. L'identité reste le rôle du niveau 1 (#1). La séniorité est calculée ici, par le code,
 // à partir des dates des expériences, jamais laissée à l'appréciation de l'IA.
 
 export interface ExperienceCv {

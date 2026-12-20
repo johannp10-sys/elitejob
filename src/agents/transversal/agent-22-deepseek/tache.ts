@@ -59,7 +59,7 @@ export function lisibiliteRenseignee(resultat: Record<string, unknown>): boolean
 export function analyseCvComplete(resultat: Record<string, unknown>, seuilConfiance = 0.7): boolean {
   if (typeof resultat.lisible !== 'boolean') return false;
   const confiance = resultat.confiance;
-  if (confiance !== undefined && confiance !== null && (typeof confiance !== 'number' || confiance < seuilConfiance)) return false;
+  if (confiance !== undefined && confiance !== null && (typeof confiance !== 'number' || !Number.isFinite(confiance) || confiance < seuilConfiance)) return false;
   if (resultat.lisible === false) return true;
   return ['secteurs', 'competences', 'experiences', 'diplomes'].every((c) => Array.isArray(resultat[c]));
 }
