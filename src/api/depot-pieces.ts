@@ -10,6 +10,7 @@ import {
   type PieceLue,
   type StockagePieces,
   type TypePiece,
+  type StatutCvCertification,
 } from '../agents/transversal/agent-21-supabase';
 import { validerImages, type DossierPieceIdentite, type ImageCapturee } from '../agents/certification/agent-1a-capture-identite';
 import { documentPourLecture } from '../agents/certification/documents';
@@ -166,6 +167,15 @@ function messagePourCandidat(r: ResultatVerificationNiveau): string {
   }
 }
 
+// A6 (contrôle des agents du 20/12/2026) : état du CV traité par l'envoi, avec l'action attendue.
+const MESSAGES_CV: Record<StatutCvCertification, string> = {
+  recu: 'CV reçu.',
+  en_attente_piece: "CV reçu. Il sera lu dès que votre pièce d'identité sera validée : envoyez-la, ou reprenez sa photo si elle est demandée.",
+  en_attente_analyse: "CV reçu, analyse en attente. Elle reprendra d'elle-même, rien à faire de votre côté. Vous recevrez un email.",
+  analyse: 'CV analysé.',
+  illisible: "CV illisible : envoyez un PDF ou un Word avec du texte, pas une photo scannée.",
+};
+
 async function soumettre(
   candidatId: string,
   corps: Record<string, unknown>,
@@ -217,6 +227,7 @@ async function soumettre(
   return json(200, {
     niveaux: resultat.resultats.map((r) => ({ niveau: r.niveau, statut: r.statut, message: messagePourCandidat(r) })),
     palierValideActuel: resultat.palierValideActuel,
+    ...(resultat.cv ? { cv: { statut: resultat.cv.statut, message: MESSAGES_CV[resultat.cv.statut] } } : {}),
   });
 }
 

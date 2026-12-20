@@ -300,9 +300,23 @@ function piecesAEnvoyer() {
   return types;
 }
 
-function afficherResultats(niveaux) {
+// A6 (contrôle des agents du 20/12/2026) : l'état du CV (reçu, en attente de la pièce ou de
+// l'analyse, analysé, illisible) et l'action attendue sont toujours affichés.
+const CLASSES_CV = { analyse: 'valide', illisible: 'suspendu', en_attente_piece: 'en_attente', en_attente_analyse: 'en_attente', recu: 'en_attente' };
+
+function afficherResultats(niveaux, cv) {
   const liste = $('#resultats ul');
   liste.replaceChildren();
+  if (cv) {
+    const li = document.createElement('li');
+    const titre = document.createElement('strong');
+    titre.textContent = 'CV : ';
+    const statut = document.createElement('span');
+    statut.className = `statut-${CLASSES_CV[cv.statut] ?? 'en_attente'}`;
+    statut.textContent = cv.message;
+    li.append(titre, statut);
+    liste.append(li);
+  }
   for (const n of niveaux) {
     const li = document.createElement('li');
     const titre = document.createElement('strong');
@@ -367,7 +381,7 @@ formulaire.addEventListener('submit', async (e) => {
       choisies.delete(type);
       majEtat(type, 'Envoyée', 'ok');
     }
-    afficherResultats(resultat.niveaux ?? []);
+    afficherResultats(resultat.niveaux ?? [], resultat.cv);
   } catch (erreur) {
     if (erreur.message !== 'lien') afficherMessage(erreur.message, 'erreur', erreur.problemes ?? []);
   } finally {

@@ -204,3 +204,14 @@ test('A2 : pièce déposée seule pour le CV courant déjà lu → comparée à 
   assert.equal(r.resultats.find((x) => x.niveau === 2)?.statut, 'valide');
   assert.equal(r.cv, undefined, 'aucun CV dans cet envoi');
 });
+
+test('A6 : CV seul, niveau 1 validé → « analysé » si la lecture réussit, « en attente de l’analyse » si l’IA manque', async () => {
+  const c = await candidat(true);
+  await db.query(`insert into certifications_niveaux (candidat_id, niveau, statut) values ($1, 1, 'valide')`, [c.id]);
+  const sansIa = await traiterUploadDocuments({ candidatId: c.id, documentCv: c.cv('A') }, dependances(c.id).deps);
+  assert.deepEqual(sansIa.cv, { statut: 'en_attente_analyse' });
+  const courant = (await db.query<{ statut: string }>('select statut from cv_certification where candidat_id = $1', [c.id])).rows[0];
+  assert.equal(courant.statut, 'en_attente_analyse', 'état gardé en base');
+  const lu = await traiterUploadDocuments({ candidatId: c.id, documentCv: c.cv('A') }, dependances(c.id, { analyse: lectureReussie(c.id) }).deps);
+  assert.deepEqual(lu.cv, { statut: 'analyse' });
+});
