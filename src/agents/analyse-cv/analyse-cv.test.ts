@@ -19,6 +19,8 @@ import type { NiveauSeniorite } from '../../shared/types';
 const CANDIDAT = '11111111-1111-4111-8111-111111111111';
 const MAINTENANT = new Date('2026-12-17T10:00:00Z');
 const DOCUMENT = { type: 'cv', url: 'https://exemple.test/cv.pdf' };
+// Aucune base dans ces tests : le nom du candidat à masquer est fourni (vide).
+const sansNom = async (): Promise<(string | null)[]> => [];
 const extracteur = (texte = 'Ingénieur génie civil, 10 ans de BTP'): ExtracteurTexteCv => ({
   extraire: async () => texte,
 });
@@ -81,7 +83,7 @@ test('#8a : séniorité calculée sur les mois cumulés, chevauchements comptés
 
 test('#8a : lecture par la tâche « analyse-cv » du routeur, texte seul, consentement vérifié', async () => {
   const routeur = creerRouteurDeTest([REPONSE]);
-  const l = await lireCvStructure(CANDIDAT, DOCUMENT, { extracteur: extracteur(), deps: routeur.deps });
+  const l = await lireCvStructure(CANDIDAT, DOCUMENT, { identite: sansNom, extracteur: extracteur(), deps: routeur.deps });
   assert.equal(l.lisible, true);
   assert.deepEqual(routeur.taches, ['analyse-cv']);
   assert.deepEqual(routeur.consentementsLus, [CANDIDAT]);
@@ -91,8 +93,8 @@ test('#8a : lecture par la tâche « analyse-cv » du routeur, texte seul, conse
 test('#8a : CV d\'un autre candidat refusé, CV vide illisible sans appel IA', async () => {
   const routeur = creerRouteurDeTest([REPONSE]);
   const autre = { ...DOCUMENT, chemin: '22222222-2222-4222-8222-222222222222/cv/a.pdf' };
-  await assert.rejects(() => lireCvStructure(CANDIDAT, autre, { extracteur: extracteur(), deps: routeur.deps }), PieceRefuseeError);
-  const vide = await lireCvStructure(CANDIDAT, DOCUMENT, { extracteur: extracteur('   '), deps: routeur.deps });
+  await assert.rejects(() => lireCvStructure(CANDIDAT, autre, { identite: sansNom, extracteur: extracteur(), deps: routeur.deps }), PieceRefuseeError);
+  const vide = await lireCvStructure(CANDIDAT, DOCUMENT, { identite: sansNom, extracteur: extracteur('   '), deps: routeur.deps });
   assert.deepEqual(vide, { lisible: false });
   assert.equal(routeur.appels.length, 0);
 });
@@ -135,7 +137,7 @@ test('#8 : analyse complète, profil et séniorité enregistrés, préférences 
   const enregistres: ProfilNormalise[] = [];
   const seniorites: NiveauSeniorite[] = [];
   const issue = await analyserCv(CANDIDAT, DOCUMENT, {
-    extracteur: extracteur(),
+    identite: sansNom, extracteur: extracteur(),
     deps: routeur.deps,
     maintenant: MAINTENANT,
     lirePreferences: async () => ({ typesContrat: ['CDI'], localisations: ['Abidjan'], paysCibles: ['CI'] }),
@@ -172,20 +174,20 @@ test('#8 : sans clause IA acceptée ou en panne, rien n\'est enregistré et l\'a
   };
   const sansClause = creerRouteurDeTest([REPONSE], { autorise: false });
   assert.deepEqual(
-    await analyserCv(CANDIDAT, DOCUMENT, { extracteur: extracteur(), deps: sansClause.deps, ...ecrire }),
+    await analyserCv(CANDIDAT, DOCUMENT, { identite: sansNom, extracteur: extracteur(), deps: sansClause.deps, ...ecrire }),
     { statut: 'en_attente' }
   );
   assert.equal(sansClause.appels.length, 0);
 
   const panne = creerRouteurDeTest([new Error('panne'), new Error('panne')]);
   assert.deepEqual(
-    await analyserCv(CANDIDAT, DOCUMENT, { extracteur: extracteur(), deps: panne.deps, ...ecrire }),
+    await analyserCv(CANDIDAT, DOCUMENT, { identite: sansNom, extracteur: extracteur(), deps: panne.deps, ...ecrire }),
     { statut: 'en_attente' }
   );
 
   const illisible = creerRouteurDeTest([{ lisible: false }]);
   assert.deepEqual(
-    await analyserCv(CANDIDAT, DOCUMENT, { extracteur: extracteur(), deps: illisible.deps, ...ecrire }),
+    await analyserCv(CANDIDAT, DOCUMENT, { identite: sansNom, extracteur: extracteur(), deps: illisible.deps, ...ecrire }),
     { statut: 'illisible' }
   );
   assert.equal(ecritures, 0);
@@ -193,7 +195,7 @@ test('#8 : sans clause IA acceptée ou en panne, rien n\'est enregistré et l\'a
 
 test('#8b : diagnostic gratuit sans rien enregistrer', async () => {
   const routeur = creerRouteurDeTest([REPONSE]);
-  const issue = await diagnosticCvGratuit(CANDIDAT, DOCUMENT, { extracteur: extracteur(), deps: routeur.deps, maintenant: MAINTENANT });
+  const issue = await diagnosticCvGratuit(CANDIDAT, DOCUMENT, { identite: sansNom, extracteur: extracteur(), deps: routeur.deps, maintenant: MAINTENANT });
   assert.equal(issue.statut, 'ok');
   if (issue.statut === 'ok') {
     assert.deepEqual(issue.diagnostic.fautes, ['« chantié » : écrire « chantier ».']);
@@ -233,7 +235,7 @@ test('#8 (C2, DT-046) : CV rangé dans l\'espace privé = études et expérience
   const routeur = creerRouteurDeTest([REPONSE]);
   const declarations: unknown[][] = [];
   const issue = await analyserCv(CANDIDAT, { ...DOCUMENT, chemin: `${CANDIDAT}/cv/33333333-3333-4333-8333-333333333333.pdf` }, {
-    extracteur: extracteur(),
+    identite: sansNom, extracteur: extracteur(),
     deps: routeur.deps,
     maintenant: MAINTENANT,
     lirePreferences: async () => null,

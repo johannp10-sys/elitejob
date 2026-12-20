@@ -44,7 +44,9 @@ async function profil(id: string) {
 
 test('A1 : #8a envoie le CV sans courriel, téléphone ni lien', async () => {
   const routeur = creerRouteurDeTest([COMPLET]);
-  await lireCvStructure('11111111-1111-4111-8111-111111111111', { type: 'cv', url: 'https://x.test/cv.pdf' }, {
+  index += 1;
+  const idA1 = await insererCandidat(db, index);
+  await lireCvStructure(idA1, { type: 'cv', url: 'https://x.test/cv.pdf' }, {
     extracteur: extracteur('Candidat Test c@test.local +226 70 12 34 56 linkedin.com/in/test Comptable 2018-01 à 2022-12'),
     deps: routeur.deps,
   });
@@ -125,4 +127,54 @@ test('Relecture : confiance NaN refusée ; séniorité effacée si le nouveau CV
     { extracteur: extracteur('CV B'), deps: creerRouteurDeTest([sansDates]).deps });
   const r = (await db.query<{ niveau_seniorite: string | null }>('select niveau_seniorite from candidats where id = $1', [id])).rows[0];
   assert.equal(r.niveau_seniorite, null, 'jamais la séniorité de l’ancien CV');
+});
+
+// Contrôle des agents du 20/12/2026, relecture : le nom inscrit et les lignes d'adresse ne
+// partent pas à l'IA, et l'extraction des compétences fonctionne toujours (profil enregistré).
+test('#8a : nom et adresse masqués avant l\'IA, compétences toujours extraites et enregistrées', async () => {
+  index += 1;
+  const id = await insererCandidat(db, index);
+  await db.query("update candidats set nom = 'Konaté', prenoms = 'Awa Mariam' where id = $1", [id]);
+  const cv = [
+    'KONATÉ Awa Mariam',
+    'Adresse : Cocody Riviera 2, villa 14',
+    '01 BP 1234 Abidjan 01',
+    'Compétences : Excel, Comptabilité, SAP',
+    'Comptable chez Demo Audit de 2018-01 à 2022-12',
+    'Master, Institut Demo, 2017',
+  ].join('\n');
+  const routeur = creerRouteurDeTest([COMPLET]);
+  const r = await analyserCv(id, { type: 'cv', url: 'https://x.test/n.pdf', chemin: chemin(id, 40) },
+    { extracteur: extracteur(cv), deps: routeur.deps });
+  assert.equal(r.statut, 'ok');
+  const envoye = JSON.stringify(routeur.appels[0].messages);
+  for (const absent of ['KONAT', 'Konat', 'Awa', 'Mariam', 'Cocody', 'villa 14', '1234']) {
+    assert.ok(!envoye.includes(absent), `${absent} ne doit pas partir`);
+  }
+  for (const present of ['Excel, Comptabilité, SAP', 'Demo Audit', '2018-01', 'Institut Demo', 'Abidjan 01']) {
+    assert.ok(envoye.includes(present), `${present} doit partir`);
+  }
+  assert.deepEqual((await profil(id)).competences, ['Excel', 'Comptabilité']);
+});
+
+test('#8a : employeur au nom du candidat remis après l\'IA ; nom d\'épouse masqué aussi', async () => {
+  index += 1;
+  const id = await insererCandidat(db, index);
+  await db.query("update candidats set nom = 'Traoré', prenoms = 'Aminata', civilite = 'mme', nom_complet = 'Aminata Traoré epse Diallo', nom_epoux = 'Diallo' where id = $1", [id]);
+  const cv = 'Aminata DIALLO née TRAORÉ\nComptable aux Établissements Traoré, 2018-01 à 2022-12\nCompétences : Excel';
+  const reponse = {
+    ...COMPLET,
+    experiences: [{ poste: 'Comptable', entreprise: 'Établissements [nom masqué 3]', debut: '2018-01', fin: '2022-12', enCours: false }],
+  };
+  const routeur = creerRouteurDeTest([reponse]);
+  const r = await analyserCv(id, { type: 'cv', url: 'https://x.test/t.pdf', chemin: chemin(id, 41) },
+    { extracteur: extracteur(cv), deps: routeur.deps });
+  assert.equal(r.statut, 'ok');
+  const envoye = JSON.stringify(routeur.appels[0].messages);
+  for (const absent of ['Aminata', 'DIALLO', 'Diallo', 'TRAOR', 'Traor']) assert.ok(!envoye.includes(absent), `${absent} ne doit pas partir`);
+  assert.ok(envoye.includes('[nom masqué 3]'), 'Traoré est le troisième mot masqué');
+  const decl = (await db.query<{ experiences: { entreprise: string }[] }>(
+    'select experiences from declarations_cv where candidat_id = $1', [id])).rows[0];
+  // Le mot remis garde la graphie de sa première apparition (ici « TRAORÉ ») ; la comparaison ignore la casse.
+  assert.equal(decl.experiences[0].entreprise.toLowerCase(), 'établissements traoré', 'employeur remis pour la comparaison avec l\'attestation');
 });
