@@ -16,7 +16,7 @@ Branche de travail : `claude/corrections-audit-2026-12-19` (partie de `claude/et
 6. ✅ Recette visuelle des interfaces 01 à 07 dans Chrome aux quatre largeurs (20/12/2026) : 68 pages sur 68 sans défaut après corrections ; 10 défauts corrigés, dont une double commande possible de la certification. Détail : `RECETTE_INTERFACES_2026-12-20.md`. Restent hors de portée ici : téléphone physique et lecteur d'écran réel.
 7. ✅ Stockage : Supabase lu le 20/12/2026, aucun espace de stockage n'existe encore (rien de public) ; le code crée `pieces-candidats` privé et refuse d'y écrire s'il est public (test ajouté dans `pieces.test.ts`).
 8. ✅ Envoyé sur GitHub le 20/12/2026 sur accord du fondateur : cette fiche (d84918d), corrections de la relecture SQL des lots 2, 3, 4 et `CLAUDE.md` (296e89d). Les fichiers de migration du dépôt sont identiques à ceux de la base.
-9. 🔄 Défauts mineurs (20/12/2026) : ancien email prévenu d'un changement (Agent #16, test) ; téléphone affiché dans le profil recruteur et pays figé dès la certification réglée ; `prefiltrer_candidats_pour_offre` à `search_path` figé — migration `20261220050000_point9_profil_matching.sql` écrite et testée, **non envoyée** (relecture SQL puis accord du fondateur). `commandes_reglees_par_avoir` : vérifié sans objet (une commande à zéro est réussie aussitôt, la libération ne vise que les commandes en attente).
+9. ✅ Défauts mineurs (20/12/2026) : ancien email prévenu d'un changement (Agent #16) ; téléphone affiché dans le profil recruteur et pays figé dès la certification réglée ; migration `20261220050000_point9_profil_matching.sql` relue (rien de bloquant) et envoyée dans Supabase le 20/12/2026 (39 migrations, empreinte vérifiée, alerte `search_path` disparue). `commandes_reglees_par_avoir` : vérifié sans objet.
 10. ✅ Commande en attente d'une analyse multi-CV : « Régler » reprend le paiement déjà ouvert (avant : erreur sans issue). Vérifié dans Chrome, test mis à jour (20/12/2026).
 11. ⬜ Comparaison du classement IA sur profils annotés (lot 2) : possible seulement une fois le scoreur réel branché dans #10.
 
@@ -28,6 +28,7 @@ Branche de travail : `claude/corrections-audit-2026-12-19` (partie de `claude/et
 16. ⬜ Essais sur téléphone physique (Android, iPhone) et avec un lecteur d'écran réel (impossible ici).
 17. ⬜ À décider : en-tête sur téléphone (menu sur 2 à 3 lignes, 153 à 181 px) et slogan en anglais du pied de page.
 18. ⬜ Mise en ligne : règle `frame-ancestors` de la console à envoyer en en-tête HTTP (la balise `<meta>` est ignorée).
+19. ✅ Fusion dans `main` (demande n°7, 20/12/2026) après contrôle global : 527 tests, types, lint, secrets, relecture SQL. Rien en production.
 
 ### Historique (texte d'origine, conservé)
 ~~**À faire par le fondateur :** pousser les migrations~~ (fait le 20/12/2026, point 4) ; installer les tâches planifiées listées dans `VERIFICATION_RECETTE.md` (point 14) ; ~~trancher les décisions ci-dessous~~ (fait).
