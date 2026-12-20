@@ -1,7 +1,33 @@
 # Elite Job • Compte rendu des corrections de l'audit du 19 décembre 2026
 
 Branche de travail : `claude/corrections-audit-2026-12-19` (partie de `claude/etape1-routeur-cgu`, version auditée 503bfd4e).
-**À faire par le fondateur :** pousser les migrations `20261219010000` à `20261219050000` puis `20261220010000`, `20261220020000` et `20261220030000` (dans l'ordre, `npx supabase db push`), installer les tâches planifiées listées dans `VERIFICATION_RECETTE.md`, puis trancher les décisions ci-dessous.
+## Fiche de suivi — mise à jour le 20/12/2026
+
+> Règle : cette fiche est mise à jour à chaque étape terminée, avant d'en commencer une autre. Un point n'est coché que vérifié.
+
+### Fait
+1. ✅ Corrections des 5 lots codées et testées (DT-046 à DT-050) ; corrections d'interface 01 à 07 codées.
+2. ✅ Décisions du fondateur toutes tranchées et appliquées (DT-051, DT-053) ; profil modifiable (DT-054).
+3. ✅ Démonstration de bout en bout réussie (DT-052) ; 520 tests verts, types et lint sans erreur.
+4. ✅ 9 migrations envoyées dans Supabase le 20/12/2026 sur accord du fondateur (`20261219010000` à `20261219050000`, `20261220010000` à `20261220040000`) ; empreinte de chaque fichier comparée à la base : identique. Base : 38 migrations, aucune en attente.
+5. ✅ Contrôle de la base après envoi : aucune fonction ni table accessible aux rôles `anon` et `authenticated` ; protection par ligne active sur toutes les tables ; prix multi-CV vérifiés (50 CV = 60 000 F, 51 = 60 900 F, 500 = 361 250 F).
+
+### Reste — Claude, sans dépendance
+6. 🔄 (en cours depuis le 20/12/2026 : serveur de recette avec la vraie API et des données fictives en préparation) Recette visuelle des interfaces 01 à 07 aux quatre largeurs dans Chrome (jamais vues : vérifiées par relecture du code seulement).
+7. ⬜ Contrôler que l'espace de stockage des pièces (`pieces-candidats`) est privé (VERIFICATION_RECETTE.md, point 3).
+8. ⬜ Enregistrer et envoyer sur GitHub : corrections de la relecture SQL (migrations des lots 2, 3, 4), `CLAUDE.md`, cette fiche — **accord du fondateur requis**.
+9. ⬜ Défauts mineurs connus, sans effet tant qu'il n'y a pas de paiement réel : `commandes_reglees_par_avoir` compte les avoirs libérés ; ancien email du recruteur non prévenu d'un changement ; téléphone du recruteur non affiché dans son formulaire ; `prefiltrer_candidats_pour_offre` sans `search_path` figé (antérieur à l'audit, migration à relire par le fondateur).
+10. ⬜ Réouverture d'une commande en attente depuis l'espace (lot 3) : à vérifier contre ce qui a été fait au lot 4 (F2).
+11. ⬜ Comparaison du classement IA sur profils annotés (lot 2) : possible seulement une fois le scoreur réel branché dans #10.
+
+### Reste — fondateur ou prestataires
+12. ⬜ Ouvrir les comptes Brevo (emails), Orange (SMS) et PayDunya (bac à sable) ; refaire alors le test de la notification de paiement perdue avec PayDunya.
+13. ⬜ Définir sur le serveur, hors du chat : `DEEPSEEK_API_KEY`, `ELITEJOB_SECRET_JETONS`, `ELITEJOB_PLAFOND_IA_JOUR_USD`, `NODE_ENV=production` sur la Lambda.
+14. ⬜ Installer les tâches planifiées une fois le serveur en ligne : relance des paiements (5 min), purge des CV multi-CV (1 fois par jour), sourcing (lundi et jeudi).
+15. ⬜ Console : connexion fondateur, onglet « Pays et paiement », liste « À faire » de chaque pays (CGU, agrégateur réel, lois, FAQ).
+
+### Historique (texte d'origine, conservé)
+~~**À faire par le fondateur :** pousser les migrations~~ (fait le 20/12/2026, point 4) ; installer les tâches planifiées listées dans `VERIFICATION_RECETTE.md` (point 14) ; ~~trancher les décisions ci-dessous~~ (fait).
 
 **Décisions du fondateur : toutes tranchées** (F1 le 20/12/2026, DT-051 ; les autres le 20/12/2026, DT-053) : C3 100 % IA sans réexamen humain ; R1 certification payée avant la vérification au tarif du pays déclaré ; R3 accès limité aux candidats qui résident dans le pays de l'abonnement, pendant sa période ; F2 PayDunya (SN, CI) en multi-agrégateur ; F3 réservation d'un avoir 2 mois ; I1 priorités ; I3 7 jours. Appliquées dans la migration `20261220030000_decisions_fondateur.sql` et le code ; tests `src/test-support/decisions-2026-12-20.test.ts` ; la démonstration paie désormais la certification avant d'envoyer les pièces.
 
@@ -9,11 +35,11 @@ Toutes les preuves ci-dessous sont **locales** : base PostgreSQL en mémoire qui
 
 | Lot | Réalisé et commit | Vérifié et preuve | Bloqué et motif | Restant |
 | --- | --- | --- | --- | --- |
-| 1 · Candidat | E1, C1, C2, V1, V2 (DT-046) | Voir ci-dessous | Migration à pousser par le fondateur | Recette sur la base de démonstration |
-| 2 · Recruteur | R1, R2, R3 (partie technique), V3 (DT-047) | Voir ci-dessous | Migration à pousser ; moment de facturation de la certification et promesse de recherche à décider | Comparaison du classement IA sur profils annotés |
-| 3 · Analyse multi-CV | M1, M2, M3, M4, I2, I3 (DT-048) | Voir ci-dessous | Migration à pousser ; délai de conservation des CV à décider (7 jours provisoires) | Réouverture d'un paiement en attente (lot 4, F2) |
-| 4 · Services payés | F2, F3, S1, S2, S4 (DT-049) | Voir ci-dessous | Migration à pousser ; durée de réservation des avoirs à décider (24 h provisoires) ; correction payante fermée en attendant sa livraison | Même test de notification perdue avec le prestataire retenu |
-| 5 · Avant le pilote | I1, E2, E3 (DT-050) | Voir ci-dessous | Migration à pousser ; plafond IA strict à décider ; contrôles en ligne à faire (VERIFICATION_RECETTE.md) | Comptes Brevo, Orange et agrégateur |
+| 1 · Candidat | E1, C1, C2, V1, V2 (DT-046) | Voir ci-dessous | ~~Migration à pousser~~ en base le 20/12/2026 | Recette visuelle (fiche, point 6) |
+| 2 · Recruteur | R1, R2, R3 (partie technique), V3 (DT-047) | Voir ci-dessous | ~~Migration à pousser~~ en base ; ~~facturation de la certification et portée de l'abonnement à décider~~ tranchées (DT-053) | Comparaison du classement IA sur profils annotés (point 11) |
+| 3 · Analyse multi-CV | M1, M2, M3, M4, I2, I3 (DT-048) | Voir ci-dessous | ~~Migration à pousser~~ en base ; ~~délai des CV à décider~~ 7 jours (DT-053) | Réouverture d'une commande en attente (point 10) |
+| 4 · Services payés | F2, F3, S1, S2, S4 (DT-049) | Voir ci-dessous | ~~Migration à pousser~~ en base ; ~~réservation des avoirs à décider~~ 2 mois (DT-053) ; correction payante fermée en attendant sa livraison | Test de notification perdue avec PayDunya réel (point 12) |
+| 5 · Avant le pilote | I1, E2, E3 (DT-050) | Voir ci-dessous | ~~Migration à pousser~~ en base ; montant du plafond IA à régler sur le serveur (point 13) ; contrôles en ligne (points 7 et 15) | Comptes Brevo, Orange et PayDunya (point 12) |
 
 ## Lot 1 · Candidat
 
