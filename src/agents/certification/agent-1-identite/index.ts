@@ -8,10 +8,12 @@ import {
   type IdentiteInscrite,
   type LecteurPieceIdentite,
 } from '../agent-1a-capture-identite';
-import { ConsentementAnalyseIAAbsentError } from '../../transversal/agent-22-deepseek';
+import { estAnalyseIAEnAttente } from '../../transversal/agent-22-deepseek';
+import { lireOuAttendre } from '../attente-ia';
 
 export * from './etape0';
 export * from './cv';
+export * from './extracteur-cv';
 export type { EnvoyeurSms } from './sms';
 export { envoyeurSmsSimule } from './sms';
 export type { EnvoyeurEmail } from './email';
@@ -41,7 +43,9 @@ export async function verifierIdentite(
   contexte: ContexteVerificationIdentite,
   verificateur: VerificateurCni = verificateurCniSimule
 ): Promise<ResultatVerificationNiveau> {
-  const resultatCni = await verificateur.verifier(documentCni);
+  const lecture = await lireOuAttendre(1, () => verificateur.verifier(documentCni));
+  if (!lecture.ok) return lecture.resultat;
+  const resultatCni = lecture.valeur;
 
   if (!resultatCni.valide) {
     return {
@@ -90,7 +94,7 @@ export interface ContexteVerificationCapture {
 //  - incoherente -> `suspendu`, resoumission possible (l'identité d'inscription reste
 //    modifiable tant que le niveau 1 n'est pas validé), non corrigible par le flux payant
 //    (une incohérence d'identité n'en fait pas partie, DT-009).
-// Si la lecture IA est indisponible (consentement CGU non vérifiable, ou aucun lecteur),
+// Si la lecture IA est indisponible (clause CGU non acceptée, panne, réponse peu sûre, ou aucun lecteur),
 // le niveau reste `en_attente` : aucune donnée ne part et le candidat n'est pas pénalisé.
 export async function verifierIdentiteParCapture(
   dossier: DossierPieceIdentite,
@@ -109,11 +113,11 @@ export async function verifierIdentiteParCapture(
   try {
     resultat = await verifierPieceIdentite(dossier, contexte.identiteInscrite, lecteur);
   } catch (erreur) {
-    if (erreur instanceof ConsentementAnalyseIAAbsentError || erreur instanceof LecteurNonConfigureError) {
+    if (estAnalyseIAEnAttente(erreur) || erreur instanceof LecteurNonConfigureError) {
       return {
         niveau: 1,
         statut: 'en_attente',
-        motifBlocage: 'Lecture de la pièce indisponible pour le moment (analyse IA non autorisée ou non configurée)',
+        motifBlocage: 'Lecture de la pièce indisponible pour le moment (analyse IA non autorisée, non configurée ou non concluante)',
       };
     }
     throw erreur; // panne technique : on ne pénalise pas le candidat

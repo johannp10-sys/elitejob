@@ -1,16 +1,13 @@
+import { envoyeurSmsParDefaut, envoyeurSmsSimule as simule } from '../../communication/agent-16-notification';
+
 export interface EnvoyeurSms {
   envoyer(telephone: string, message: string): Promise<void>;
 }
 
-// Implémentation simulée : aucun fournisseur SMS n'est encore choisi.
-//
-// TODO fournisseur réel : commencer par tester CinetPay SMS (même fournisseur
-// déjà retenu comme candidat pour les paiements, cf. CLAUDE.md) ; si la
-// délivrabilité vers CI/SN/ML/BF/NE n'est pas satisfaisante en pratique,
-// essayer Twilio ou Infobip en alternative. C'est une décision fournisseur à
-// valider avec de vrais envois — pas un choix technique tranché ici.
-export const envoyeurSmsSimule: EnvoyeurSms = {
-  async envoyer(telephone, message) {
-    console.log(`[SMS simulé] à ${telephone} : ${message}`);
-  },
-};
+// Envoi réel par l'API SMS d'Orange (Agent #16, choisi le 17/12/2026) quand le serveur est
+// réglé (ORANGE_SMS_*) ; sinon simulé en développement, refusé en production.
+export const envoyeurSmsSimule: EnvoyeurSms = simule;
+
+export function envoyeurSmsNiveau1ParDefaut(): EnvoyeurSms {
+  return envoyeurSmsParDefaut();
+}

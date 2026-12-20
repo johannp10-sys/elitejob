@@ -157,3 +157,20 @@ export async function incrementerTentativesVerification(id: string): Promise<voi
     throw updateError;
   }
 }
+
+/** Nombre de vérifications créées pour ce candidat depuis une date (limite de fréquence, DT-054). */
+export async function compterVerificationsDepuis(
+  candidatId: string,
+  depuis: Date,
+  canal?: CanalVerification
+): Promise<number> {
+  let requete = getSupabaseClient()
+    .from('verifications_contact')
+    .select('id', { count: 'exact', head: true })
+    .eq('candidat_id', candidatId)
+    .gte('created_at', depuis.toISOString());
+  if (canal) requete = requete.eq('canal', canal);
+  const { count, error } = await requete;
+  if (error) throw error;
+  return count ?? 0;
+}

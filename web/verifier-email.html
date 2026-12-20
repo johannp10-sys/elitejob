@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0A192C">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self' https://*.lambda-url.af-south-1.on.aws; form-action 'none'; base-uri 'none'">
+<!-- Adresse de l'API : vide = même site que cette page ; sinon l'adresse de la fonction Lambda (af-south-1). -->
+<meta name="elitejob-api" content="">
+<title>Confirmer mon email · Elite Job</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="verifier-email.js"></script>
+</head>
+<body>
+<header><a class="logo" href="./">Elite<span>Job</span></a></header>
+<main>
+  <h1>Confirmer mon nouvel email</h1>
+  <p class="chapo">Appuyez sur le bouton pour enregistrer ce nouvel email sur votre compte Elite Job.</p>
+  <div id="erreur-lien" class="message erreur" hidden>Ce lien n'est pas valable. Demandez un nouveau lien depuis votre espace candidat.</div>
+  <div id="message" class="message" hidden role="status" aria-live="polite"></div>
+  <button type="button" id="confirmer" class="action" hidden>Confirmer mon email</button>
+</main>
+<footer><div class="slogan">Connecting Talent. Creating Opportunities.</div>© 2026 Elite Job · <a href="cgu.html">CGU</a><a href="mentions-legales.html">Mentions légales</a></footer>
+</body>
+</html>

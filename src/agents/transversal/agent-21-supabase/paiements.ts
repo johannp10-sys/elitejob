@@ -19,6 +19,8 @@ export const LIBELLES_STATUT_COMMANDE: Record<StatutCommande, string> = {
 export interface LigneDemandee {
   produit: string;
   cibleCandidatId?: string;
+  /** Analyse multi-CV payée par cette ligne (produit « analyse_multi_cv », DT-041). */
+  analyseId?: string;
 }
 
 export interface LigneFacture {
@@ -131,7 +133,11 @@ export async function creerCommande(input: {
   return appeler<string>('fn_creer_commande', {
     p_candidat: input.candidatId ?? null,
     p_entreprise: input.entrepriseId ?? null,
-    p_lignes: input.lignes.map((l) => ({ produit: l.produit, cible_candidat_id: l.cibleCandidatId ?? null })),
+    p_lignes: input.lignes.map((l) => ({
+      produit: l.produit,
+      cible_candidat_id: l.cibleCandidatId ?? null,
+      analyse_id: l.analyseId ?? null,
+    })),
     p_moyen: input.moyenPaiement ?? null,
   });
 }
@@ -312,4 +318,35 @@ export async function emettreAvoirGeste(input: {
 /** Tâche quotidienne : éteint le solde des avoirs échus ; renvoie le nombre d'avoirs éteints. */
 export async function expirerAvoirs(): Promise<number> {
   return Number(await appeler<number | string>('fn_expirer_avoirs', {}));
+}
+
+// --- Audit du 19/12/2026, lot 4 (DT-049) : jetons de l'agrégateur, relances, réservation d'avoir ---
+
+/** Garde l'identifiant du paiement chez l'agrégateur dès l'ouverture (F2). */
+export async function enregistrerOuverturePaiement(commandeId: string, jeton: string | null, urlPaiement: string): Promise<void> {
+  await appeler<null>('fn_enregistrer_ouverture_paiement', { p_commande: commandeId, p_jeton: jeton, p_url: urlPaiement });
+}
+
+/** Jetons connus d'une commande, du plus récent au plus ancien. */
+export async function jetonsPaiement(commandeId: string): Promise<string[]> {
+  return (await appeler<string[] | null>('fn_jetons_paiement', { p_commande: commandeId })) ?? [];
+}
+
+/** Commandes en attente ouvertes chez l'agrégateur, à relancer (5 min la première heure, puis 1 h). */
+export async function commandesARelancer(limite = 100): Promise<string[]> {
+  return (await appeler<string[] | null>('fn_commandes_a_relancer', { p_limite: limite })) ?? [];
+}
+
+export async function noterRelancePaiement(commandeId: string, statut: string): Promise<void> {
+  await appeler<null>('fn_noter_relance_paiement', { p_commande: commandeId, p_statut: statut });
+}
+
+/** Reprise d'un paiement : l'avoir libéré est repris s'il est encore libre, sinon erreur claire (F3). */
+export async function preparerReprisePaiement(commandeId: string): Promise<void> {
+  await appeler<null>('fn_preparer_reprise_paiement', { p_commande: commandeId });
+}
+
+/** Réservations d'avoirs plus anciennes que le délai, rendues aux clients (tâche planifiée). */
+export async function libererReservationsEchues(dureeHeures: number): Promise<number> {
+  return Number(await appeler<number>('fn_liberer_reservations_echues', { p_duree: `${dureeHeures} hours` }));
 }

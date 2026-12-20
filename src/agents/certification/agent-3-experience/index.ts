@@ -1,6 +1,8 @@
 import type { DocumentSoumis, ResultatVerificationNiveau } from '../types';
 import { datesIncoherentes, textesIncoherents } from '../coherence';
 import { DUREE_SUSPENSION_MS } from '../constants';
+import { lireOuAttendre } from '../attente-ia';
+import { comparerExperience, type DeclarationsExperiences } from '../declarations';
 import {
   VerificateurAttestation,
   verificateurAttestationSimule,
@@ -20,6 +22,8 @@ export interface DonneesCvPourExperience {
   dateFinDeclaree?: Date;
   nomEntrepriseDeclaree?: string;
   lieuDeclare?: string;
+  /** Expériences lues au CV (C2, DT-046). Fournies par l'Agent #23 : elles remplacent les champs ci-dessus. */
+  declarations?: DeclarationsExperiences;
 }
 
 function suspendu(
@@ -49,7 +53,9 @@ export async function verifierExperience(
   donneesCv: DonneesCvPourExperience,
   verificateur: VerificateurAttestation = verificateurAttestationSimule
 ): Promise<ResultatVerificationNiveau> {
-  const resultat = await verificateur.verifier(documentAttestation);
+  const lecture = await lireOuAttendre(3, () => verificateur.verifier(documentAttestation));
+  if (!lecture.ok) return lecture.resultat;
+  const resultat = lecture.valeur;
 
   if (!resultat.valide) {
     // Document manquant / non authentique : jamais corrigible (DT-006 seul).
@@ -57,6 +63,12 @@ export async function verifierExperience(
   }
 
   const donnees = resultat.donnees ?? {};
+
+  if (donneesCv.declarations) {
+    const comparaison = comparerExperience(donnees, donneesCv.declarations);
+    if (comparaison.statut !== 'valide' || !donnees.paysEmployeur) return comparaison;
+    return { ...comparaison, propositionTariffCountry: { pays: donnees.paysEmployeur, source: 'attestation' } };
+  }
 
   if (
     donnees.dateDebut &&

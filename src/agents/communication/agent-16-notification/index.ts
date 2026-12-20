@@ -1,8 +1,10 @@
-import { EnvoyeurEmail, envoyeurEmailSimule } from './email';
+import type { EnvoyeurEmail } from './email';
+import { envoyeurEmailParDefaut } from './fournisseurs';
 import { EnvoyeurMessageInterne, envoyeurMessageInterneSimule } from './messagerie';
 
 export type { EnvoyeurEmail } from './email';
 export { envoyeurEmailSimule } from './email';
+export * from './fournisseurs';
 export type { EnvoyeurMessageInterne } from './messagerie';
 export { envoyeurMessageInterneSimule } from './messagerie';
 
@@ -53,7 +55,7 @@ export interface NotificationSuspensionNiveau {
 // Le candidat peut resoumettre à tout moment.
 export async function notifierSuspensionNiveau(
   input: NotificationSuspensionNiveau,
-  envoyeur: EnvoyeurEmail = envoyeurEmailSimule
+  envoyeur: EnvoyeurEmail = envoyeurEmailParDefaut()
 ): Promise<void> {
   const delaiHeures = Math.max(
     0,
@@ -81,7 +83,7 @@ export interface NotificationRecapturePiece {
 // Aucune suspension, aucun frais.
 export async function notifierRecapturePiece(
   input: NotificationRecapturePiece,
-  envoyeur: EnvoyeurEmail = envoyeurEmailSimule
+  envoyeur: EnvoyeurEmail = envoyeurEmailParDefaut()
 ): Promise<void> {
   await envoyeur.envoyer(
     input.email,
@@ -101,12 +103,13 @@ export interface NotificationRapportCv {
 }
 
 // Niveau 1 : UN SEUL rapport, général et complet (DT-015, règle A5), qui regroupe toutes les
-// anomalies du CV. S'il y a des incohérences, le niveau 1 est suspendu et deux options sont
-// proposées (gratuite, ou correction par la plateforme pour 1 000 F, produit correction_cv) ;
-// s'il n'y a que des fautes, le niveau 1 est validé et la correction est seulement proposée.
+// anomalies du CV. S'il y a des incohérences, le niveau 1 est suspendu et le candidat corrige et
+// renvoie son CV (gratuit) ; s'il n'y a que des fautes, le niveau 1 est validé.
+// Audit du 19/12/2026 (S1, DT-049) : la correction payante par la plateforme n'est plus proposée
+// tant qu'elle n'est pas livrée (et aucun prix n'est écrit dans le code).
 export async function notifierRapportCv(
   input: NotificationRapportCv,
-  envoyeur: EnvoyeurEmail = envoyeurEmailSimule
+  envoyeur: EnvoyeurEmail = envoyeurEmailParDefaut()
 ): Promise<void> {
   const bloquant = input.ecarts.length > 0;
   const lignes = (titre: string, items: string[]) =>
@@ -120,10 +123,8 @@ export async function notifierRapportCv(
     lignes('Incohérences entre votre CV et votre identité :', input.ecarts) +
       lignes('Fautes et améliorations possibles :', input.fautes) +
       (bloquant
-        ? `Deux options :\n1. Corrigez et renvoyez votre CV vous-même (gratuit).\n` +
-          `2. Laissez notre équipe corriger pour vous (1 000 F) : votre nom, votre email et votre ` +
-          `téléphone seront alignés sur ceux confirmés, et la vérification reprendra dès le paiement confirmé.`
-        : `Notre équipe peut corriger ces points pour 1 000 F. Votre niveau 1 est déjà validé.`)
+        ? `Corrigez ces points et renvoyez votre CV depuis votre espace (gratuit) : la vérification reprendra aussitôt.`
+        : `Votre niveau 1 est déjà validé. Vous pouvez corriger ces points et renvoyer votre CV quand vous le souhaitez.`)
   );
 }
 
@@ -134,7 +135,7 @@ export interface NotificationCvIllisible {
 
 export async function notifierCvIllisible(
   input: NotificationCvIllisible,
-  envoyeur: EnvoyeurEmail = envoyeurEmailSimule
+  envoyeur: EnvoyeurEmail = envoyeurEmailParDefaut()
 ): Promise<void> {
   await envoyeur.envoyer(
     input.email,
@@ -152,7 +153,7 @@ export interface NotificationCorrectionCivilite {
 // Information seulement : la civilité de l'inscription a été alignée sur la pièce d'identité.
 export async function notifierCorrectionCivilite(
   input: NotificationCorrectionCivilite,
-  envoyeur: EnvoyeurEmail = envoyeurEmailSimule
+  envoyeur: EnvoyeurEmail = envoyeurEmailParDefaut()
 ): Promise<void> {
   const libelle = { mr: 'M.', mlle: 'Mlle', mme: 'Mme' }[input.civilite];
   await envoyeur.envoyer(
@@ -182,12 +183,12 @@ export interface NotificationChoixCorrection {
   motif: string;
 }
 
-// Incohérence "corrigible" (Agent #2/#3) : propose les 2 options (gratuite
-// par le candidat, ou payante 1 000 F via Agent #15) plutôt que la simple
-// notification DT-006.
+// Incohérence "corrigible" (Agent #2/#3) : le candidat corrige et resoumet (gratuit) plutôt que
+// la simple notification DT-006. La correction payante n'est plus proposée tant qu'elle n'est pas
+// livrée (audit du 19/12/2026, S1, DT-049).
 export async function notifierChoixCorrection(
   input: NotificationChoixCorrection,
-  envoyeur: EnvoyeurEmail = envoyeurEmailSimule
+  envoyeur: EnvoyeurEmail = envoyeurEmailParDefaut()
 ): Promise<void> {
   const libelle = LIBELLE_CHAMP[input.champCorrige] ?? 'un champ';
 
@@ -196,10 +197,7 @@ export async function notifierChoixCorrection(
     `Certification niveau ${input.niveau} — correction nécessaire`,
     `Une incohérence a été détectée sur ${libelle}.\n\n` +
       `Motif : ${input.motif}\n\n` +
-      `Deux options :\n` +
-      `1. Corrigez et resoumettez votre CV vous-même (gratuit).\n` +
-      `2. Laissez notre équipe corriger pour vous (1 000 F) — la vérification ` +
-      `reprendra automatiquement dès le paiement confirmé.`
+      `Corrigez ce point et renvoyez la pièce depuis votre espace (gratuit) : la vérification reprendra aussitôt.`
   );
 }
 
@@ -212,7 +210,7 @@ export interface NotificationCorrectionAppliquee {
 // le document corrigé et revérifié.
 export async function notifierCorrectionAppliquee(
   input: NotificationCorrectionAppliquee,
-  envoyeur: EnvoyeurEmail = envoyeurEmailSimule
+  envoyeur: EnvoyeurEmail = envoyeurEmailParDefaut()
 ): Promise<void> {
   await envoyeur.envoyer(
     input.email,
@@ -220,3 +218,73 @@ export async function notifierCorrectionAppliquee(
     `Votre correction a été prise en compte et le niveau ${input.niveau} a été revérifié avec succès.`
   );
 }
+
+export interface NotificationLienDepotPieces {
+  email: string;
+  lien: string; // lien personnel signé, valable quelques jours (DT-024)
+  expireLe: Date;
+}
+
+// Lien personnel vers l'écran d'envoi des pièces (pièce d'identité, CV, diplôme, attestation,
+// casier). Le lien vaut accès : il n'est envoyé qu'à l'adresse vérifiée du candidat.
+export async function notifierLienDepotPieces(
+  input: NotificationLienDepotPieces,
+  envoyeur: EnvoyeurEmail = envoyeurEmailParDefaut()
+): Promise<void> {
+  const date = input.expireLe.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+  await envoyeur.envoyer(
+    input.email,
+    'Envoyez vos pièces pour votre certification Elite Job',
+    `Votre lien personnel pour envoyer vos pièces :\n${input.lien}\n\n` +
+      `Ouvrez-le sur votre téléphone : la photo de votre pièce d'identité se prend avec l'appareil photo.\n\n` +
+      `Ce lien est valable jusqu'au ${date}. Ne le transmettez à personne.`
+  );
+}
+
+// Code de connexion à l'espace candidat ou recruteur (DT-040) : 6 chiffres, 10 minutes.
+export interface NotificationCodeConnexion {
+  email: string;
+  code: string;
+  dureeMinutes: number;
+}
+
+export async function notifierCodeConnexion(
+  input: NotificationCodeConnexion,
+  envoyeur: EnvoyeurEmail = envoyeurEmailParDefaut()
+): Promise<void> {
+  await envoyeur.envoyer(
+    input.email,
+    `Votre code de connexion Elite Job : ${input.code}`,
+    `Votre code de connexion à Elite Job : ${input.code}\n\n` +
+      `Il est valable ${input.dureeMinutes} minutes et ne sert qu'une fois. Ne le communiquez à personne : ` +
+      `Elite Job ne vous le demandera jamais par téléphone.\n\n` +
+      `Si vous n'avez pas demandé ce code, ignorez ce message.`
+  );
+}
+
+// Point 9 de la recette (20/12/2026) : l'ancienne adresse est prévenue quand le recruteur change
+// d'email, pour qu'un changement fait à son insu se voie. La nouvelle adresse est masquée.
+export interface NotificationChangementEmail {
+  ancienEmail: string;
+  nouvelEmail: string;
+}
+
+export function masquerEmail(adresse: string): string {
+  const [local, domaine] = adresse.split('@');
+  if (!domaine) return '***';
+  return `${local.slice(0, 1)}***@${domaine}`;
+}
+
+export async function notifierChangementEmailRecruteur(
+  input: NotificationChangementEmail,
+  envoyeur: EnvoyeurEmail = envoyeurEmailParDefaut()
+): Promise<void> {
+  await envoyeur.envoyer(
+    input.ancienEmail,
+    'Votre email de connexion Elite Job a été changé',
+    `L'email de connexion de votre compte recruteur Elite Job vient d'être remplacé par ${masquerEmail(input.nouvelEmail)}.\n\n` +
+      `Cette adresse-ci ne permet plus de vous connecter. Si vous n'êtes pas à l'origine de ce changement, ` +
+      `répondez à ce message ou écrivez au support Elite Job sans attendre.`
+  );
+}
+

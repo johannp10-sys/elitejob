@@ -122,3 +122,92 @@ export async function prefiltrerCandidatsPourOffre(
   const lignes = (data ?? []) as unknown as CandidatPreFiltreRow[];
   return lignes.map(mapCandidatPreFiltreRow);
 }
+
+// ----------------------------------------------------------------------------
+// Offres publiques (page d'accueil, site et application, sans connexion)
+
+/** Offre visible d'un visiteur : l'entreprise et le lien ne sont donnés que pour une offre
+ *  collectée par l'Agent #24 (déjà publique ailleurs) ; une offre de la plateforme reste anonyme. */
+export interface OffrePublique {
+  id: string;
+  titre: string;
+  secteur: string;
+  typeContrat: string;
+  pays: string;
+  localisation: string | null;
+  dateLimite: string | null;
+  publieeLe: string | null;
+  source: 'plateforme' | 'agent_24';
+  entreprise: string | null;
+  lien: string | null;
+}
+
+export interface FiltresOffresPubliques {
+  recherche?: string | null;
+  pays?: string | null;
+  secteur?: string | null;
+  typeContrat?: string | null;
+  limite?: number;
+}
+
+interface OffrePubliqueRow {
+  id: string;
+  titre: string;
+  secteur: string;
+  type_contrat: string;
+  pays: string;
+  localisation: string | null;
+  date_limite_soumission: string | null;
+  date_publication: string | null;
+  source: 'plateforme' | 'agent_24';
+  nom_entreprise_externe: string | null;
+  lien_externe: string | null;
+}
+
+/** Échappe % _ et \ pour une recherche « contient » (ilike). */
+export function motifContient(texte: string): string {
+  return `%${texte.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+}
+
+export function mapOffrePubliqueRow(r: OffrePubliqueRow): OffrePublique {
+  const externe = r.source === 'agent_24';
+  return {
+    id: r.id,
+    titre: r.titre,
+    secteur: r.secteur,
+    typeContrat: r.type_contrat,
+    pays: r.pays,
+    localisation: r.localisation,
+    dateLimite: r.date_limite_soumission,
+    publieeLe: r.date_publication,
+    source: r.source,
+    entreprise: externe ? r.nom_entreprise_externe : null,
+    lien: externe ? r.lien_externe : null,
+  };
+}
+
+/** Offres actives et non échues, les plus récentes d'abord (50 au plus), avec leur nombre total. */
+export async function lireOffresPubliques(
+  f: FiltresOffresPubliques,
+  aujourdHui: string = new Date().toISOString().slice(0, 10),
+): Promise<{ offres: OffrePublique[]; total: number }> {
+  const limite = Math.min(Math.max(f.limite ?? 24, 1), 50);
+  let requete = getSupabaseClient()
+    .from('offres')
+    .select(
+      'id,titre,secteur,type_contrat,pays,localisation,date_limite_soumission,date_publication,source,nom_entreprise_externe,lien_externe',
+      { count: 'exact' },
+    )
+    .eq('statut', 'active')
+    .or(`date_limite_soumission.is.null,date_limite_soumission.gte.${aujourdHui}`);
+  if (f.pays) requete = requete.eq('pays', f.pays);
+  if (f.secteur) requete = requete.eq('secteur', f.secteur);
+  if (f.typeContrat) requete = requete.eq('type_contrat', f.typeContrat);
+  if (f.recherche) requete = requete.ilike('titre', motifContient(f.recherche));
+  const { data, error, count } = await requete
+    .order('date_publication', { ascending: false })
+    .limit(limite)
+    .returns<OffrePubliqueRow[]>();
+  if (error) throw error;
+  return { offres: (data ?? []).map(mapOffrePubliqueRow), total: count ?? (data ?? []).length };
+}

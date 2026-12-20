@@ -1,0 +1,82 @@
+import { getSupabaseClient } from './client';
+
+// Activation des candidats (Agent #25, DT-036) : accords, campagnes, sollicitations.
+
+export type SegmentActivation = 'profil_incomplet' | 'sans_palier' | 'certification_inachevee' | 'non_visible';
+export type CanalActivation = 'email' | 'sms' | 'interne';
+
+export interface CampagneActivation {
+  id: string;
+  segment: SegmentActivation;
+  canal: CanalActivation;
+  sujet: string | null;
+  message: string;
+  statut: 'brouillon' | 'validee' | 'envoyee' | 'annulee';
+}
+
+export interface CibleActivation {
+  candidatId: string;
+  email: string;
+  telephone: string;
+}
+
+export async function noterConsentementMarketing(
+  candidatId: string,
+  accepte: boolean,
+  source: 'inscription' | 'espace_candidat' | 'lien_desabonnement' | 'administration'
+): Promise<void> {
+  const { error } = await getSupabaseClient()
+    .rpc('fn_noter_consentement_marketing', { p_candidat: candidatId, p_accepte: accepte, p_source: source });
+  if (error) throw error;
+}
+
+export async function creerCampagneActivation(c: Omit<CampagneActivation, 'id' | 'statut'>): Promise<string> {
+  const { data, error } = await getSupabaseClient()
+    .from('campagnes_activation')
+    .insert({ segment: c.segment, canal: c.canal, sujet: c.sujet, message: c.message })
+    .select('id')
+    .single();
+  if (error) throw error;
+  return (data as { id: string }).id;
+}
+
+export async function lireCampagneActivation(id: string): Promise<CampagneActivation | null> {
+  const { data, error } = await getSupabaseClient()
+    .from('campagnes_activation')
+    .select('id, segment, canal, sujet, message, statut')
+    .eq('id', id)
+    .maybeSingle();
+  if (error) throw error;
+  return (data as CampagneActivation | null) ?? null;
+}
+
+export async function validerCampagneActivation(id: string, adminId: string): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('fn_valider_campagne', { p_campagne: id, p_admin: adminId });
+  if (error) throw error;
+}
+
+export async function ciblesActivation(
+  segment: SegmentActivation,
+  canal: CanalActivation,
+  delaiJours: number,
+  limite: number
+): Promise<CibleActivation[]> {
+  const { data, error } = await getSupabaseClient().rpc('fn_cibles_activation', {
+    p_segment: segment, p_canal: canal, p_delai_jours: delaiJours, p_limite: limite,
+  });
+  if (error) throw error;
+  return ((data as { candidat_id: string; email: string; telephone: string }[] | null) ?? [])
+    .map((r) => ({ candidatId: r.candidat_id, email: r.email, telephone: r.telephone }));
+}
+
+export async function noterSollicitation(campagneId: string, candidatId: string, delaiJours: number): Promise<boolean> {
+  const { data, error } = await getSupabaseClient()
+    .rpc('fn_noter_sollicitation', { p_campagne: campagneId, p_candidat: candidatId, p_delai_jours: delaiJours });
+  if (error) throw error;
+  return data === true;
+}
+
+export async function cloturerCampagneActivation(id: string, envoyes: number, echecs: number): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('fn_cloturer_campagne', { p_campagne: id, p_envoyes: envoyes, p_echecs: echecs });
+  if (error) throw error;
+}

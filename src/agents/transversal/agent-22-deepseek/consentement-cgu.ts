@@ -29,3 +29,18 @@ export async function exigerConsentementAnalyseIA(
     );
   }
 }
+
+// Vérificateur branché sur la table des acceptations des CGU (étape 1, DT-017) :
+// l'analyse IA n'est autorisée que si la dernière version des CGU acceptée par le
+// candidat contient la clause d'analyse IA. La lecture est injectée (Agent #21 en
+// production), pour que #22 n'accède jamais lui-même à la base.
+export function creerVerificateurConsentementCgu(
+  lireAutorisation: (candidatId: string) => Promise<boolean>
+): VerificateurConsentementAnalyseIA {
+  return {
+    async analyseIAAutorisee(candidatId) {
+      if (!candidatId) return false;
+      return (await lireAutorisation(candidatId)) === true;
+    },
+  };
+}

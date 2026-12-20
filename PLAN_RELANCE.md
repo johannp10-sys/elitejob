@@ -13,7 +13,7 @@
 |---|---|---|
 | Codés et testés | 10 | #1 (avec #1a), #2, #3, #4, #23 (certification) · #9, #10, #11, #12 (matching) · #21 (accès base) |
 | Codés en partie | 4 | #16 Notification · #17 Paiement (agrégateur réel à brancher) · #19 Juridique (consentement de non-remboursement seul) · #22 DeepSeek (codé, refuse tout appel tant que la clause IA des CGU n'est pas branchée) |
-| Pas commencés | 12 | #5, #6, #7, #8 (+8a/8b), #13, #14, #15, #18, #20, #24, #25, #26 (26a/26b) |
+| Pas commencés | 10 | #5, #6, #13, #14, #15, #18, #20, #24, #25, #26 (26a/26b) |
 
 Soit **14 des 26 numéros touchés, dont 4 inachevés**. Les bouchons listés dans `CLAUDE.md` §0 sont toujours actifs
 (OCR, scoring IA, SMS, email, filtre des commentaires #7 qui laisse tout passer).
@@ -24,16 +24,16 @@ Le candidat paie un palier (Bronze N1, Argent N2, Or N3, Diamant N4) ; il n'est 
 
 | Niveau | Agent | Ce qui est vérifié | État au 15/12/2026 |
 |---|---|---|---|
-| Étape 0 | #1 | téléphone (code SMS 5 chiffres, 120 s), lien email, unicité | codé ; **envoi SMS et email simulés** (fournisseur à choisir) |
-| N1 Bronze | #1 + #1a | pièce d'identité (CNI recto-verso ou passeport, MRZ contrôlée), comparée à l'identité de l'inscription, puis le CV | codé et branché ; **lecture IA de la pièce simulée** (vérificateur réel prêt dans #22, non branché) |
-| N2 Argent | #2 | diplômes : authenticité, dates et établissement croisés avec le CV | codé ; **lecture IA simulée** |
-| N3 Or | #3 | attestations de travail : période, entreprise, lieu ; propose le pays du tarif | codé ; **lecture IA simulée** |
-| N4 Diamant | #4 | casier judiciaire : identité d'abord, puis vierge exigé (DT-013, DT-014) | codé ; **lecture IA simulée** |
+| Étape 0 | #1 | téléphone (code SMS 5 chiffres, 120 s), lien email, unicité | codé ; envoi SMS par Orange et email par Brevo codé le 17/12/2026 (DT-023), simulé tant que les comptes ne sont pas réglés |
+| N1 Bronze | #1 + #1a | pièce d'identité (CNI recto-verso ou passeport, MRZ contrôlée), comparée à l'identité de l'inscription, puis le CV | codé et branché ; lecture IA réelle par le routeur (17/12/2026) |
+| N2 Argent | #2 | diplômes : authenticité, dates et établissement croisés avec le CV | codé ; lecture IA réelle par le routeur (17/12/2026) |
+| N3 Or | #3 | attestations de travail : période, entreprise, lieu ; propose le pays du tarif | codé ; lecture IA réelle par le routeur (17/12/2026) |
+| N4 Diamant | #4 | casier judiciaire : identité d'abord, puis vierge exigé (DT-013, DT-014) | codé ; lecture IA réelle par le routeur (17/12/2026) |
 | Pipeline | #23 | enchaîne N1 à N4, plafonne au palier payé, gère la correction (gratuite ou 1 000 F) | codé et testé |
 
 **Ce qui manque pour une certification réelle** : (1) l'enregistrement de l'acceptation des CGU à l'inscription (version,
-date, IP), que #22 lit pour lever son verrou ; (2) le routeur de #22 ; (3) brancher les vérificateurs réels déjà écrits à la place des bouchons ; (4) l'extracteur
-PDF/Word du CV, l'écran de capture de la pièce et le stockage des images ; (5) le fournisseur SMS et email ; (6) le
+date, IP), que #22 lit pour lever son verrou ; ~~(2) le routeur de #22 ; (3) brancher les vérificateurs réels déjà écrits à la place des bouchons~~ (faits le 16 et le 17/12/2026) ; (4) ~~l'extracteur
+PDF/Word du CV et le stockage des images~~ (faits le 17/12/2026), ~~l'écran de capture de la pièce~~ (fait le 17/12/2026, DT-024) ; ~~(5) le fournisseur SMS et email~~ (codé le 17/12/2026, comptes à ouvrir) ; (6) le
 paiement réel du palier (#17 + agrégateur). La certification des **recruteurs** (#6 : RCCM, IFU, signataire) n'est pas commencée.
 
 ## 2. Routeur de modèles IA (dans l'Agent #22)
@@ -61,8 +61,25 @@ paiement réel du palier (#17 + agrégateur). La certification des **recruteurs*
 **Heures de pointe DeepSeek** : de 01 h à 04 h et de 06 h à 10 h UTC en semaine, **prix doublés**.
 Les traitements de masse (#24 sourcing, analyses en lot) se planifient hors de ces heures.
 
-**DeepSeek Harness** : outil de bureau et web local, en préversion, sans audit de sécurité. **Utilisable par le
-fondateur sur son ordinateur, pas en production** : les pièces d'identité et casiers des candidats ne passent pas par lui.
+**Orchestration maison (choix du fondateur, 16/12/2026)** : #23 et le routeur de #22 pilotent les sous-agents, tous
+sur `deepseek-flash` (V4.1 Flash) sauf les tâches difficiles. Idées reprises de DeepSeek Harness : sous-tâches en
+parallèle avec un plafond, profondeur limitée, délai par appel, réponse en JSON vérifiée contre un schéma. L'IA n'a ni
+terminal ni accès aux fichiers. **DeepSeek Harness** (alpha, sous-agents avec terminal et accès aux fichiers) n'est
+pas utilisé en production ; il pourra être testé plus tard sur #24 (OCI, sans pièces sensibles).
+
+**Routage selon la difficulté (demande du fondateur, 16/12/2026)** : chaque route porte un niveau.
+- *Simple* (extraction, tri, résumé, FAQ) : Flash.
+- *Moyen* (lecture de pièces, analyse de CV, score) : Flash ; si la réponse est incomplète, invalide ou donnée comme
+  peu sûre, **une escalade** vers Pro (texte seulement : Pro ne lit pas les images, un document image reste sur Flash
+  et part en vérification humaine si le doute persiste).
+- *Difficile* (rédaction payante, simulation d'entretien, juridique, fraude douteuse) : Pro directement.
+Ordre de grandeur : une analyse de CV sur Flash (environ 3 000 jetons lus, 1 000 écrits) coûte environ 0,001 $,
+soit moins de 1 F CFA.
+
+**Version gratuite** : l'API officielle de DeepSeek n'a pas d'offre gratuite (crédit prépayé). Les modèles gratuits
+d'intermédiaires sont d'anciennes versions, sans garantie de disponibilité ni sur l'usage des données : **jamais pour
+les données des candidats ou des recruteurs**. Le routeur accepte n'importe quel modèle dans sa table : une version
+gratuite pourra servir plus tard à des tâches sans données personnelles si le fondateur le souhaite.
 
 ### Routes proposées
 
@@ -96,8 +113,8 @@ fondateur sur son ordinateur, pas en production** : les pièces d'identité et c
 - Déjà codé : le consentement de non-remboursement.
 
 **Modèles** : deepseek-flash pour lire et découper les textes de loi ; deepseek-v4-pro pour rédiger et raisonner ;
-kimi-k3.1-pro en secours. **Tout texte produit est un brouillon tant qu'un juriste local ne l'a pas relu**
-(DT-011 ; la décision de garder cette relecture reste en attente dans `A_VOIR_PLUS_TARD.md`, recommandation : la garder).
+kimi-k3.1-pro en secours. **Tout texte produit est un brouillon tant que le fondateur ne l'a pas validé**
+(DT-011 ; décision du fondateur, 17/12/2026 : pas d'avocat).
 
 ### Base de données dédiée (demande du fondateur, 15/12/2026 : « il intervient beaucoup, il faut préparer une petite base »)
 
@@ -110,7 +127,7 @@ sera proposée, relue (`ecc:database-reviewer`) et testée sur PGlite d'abord.
 |---|---|---|
 | `juridique.sources` | un texte officiel : pays, autorité, titre, référence (ex. loi n°2008-12), version, date de publication, adresse ou fichier d'origine, date de lecture, empreinte SHA-256 du texte | une nouvelle version d'une loi = une nouvelle ligne, l'ancienne est gardée |
 | `juridique.articles` | chaque article découpé : source, numéro, texte, domaine (consentement, transfert, durée de conservation, données sensibles…) | colonne de recherche plein texte en français, générée |
-| `juridique.regles` | règle de conformité tirée d'un ou plusieurs articles : pays, domaine, énoncé, articles cités, statut (`proposee`, `relue_juriste`, `retiree`), relu par, relu le | seules les règles `relue_juriste` servent en production |
+| `juridique.regles` | règle de conformité tirée d'un ou plusieurs articles : pays, domaine, énoncé, articles cités, statut (`proposee`, `validee`, `retiree`), relu par, relu le | seules les règles `relue_juriste` servent en production |
 | `juridique.modeles_documents` | CGU (candidats et recruteurs), politique de confidentialité : type, pays, version, texte, règles et articles cités, statut (`brouillon`, `relu`, `publie`, `retire`) | une version publiée ne se modifie plus ; on en crée une nouvelle |
 | *(hors schéma `juridique`)* `acceptations_cgu` | qui a accepté quelle version des CGU à l'inscription : utilisateur, version, pays, horodatage UTC, IP | **créée avec l'inscription (étape 1)**, lue par #22 ; une ligne ne se supprime pas |
 | `juridique.verifications` | chaque question posée à #19 par un agent : demandeur, question, réponse, règles et articles cités, modèle utilisé, date | historique consultable dans la console |
@@ -139,22 +156,22 @@ Comparatif complet : `docs/comparatif-agregateurs.md` (15/12/2026).
 Brouillons dans `site-audit/` (couleurs du `DESIGN_SYSTEM.md`) : `tarifs.html` (+ `tarifs.json`, montants indicatifs à
 remplacer par une lecture de `grille_tarifaire`), `cgu.html`, `mentions-legales.html`. Champs `[À COMPLÉTER]` :
 informations de la société (attendue au Burkina Faso). Restent à faire : Confidentialité, Non-remboursement et avoirs,
-Contact. Ces textes seront repris par l'Agent #19 et relus par un juriste.
+Contact. Ces textes seront repris par l'Agent #19 et validés par le fondateur.
 
 ## 6. Ordre de travail
 
 1. **Routeur IA dans #22** (routes, bascule, journal des coûts) **et enregistrement de l'acceptation des CGU à
    l'inscription** (table des versions des CGU + table `acceptations_cgu`, dans la même transaction que la création du
    compte, DT-017). #22 vérifie cette acceptation : c'est ce qui lève son verrou, sans attendre #19.
-2. **Certification réelle des candidats** : brancher les vérificateurs IA déjà écrits de #1 à #4 sur le routeur,
-   extracteur PDF/Word du CV, écran de capture et stockage des pièces, fournisseur SMS et email.
-3. **#8 Analyse de CV** (#8a extraction, #8b diagnostic gratuit).
-4. **#7 Anti-fraude** (indispensable avant tout commentaire de recruteur livré à un candidat).
-5. **#6 Certification des recruteurs**, puis les autres agents (#15, #13/#14, #24, #26, #5, #18, #20).
-6. **#19 Juridique** avec sa base `juridique`, **avant la mise en ligne** (calendrier du fondateur, DT-017) : CGU par
+2. **Certification réelle des candidats** : ~~brancher les vérificateurs IA déjà écrits de #1 à #4 sur le routeur~~ (fait le 17/12/2026),
+   ~~URL signées Storage, extracteur PDF/Word du CV, stockage des pièces~~ (faits le 17/12/2026), ~~écran de capture~~ (fait le 17/12/2026), ~~fournisseur SMS et email~~ (codé le 17/12/2026).
+3. ~~**#8 Analyse de CV** (#8a extraction, #8b diagnostic gratuit)~~ (codé le 17/12/2026, DT-025 ; route IA en base le 17/12/2026).
+4. ~~**#7 Anti-fraude** (indispensable avant tout commentaire de recruteur livré à un candidat)~~ (filtre des commentaires codé le 17/12/2026, DT-026 ; falsifications de documents et console de relecture à faire).
+5. ✅ **#6 Certification des recruteurs** (codée le 17/12/2026, DT-027 ; IFU vérifié en ligne par pays, DT-037), puis ✅ #15 rédaction payante (17/12/2026, DT-028), puis ✅ #13/#14 aide en ligne (17/12/2026, DT-029), puis ✅ #26 Pack RH (17/12/2026, DT-030), puis ✅ #18 statistiques (17/12/2026, DT-031), puis ✅ #20 supervision (17/12/2026, DT-032), puis ✅ #5 présence des employeurs (17/12/2026, DT-033), puis ✅ #24 recherche d'offres (17/12/2026, DT-034 ; sites d'offres par pays, DT-038).
+6. ✅ **#19 Juridique** avec sa base `juridique` (codé le 17/12/2026, DT-035 ; reste : importer les 5 lois, validation par le fondateur), **avant la mise en ligne** (calendrier du fondateur, DT-017) : CGU par
    pays d'après les 5 lois, versions et mises à jour (engagements des recruteurs inclus dans leurs CGU), veille
-   juridique, réponses aux autres agents ; relecture par un juriste local.
-7. **#25 Marketing en dernier**, sous-traitable à l'agence IA du fondateur.
+   juridique, réponses aux autres agents ; validation par le fondateur (pas d'avocat).
+7. ✅ **#25 Marketing** (relances internes prévues par les CGU, codé le 17/12/2026, DT-036) ; réseaux sociaux confiés à l'agence IA du fondateur.
 
 En parallèle, dès que le fondateur le décide : envoi du lot 2 Finance dans Supabase, adaptateur de l'agrégateur choisi.
 Chaque étape : plan, tests d'abord, relecture, accord du fondateur avant tout `db push`.
@@ -165,3 +182,33 @@ Chaque étape : plan, tests d'abord, relecture, accord du fondateur avant tout `
 - https://platform.kimi.ai/docs/pricing/chat
 - https://platform.kimi.ai/docs/guide/account-and-payments
 - https://openrouter.ai/moonshotai/kimi-k3/pricing
+
+## 7. Étape 1 en détail : routeur IA + acceptation des CGU (validé le 16/12/2026)
+
+### Base (une migration, relue par le fondateur et par la relecture SQL avant tout `db push`)
+1. `versions_cgu` : public (candidat ou recruteur), pays (table `pays`, vide = commune), numéro de version, empreinte
+   du texte, date d'effet, clause d'analyse IA (oui/non). Une version ne se modifie jamais.
+2. `acceptations_cgu` : utilisateur, version acceptée, horodatage UTC, IP, appareil. Aucune ligne ne se modifie ni
+   ne se supprime.
+3. `fn_creer_compte_candidat` : crée le compte et l'acceptation dans la même transaction ; refus sans acceptation de
+   la version en vigueur (DT-017). Même chose ensuite pour les recruteurs.
+4. `routes_ia` (tâche, niveau de difficulté, modèle principal, modèle d'escalade, modèle de secours, plafond de
+   jetons, délai) et son historique, modifiables depuis la console.
+5. `journal_appels_ia` : tâche, modèle, agent appelant, jetons, coût estimé, durée, résultat (ok, escalade, secours,
+   échec). Jamais le contenu des documents.
+RLS activé sans policy, accès par #21 seulement (DT-005).
+
+### Code
+6. #21 : version en vigueur, création du compte, lecture de l'acceptation.
+7. #22 : vérificateur de consentement branché sur `acceptations_cgu` ; sans ligne, refus comme aujourd'hui.
+8. #22 routeur : `executerTacheIA` lit la route, appelle le modèle de départ, escalade une fois si la réponse est
+   insuffisante, réessaie puis passe au secours en cas d'erreur ; si tout échoue, la tâche reste en attente.
+9. Orchestration maison : sous-tâches en parallèle plafonnées, délai, JSON vérifié, profondeur limitée ; #23 s'en sert
+   pour les niveaux 1 à 4.
+
+### Tests d'abord (PGlite)
+Pas de compte sans acceptation ; une acceptation ne se supprime pas ; #22 refuse sans acceptation et accepte avec ;
+escalade et bascule ; tâche en attente si tout échoue ; plafond de parallélisme ; journal sans contenu de document.
+
+### Hors de cette étape
+Branchement réel de la certification (étape 2), texte définitif des CGU (#19), crédits Kimi.

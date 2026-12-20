@@ -16,6 +16,8 @@ import type { Agregateur, NotificationPaiement } from './agregateur';
 export type { Agregateur, AvisPaiement, DemandePaiement, NotificationPaiement, PaiementOuvert } from './agregateur';
 export { AgregateurNonConfigure } from './agregateur';
 export { AgregateurSimule, ENTETE_SIGNATURE } from './adaptateur-simule';
+export { AgregateurPayDunya, agregateursDuServeur } from './adaptateur-paydunya';
+export type { ConfigurationPayDunya } from './adaptateur-paydunya';
 
 /** Accès base nécessaires à l'Agent #17 (fournis par l'Agent #21 en production, simulés en test). */
 export interface DepotPaiements {
@@ -24,6 +26,10 @@ export interface DepotPaiements {
   confirmerPaiement(input: {
     agregateur: string; reference: string; statut: StatutPaiement; montant: number; devise: string; moyenPaiement?: string;
   }): Promise<StatutCommande>;
+  /** F2 : garde le jeton de l'agrégateur et la page ouverte (facultatif pour un dépôt simulé). */
+  enregistrerOuverture?(commandeId: string, jeton: string | null, urlPaiement: string): Promise<void>;
+  /** F2 : jetons connus de la commande, du plus récent au plus ancien. */
+  jetonsPaiement?(commandeId: string): Promise<string[]>;
 }
 
 export interface DependancesPaiement {
@@ -74,7 +80,8 @@ export async function preparerFacture(
 export async function ouvrirPaiement(
   deps: DependancesPaiement,
   facture: Facture,
-  moyenPaiement?: string
+  moyenPaiement?: string,
+  espace?: 'candidat' | 'recruteur'
 ): Promise<{ urlPaiement: string }> {
   if (facture.montantTotal === 0) {
     throw new Error(`La commande ${facture.referencePaiement} est entièrement réglée par avoir : rien à payer`);
@@ -83,13 +90,18 @@ export async function ouvrirPaiement(
     throw new Error(`La commande ${facture.referencePaiement} n'est plus payable (${facture.statut})`);
   }
   const description = facture.lignes.map((l) => l.produit).join(', ');
-  return adaptateur(deps, facture.agregateur).ouvrirPaiement({
+  const ouvert = await adaptateur(deps, facture.agregateur).ouvrirPaiement({
     reference: facture.referencePaiement,
     montant: facture.montantTotal,
     devise: facture.devise,
     description,
     moyenPaiement,
+    espace,
   });
+  // F2 : le jeton est gardé avant de renvoyer le client chez l'agrégateur ; si l'écriture échoue,
+  // le client n'est pas envoyé payer une commande qu'on ne saurait plus relire.
+  await deps.depot.enregistrerOuverture?.(facture.commandeId, ouvert.jeton ?? null, ouvert.urlPaiement);
+  return { urlPaiement: ouvert.urlPaiement };
 }
 
 /**
@@ -116,7 +128,7 @@ export async function recevoirNotification(
   if (recue.statut === undefined) {
     let lue: NotificationPaiement | null;
     try {
-      lue = await agregateur.lireStatut(recue.reference);
+      lue = await agregateur.lireStatut(recue.reference, recue.jeton);
     } catch (e) {
       throw new StatutIndisponible(codeAgregateur, e);
     }
@@ -144,13 +156,27 @@ export async function recevoirNotification(
   }
 }
 
-/** Relance : interroge l'agrégateur quand une notification ne serait pas arrivée. */
+/**
+ * Relance : interroge l'agrégateur quand une notification ne serait pas arrivée. Chaque jeton
+ * gardé à l'ouverture est relu (le plus récent d'abord) ; un paiement réussi l'emporte (F2).
+ * Sans jeton gardé, la relance par la seule référence reste tentée (agrégateurs qui la permettent).
+ */
 export async function relancerStatut(
   deps: DependancesPaiement,
   facture: Facture
 ): Promise<StatutCommande> {
-  const n = await adaptateur(deps, facture.agregateur).lireStatut(facture.referencePaiement);
-  if (!n || n.statut === 'en_attente') {
+  if (facture.statut === 'reussi') return facture.statut;
+  const agregateur = adaptateur(deps, facture.agregateur);
+  const jetons = (await deps.depot.jetonsPaiement?.(facture.commandeId)) ?? [];
+  let n: NotificationPaiement | null = null;
+  for (const jeton of jetons.length ? jetons : [undefined]) {
+    const lu = await agregateur.lireStatut(facture.referencePaiement, jeton);
+    if (lu && lu.reference === facture.referencePaiement && lu.statut !== 'en_attente') {
+      n = lu;
+      if (lu.statut === 'reussi') break;
+    }
+  }
+  if (!n) {
     return facture.statut;
   }
   return deps.depot.confirmerPaiement({
@@ -161,4 +187,42 @@ export async function relancerStatut(
     devise: n.devise,
     moyenPaiement: n.moyenPaiement,
   });
+}
+
+/** Accès base de la tâche de relance (fournis par l'Agent #21 en production). */
+export interface DepotRelances {
+  commandesARelancer(limite?: number): Promise<string[]>;
+  noterRelance(commandeId: string, statut: string): Promise<void>;
+  libererReservationsEchues(dureeHeures: number): Promise<number>;
+}
+
+// Délai de réservation d'un avoir par une commande non payée (F3). Passé ce délai, l'avoir est
+// rendu ; il est repris à la reprise du paiement s'il est encore libre.
+/** Réservation d'un avoir par une commande non payée : 2 mois (décision du fondateur, 20/12/2026, DT-053). */
+export const RESERVATION_AVOIR_HEURES = 61 * 24;
+
+/**
+ * Tâche planifiée (F2, F3) : relit chez l'agrégateur chaque commande ouverte restée en attente,
+ * puis rend les avoirs des réservations échues. Une relance en échec n'arrête pas les autres.
+ */
+export async function relancerPaiementsEnAttente(
+  deps: DependancesPaiement,
+  relances: DepotRelances
+): Promise<{ relancees: number; reglees: number; erreurs: number; avoirsRendus: number }> {
+  let relancees = 0;
+  let reglees = 0;
+  let erreurs = 0;
+  for (const id of await relances.commandesARelancer(100)) {
+    try {
+      const statut = await relancerStatut(deps, await deps.depot.lireCommande(id));
+      relancees++;
+      if (statut === 'reussi') reglees++;
+      await relances.noterRelance(id, statut);
+    } catch {
+      erreurs++;
+      await relances.noterRelance(id, 'erreur').catch(() => undefined);
+    }
+  }
+  const avoirsRendus = await relances.libererReservationsEchues(RESERVATION_AVOIR_HEURES);
+  return { relancees, reglees, erreurs, avoirsRendus };
 }

@@ -6,16 +6,21 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
-    "test": "tsx --test \"src/**/*.test.ts\""
+    "test": "tsx --test \"src/**/*.test.ts\" \"web/**/*.test.mjs\"",
+    "lois:importer": "tsx src/agents/transversal/agent-19-juridique/importer-lois.ts"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.45.0"
+    "@supabase/supabase-js": "^2.45.0",
+    "mammoth": "^1.13.1",
+    "unpdf": "^3.1.0"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.8",
     "@eslint/js": "^9.9.0",
     "@types/node": "^20.14.0",
     "eslint": "^9.9.0",
+    "globals": "^15.15.0",
+    "jszip": "^3.10.2",
     "tsx": "^4.16.0",
     "typescript": "^5.5.4",
     "typescript-eslint": "^8.5.0"

@@ -1,0 +1,90 @@
+{
+  "_note": "Lois sur les données à charger dans la base de l'Agent #19 (DT-035). Classement par domaines préparé le 17/12/2026 d'après la structure des textes ; l'agent peut reclasser un article. Commande : npm run lois:importer",
+  "lois": [
+    {
+      "pays": "SN",
+      "autorite": "CDP",
+      "titre": "Loi portant sur la protection des données à caractère personnel",
+      "reference": "Loi n°2008-12",
+      "datePublication": null,
+      "url": "https://www.vie-publique.sn/docs/b1d86a17-d452-4546-a8a4-3fff87c1b05a/loi-protection-donnees-a-caractere-personnel.pdf",
+      "lisible": true,
+      "articlesAttendus": 78,
+      "classement": {
+        "1-3": ["autre"], "4": ["definitions"], "5-16": ["autre"],
+        "17-19": ["declaration_autorite"], "20": ["declaration_autorite", "donnees_sensibles", "transfert"], "21-24": ["declaration_autorite"],
+        "25-28": ["autre"], "29-32": ["sanctions"],
+        "33": ["consentement"], "34": ["autre"], "35": ["conservation"], "36": ["autre"], "37": ["information_personnes"],
+        "38": ["securite"], "39": ["sous_traitance", "securite"],
+        "40-44": ["donnees_sensibles"], "45-46": ["autre"], "47": ["consentement"], "48": ["droits_personnes"],
+        "49-51": ["transfert"], "52": ["sous_traitance"], "53-54": ["autre"], "55-56": ["declaration_autorite"], "57": ["autre"],
+        "58-61": ["information_personnes"], "62-69": ["droits_personnes"],
+        "70-71": ["securite"], "72-73": ["conservation"], "74": ["securite"], "75": ["sanctions"],
+        "76-77": ["declaration_autorite"], "78": ["autre"]
+      }
+    },
+    {
+      "pays": "BF",
+      "autorite": "CIL",
+      "titre": "Loi portant protection des personnes à l'égard du traitement des données à caractère personnel",
+      "reference": "Loi n°001-2021/AN",
+      "datePublication": null,
+      "url": "https://assembleenationale.bf/storage/Loi/kDsWHXOTUCQFVESChh8BlBdiZnCrdTsOpXe1rzmH.pdf",
+      "lisible": true,
+      "articlesAttendus": 83,
+      "classement": {
+        "1-4": ["autre"], "5": ["definitions"], "6-7": ["autre"], "8": ["conservation"], "9": ["autre"],
+        "10": ["securite"], "11": ["sous_traitance"], "12": ["donnees_sensibles"], "13-14": ["consentement"],
+        "15": ["droits_personnes"], "16": ["information_personnes"], "17-22": ["droits_personnes"],
+        "23-24": ["securite"], "25": ["conservation"], "26-33": ["declaration_autorite"], "34": ["autre"],
+        "35-40": ["donnees_sensibles"], "41": ["declaration_autorite"], "42-44": ["transfert"], "45-62": ["autre"],
+        "63-68": ["sanctions"], "69": ["sanctions", "securite"], "70-72": ["sanctions"], "73": ["sanctions", "donnees_sensibles"],
+        "74": ["sanctions", "conservation"], "75-79": ["sanctions"], "80": ["autre"], "81": ["declaration_autorite"], "82-83": ["autre"]
+      }
+    },
+    {
+      "pays": "CI",
+      "autorite": "ARTCI",
+      "titre": "Loi relative à la protection des données à caractère personnel",
+      "reference": "Loi n°2013-450",
+      "datePublication": "2013-08-08",
+      "url": "https://cms21.anac.ci/uploads/748534/LOI_2013-450.pdf",
+      "lisible": false,
+      "remarque": "seul le Journal officiel scanné est en ligne : fournir un fichier texte de la loi",
+      "articlesAttendus": 54,
+      "classement": {
+        "1": ["definitions"], "2-4": ["autre"], "5-6": ["declaration_autorite"],
+        "7": ["declaration_autorite", "donnees_sensibles", "transfert"], "8-13": ["declaration_autorite"],
+        "14": ["consentement"], "15": ["autre"], "16": ["conservation"], "17": ["autre"], "18": ["information_personnes"],
+        "19": ["securite"], "20": ["sous_traitance"], "21": ["donnees_sensibles"], "22": ["consentement"], "23-24": ["autre"],
+        "25": ["droits_personnes"], "26": ["transfert"], "27": ["autre"], "28": ["information_personnes"], "29-38": ["droits_personnes"],
+        "39-41": ["securite"], "42": ["declaration_autorite"], "43": ["conservation"], "44": ["securite"], "45": ["sanctions"],
+        "46-48": ["autre"], "49-52": ["sanctions"], "53": ["declaration_autorite"], "54": ["autre"]
+      }
+    },
+    {
+      "pays": "ML",
+      "autorite": "APDP",
+      "titre": "Loi portant protection des données à caractère personnel",
+      "reference": "Loi n°2013-015",
+      "datePublication": null,
+      "url": null,
+      "lisible": false,
+      "remarque": "aucun texte officiel numérique trouvé en ligne : fournir un fichier texte de la loi",
+      "articlesAttendus": null,
+      "classement": null
+    },
+    {
+      "pays": "NE",
+      "autorite": "HAPDP",
+      "titre": "Loi relative à la protection des données à caractère personnel (modifiée par la loi n°2023-31)",
+      "reference": "Loi n°2022-59",
+      "datePublication": null,
+      "url": null,
+      "lisible": false,
+      "remarque": "aucun texte officiel numérique trouvé en ligne : fournir un fichier texte de la loi à jour",
+      "articlesAttendus": null,
+      "classement": null
+    }
+  ]
+}

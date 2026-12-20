@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0A192C">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://*.supabase.co https://*.lambda-url.af-south-1.on.aws; form-action 'none'; base-uri 'none'">
+<!-- Adresse de l'API : vide = même site que cette page ; sinon l'adresse de la fonction Lambda (af-south-1). -->
+<meta name="elitejob-api" content="">
+<title>Mon espace recruteur · Elite Job</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="espace-recruteur.js"></script>
+</head>
+<body>
+<header><a class="logo" href="./">Elite<span>Job</span></a>
+<nav><a href="#offres">Mes offres</a><a href="#analyse">Analyse multi-CV</a><a href="#revelations">Profils révélés</a><a href="#services">Abonnements</a><a href="#profil">Mon profil</a><a href="#avis">Avis</a><a href="#" id="deconnexion" class="bouton-nav">Me déconnecter</a></nav></header>
+
+<section class="hero compact">
+  <div class="dedans">
+    <span class="pastille">Espace recruteur</span>
+    <h1 id="bonjour">Mon espace</h1>
+    <div class="bandeau"><p id="resume"></p><span id="certification" class="badge"></span></div>
+  </div>
+</section>
+
+<main>
+  <div id="message" class="message" hidden role="status" aria-live="polite"></div>
+  <!-- Interfaces 02 et 05, R1 (audit du 19/12/2026) : forfait lisible, actions fréquentes en tête,
+       ou certification de l'entreprise pour un compte qui n'est pas encore certifié. -->
+  <section class="a-faire" id="tete-recruteur" aria-labelledby="titre-tete" hidden></section>
+
+  <p class="surtitre">Des recrutements simplifiés</p>
+  <h2 id="offres">Mes offres et les candidats</h2>
+  <ul class="liste" id="liste-offres"></ul>
+  <details class="comment-ca-marche">
+    <summary>Comment fonctionnent la recherche et la révélation ?</summary>
+    <div class="cartes">
+      <div class="carte"><span class="etiquette gratuit">Gratuit</span><div class="icone">◎</div><div class="nom">Consultation anonyme des profils</div><div class="detail">Pour chacune de vos offres : compétences, séniorité et compatibilité avec le poste, sans identité.</div></div>
+      <div class="carte"><span class="etiquette gratuit">Gratuit</span><div class="icone">↕</div><div class="nom">Classement pour chaque offre</div><div class="detail">Les profils certifiés Or et Diamant qui correspondent à l’offre, classés par compatibilité.</div></div>
+      <div class="carte"><span class="etiquette inclus">Abonnement</span><div class="icone">✦</div><div class="nom">Mise en relation maîtrisée</div><div class="detail">Révélez un profil : nom et coordonnées. Vous seul prenez le premier contact.</div></div>
+    </div>
+  </details>
+  <details id="bloc-publier">
+    <summary class="action">Publier une offre</summary>
+    <form id="form-offre" class="formulaire" novalidate>
+      <label for="titre">Intitulé du poste</label><input id="titre" required maxlength="200">
+      <div class="ligne">
+        <div><label for="secteur">Secteur</label><select id="secteur" required></select></div>
+        <div><label for="typeContrat">Type de contrat</label><select id="typeContrat" required></select></div>
+      </div>
+      <div class="ligne">
+        <div><label for="pays">Pays</label><select id="pays" required></select></div>
+        <div><label for="localisation">Ville ou site</label><input id="localisation" maxlength="200"></div>
+        <div><label for="dateLimite">Date limite</label><input id="dateLimite" type="date"></div>
+      </div>
+      <label for="description">Description du poste</label><textarea id="description" required maxlength="8000"></textarea>
+      <div class="actions"><button type="submit" class="action">Publier</button></div>
+    </form>
+  </details>
+
+  <h2 id="candidats-titre" hidden>Candidats pour <span id="offre-choisie"></span></h2>
+  <p class="aide" id="candidats-aide" hidden>Profils certifiés Or ou Diamant, sans identité. Révélez un profil pour obtenir son nom et ses coordonnées : votre abonnement en couvre un nombre chaque mois, au-delà la révélation est payante.</p>
+  <ul class="liste" id="candidats"></ul>
+
+  <p class="surtitre">Gagnez des heures de tri</p>
+  <h2 id="analyse">Analyse de plusieurs CV</h2>
+  <form class="service" id="form-analyse" novalidate>
+    <span class="etiquette payant" id="etiquette-analyse">Payant</span>
+    <h3>Classez ou diagnostiquez vos propres CV</h3>
+    <p class="aide">Vous avez reçu des candidatures par email ? Déposez les CV : chacun est lu, noté et comparé au poste. Les fichiers sont supprimés après lecture ; seuls les résultats restent dans votre espace.</p>
+    <div class="choix" role="radiogroup" aria-label="Type d’analyse">
+      <label><input type="radio" name="mode" value="classement" checked><span>Classer pour un poste</span></label>
+      <label><input type="radio" name="mode" value="diagnostic"><span>Diagnostic de chaque CV</span></label>
+    </div>
+    <div class="ligne">
+      <div><label for="analyse-offre">Une de mes offres</label><select id="analyse-offre"></select></div>
+      <div><label for="analyse-poste">Ou l’intitulé du poste</label><input id="analyse-poste" maxlength="200" placeholder="Ex. : Comptable senior"></div>
+    </div>
+    <label for="analyse-description">Description du poste (facultatif)</label>
+    <textarea id="analyse-description" maxlength="8000"></textarea>
+    <label for="analyse-criteres">Vos critères, un par ligne (8 au plus, facultatif)</label>
+    <textarea id="analyse-criteres" placeholder="5 ans d’expérience en BTP&#10;Maîtrise d’AutoCAD&#10;Anglais courant"></textarea>
+    <label for="analyse-fichiers">Les CV (PDF ou Word .docx, 10 Mo au plus chacun, 500 au plus)</label>
+    <input id="analyse-fichiers" type="file" multiple accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+    <p class="fichier-choisi" id="analyse-prix"></p>
+    <div class="actions"><button type="submit" class="action">Lancer l’analyse</button></div>
+    <div class="resultat" id="analyse-resultat" aria-live="polite"></div>
+  </form>
+  <h3>Mes analyses</h3>
+  <ul class="liste" id="liste-analyses"></ul>
+
+  <h2 id="revelations">Profils révélés <span class="total" id="total-revelations"></span></h2>
+  <form class="recherche-historique" id="form-revelations" role="search" novalidate>
+    <label for="recherche-revelations">Rechercher un profil révélé (nom ou email)</label>
+    <div class="ligne-code"><input id="recherche-revelations" maxlength="80" type="search"><button type="submit" class="action secondaire">Rechercher</button></div>
+  </form>
+  <ul class="liste" id="liste-revelations"></ul>
+  <div class="pages" id="pages-revelations"></div>
+
+  <h2 id="services">Abonnements et services</h2>
+  <p class="aide">Prix du pays de votre entreprise, lus dans la grille en vigueur.</p>
+  <ul class="liste" id="abonnements"></ul>
+  <div class="cartes" id="tarifs"></div>
+  <div id="facture"></div>
+
+  <h2>Mes commandes <span class="total" id="total-commandes"></span></h2>
+  <ul class="liste" id="commandes"></ul>
+  <div class="pages" id="pages-commandes"></div>
+
+  <h2 id="profil">Mon profil</h2>
+  <details id="bloc-profil">
+    <summary>Modifier mon profil</summary>
+    <form id="form-profil" class="formulaire" novalidate>
+      <div class="ligne">
+        <div><label for="profil-prenoms">Prénoms du responsable</label><input id="profil-prenoms" maxlength="150" autocomplete="given-name"></div>
+        <div><label for="profil-nom">Nom du responsable</label><input id="profil-nom" maxlength="100" autocomplete="family-name"></div>
+      </div>
+      <div class="ligne">
+        <div><label for="profil-telephone">Téléphone</label><input id="profil-telephone" maxlength="20" inputmode="tel" placeholder="+22670000000" autocomplete="tel"></div>
+        <div><label for="profil-fonction">Fonction</label><input id="profil-fonction" maxlength="100"></div>
+      </div>
+      <div class="ligne" id="profil-entreprise-bloc">
+        <div><label for="profil-entreprise">Nom de l’entreprise</label><input id="profil-entreprise" maxlength="200"></div>
+        <div><label for="profil-pays">Pays</label><select id="profil-pays"></select></div>
+      </div>
+      <p class="aide" id="profil-entreprise-aide" hidden>Entreprise certifiée : son nom et son pays ne se modifient plus. Pour une autre entreprise, ouvrez un autre compte.</p>
+      <button type="submit" class="action">Enregistrer</button>
+    </form>
+    <form id="form-email" class="formulaire" novalidate>
+      <label for="nouvel-email">Nouvel email de connexion</label>
+      <div class="ligne-code"><input id="nouvel-email" type="email" maxlength="200" autocomplete="email"><button type="submit" class="action secondaire">Recevoir un code</button></div>
+      <div id="bloc-code-email" hidden>
+        <label for="code-email">Code reçu (6 chiffres)</label>
+        <div class="ligne-code"><input id="code-email" inputmode="numeric" maxlength="6" autocomplete="one-time-code"><button type="button" id="confirmer-email" class="action">Confirmer</button></div>
+      </div>
+    </form>
+  </details>
+
+  <h2 id="avis">Avis et commentaires</h2>
+  <div id="mon-avis"></div>
+  <div id="avis-publies"></div>
+</main>
+<footer><div class="slogan">Connecting Talent. Creating Opportunities.</div>© 2026 Elite Job · <a href="cgu.html">CGU</a><a href="mentions-legales.html">Mentions légales</a></footer>
+</body>
+</html>

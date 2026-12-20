@@ -13,7 +13,7 @@ Aucun des trois ne publie ses frais officiels : il faut un devis écrit. Aucun n
 
 | | InTouch | PayDunya | CinetPay |
 |---|---|---|---|
-| Agrément BCEAO (liste au 31/01/2026) | EP au Burkina, Mali, Togo, Guinée-Bissau ; presse (05/2025) : EME au Sénégal, EP en Côte d'Ivoire | « DUNYA Digital Payment », EP en Côte d'Ivoire et au Sénégal (lien avec PayDunya à confirmer) | « CINETPAY AFRICA », EP en Côte d'Ivoire |
+| Agrément BCEAO (liste au 31/01/2026) | EP au Burkina, Mali, Togo, Guinée-Bissau ; presse (05/2025) : EME au Sénégal, EP en Côte d'Ivoire | « DUNYA Digital Payment », EP en Côte d'Ivoire et au Sénégal : ce sont les filiales de PayDunya (confirmé le 18/12/2026 ; agrément Sénégal EPSN.001/2025). Pas d'agrément au Burkina ni au Mali ; Bénin et Togo en cours | « CINETPAY AFRICA », EP en Côte d'Ivoire |
 | Pays marchands | 27 pays annoncés, dont BF, CI, SN, ML | BF, CI, SN, ML, BJ, TG | Zone UEMOA, fort en CI |
 | Moyens de paiement | Mobile Money (Wave, Orange Money, Free…), cartes | Orange Money, Wave, MTN, Moov, Free, cartes… | Orange Money, MTN, Moov, Wave, cartes |
 | Frais (source secondaire, blog Kolonell 07/2026) | ≈ 2 % ; sur devis | ≈ 2 à 3 % + ≈ 1 % au retrait | ≈ 2,5 à 3,5 % + ≈ 1 % au retrait |
@@ -41,6 +41,8 @@ Aucun des trois ne publie ses frais officiels : il faut un devis écrit. Aucun n
 - Kolonell, comparatif des frais (31/07/2026, source secondaire) : https://kolonell.com/fr/blog/paydunya-vs-cinetpay-vs-intouch-frais-comparatif-2026
 - Ibrahim Kamara, PayDunya au Sénégal (24/11/2026, source secondaire) : https://ibrahimkamara.com/blog/paydunya-senegal
 - CartDNA, pays et moyens PayDunya : https://cartdna.com/shopify-payment-methods/paydunya
+- Afriveille, réorganisation de PayDunya (filiales Dunya Digital Payment Sénégal SA et Côte d'Ivoire SA) : https://afriveille.com/paiements-digitaux-paydunya-se-reorganise-pour-saligner-sur-les-exigences-de-la-bceao/
+- Le Tech Observateur, agrément EPSN.001/2025 : https://letechobservateur.sn/paydunya-et-intouch-ouvrent-une-nouvelle-ere-les-premieres-fintechs-officiellement-agreees-par-la-bceao/
 - Les pages officielles de tarifs de PayDunya et CinetPay n'ont pas pu être lues d'ici.
 
 ## Pages préparées (dossier pages-audit/)
@@ -49,4 +51,4 @@ Aucun des trois ne publie ses frais officiels : il faut un devis écrit. Aucun n
 - mentions-legales.html
 - style.css (palette du DESIGN_SYSTEM)
 Propositions de ma part à valider dans les CGU : responsabilité limitée aux 12 derniers mois de paiements, réponse aux réclamations sous 15 jours, droit du Burkina Faso et tribunaux de Ouagadougou, renouvellement manuel des abonnements.
-Restent à faire pour l'audit : Politique de confidentialité, page Contact. Relecture par un conseil juridique local avant les vrais paiements (DT-011).
+Restent à faire pour l'audit : Politique de confidentialité, page Contact. Validation par le fondateur avant les vrais paiements (DT-011).

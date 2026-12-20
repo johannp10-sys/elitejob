@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { comparerCvAvecIdentite, creerLecteurCvIA, extracteurTexteNonConfigure, ExtracteurCvNonConfigureError, type LectureCv, type ReferenceCv } from './cv';
-import type { DependancesAgent22 } from '../../transversal/agent-22-deepseek';
+import { creerRouteurDeTest } from '../../transversal/agent-22-deepseek/routeur-de-test';
+import { TacheIAEnAttenteError } from '../../transversal/agent-22-deepseek';
 
 const REF: ReferenceCv = {
   nom: 'Ouedraogo',
@@ -70,19 +71,8 @@ test('tous les écarts sont regroupés (un seul rapport)', () => {
 });
 
 // --- Lecteur IA -----------------------------------------------------------------
-function depsIA(reponse: Record<string, unknown>) {
-  const appels: unknown[] = [];
-  const deps: DependancesAgent22 = {
-    consentement: { analyseIAAutorisee: async () => true },
-    appeler: async (p) => {
-      appels.push(p);
-      return { contenu: JSON.stringify(reponse), usage: { promptTokens: 1, completionTokens: 1 } };
-    },
-    journal: { enregistrer: () => undefined },
-    modeleTexte: 'texte',
-    modeleVision: 'vision',
-  };
-  return { deps, appels };
+function depsIA(reponse: unknown) {
+  return creerRouteurDeTest([reponse]);
 }
 const extracteur = (t: string) => ({ extraire: async () => t });
 
@@ -97,6 +87,23 @@ test('lecteur CV : texte extrait → DeepSeek (texte) → lecture normalisée', 
   assert.equal(l.dateNaissance?.toISOString().slice(0, 10), '1990-04-12');
   assert.deepEqual(l.fautes, ['Accord du participe passé']);
   assert.equal(appels.length, 1);
+});
+
+test('lecteur CV : passe par la tâche « analyse-cv-niveau1 » du routeur, journal sans contenu', async () => {
+  const { deps, taches, journal, consentementsLus } = depsIA({ lisible: true, telephones: [], fautes: [] });
+  await creerLecteurCvIA('cand-9', extracteur('Mon CV secret'), deps).lire({ type: 'cv', url: 'u' });
+  assert.deepEqual(taches, ['analyse-cv-niveau1']);
+  assert.deepEqual(consentementsLus, ['cand-9']);
+  assert.deepEqual(journal.map((j) => [j.tache, j.agent]), [['analyse-cv-niveau1', '#1']]);
+  assert.ok(!JSON.stringify(journal).includes('secret'));
+});
+
+test('lecteur CV : réponse sans « lisible » → tâche en attente (jamais un CV validé par défaut)', async () => {
+  const { deps } = depsIA({ nomComplet: 'X' });
+  await assert.rejects(
+    () => creerLecteurCvIA('c', extracteur('Mon CV'), deps).lire({ type: 'cv', url: 'u' }),
+    TacheIAEnAttenteError
+  );
 });
 
 test('lecteur CV : texte vide → illisible sans appel IA ; extracteur absent → erreur explicite', async () => {

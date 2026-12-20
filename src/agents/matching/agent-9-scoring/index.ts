@@ -5,9 +5,9 @@ import type { NiveauSeniorite, PaysCode } from '../../../shared/types';
 // recalculer à chaque mise à jour du profil. Ne mesure PAS la compatibilité
 // avec une offre (c'est le rôle d'Agent #10).
 //
-// Le profil normalisé provient d'Agent #8a, pas encore construit : il est
-// fourni par l'appelant en attendant. TODO : appeler ce module automatiquement
-// à chaque mise à jour du profil dès qu'Agent #8a existera.
+// Le profil normalisé provient de l'Agent #8a (analyse de CV, 17/12/2026) par l'Agent #8 ;
+// il peut aussi être fourni par l'appelant (préférences déclarées).
+// À rappeler à chaque mise à jour du profil.
 
 export interface ExperienceProfil {
   entreprise?: string;

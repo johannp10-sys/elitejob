@@ -1,8 +1,9 @@
 import type { PaysCode, StatutCertificationNiveau, TariffSource } from '../../shared/types';
 
 export interface DocumentSoumis {
-  type: string; // 'cni' pour ce module ; les autres valeurs viendront avec #2/#3/#4
-  url: string;
+  type: string; // type de pièce (cni_recto, cv, diplome…)
+  url: string; // lien de lecture : lien temporaire signé de l'espace privé des pièces
+  chemin?: string; // emplacement dans l'espace privé (Agent #21), quand la pièce y est déposée
 }
 
 export interface PropositionTariffCountry {

@@ -1,8 +1,9 @@
 import {
-  analyserDocumentIA,
-  dependancesAgent22ParDefaut,
+  dependancesRouteurIAParDefaut,
+  lisibiliteRenseignee,
+  obtenirResultatTacheIA,
   PROMPT_PIECE_IDENTITE,
-  type DependancesAgent22,
+  type DependancesRouteurIA,
 } from '../../transversal/agent-22-deepseek';
 import { normaliserTexte } from '../../../shared/normalisation';
 import type { DossierPieceIdentite, LectureVisuelle } from './types';
@@ -80,25 +81,36 @@ function fusionner(a: LectureVisuelle, b: LectureVisuelle): LectureVisuelle {
   return fusion;
 }
 
-// Lecteur réel : DeepSeek Vision via l'Agent #22 (DeepSeek Orchestrateur), une lecture
-// par face. Le verrou de consentement CGU de l'Agent #22 s'applique : refus par défaut
-// tant que la clause d'analyse IA n'est pas vérifiable (DT-011, DT-012).
+// Lecteur réel : tâche « analyse-piece-identite » du routeur IA de l'Agent #22 (DT-022),
+// une lecture par face. Sans la clause d'analyse IA acceptée (CGU), aucune image ne part.
+// La confiance de lecture est jugée ici (reconstitution : nouvelle capture demandée si
+// elle est trop basse) ; le routeur exige seulement une réponse qui dit si la face est lisible.
 export function creerLecteurPieceIdentiteIA(
   candidatId: string,
-  deps: DependancesAgent22 = dependancesAgent22ParDefaut()
+  deps: DependancesRouteurIA = dependancesRouteurIAParDefaut()
 ): LecteurPieceIdentite {
+  const lireFace = async (url: string) =>
+    versLecture(
+      await obtenirResultatTacheIA(
+        {
+          tache: 'analyse-piece-identite',
+          agent: '#1a',
+          candidatId,
+          prompt: PROMPT_PIECE_IDENTITE,
+          contenu: { imageUrl: url },
+          suffisant: lisibiliteRenseignee,
+        },
+        deps
+      )
+    );
+
   return {
     async lire(dossier) {
-      const recto = versLecture(
-        await analyserDocumentIA({ candidatId, prompt: PROMPT_PIECE_IDENTITE, imageUrl: dossier.recto.url }, deps)
-      );
+      const recto = await lireFace(dossier.recto.url);
       if (!dossier.verso) {
         return recto;
       }
-      const verso = versLecture(
-        await analyserDocumentIA({ candidatId, prompt: PROMPT_PIECE_IDENTITE, imageUrl: dossier.verso.url }, deps)
-      );
-      return fusionner(recto, verso);
+      return fusionner(recto, await lireFace(dossier.verso.url));
     },
   };
 }

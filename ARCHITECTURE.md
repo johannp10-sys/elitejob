@@ -15,7 +15,7 @@ flowchart TB
     ADM["Super-administrateur et équipe"]
   end
 
-  subgraph Front["Interfaces (⬜ non construites)"]
+  subgraph Front["Interfaces (🟡 pages web/ codées, non hébergées)"]
     WEB["Site web candidat et recruteur"]
     CONSOLE["Console du super-administrateur"]
     API["API recruteur (Platinium)"]
@@ -32,8 +32,8 @@ flowchart TB
   OCI["OCI Ampere — Agent 24 sourcing d'offres (⬜ DT-003, DT-007)"]
   DB[("Supabase eu-west-1<br/>Postgres, RLS sans policy (DT-004)")]
   IA["DeepSeek texte et Vision"]
-  PAY["Agrégateur(s) de paiement<br/>(🔒 non encore choisi, interchangeable : CinetPay, LigdiCash…)"]
-  COM["E-mail, SMS, messagerie interne (🟡 simulés)"]
+  PAY["Agrégateur(s) de paiement<br/>(PayDunya, DT-044 ; un par pays possible)"]
+  COM["E-mail (Brevo), SMS (Orange), messagerie interne (🟡 simulée)"]
 
   CAND --> WEB
   REC --> WEB
@@ -106,12 +106,26 @@ flowchart LR
 
 | Domaine | Agents | État |
 |---|---|---|
-| Certification (niveaux 1 à 4) | #1, #1a, #2, #3, #4, orchestrés par #23 | ✅ codés ; vérificateurs IA réels prêts mais non branchés (bouchons actifs) |
-| Matching | #9 scoring, #10 matching (≤ 50 candidats scorés, DT-001/010), #11, #12 | ✅ ; scoreur IA réel prêt, non branché |
-| Transversal | #21 accès base, #19 consentement non-remboursement, #22 DeepSeek (refus par défaut, DT-011/012) | ✅ / 🟡 |
-| Communication | #16 notifications (e-mails et messages simulés) | 🟡 |
-| Paiement | #17 : facture calculée par la base (grille, palier en delta), page de paiement de l'agrégateur, notification signée, activation des services ; adaptateur de démonstration codé, agrégateur réel non choisi (DT-018, DT-020) | 🟡 codé, migration non poussée |
-| À construire | #5, #6, #7 (filtre de commentaires), #8/8a/8b (analyse CV, diagnostic gratuit), #13/#14 chatbots, #15 rédaction, #18 analytics, #20 supervision, #24 sourcing (OCI), #25 marketing, #26a/b Pack RH et simulation d'entretien | ⬜ |
+| Certification (niveaux 1 à 4) | #1, #1a, #2, #3, #4, orchestrés par #23 | ✅ codés ; vérificateurs IA réels branchés par le routeur le 17/12/2026 (niveau en attente tant que l'IA ne peut pas conclure) |
+| Matching | #9 scoring, #10 matching (≤ 50 candidats scorés, DT-001/010), #11, #12 | ✅ ; scoreur IA réel prêt (passe par le routeur), non branché dans #10 |
+| Transversal | #21 accès base et stockage privé des pièces (liens temporaires de 10 minutes, 17/12/2026), #19 consentement non-remboursement, #22 DeepSeek (routeur IA par tâche et orchestration en parallèle codés le 16/12/2026 ; verrou levé seulement par une acceptation des CGU avec clause IA, DT-011/012/017/022) | ✅ / 🟡 |
+| Anti-fraude | #7 filtre des commentaires des recruteurs : le code bloque les contacts, l'IA confirme, le doute va à une relecture humaine ; branché dans #12 (DT-026). Falsifications de documents : à faire | 🟡 codé, route IA en base le 17/12/2026 |
+| Analyse de CV | #8 superviseur, #8a extraction (secteurs, compétences, expériences, diplômes, séniorité), #8b diagnostic gratuit ; une lecture IA « analyse-cv » sans identité (DT-025) | ✅ codé, route IA en base le 17/12/2026 |
+| Écran candidat | `web/depot-pieces.html` : photo guidée de la pièce d'identité, CV et autres pièces, envoi direct dans l'espace privé ; API `src/api/` (préparer, soumettre) sur une URL de fonction Lambda (DT-024) | ✅ |
+| Site public et application | `web/index.html` (accueil pour ordinateur : recherche d'offres, certification, services, avis, aide) et `web/app/` (application téléphone installable, PWA : onglets en bas, hors connexion, à emballer pour Android et iOS) ; offres et listes publiques par `connexion/referentiel` et `connexion/offres` (DT-045) | ✅ codés le 18/12/2026, à héberger |
+| Espaces candidat et recruteur | `web/connexion.html` (code de 6 chiffres reçu par email), `inscription-candidat.html`, `inscription-recruteur.html` (une case : CGU du pays), `espace-candidat.html` (palier, niveaux, statistiques #18, commentaires filtrés, offres #11, services et commandes), `espace-recruteur.html` (entreprise, abonnement, offres, candidats anonymisés #12, réactions et commentaires #7, révélations, services et commandes) ; API `src/api/espaces.ts` sur la même fonction Lambda (DT-040) | ✅ codés le 18/12/2026, à héberger |
+| Communication | #16 notifications : e-mails par Brevo, SMS par Orange (DT-023, simulés sans réglage), messages internes simulés | 🟡 |
+| Paiement | #17 : facture calculée par la base (grille, palier en delta), page de paiement de l'agrégateur, notification signée, activation des services ; adaptateur de démonstration et adaptateur PayDunya codés (DT-018, DT-020, DT-044) | 🟡 codé, migration en base |
+| Certification des recruteurs | #6 : RCCM et IFU lus par l'IA, contrôlés par le code, signataire extrait, IFU vérifié en ligne sur le site officiel de chaque pays (DT-027, DT-037) | 🟡 codé, routes IA en base le 17/12/2026 |
+| Rédaction payante | #15 : CV, lettre, mail rédigés contre un paiement, à partir du CV seul, sans rien inventer ; table `redactions` proposée (DT-028) | 🟡 codé, migration en base |
+| Aide en ligne | #13 candidats, #14 recruteurs : réponses tirées des seules fiches validées par le fondateur, prix lus dans la grille, doute = pas de réponse et question notée (DT-029) | 🟡 codé, fiches à valider |
+| Pack RH | #26a conseils d'entretien gratuits ; #26b simulation d'entretien payante (questions, réponses, évaluation), une session par paiement (DT-030) | 🟡 codé, migration en base |
+| Statistiques | #18 : compteurs du candidat, tableau de bord du fondateur, historique IFU ; agrégés par la base, aucune identité (DT-031) | 🟡 codé, migration en base |
+| Supervision | #20 : santé des appels IA, plafond de dépense du jour, priorités et admission des tâches (DT-032) | 🟡 codé, branché dans le routeur IA |
+| Présence des employeurs | #5 : employeur certifié sur EliteJob, sinon recherche web publique + jugement IA ; recherche par Tavily ; indicateur sans effet sur N3 (DT-033, DT-039) | 🟡 codé, clé de recherche facultative |
+| Recherche d'offres | #24 : base de sites d'offres par pays, découverte par recherche web, robots.txt respecté, flux RSS/Atom ou pages lues par l'IA (DT-038), offres connues écartées avant l'IA, tri IA contrôlé par le code (25 secteurs, 13 types de contrat), purge à chaque session (DT-034) | 🟡 codé, migration en base |
+| Juridique | #19 : base `juridique` séparée (lois découpées en articles, règles validées par le fondateur, brouillons de CGU et de confidentialité, journal des questions), réponses aux agents et brouillons toujours fondés sur des articles cités (DT-035) | 🟡 codé, lois à importer, CGU à valider par le fondateur |
+| Activation | #25 : relances internes des candidats par segment, prévues par les CGU acceptées à l'inscription, 1 message / 14 jours au plus, campagne validée par un administrateur, lien de désabonnement (DT-036) | 🟡 codé, migration en base |
 
 ⚠️ Tant que le filtre de commentaires (#7) est un bouchon qui laisse tout passer, aucun commentaire de recruteur ne doit atteindre un vrai candidat.
 
@@ -180,9 +194,9 @@ flowchart TB
   grille_analyse_multi_cv --> historique_prix
 ```
 
-**Lot 2 Finance (migrations écrites le 07/11/2026, NON poussées en base)** : `pays` (devise, palier, état en préparation / ouvert / fermé, remplace toutes les listes de pays codées en dur), `agregateurs` (dont « demo », simulé et inactif par défaut), `agregateurs_pays`, `baremes_frais` (versionné par date, vide au départ). Devise, quantité et indicateur « simulée » sur les transactions ; états : revenus par service (brut, frais réels ou estimés, net attendu), synthèse des versements.
+**Lot 2 Finance (migrations écrites le 07/11/2026, poussées le 17/12/2026)** : `pays` (devise, palier, état en préparation / ouvert / fermé, remplace toutes les listes de pays codées en dur), `agregateurs` (dont « demo », simulé et inactif par défaut), `agregateurs_pays`, `baremes_frais` (versionné par date, vide au départ). Devise, quantité et indicateur « simulée » sur les transactions ; états : revenus par service (brut, frais réels ou estimés, net attendu), synthèse des versements.
 
-**Phase 5 (migration `20261208010000`, écrite le 08/12/2026, NON poussée)** : `commandes` (un panier = un paiement chez l'agrégateur, une transaction par ligne), `commandes_evenements`, `abonnements_recruteurs` (30 jours, quota figé à la souscription), `revelations_profil` (au titre du quota OU payée). Statuts d'une commande : en attente ou réussie, jamais expirée ; seule la confirmation de l'agrégateur la change (`fn_confirmer_paiement`, idempotente, montant et devise contrôlés, DT-020) ; activation des services à la confirmation ; console : `fn_admin_tableau_de_bord`, `fn_admin_fil_activite` (droit `console.lire`).
+**Phase 5 (migration `20261208010000`, écrite le 08/12/2026, poussée le 17/12/2026)** : `commandes` (un panier = un paiement chez l'agrégateur, une transaction par ligne), `commandes_evenements`, `abonnements_recruteurs` (30 jours, quota figé à la souscription), `revelations_profil` (au titre du quota OU payée). Statuts d'une commande : en attente ou réussie, jamais expirée ; seule la confirmation de l'agrégateur la change (`fn_confirmer_paiement`, idempotente, montant et devise contrôlés, DT-020) ; activation des services à la confirmation ; console : `fn_admin_tableau_de_bord`, `fn_admin_fil_activite` (droit `console.lire`).
 
 Vues financières (droits de l'appelant) : `v_ecarts_rapprochement`, `v_paiements_sans_service`, `v_services_sans_paiement_valide`.
 
@@ -219,28 +233,33 @@ Inscription et consentement → Agent #1 (identité, CV) → #2 diplômes → #3
 ### Matching
 Offre → pré-filtrage SQL (normalisé, DT-001) → ≤ 50 candidats scorés par l'IA (#22) → recommandations anonymisées (#12) ; les candidats reçoivent des offres gratuites (#11).
 
-## 5. Console du super-administrateur (couche serveur codée ; écran ⬜)
+## 5. Console du super-administrateur (couche serveur et écran codés le 18/12/2026, DT-043)
+
+Écran `web/console.html`, API `src/api/console.ts` (`/api/console/...` sur la même fonction Lambda). Connexion : code email puis code d'une application d'authentification (double vérification), session de 2 heures ; onglets selon les droits du membre.
 
 | Module | Contenu | Droit | État |
 |---|---|---|---|
 | Équipe | créer des comptes, affecter des droits, désactiver | super-administrateur seul | ✅ |
 | Prix | prix, quotas, tranches, utilisateurs inclus ; historique | `prix.modifier`, `prix.lire`, `historique.lire` | ✅ |
 | Finance | état des paiements ; **ce que chaque service rapporte (brut, frais, net attendu, versé, écart)** ; liste des paiements filtrable ; services offerts ; écarts ; contrôle des versements ; transactions simulées à part | `finance.lire`, `finance.rapprocher` | ✅ |
-| Pays, agrégateurs, barème de frais, devises | ajouter un pays (ouverture contrôlée), plusieurs agrégateurs, frais saisis plus tard, devises | `pays.gerer`, `agregateurs.gerer`, `frais.gerer` | ✅ couche serveur (non poussée) |
-| Tableau de bord et fil d'activité | inscriptions, paiements (confirmés, en attente de confirmation), abonnements actifs ou qui expirent ; fil des événements depuis le dernier reçu (temps réel par interrogation ; Supabase Realtime à l'arrivée de l'écran) | `console.lire` | ✅ couche serveur (non poussée) ; maquette validée le 08/12/2026 |
-| Journaux | consultation en lecture seule | `journaux.lire` | ⬜ |
-| Entreprises, candidats, modération, CGU, réglages des agents | voir QUESTIONS.md Q-005 | à définir | ⬜ |
+| Pays, agrégateurs, barème de frais, devises | ajouter un pays (ouverture contrôlée), plusieurs agrégateurs, frais saisis plus tard, devises | `pays.gerer`, `agregateurs.gerer`, `frais.gerer` | ✅ couche serveur (en base) |
+| Tableau de bord et fil d'activité | inscriptions, paiements (confirmés, en attente de confirmation), abonnements actifs ou qui expirent ; fil des événements depuis le dernier reçu (temps réel par interrogation ; Supabase Realtime à l'arrivée de l'écran) | `console.lire` | ✅ couche serveur (en base) ; maquette validée le 08/12/2026 |
+| Journaux | journal d'administration (qui, quoi, quand), en lecture seule | `historique.lire` | ✅ |
+| IA | routes par tâche, modèles, coûts des dernières 24 h ; changer le modèle d'une tâche | `ia.journal.lire`, `ia.routes.modifier` | ✅ |
+| Avis (DT-042) | relire, publier ou retirer les avis | super-administrateur seul | ✅ |
+| CGU | versions publiées ; publier une version validée (empreinte du texte) | `cgu.publier` | ✅ |
+| Entreprises, candidats, réglages des autres agents | voir QUESTIONS.md Q-005 | à définir | ⬜ |
 
 ## 6. Hébergement et environnements
 
 | Élément | Où | État |
 |---|---|---|
 | Backend (agents) | AWS Lambda, af-south-1, limite 15 min | ⬜ non déployé |
-| Agent #24 sourcing | OCI Ampere (sessions de 3 à 4 h), lundi et jeudi à heure fixe | ⬜ |
-| Base | Supabase eu-west-1, projet « Elite Job » (plan gratuit, restauré le 06/11/2026 après mise en pause) | ✅ 11 migrations en base (poussées le 06/11/2026), droits des rôles vérifiés |
+| Agent #24 sourcing | OCI Ampere (sessions de 3 h 30 au plus), lundi et jeudi à heure fixe ; point d'entrée `lancer.ts` | 🟡 codé, à déployer |
+| Base | Supabase eu-west-1, projet « Elite Job » (plan gratuit, restauré le 06/11/2026 après mise en pause) | ✅ 29 migrations en base (11 le 06/11/2026, 8 puis 9 le 17/12/2026 : `20261217010000` à `20261217090000`, 1 le 18/12/2026 : `20261218010000_espaces_connexion.sql` (espaces DT-040, analyse multi-CV DT-041, avis DT-042, console DT-043) ; droits des rôles vérifiés le 06/11/2026 |
 | Code | GitHub, dépôt privé `johannp10-sys/elitejob`, branche `main` | ✅ à jour |
-| Tests | `npm test` : 201 tests sur Postgres en mémoire (PGlite) qui rejoue toutes les migrations ; `tsc` et `eslint` propres | ✅ |
-| IA | DeepSeek via Agent #22 uniquement ; clause CGU requise (DT-011) | 🟡 non branchée |
+| Tests | `npm test` : 287 tests sur Postgres en mémoire (PGlite) qui rejoue toutes les migrations ; `tsc` et `eslint` propres | ✅ |
+| IA | DeepSeek via le routeur de l'Agent #22 uniquement ; clause CGU requise (DT-011) | 🟡 branchée sur la certification (17/12/2026), clé `DEEPSEEK_API_KEY` à définir par le fondateur |
 
 ### Migrations
 | Fichier | Contenu | En base |
@@ -252,26 +271,28 @@ Offre → pré-filtrage SQL (normalisé, DT-001) → ≤ 50 candidats scorés pa
 | 20260926030000 | équipe de la plateforme | ✅ poussée le 06/11/2026 |
 | 20260926040000 | flux financier | ✅ poussée le 06/11/2026 |
 | 20260926050000 | durcissement (accès, journaux, index) | ✅ poussée le 06/11/2026 |
-| 20261107010000 | lot 2 : pays gérés par l'administrateur | ⬜ à pousser |
-| 20261107020000 | lot 2 : agrégateurs et barème de frais | ⬜ à pousser |
-| 20261107030000 | lot 2 : devise, quantité, transactions simulées | ⬜ à pousser |
-| 20261107040000 | lot 2 : états financiers | ⬜ à pousser |
-| 20261208010000 | lot 2 phase 5 : commandes, confirmation par l'agrégateur, abonnements, révélations, console | ⬜ à pousser |
-| 20261210010000 | lot 2 : corrections de la relecture SQL (anonymat à la confirmation, anomalies de paiement, droits d'exécution, frais, index) | ⬜ à pousser |
-| 20261211010000 | avoirs (DT-021) : émission automatique sur anomalie, 12 mois, déduits d'office à la facture, complément chez l'agrégateur, console et états financiers | ⬜ à pousser |
+| 20261107010000 | lot 2 : pays gérés par l'administrateur | ✅ poussée le 17/12/2026 |
+| 20261107020000 | lot 2 : agrégateurs et barème de frais | ✅ poussée le 17/12/2026 |
+| 20261107030000 | lot 2 : devise, quantité, transactions simulées | ✅ poussée le 17/12/2026 |
+| 20261107040000 | lot 2 : états financiers | ✅ poussée le 17/12/2026 |
+| 20261208010000 | lot 2 phase 5 : commandes, confirmation par l'agrégateur, abonnements, révélations, console | ✅ poussée le 17/12/2026 |
+| 20261210010000 | lot 2 : corrections de la relecture SQL (anonymat à la confirmation, anomalies de paiement, droits d'exécution, frais, index) | ✅ poussée le 17/12/2026 |
+| 20261211010000 | avoirs (DT-021) : émission automatique sur anomalie, 12 mois, déduits d'office à la facture, complément chez l'agrégateur, console et états financiers | ✅ poussée le 17/12/2026 |
+| 20261216010000 | étape 1 (DT-017, DT-022) : versions et acceptations des CGU, création de compte candidat liée aux CGU en vigueur, autorisation d'analyse IA, modèles et routes IA (historique), journal des appels IA sans contenu | ✅ poussée le 17/12/2026 |
 
 Contrôle fait le 06/11/2026 sur la vraie base : anon et authenticated ne lisent ni les transactions ni les vues et ne peuvent pas appeler les fonctions d administration ; seul service_role y accède. **Super-administrateur créé le 06/11/2026** (`fn_creer_super_admin`) : Johann MOUTOME, fondateur et promoteur, manager@elitejob.online. Aucune connexion branchée pour l instant.
 
 ## 7. Prochaines briques (ordre proposé, mis à jour le 15/12/2026 — détail : `PLAN_RELANCE.md`)
 1. ✅ Envoi des 6 migrations dans Supabase et création du super-administrateur (faits le 06/11/2026).
-2. Lot 2 Finance : ✅ phases 1 à 6, relecture SQL et avoirs (migrations `20261107…` à `20261211010000`) ; ⬜ envoi avec accord du fondateur.
-3. Adaptateur de l'agrégateur réel, dès qu'il est choisi (comparatif du 15/12 : InTouch en tête, PayDunya en second, CinetPay à éviter).
-4. **Routeur de modèles IA dans l'Agent #22** (DT-022 proposée) : deepseek-flash par défaut, deepseek-v4-pro pour la rédaction et le juridique, Kimi K3 en secours, bascule automatique, journal des coûts, routes modifiables depuis la console. **Avec l'enregistrement de l'acceptation des CGU à l'inscription** (versions + `acceptations_cgu`, DT-017), que #22 lit pour lever son verrou.
-5. **Certification réelle des candidats** (N1 à N4 : brancher les vérificateurs IA déjà écrits de #1 à #4, extracteur du CV, capture et stockage des pièces, SMS et email), puis **#8** analyse de CV (#8a, #8b), puis **#7** anti-fraude, puis **#6** certification des recruteurs, #15, #13/#14, #24, #26, #5, #18, #20.
-6. **Agent #19 Juridique** avec sa base dédiée (schéma `juridique`), avant la mise en ligne (DT-017) : CGU par pays d'après les 5 lois, versions et mises à jour, engagements des recruteurs sur les données des candidats (dans leurs CGU, pas de contrat séparé), veille juridique ; relecture par un juriste local.
-7. Passerelle et authentification AWS (acteur vérifié, double authentification), puis écran de la console.
-8. **#25 Marketing en dernier**, sous-traitable à l'agence IA du fondateur.
-9. Revue de sécurité complète en fin de projet (décision du fondateur).
+2. Lot 2 Finance : ✅ phases 1 à 6, relecture SQL et avoirs (migrations `20261107…` à `20261211010000`) ; ✅ envoyées en base le 17/12/2026.
+3. ~~Adaptateur de l'agrégateur réel~~ : PayDunya codé le 18/12/2026 (DT-044) ; InTouch en attente de réponse pour le Burkina et le Mali.
+4. ✅ **Codé le 16/12/2026, migration en base le 17/12/2026** (branche `claude/etape1-routeur-cgu`). **Routeur de modèles IA dans l'Agent #22** (DT-022, orchestration maison choisie le 16/12/2026) : routage selon la difficulté de la tâche (Flash, escalade vers Pro si la réponse est insuffisante), deepseek-flash par défaut, deepseek-v4-pro pour la rédaction et le juridique, Kimi K3 en secours, bascule automatique, journal des coûts, routes modifiables depuis la console. **Avec l'enregistrement de l'acceptation des CGU à l'inscription** (versions + `acceptations_cgu`, DT-017), que #22 lit pour lever son verrou.
+5. **Certification réelle des candidats** (N1 à N4 : ✅ vérificateurs IA de #1 à #4 branchés sur le routeur le 17/12/2026 ; ✅ stockage privé des pièces, liens temporaires et lecture des CV PDF/Word le 17/12/2026 ; ✅ envoi SMS (Orange) et email (Brevo) le 17/12/2026 ; ✅ écran d'envoi des pièces le 17/12/2026, DT-024 ; reste : mise en ligne), puis ✅ **#8** analyse de CV (#8a, #8b, 17/12/2026, DT-025 ; route IA en base le 17/12/2026), puis ✅ **#7** filtre des commentaires (17/12/2026, DT-026), puis ✅ **#6** certification des recruteurs (17/12/2026, DT-027 ; IFU vérifié en ligne par pays, DT-037), ✅ #15 rédaction payante (17/12/2026, DT-028), ✅ #13/#14 aide en ligne (17/12/2026, DT-029), ✅ #26 Pack RH (17/12/2026, DT-030), ✅ #18 statistiques (17/12/2026, DT-031), ✅ #20 supervision (17/12/2026, DT-032), ✅ #5 présence des employeurs (17/12/2026, DT-033), ✅ #24 recherche d'offres (17/12/2026, DT-034).
+6. ✅ **Agent #19 Juridique** avec sa base dédiée (schéma `juridique`), codé le 17/12/2026 (DT-035) ; à finir avant la mise en ligne (DT-017) : CGU par pays d'après les 5 lois, versions et mises à jour, engagements des recruteurs sur les données des candidats (dans leurs CGU, pas de contrat séparé), veille juridique ; validation par le fondateur (pas d'avocat).
+7. 🟡 Console : ✅ authentification à double vérification (code email + application d'authentification), acteur pris dans la session, et écran codés le 18/12/2026 (DT-043) ; reste l'hébergement (même fonction Lambda que les espaces).
+8. ✅ **Espaces candidat et recruteur** (18/12/2026, DT-040) : connexion par code email, inscription, tableaux de bord ; migration `20261218010000` en base le 18/12/2026 (elle contient aussi l'analyse multi-CV, les avis et la console) ; ✅ écrans du diagnostic CV, des conseils RH, de la simulation d'entretien, de l'analyse multi-CV, des avis et de l'aide en ligne, design aligné sur elitejob.online ; reste l'écran des documents de l'entreprise (#6) et l'hébergement.
+9. ✅ **#25 Marketing** (relances internes, 17/12/2026, DT-036) ; réseaux sociaux confiés à l'agence IA du fondateur.
+10. Revue de sécurité complète en fin de projet (décision du fondateur).
 
 ## 8. Points ouverts
 Voir `QUESTIONS.md` : agrégateur réel à choisir (Chariow abandonné, DT-018) ; devise du Nigeria, paiement « expiré » devenant « réussi », double authentification, durée de conservation des journaux, utilisateurs inclus de Bronze à Diamant, conception de l'API Platinium.

@@ -1,12 +1,14 @@
 import {
-  analyserDocumentIA,
-  dependancesAgent22ParDefaut,
+  dependancesRouteurIAParDefaut,
+  lisibiliteRenseignee,
+  obtenirResultatTacheIA,
   PROMPT_ATTESTATION,
   PROMPT_CASIER_CONTENU,
   PROMPT_CASIER_IDENTITE,
   PROMPT_CNI,
   PROMPT_DIPLOME,
-  type DependancesAgent22,
+  type DependancesRouteurIA,
+  type PromptVersionne,
 } from '../transversal/agent-22-deepseek';
 import type { VerificateurCni } from './agent-1-identite';
 import type { VerificateurDiplome } from './agent-2-diplomes';
@@ -14,11 +16,12 @@ import type { VerificateurAttestation } from './agent-3-experience';
 import type { VerificateurCasier } from './agent-4-integrite';
 import type { PaysCode } from '../../shared/types';
 
-// Implémentations réelles (via Agent #22) des vérificateurs jusqu'ici simulés.
-// NON branchées par défaut : Agent #23 continue d'utiliser les bouchons tant que
-// ces fabriques ne sont pas explicitement injectées. Et même injectées, l'Agent
-// #22 refuse tout appel tant que le consentement CGU n'est pas branché (DT-012).
-// Une panne de l'API lève une erreur (elle ne suspend jamais un candidat).
+// Implémentations réelles des vérificateurs, via le routeur IA de l'Agent #22 (étape 2,
+// DT-022) : chaque lecture est une tâche dont la route en base choisit le modèle.
+// Branchées par défaut dans l'Agent #23 depuis le 17/12/2026. Sans la clause d'analyse
+// IA acceptée (CGU), aucune image ne part. Panne, route absente ou réponse peu sûre :
+// une erreur « en attente » est levée, et l'agent du niveau laisse le niveau en attente
+// (jamais une suspension ni une validation par défaut).
 
 const PAYS_VALIDES: PaysCode[] = ['CI', 'SN', 'ML', 'BF', 'NE'];
 
@@ -43,9 +46,23 @@ function pays(v: unknown): PaysCode | undefined {
   return PAYS_VALIDES.find((p) => p === v);
 }
 
+function lireDocument(
+  tache: string,
+  agent: string,
+  candidatId: string,
+  prompt: PromptVersionne,
+  url: string,
+  deps: DependancesRouteurIA
+): Promise<Record<string, unknown>> {
+  return obtenirResultatTacheIA(
+    { tache, agent, candidatId, prompt, contenu: { imageUrl: url }, suffisant: lisibiliteRenseignee },
+    deps
+  );
+}
+
 export function creerVerificateurCniIA(
   candidatId: string,
-  deps: DependancesAgent22 = dependancesAgent22ParDefaut(),
+  deps: DependancesRouteurIA = dependancesRouteurIAParDefaut(),
   maintenant: () => Date = () => new Date()
 ): VerificateurCni {
   return {
@@ -54,10 +71,7 @@ export function creerVerificateurCniIA(
         return { valide: false, motif: 'Document CNI manquant' };
       }
 
-      const r = await analyserDocumentIA(
-        { candidatId, prompt: PROMPT_CNI, imageUrl: document.url },
-        deps
-      );
+      const r = await lireDocument('analyse-cni', '#1', candidatId, PROMPT_CNI, document.url, deps);
 
       if (!booleen(r.lisible)) {
         return { valide: false, motif: texte(r.motif) ?? "Pièce d'identité illisible" };
@@ -79,7 +93,7 @@ export function creerVerificateurCniIA(
 
 export function creerVerificateurDiplomeIA(
   candidatId: string,
-  deps: DependancesAgent22 = dependancesAgent22ParDefaut()
+  deps: DependancesRouteurIA = dependancesRouteurIAParDefaut()
 ): VerificateurDiplome {
   return {
     async verifier(document) {
@@ -87,10 +101,7 @@ export function creerVerificateurDiplomeIA(
         return { valide: false, motif: 'Document diplôme manquant' };
       }
 
-      const r = await analyserDocumentIA(
-        { candidatId, prompt: PROMPT_DIPLOME, imageUrl: document.url },
-        deps
-      );
+      const r = await lireDocument('analyse-diplome', '#2', candidatId, PROMPT_DIPLOME, document.url, deps);
 
       if (!booleen(r.lisible)) {
         return { valide: false, motif: texte(r.motif) ?? 'Diplôme illisible' };
@@ -108,7 +119,7 @@ export function creerVerificateurDiplomeIA(
 
 export function creerVerificateurAttestationIA(
   candidatId: string,
-  deps: DependancesAgent22 = dependancesAgent22ParDefaut()
+  deps: DependancesRouteurIA = dependancesRouteurIAParDefaut()
 ): VerificateurAttestation {
   return {
     async verifier(document) {
@@ -116,10 +127,7 @@ export function creerVerificateurAttestationIA(
         return { valide: false, motif: 'Attestation de travail manquante' };
       }
 
-      const r = await analyserDocumentIA(
-        { candidatId, prompt: PROMPT_ATTESTATION, imageUrl: document.url },
-        deps
-      );
+      const r = await lireDocument('analyse-attestation-travail', '#3', candidatId, PROMPT_ATTESTATION, document.url, deps);
 
       if (!booleen(r.lisible)) {
         return { valide: false, motif: texte(r.motif) ?? 'Attestation illisible' };
@@ -147,7 +155,7 @@ export function creerVerificateurAttestationIA(
 // correspond à la CNI validée.
 export function creerVerificateurCasierIA(
   candidatId: string,
-  deps: DependancesAgent22 = dependancesAgent22ParDefaut()
+  deps: DependancesRouteurIA = dependancesRouteurIAParDefaut()
 ): VerificateurCasier {
   return {
     async lireIdentite(document) {
@@ -155,10 +163,7 @@ export function creerVerificateurCasierIA(
         return { lisible: false, suspicionFalsification: false, motif: 'Casier judiciaire manquant' };
       }
 
-      const r = await analyserDocumentIA(
-        { candidatId, prompt: PROMPT_CASIER_IDENTITE, imageUrl: document.url },
-        deps
-      );
+      const r = await lireDocument('casier-identite', '#4', candidatId, PROMPT_CASIER_IDENTITE, document.url, deps);
 
       return {
         lisible: booleen(r.lisible),
@@ -178,10 +183,7 @@ export function creerVerificateurCasierIA(
         return { lisible: false, mentionAuCasier: false, motif: 'Casier judiciaire manquant' };
       }
 
-      const r = await analyserDocumentIA(
-        { candidatId, prompt: PROMPT_CASIER_CONTENU, imageUrl: document.url },
-        deps
-      );
+      const r = await lireDocument('casier-contenu', '#4', candidatId, PROMPT_CASIER_CONTENU, document.url, deps);
 
       // Réponse ambiguë (mentionAuCasier absent ou non booléen) : lecture non
       // concluante plutôt que « vierge » par défaut.

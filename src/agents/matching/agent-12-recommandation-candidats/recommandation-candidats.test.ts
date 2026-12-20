@@ -67,7 +67,7 @@ test('Agent #12 : profils anonymisés — aucun nom, téléphone ni email', asyn
   for (const r of resultats) {
     assert.deepEqual(
       Object.keys(r).sort(),
-      ['competences', 'niveauSeniorite', 'reference', 'scoreCompatibilite', 'scoreProfil']
+      ['competences', 'moteur', 'niveauSeniorite', 'reference', 'scoreCompatibilite', 'scoreProfil']
     );
   }
   const brut = JSON.stringify(resultats);

@@ -1,8 +1,10 @@
 import {
   getCandidat,
   commiterTariffCountrySiAbsent,
-  setPalierValideActuel,
+  recalculerPalierValide,
+  lireDernieresDeclarationsCv,
   upsertCertificationNiveau,
+  type TypePiece,
   getCertificationsNiveaux,
   creerCorrectionCv,
   getCorrectionCvOuverte,
@@ -17,9 +19,14 @@ import {
   type DossierPieceIdentite,
   type LecteurPieceIdentite,
 } from '../agent-1a-capture-identite';
-import { verifierDiplome, DonneesCvPourDiplome } from '../agent-2-diplomes';
-import { verifierExperience, DonneesCvPourExperience } from '../agent-3-experience';
-import { verifierIntegrite, niveau4DefinitivementRejete } from '../agent-4-integrite';
+import { verifierDiplome, DonneesCvPourDiplome, type VerificateurDiplome } from '../agent-2-diplomes';
+import { verifierExperience, DonneesCvPourExperience, type VerificateurAttestation } from '../agent-3-experience';
+import { verifierIntegrite, niveau4DefinitivementRejete, type VerificateurCasier } from '../agent-4-integrite';
+import {
+  creerVerificateurAttestationIA,
+  creerVerificateurCasierIA,
+  creerVerificateurDiplomeIA,
+} from '../verificateurs-ia';
 import {
   notifierSuspensionNiveau,
   notifierChoixCorrection,
@@ -30,19 +37,11 @@ import {
   notifierCvIllisible,
 } from '../../communication/agent-16-notification';
 import type { DocumentSoumis, ResultatVerificationNiveau } from '../types';
-import type { PalierCandidat, StatutCertificationNiveau } from '../../../shared/types';
+import type { DeclarationsDiplomes, DeclarationsExperiences } from '../declarations';
+import { documentPourLecture } from '../documents';
+import { analyserCv, type IssueAnalyseCv } from '../../analyse-cv/agent-8-analyse-cv';
+import type { PalierCandidat } from '../../../shared/types';
 
-const NIVEAU_VERS_PALIER: Record<number, PalierCandidat> = {
-  1: 'bronze',
-  2: 'argent',
-  3: 'or',
-  4: 'diamant',
-};
-const ORDRE_PALIER: PalierCandidat[] = ['bronze', 'argent', 'or', 'diamant'];
-
-function rangPalier(p: PalierCandidat): number {
-  return ORDRE_PALIER.indexOf(p);
-}
 
 export interface UploadDocumentsInput {
   candidatId: string;
@@ -69,12 +68,34 @@ export interface ResultatOrchestrationCertification {
   palierValideActuel: PalierCandidat | null;
 }
 
+// Lecteurs et vérificateurs, créés pour un candidat donné. Par défaut (étape 2, 17/12/2026) :
+// les lectures réelles par le routeur IA de l'Agent #22 (une tâche par type de document).
+// Sans la clause d'analyse IA acceptée (CGU), ou si l'IA ne peut pas conclure, le niveau
+// reste `en_attente` : aucune image ne part, aucun candidat n'est pénalisé. Les tests
+// injectent des lecteurs simulés.
 export interface DependancesOrchestrateur {
-  // Lecteur de pièce d'identité, créé pour un candidat donné. Par défaut : DeepSeek
-  // Vision via l'Agent #22, qui refuse tant que la clause CGU n'est pas vérifiable.
-  lecteurPieceIdentite?: (candidatId: string) => LecteurPieceIdentite;
-  // Lecteur de CV (texte extrait du PDF/Word, lu par DeepSeek via l'Agent #22).
-  lecteurCv?: (candidatId: string) => LecteurCv;
+  lecteurPieceIdentite?: (candidatId: string) => LecteurPieceIdentite; // #1a
+  lecteurCv?: (candidatId: string) => LecteurCv; // #1 (texte extrait du PDF/Word)
+  verificateurDiplome?: (candidatId: string) => VerificateurDiplome; // #2
+  verificateurAttestation?: (candidatId: string) => VerificateurAttestation; // #3
+  verificateurCasier?: (candidatId: string) => VerificateurCasier; // #4
+  // Lecture du CV par l'Agent #8 (profil, score, déclarations du CV ; C2 et V2, DT-046).
+  analyseCv?: (candidatId: string, document: DocumentSoumis) => Promise<IssueAnalyseCv>;
+  // Dernières déclarations du CV (C2) ; null si aucun CV n'a encore été lu.
+  lireDeclarations?: typeof lireDernieresDeclarationsCv;
+  // Pièce déjà déposée, relue quand le CV arrive après elle (C2).
+  relirePiece?: (chemin: string, type: TypePiece) => Promise<DocumentSoumis>;
+}
+
+const MOTIF_CV_NON_LU = /CV n'a pas encore été lu/;
+
+async function declarationsDuCv(
+  candidatId: string,
+  lire: typeof lireDernieresDeclarationsCv
+): Promise<{ diplomes: DeclarationsDiplomes; experiences: DeclarationsExperiences }> {
+  const d = await lire(candidatId);
+  if (!d) return { diplomes: { cvLu: false }, experiences: { cvLu: false } };
+  return { diplomes: { cvLu: true, diplomes: d.diplomes }, experiences: { cvLu: true, experiences: d.experiences } };
 }
 
 // Agent #23 — orchestrateur du pipeline de certification (#1 -> #2 -> #3 -> #4).
@@ -128,23 +149,57 @@ export async function traiterUploadDocuments(
     await traiterResultatNiveau(input.candidatId, candidat.email, resultatNiveau1);
   }
 
+  // CV envoyé : lecture par l'Agent #8 (V2 : profil et score pour la recherche des recruteurs ;
+  // C2 : études et expériences déclarées, rattachées à cette version du CV). Une lecture
+  // impossible (clause IA, panne) laisse les niveaux 2 et 3 « indéterminés », sans pénalité.
+  let cvLuMaintenant = false;
+  if (input.documentCv) {
+    try {
+      const issue = await (dependances.analyseCv ?? ((c, d) => analyserCv(c, d)))(input.candidatId, input.documentCv);
+      cvLuMaintenant = issue.statut === 'ok';
+    } catch (erreur) {
+      console.error('[#23] lecture du CV par #8 impossible', erreur instanceof Error ? erreur.name : typeof erreur);
+    }
+  }
+  const lireDeclarations = dependances.lireDeclarations ?? lireDernieresDeclarationsCv;
+  const declarations =
+    input.documentDiplome || input.documentAttestationTravail || cvLuMaintenant
+      ? await declarationsDuCv(input.candidatId, lireDeclarations)
+      : null;
+
+  // Pièce des niveaux 2 ou 3 déposée avant le CV : relue maintenant que le CV est lu.
+  if (cvLuMaintenant && declarations) {
+    const enAttenteDuCv = (await getCertificationsNiveaux(input.candidatId)).filter(
+      (n) => (n.niveau === 2 || n.niveau === 3) && n.statut === 'en_attente' && n.documentUrl && MOTIF_CV_NON_LU.test(n.motifBlocage ?? '')
+    );
+    const relire = dependances.relirePiece ?? ((chemin: string, type: TypePiece) => documentPourLecture({ chemin, type }));
+    for (const n of enAttenteDuCv) {
+      if (n.niveau === 2 && !input.documentDiplome) input.documentDiplome = await relire(n.documentUrl as string, 'diplome');
+      if (n.niveau === 3 && !input.documentAttestationTravail) {
+        input.documentAttestationTravail = await relire(n.documentUrl as string, 'attestation_travail');
+      }
+    }
+  }
+
   let resultatNiveau3: ResultatVerificationNiveau | undefined;
   if (input.documentDiplome) {
     const resultatNiveau2 = await verifierDiplome(
       input.documentDiplome,
-      input.donneesCvPourDiplome ?? {}
+      input.donneesCvPourDiplome ?? { declarations: declarations?.diplomes ?? { cvLu: false } },
+      (dependances.verificateurDiplome ?? creerVerificateurDiplomeIA)(input.candidatId)
     );
     resultats.push(resultatNiveau2);
-    await traiterResultatNiveau(input.candidatId, candidat.email, resultatNiveau2);
+    await traiterResultatNiveau(input.candidatId, candidat.email, resultatNiveau2, input.documentDiplome.chemin);
   }
 
   if (input.documentAttestationTravail) {
     resultatNiveau3 = await verifierExperience(
       input.documentAttestationTravail,
-      input.donneesCvPourExperience ?? {}
+      input.donneesCvPourExperience ?? { declarations: declarations?.experiences ?? { cvLu: false } },
+      (dependances.verificateurAttestation ?? creerVerificateurAttestationIA)(input.candidatId)
     );
     resultats.push(resultatNiveau3);
-    await traiterResultatNiveau(input.candidatId, candidat.email, resultatNiveau3);
+    await traiterResultatNiveau(input.candidatId, candidat.email, resultatNiveau3, input.documentAttestationTravail.chemin);
   }
 
   if (input.documentCasierJudiciaire) {
@@ -172,7 +227,8 @@ export async function traiterUploadDocuments(
               dateNaissance: candidat.dateNaissance,
               lieuNaissance: candidat.lieuNaissance,
             }
-          : null
+          : null,
+        (dependances.verificateurCasier ?? creerVerificateurCasierIA)(input.candidatId)
       );
       resultats.push(resultatNiveau4);
       await traiterResultatNiveau(input.candidatId, candidat.email, resultatNiveau4);
@@ -198,13 +254,9 @@ export async function traiterUploadDocuments(
   // Basé sur l'état PERSISTÉ complet (pas seulement les niveaux traités dans
   // cet appel) : un upload partiel ne doit pas faire "oublier" un niveau
   // validé lors d'un appel précédent.
-  const tousLesNiveaux = await getCertificationsNiveaux(input.candidatId);
-  const plusHautNiveauValide = calculerPlusHautNiveauValideContigu(tousLesNiveaux);
-  const palierValideActuel = plafonnerAuPalierPaye(plusHautNiveauValide, candidat.palierPaye);
-
-  if (palierValideActuel !== candidat.palierValideActuel) {
-    await setPalierValideActuel(input.candidatId, palierValideActuel);
-  }
+  // V1 (DT-046) : une seule règle, dans la base (plus haut niveau validé sans trou, plafonné
+  // au palier payé), appliquée aussi à chaque paiement confirmé : l'ordre ne compte plus.
+  const palierValideActuel = await recalculerPalierValide(input.candidatId);
 
   // TODO (hors scope) : si palierValideActuel < candidat.palierPaye, rapport
   // PDF détaillé des pièces manquantes (§3.2) — reste à construire.
@@ -222,10 +274,12 @@ export async function traiterUploadDocuments(
 async function traiterResultatNiveau(
   candidatId: string,
   email: string,
-  resultat: ResultatVerificationNiveau
+  resultat: ResultatVerificationNiveau,
+  cheminPiece?: string
 ): Promise<void> {
   await upsertCertificationNiveau(candidatId, {
     niveau: resultat.niveau,
+    documentUrl: cheminPiece,
     statut: resultat.statut,
     motifBlocage: resultat.motifBlocage,
     suspenduJusquA: resultat.suspenduJusquA,
@@ -323,7 +377,8 @@ export async function confirmerPaiementEtCorriger(
   correctionId: string,
   documentCorrige: DocumentSoumis,
   donneesCvCorrigees: DonneesCvPourDiplome & DonneesCvPourExperience,
-  transactionId?: string
+  transactionId?: string,
+  dependances: DependancesOrchestrateur = {}
 ): Promise<ResultatOrchestrationCertification> {
   const correction = await getCorrectionCv(correctionId);
 
@@ -347,40 +402,8 @@ export async function confirmerPaiementEtCorriger(
           donneesCvPourExperience: donneesCvCorrigees,
         };
 
-  return traiterUploadDocuments(inputRelance);
+  return traiterUploadDocuments(inputRelance, dependances);
 }
 
 // --- Calculs -----------------------------------------------------------
 
-// "Plus haut niveau réellement validé" = le plus haut niveau pour lequel tous
-// les niveaux inférieurs sont eux aussi validés (une chaîne sans trou).
-function calculerPlusHautNiveauValideContigu(
-  niveaux: Array<{ niveau: number; statut: StatutCertificationNiveau }>
-): number {
-  let plusHaut = 0;
-  for (let niveau = 1; niveau <= 4; niveau++) {
-    const resultat = niveaux.find((n) => n.niveau === niveau);
-    if (resultat?.statut === 'valide') {
-      plusHaut = niveau;
-    } else {
-      break;
-    }
-  }
-  return plusHaut;
-}
-
-// BACKEND_SPEC.md §3.2 : plafonné au palier payé. Cas non couvert par la
-// contrainte SQL (chk_palier_plafonne laisse passer un palier_valide_actuel
-// non nul même si palier_paye est nul) : c'est donc Agent #23 qui impose,
-// côté applicatif, qu'aucun palier n'est certifié sans palier payé.
-function plafonnerAuPalierPaye(
-  plusHautNiveauValide: number,
-  palierPaye: PalierCandidat | null
-): PalierCandidat | null {
-  if (plusHautNiveauValide === 0 || !palierPaye) {
-    return null;
-  }
-
-  const palierAtteint = NIVEAU_VERS_PALIER[plusHautNiveauValide];
-  return rangPalier(palierAtteint) <= rangPalier(palierPaye) ? palierAtteint : palierPaye;
-}

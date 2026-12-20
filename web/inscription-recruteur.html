@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0A192C">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://*.lambda-url.af-south-1.on.aws; form-action 'none'; base-uri 'none'">
+<!-- Adresse de l'API : vide = même site que cette page ; sinon l'adresse de la fonction Lambda (af-south-1). -->
+<meta name="elitejob-api" content="">
+<title>Créer mon compte recruteur · Elite Job</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="inscription-recruteur.js"></script>
+</head>
+<body>
+<header><a class="logo" href="./">Elite<span>Job</span></a>
+<nav><a href="connexion.html?espace=recruteur">J'ai déjà un compte</a></nav></header>
+<main>
+  <h1>Créer mon compte recruteur</h1>
+  <p class="chapo">Trouvez des cadres dont l'identité, les diplômes, l'expérience et le casier ont été vérifiés. Après l'inscription, votre entreprise est certifiée à partir de son RCCM et de son IFU.</p>
+  <div id="message" class="message" hidden></div>
+  <form id="formulaire" class="formulaire" novalidate>
+    <h2>Votre entreprise</h2>
+    <div class="ligne">
+      <div><label for="entreprise">Nom de l'entreprise (comme sur le RCCM)</label><input id="entreprise" required maxlength="200"></div>
+      <div><label for="pays">Pays du registre de commerce</label><select id="pays" required><option value="">Chargement…</option></select></div>
+    </div>
+    <h2>Vous</h2>
+    <div class="ligne">
+      <div><label for="nom">Nom</label><input id="nom" autocomplete="family-name" required maxlength="100"></div>
+      <div><label for="prenoms">Prénoms</label><input id="prenoms" autocomplete="given-name" required maxlength="150"></div>
+    </div>
+    <div class="ligne">
+      <div><label for="email">Adresse email professionnelle</label><input id="email" type="email" autocomplete="email" required></div>
+      <div><label for="fonction">Fonction</label><input id="fonction" autocomplete="organization-title" maxlength="100"></div>
+    </div>
+    <label for="telephone">Téléphone (avec l'indicatif, ex. +225…)</label>
+    <input id="telephone" type="tel" autocomplete="tel">
+    <div id="bloc-cgu" hidden>
+      <label class="case"><input type="checkbox" id="accepte"> <span>J'ai lu et j'accepte, au nom de mon entreprise, les <a id="lien-cgu" href="#" target="_blank" rel="noopener">conditions générales d'utilisation</a> (version <span id="version-cgu"></span>).</span></label>
+    </div>
+    <div class="actions"><button type="submit" id="creer" class="action" disabled>Créer mon compte</button></div>
+  </form>
+</main>
+<footer><div class="slogan">Connecting Talent. Creating Opportunities.</div>© 2026 Elite Job · <a href="cgu.html">CGU</a><a href="mentions-legales.html">Mentions légales</a></footer>
+</body>
+</html>

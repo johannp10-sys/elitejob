@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#0A192C">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://*.supabase.co https://*.lambda-url.af-south-1.on.aws; form-action 'none'; base-uri 'none'">
+<!-- Adresse de l'API : vide = même site que cette page ; sinon l'adresse de la fonction Lambda (af-south-1). -->
+<meta name="elitejob-api" content="">
+<title>Mon espace candidat · Elite Job</title>
+<link rel="stylesheet" href="style.css">
+<script type="module" src="espace-candidat.js"></script>
+</head>
+<body>
+<header><a class="logo" href="./">Elite<span>Job</span></a>
+<nav><a href="#certification">Certification</a><a href="#gratuits">Services gratuits</a><a href="#simulation">Entretien</a><a href="#offres">Offres</a><a href="#avis">Avis</a><a href="#" id="deconnexion" class="bouton-nav">Me déconnecter</a></nav></header>
+
+<section class="hero compact">
+  <div class="dedans">
+    <span class="pastille">Espace candidat</span>
+    <h1 id="bonjour">Mon espace</h1>
+    <div class="bandeau"><p id="resume"></p><span id="visibilite" class="badge"></span></div>
+  </div>
+</section>
+
+<main>
+  <div id="message" class="message" hidden role="status" aria-live="polite"></div>
+  <!-- Prochaine étape selon l'état du dossier (C1 et interface 05, audit du 19/12/2026). -->
+  <section class="a-faire" id="a-faire" aria-labelledby="titre-a-faire" hidden></section>
+  <div class="compteurs clair" id="compteurs" aria-label="Mes statistiques du mois" hidden></div>
+
+  <p class="surtitre">Des talents révélés</p>
+  <h2 id="certification">Ma certification</h2>
+  <p class="aide">Quatre niveaux qui s’ajoutent l’un à l’autre. Les recruteurs vous voient à partir du palier Or validé.</p>
+  <div class="paliers" id="niveaux"></div>
+  <p><a id="lien-pieces" class="action" href="#">Envoyer ou compléter mes pièces</a></p>
+
+  <p class="surtitre">Pour avancer sans frais</p>
+  <h2 id="gratuits">Mes services gratuits</h2>
+
+  <form class="service" id="form-diagnostic" novalidate>
+    <span class="etiquette gratuit">Gratuit</span>
+    <h3>Diagnostic de mon CV</h3>
+    <p class="aide">Présentation, fautes d’orthographe, dates qui ne collent pas : nous relisons votre CV et vous montrons quoi corriger. Rien n’est enregistré.</p>
+    <label for="cv-diagnostic">Votre CV (PDF ou Word .docx, 10 Mo au plus)</label>
+    <input id="cv-diagnostic" type="file" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document">
+    <div class="actions"><button type="submit" class="action">Analyser mon CV</button></div>
+    <div class="resultat" id="resultat-diagnostic" aria-live="polite"></div>
+  </form>
+
+  <form class="service" id="form-conseils" novalidate>
+    <span class="etiquette gratuit">Gratuit</span>
+    <h3>Conseils RH personnalisés</h3>
+    <p class="aide">Pour un poste qui vous intéresse : les questions probables, ce qu’il faut préparer et nos conseils, d’après les compétences de votre profil.</p>
+    <div class="ligne">
+      <div><label for="offre-conseils">Une offre de la liste</label><select id="offre-conseils"></select></div>
+      <div><label for="titre-conseils">Ou l’intitulé du poste</label><input id="titre-conseils" maxlength="200" placeholder="Ex. : Ingénieur génie civil"></div>
+    </div>
+    <div class="actions"><button type="submit" class="action">Recevoir mes conseils</button></div>
+    <div class="resultat" id="resultat-conseils" aria-live="polite"></div>
+  </form>
+
+  <p class="surtitre">Pour décrocher le poste</p>
+  <h2 id="simulation">Simulation d’entretien</h2>
+  <div class="service" id="bloc-simulation">
+    <span class="etiquette payant">Payant</span>
+    <h3>Entraînez-vous comme en vrai</h3>
+    <p class="aide">Six questions d’après le poste et votre CV, vos réponses une à une, puis une note, des retours et la réponse conseillée pour chaque question.</p>
+    <div id="simulation-contenu"></div>
+  </div>
+
+  <h2>Commentaires des recruteurs</h2>
+  <p class="aide">Les recruteurs commentent votre profil sans connaître votre identité. Chaque commentaire est contrôlé avant de vous parvenir.</p>
+  <ul class="liste" id="commentaires"></ul>
+
+  <h2 id="offres">Offres pour mon profil</h2>
+  <ul class="liste" id="liste-offres"></ul>
+
+  <h2 id="services">Certification et services payants</h2>
+  <p class="aide">Prix de votre pays. Pour un palier, vous ne payez que la différence avec le palier déjà payé : le montant exact s’affiche avant le paiement.</p>
+  <div class="cartes" id="tarifs"></div>
+  <div id="facture"></div>
+
+  <h2 id="documents">Mes documents</h2>
+  <p class="aide">Vos documents rédigés à partir de votre CV, retrouvés à chaque connexion, sur n’importe quel appareil.</p>
+  <div id="documents-droits"></div>
+  <ul class="liste" id="liste-documents"></ul>
+  <div id="document-ouvert"></div>
+
+  <h2>Mes commandes</h2>
+  <ul class="liste" id="commandes"></ul>
+
+  <h2 id="coordonnees">Mes coordonnées</h2>
+  <details id="bloc-contact">
+    <summary>Changer mon téléphone, WhatsApp ou email</summary>
+    <p class="aide">Votre nom et votre identité, vérifiés sur votre pièce d’identité, ne se modifient pas. Le nouveau contact n’est enregistré qu’après confirmation.</p>
+    <form id="form-contact" class="formulaire" novalidate>
+      <div class="ligne">
+        <div><label for="contact-canal">Contact à changer</label>
+          <select id="contact-canal"><option value="telephone">Téléphone</option><option value="whatsapp">WhatsApp</option><option value="email">Email</option></select></div>
+        <div><label for="contact-valeur">Nouveau contact</label><input id="contact-valeur" maxlength="200" placeholder="+22670000000 ou nom@exemple.com"></div>
+      </div>
+      <button type="submit" class="action secondaire">Recevoir la confirmation</button>
+      <div id="bloc-code-contact" hidden>
+        <label for="code-contact">Code reçu par SMS (5 chiffres)</label>
+        <div class="ligne-code"><input id="code-contact" inputmode="numeric" maxlength="5" autocomplete="one-time-code"><button type="button" id="confirmer-contact" class="action">Confirmer</button></div>
+      </div>
+    </form>
+  </details>
+
+  <h2 id="avis">Avis et commentaires</h2>
+  <div id="mon-avis"></div>
+  <div id="avis-publies"></div>
+</main>
+<footer><div class="slogan">Connecting Talent. Creating Opportunities.</div>© 2026 Elite Job · <a href="cgu.html">CGU</a><a href="mentions-legales.html">Mentions légales</a></footer>
+</body>
+</html>

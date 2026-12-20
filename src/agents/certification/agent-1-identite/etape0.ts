@@ -10,13 +10,15 @@ import {
   marquerVerificationConsommee,
   marquerVerificationVerifiee,
   incrementerTentativesVerification,
+  compterVerificationsDepuis,
   marquerTelephoneVerifie,
   marquerEmailVerifie,
   appliquerChangementContact,
   type VerificationContact,
 } from '../../transversal/agent-21-supabase';
-import { EnvoyeurSms, envoyeurSmsSimule } from './sms';
-import { EnvoyeurEmail, envoyeurEmailSimule } from './email';
+import { EnvoyeurSms, envoyeurSmsNiveau1ParDefaut } from './sms';
+import { EnvoyeurEmail, envoyeurEmailNiveau1ParDefaut } from './email';
+import { urlPubliqueElitejob } from '../../../shared/configuration';
 
 // Étape 0 (Agent #1) : vérification téléphone/email avant toute autre étape
 // de certification. Cf. BACKEND_SPEC.md §4 : code SMS 5 chiffres, expiration
@@ -30,6 +32,7 @@ import { EnvoyeurEmail, envoyeurEmailSimule } from './email';
 
 const TAILLE_CODE_SMS = 5;
 const DUREE_EXPIRATION_SMS_MS = 120_000; // 120s, BACKEND_SPEC.md §4
+const TENTATIVES_MAX_CODE = 5;
 // Durée non spécifiée par BACKEND_SPEC.md pour le lien email — choix
 // raisonnable (24h), à ajuster si besoin.
 const DUREE_EXPIRATION_EMAIL_MS = 24 * 60 * 60 * 1000;
@@ -40,6 +43,13 @@ const FORMAT_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 export class TelephoneOuEmailDejaUtiliseError extends Error {}
 export class CodeInvalideOuExpireError extends Error {}
 export class ContactInvalideError extends Error {}
+export class TelephoneDejaVerifieError extends Error {}
+export class CodeTropRapprocheError extends Error {}
+
+// Délai minimal entre deux envois de code au même numéro (coût des SMS, abus).
+const DELAI_ENTRE_DEUX_CODES_MS = 60_000;
+/** Changements de contact : 10 demandes par jour au plus et par candidat (SMS payants, DT-054). */
+const CHANGEMENTS_CONTACT_MAX_PAR_JOUR = 10;
 
 export type CanalContact = 'telephone' | 'email' | 'whatsapp';
 
@@ -63,8 +73,8 @@ function genererCodeSms(): string {
 
 // Envoie un code à 5 chiffres au numéro donné (téléphone ou WhatsApp). Le code est
 // lié à ce numéro précis (`cible`).
-// TODO : pour le canal WhatsApp, envoyer réellement via WhatsApp (fournisseur non
-// choisi) ; l'envoi passe pour l'instant par l'abstraction SMS simulée.
+// Le canal WhatsApp reçoit pour l'instant son code par SMS sur ce même numéro (aucun
+// fournisseur WhatsApp choisi).
 async function demarrerVerificationNumero(
   candidatId: string,
   canal: 'telephone' | 'whatsapp',
@@ -79,22 +89,41 @@ async function demarrerVerificationNumero(
   await creerVerificationContact({ candidatId, canal, valeur: code, cible: numero, expireLe });
   await envoyeur.envoyer(
     numero,
-    `Elite Job — votre code de vérification : ${code} (valide 2 minutes)`
+    `Elite Job : votre code de vérification est ${code} (valable 2 minutes)`
   );
 }
 
 export function demarrerVerificationTelephone(
   candidatId: string,
   telephone: string,
-  envoyeur: EnvoyeurSms = envoyeurSmsSimule
+  envoyeur: EnvoyeurSms = envoyeurSmsNiveau1ParDefaut()
 ): Promise<void> {
   return demarrerVerificationNumero(candidatId, 'telephone', telephone, envoyeur);
+}
+
+// Espace candidat (C1, audit du 19/12/2026, DT-046) : envoie le code SMS au numéro de
+// l'inscription. Refusé si le numéro est déjà confirmé ou si un code vient de partir.
+export async function envoyerCodeTelephoneInscrit(
+  candidatId: string,
+  envoyeur: EnvoyeurSms = envoyeurSmsNiveau1ParDefaut(),
+  maintenant: Date = new Date()
+): Promise<void> {
+  const candidat = await getCandidat(candidatId);
+  if (candidat.telephoneVerifie) throw new TelephoneDejaVerifieError('Numéro déjà confirmé');
+  const precedent = await getVerificationActive(candidatId, 'telephone');
+  if (precedent && precedent.cible === candidat.telephone) {
+    const envoyeLe = precedent.expireLe.getTime() - DUREE_EXPIRATION_SMS_MS;
+    if (maintenant.getTime() - envoyeLe < DELAI_ENTRE_DEUX_CODES_MS) {
+      throw new CodeTropRapprocheError('Un code vient d\'être envoyé : attendez une minute avant d\'en demander un autre');
+    }
+  }
+  await demarrerVerificationNumero(candidatId, 'telephone', candidat.telephone, envoyeur);
 }
 
 export function demarrerVerificationWhatsapp(
   candidatId: string,
   numeroWhatsapp: string,
-  envoyeur: EnvoyeurSms = envoyeurSmsSimule
+  envoyeur: EnvoyeurSms = envoyeurSmsNiveau1ParDefaut()
 ): Promise<void> {
   return demarrerVerificationNumero(candidatId, 'whatsapp', numeroWhatsapp, envoyeur);
 }
@@ -139,6 +168,10 @@ export async function confirmerCodeContact(
   if (verification.expireLe.getTime() < Date.now()) {
     throw new CodeInvalideOuExpireError('Code expiré');
   }
+  // Cinq essais au plus par code (un code à 5 chiffres ne doit pas pouvoir être deviné).
+  if (verification.tentatives >= TENTATIVES_MAX_CODE) {
+    throw new CodeInvalideOuExpireError('Trop d\'essais : demandez un nouveau code');
+  }
   if (verification.valeur !== code) {
     await incrementerTentativesVerification(verification.id);
     throw new CodeInvalideOuExpireError('Code incorrect');
@@ -158,7 +191,7 @@ export function confirmerCodeWhatsapp(candidatId: string, code: string): Promise
 export async function demarrerVerificationEmail(
   candidatId: string,
   email: string,
-  envoyeur: EnvoyeurEmail = envoyeurEmailSimule
+  envoyeur: EnvoyeurEmail = envoyeurEmailNiveau1ParDefaut()
 ): Promise<void> {
   await invaliderVerificationsPrecedentes(candidatId, 'email');
 
@@ -168,7 +201,7 @@ export async function demarrerVerificationEmail(
   await creerVerificationContact({ candidatId, canal: 'email', valeur: token, cible: email, expireLe });
   await envoyeur.envoyer(
     email,
-    `Confirmez votre email Elite Job : https://elitejob.example/verifier-email?token=${token}`
+    `Confirmez votre email Elite Job : ${urlPubliqueElitejob()}/verifier-email.html?token=${token}`
   );
 }
 
@@ -190,6 +223,16 @@ export async function demarrerChangementContact(
   nouveauContact: string,
   envoyeurs: { sms?: EnvoyeurSms; email?: EnvoyeurEmail } = {}
 ): Promise<void> {
+  // Limite de fréquence AVANT tout contrôle d'unicité (pas d'énumération, pas d'envois en masse) :
+  // une demande par minute et par canal, 10 par jour.
+  const maintenant = Date.now();
+  if (await compterVerificationsDepuis(candidatId, new Date(maintenant - DELAI_ENTRE_DEUX_CODES_MS), canal) > 0) {
+    throw new CodeTropRapprocheError('Une confirmation vient d\'être envoyée : attendez une minute avant d\'en demander une autre');
+  }
+  if (await compterVerificationsDepuis(candidatId, new Date(maintenant - 86_400_000)) >= CHANGEMENTS_CONTACT_MAX_PAR_JOUR) {
+    throw new CodeTropRapprocheError('Trop de demandes aujourd\'hui : réessayez demain');
+  }
+
   const candidat = await getCandidat(candidatId);
   const actuel =
     canal === 'telephone' ? candidat.telephone : canal === 'email' ? candidat.email : candidat.numeroWhatsapp;

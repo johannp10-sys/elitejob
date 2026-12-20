@@ -28,5 +28,14 @@
 ### R-CGU — règle juridique (précision du fondateur, 26/09/2026)
 - Toute question juridique se règle au niveau des CGU (DT-011). **Dès que les clauses des CGU sont validées (revue par un conseil juridique local) et que l'acceptation par le candidat est tracée en base, toutes les barrières juridiques sont levées** : le refus par défaut de l'Agent #22 cède et les vérificateurs réels peuvent être branchés. Aucune autre barrière juridique ailleurs. Reporte-le dans `CLAUDE.md` (§0 Agent #22 et §7 point 5) et dans `DECISIONS_TECHNIQUES.md`.
 
+### R-F1 — prix de l'analyse multi-CV (audit du 19/12/2026) — décision du fondateur, 20/12/2026
+- Tranches de 50 CV, prix dégressif, calcul progressif (chaque CV au prix de sa tranche) ; plafond de 500 CV inchangé. Montants de départ validés : voir DT-051. **Appliqué** : migration `20261220010000_prix_multi_cv_progressif.sql`, à relire et pousser par le fondateur.
+
+### R-AUDIT — arbitrages de l'audit du 19/12/2026 — décisions du fondateur, 20/12/2026 (DT-053)
+- C3 : 100 % IA, pas de réexamen humain. R1 : certification payée avant la vérification, au tarif du pays déclaré (« on certifie ce qui est déclaré, on paie le processus »). R3 : accès illimité = candidats du pays du recruteur (pays de résidence déclaré, déjà tranché le 26/09/2026), pendant la période de la formule. F2 : PayDunya (SN, CI), système multi-agrégateur. F3 : réservation d'un avoir 2 mois. I1, I3 : priorités ; 7 jours.
+
+### R-PROFIL — modification du profil — décision du fondateur, 20/12/2026 (DT-054)
+- Candidat : identité vérifiée sur la pièce non modifiable ; téléphone, email, etc. modifiables. Recruteur : email, téléphone ou nom du responsable modifiables ; nom de l'entreprise figé une fois RCCM et IFU confirmés (une autre entreprise = un autre compte).
+
 ### Questions qui restent au fondateur (je ne tranche pas)
 - Q-001 (go pour pousser la migration CV niveau 1), Q-004 (dépendances PDF/Word), Q-005, Q-006, Q-008 (archivage CLAUDE_2 à CLAUDE_10, GitHub), Q-009 (prochain chantier). Recommandation de Claude Code sur Q-009 (Agent #19 puis extracteur) : cohérente avec R-CGU.

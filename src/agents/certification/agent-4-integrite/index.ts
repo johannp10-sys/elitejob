@@ -1,5 +1,6 @@
 import type { DocumentSoumis, ResultatVerificationNiveau } from '../types';
 import { DUREE_SUSPENSION_MS } from '../constants';
+import { lireOuAttendre } from '../attente-ia';
 import { normaliserTexte } from '../../../shared/normalisation';
 import {
   VerificateurCasier,
@@ -92,7 +93,10 @@ export async function verifierIntegrite(
   });
 
   // Étape 1 — identité.
-  const lecture = await verificateur.lireIdentite(documentCasier);
+  // Lecture IA impossible pour l'instant : en attente, la resoumission n'est pas consommée.
+  const lectureIdentite = await lireOuAttendre(4, () => verificateur.lireIdentite(documentCasier));
+  if (!lectureIdentite.ok) return lectureIdentite.resultat;
+  const lecture = lectureIdentite.valeur;
   if (!lecture.lisible) {
     return resoumissionPossible(lecture.motif ?? 'Casier judiciaire illisible');
   }
@@ -107,7 +111,9 @@ export async function verifierIntegrite(
   }
 
   // Étape 2 — contenu. À partir d'ici, plus aucune resoumission possible.
-  const contenu = await verificateur.lireContenu(documentCasier);
+  const lectureContenu = await lireOuAttendre(4, () => verificateur.lireContenu(documentCasier));
+  if (!lectureContenu.ok) return lectureContenu.resultat;
+  const contenu = lectureContenu.valeur;
   if (!contenu.lisible) {
     // Échec de lecture technique, pas une décision : vérification à relancer
     // sur le même document (pas une resoumission du candidat).

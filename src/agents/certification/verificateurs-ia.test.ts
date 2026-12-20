@@ -9,41 +9,75 @@ import {
 import { verifierDiplome } from './agent-2-diplomes';
 import { verifierExperience } from './agent-3-experience';
 import { creerScoreurCompatibiliteIA } from '../matching/agent-10-matching/scoreur-deepseek';
+import { verifierIntegrite } from './agent-4-integrite';
 import {
   ConsentementAnalyseIAAbsentError,
-  AnalyseIAIndisponibleError,
-  dependancesAgent22ParDefaut,
-  type DependancesAgent22,
+  TacheIAEnAttenteError,
 } from '../transversal/agent-22-deepseek';
-import type { ParametresAppel } from '../transversal/agent-22-deepseek/client';
+import { creerRouteurDeTest } from '../transversal/agent-22-deepseek/routeur-de-test';
 import type { Offre } from '../transversal/agent-21-supabase';
 
 const DOC = { type: 'x', url: 'https://signed.test/doc.jpg' };
 const MAINTENANT = () => new Date('2026-09-25T00:00:00Z');
 
-function deps(reponse: unknown, consent = true): { deps: DependancesAgent22; appels: ParametresAppel[] } {
-  const appels: ParametresAppel[] = [];
-  return {
-    appels,
-    deps: {
-      ...dependancesAgent22ParDefaut({}),
-      consentement: { analyseIAAutorisee: async () => consent },
-      appeler: async (p) => {
-        appels.push(p);
-        return { contenu: JSON.stringify(reponse), usage: { promptTokens: 1, completionTokens: 1 } };
-      },
-      journal: { enregistrer: () => undefined },
-    },
-  };
+function deps(reponse: unknown, consent = true) {
+  return creerRouteurDeTest([reponse], { autorise: consent });
 }
 
-test('sans consentement branché : tous les vérificateurs refusent, aucun appel réseau', async () => {
-  // deps par défaut : refus ; aucun fetch n'est possible car le refus précède l'appel.
-  await assert.rejects(() => creerVerificateurCniIA('c').verifier(DOC), ConsentementAnalyseIAAbsentError);
-  await assert.rejects(() => creerVerificateurDiplomeIA('c').verifier(DOC), ConsentementAnalyseIAAbsentError);
-  await assert.rejects(() => creerVerificateurAttestationIA('c').verifier(DOC), ConsentementAnalyseIAAbsentError);
-  await assert.rejects(() => creerVerificateurCasierIA('c').lireIdentite(DOC), ConsentementAnalyseIAAbsentError);
-  await assert.rejects(() => creerVerificateurCasierIA('c').lireContenu(DOC), ConsentementAnalyseIAAbsentError);
+test('sans clause d\'analyse IA acceptée : tous les vérificateurs refusent, aucune image envoyée', async () => {
+  const { deps: d, appels } = deps({ lisible: true }, false);
+  await assert.rejects(() => creerVerificateurCniIA('c', d).verifier(DOC), ConsentementAnalyseIAAbsentError);
+  await assert.rejects(() => creerVerificateurDiplomeIA('c', d).verifier(DOC), ConsentementAnalyseIAAbsentError);
+  await assert.rejects(() => creerVerificateurAttestationIA('c', d).verifier(DOC), ConsentementAnalyseIAAbsentError);
+  await assert.rejects(() => creerVerificateurCasierIA('c', d).lireIdentite(DOC), ConsentementAnalyseIAAbsentError);
+  await assert.rejects(() => creerVerificateurCasierIA('c', d).lireContenu(DOC), ConsentementAnalyseIAAbsentError);
+  assert.equal(appels.length, 0);
+});
+
+test('chaque lecture passe par sa tâche du routeur, avec l\'agent appelant au journal', async () => {
+  const { deps: d, taches, journal } = creerRouteurDeTest([
+    { lisible: true, typeDocument: 'cni' }, { lisible: true }, { lisible: true },
+    { lisible: true }, { lisible: true, mentionAuCasier: false },
+  ]);
+  await creerVerificateurCniIA('c', d, MAINTENANT).verifier(DOC);
+  await creerVerificateurDiplomeIA('c', d).verifier(DOC);
+  await creerVerificateurAttestationIA('c', d).verifier(DOC);
+  await creerVerificateurCasierIA('c', d).lireIdentite(DOC);
+  await creerVerificateurCasierIA('c', d).lireContenu(DOC);
+  assert.deepEqual(taches, ['analyse-cni', 'analyse-diplome', 'analyse-attestation-travail', 'casier-identite', 'casier-contenu']);
+  assert.deepEqual(journal.map((j) => j.agent), ['#1', '#2', '#3', '#4', '#4']);
+  assert.ok(!JSON.stringify(journal).includes('signed.test'), 'aucune adresse de document au journal');
+});
+
+test('IA en attente (panne, réponse sans « lisible ») : niveaux 2, 3, 4 en attente, jamais suspendus', async () => {
+  const panne = () => creerRouteurDeTest([new Error('réseau')]).deps;
+  const r2 = await verifierDiplome(DOC, {}, creerVerificateurDiplomeIA('c', panne()));
+  const r3 = await verifierExperience(DOC, {}, creerVerificateurAttestationIA('c', deps({ nomEntreprise: 'X' }).deps));
+  const r4 = await verifierIntegrite(
+    DOC,
+    { nom: 'KOUASSI', prenoms: 'Jean', dateNaissance: new Date('1990-04-12T00:00:00Z'), lieuNaissance: 'Abidjan' },
+    creerVerificateurCasierIA('c', panne())
+  );
+  for (const r of [r2, r3, r4]) {
+    assert.equal(r.statut, 'en_attente', JSON.stringify(r));
+    assert.equal(r.suspenduJusquA, undefined);
+  }
+  // Sans clause d'analyse IA : même issue, en attente.
+  const sansClause = await verifierDiplome(DOC, {}, creerVerificateurDiplomeIA('c', deps({ lisible: true }, false).deps));
+  assert.equal(sansClause.statut, 'en_attente');
+});
+
+test('casier (DT-014) : identité confirmée puis lecture du contenu en panne → en attente, pas de rejet', async () => {
+  const { deps: d } = creerRouteurDeTest([
+    { lisible: true, nom: 'KOUASSI', prenoms: 'Jean', dateNaissance: '1990-04-12', lieuNaissance: 'Abidjan', suspicionFalsification: false },
+    new Error('réseau'),
+  ]);
+  const r = await verifierIntegrite(
+    DOC,
+    { nom: 'KOUASSI', prenoms: 'Jean', dateNaissance: new Date('1990-04-12T00:00:00Z'), lieuNaissance: 'Abidjan' },
+    creerVerificateurCasierIA('c', d)
+  );
+  assert.equal(r.statut, 'en_attente');
 });
 
 test('document manquant : pas d\'appel IA, résultat non valide', async () => {
@@ -74,10 +108,9 @@ test('CNI : valide, expirée, illisible, mauvais type, falsification', async () 
 });
 
 test('diplôme IA + Agent #2 réel : une date différente du CV → suspension corrigible (date)', async () => {
-  const verificateur = creerVerificateurDiplomeIA(
-    'c',
-    deps({ lisible: true, dateDiplome: '2019-06-30', nomEtablissement: 'INP-HB', suspicionFalsification: false }).deps
-  );
+  const lecture = { lisible: true, dateDiplome: '2019-06-30', nomEtablissement: 'INP-HB', suspicionFalsification: false };
+  // Deux vérifications successives : une réponse de l'IA pour chacune.
+  const verificateur = creerVerificateurDiplomeIA('c', creerRouteurDeTest([lecture, lecture]).deps);
 
   const resultat = await verifierDiplome(DOC, { dateDiplomeDeclaree: new Date('2021-06-30') }, verificateur);
   assert.equal(resultat.statut, 'suspendu');
@@ -161,8 +194,20 @@ test('scoreur IA : entier borné 0-100, et l\'identifiant du candidat n\'est jam
   }
 });
 
-test('scoreur IA : score invalide → erreur ; sans consentement → refus', async () => {
-  await assert.rejects(() => creerScoreurCompatibiliteIA(deps({ score: 'beaucoup' }).deps).scorer(OFFRE, CANDIDAT), AnalyseIAIndisponibleError);
+test('scoreur IA : score invalide → tâche en attente ; sans consentement → refus', async () => {
+  await assert.rejects(() => creerScoreurCompatibiliteIA(deps({ score: 'beaucoup' }).deps).scorer(OFFRE, CANDIDAT), TacheIAEnAttenteError);
   await assert.rejects(() => creerScoreurCompatibiliteIA(deps({ score: 50 }, false).deps).scorer(OFFRE, CANDIDAT), ConsentementAnalyseIAAbsentError);
-  await assert.rejects(() => creerScoreurCompatibiliteIA().scorer(OFFRE, CANDIDAT), ConsentementAnalyseIAAbsentError);
+});
+
+test('scoreur IA : tâche « score-compatibilite », escalade vers le modèle Pro si le score est invalide', async () => {
+  const { deps: d, appels, taches } = creerRouteurDeTest([{ score: 'beaucoup' }, { score: 64 }], {
+    route: (tache) => ({
+      tache, difficulte: 'moyen', avec_image: false, active: true, max_jetons_sortie: 600, delai_ms: 60000,
+      modele_principal: 'flash', principal_lit_images: true, modele_escalade: 'pro', escalade_lit_images: false,
+      modele_secours: null, secours_lit_images: null,
+    }),
+  });
+  assert.equal(await creerScoreurCompatibiliteIA(d).scorer(OFFRE, CANDIDAT), 64);
+  assert.deepEqual(taches, ['score-compatibilite']);
+  assert.deepEqual(appels.map((a) => a.model), ['flash', 'pro']);
 });

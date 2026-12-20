@@ -1,0 +1,1378 @@
+[
+ {
+  "cas": "recruteur-or_3_sur_150",
+  "largeur": 320,
+  "url": "espace-recruteur.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)"
+  ],
+  "horsFenetre": [],
+  "ancres": [
+   {
+    "ancre": "#offres",
+    "basEntete": 181,
+    "hautTitre": 194,
+    "basTitre": 253,
+    "fenetre": 720,
+    "ok": true
+   },
+   {
+    "ancre": "#analyse",
+    "basEntete": 181,
+    "hautTitre": 194,
+    "basTitre": 253,
+    "fenetre": 720,
+    "ok": true
+   },
+   {
+    "ancre": "#revelations",
+    "basEntete": 181,
+    "hautTitre": 194,
+    "basTitre": 223,
+    "fenetre": 720,
+    "ok": true
+   },
+   {
+    "ancre": "#services",
+    "basEntete": 181,
+    "hautTitre": 194,
+    "basTitre": 253,
+    "fenetre": 720,
+    "ok": true
+   },
+   {
+    "ancre": "#profil",
+    "basEntete": 181,
+    "hautTitre": 194,
+    "basTitre": 224,
+    "fenetre": 720,
+    "ok": true
+   },
+   {
+    "ancre": "#avis",
+    "basEntete": 181,
+    "hautTitre": 194,
+    "basTitre": 224,
+    "fenetre": 720,
+    "ok": true
+   }
+  ],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "recruteur-platinium",
+  "largeur": 320,
+  "url": "espace-recruteur.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)"
+  ],
+  "horsFenetre": [],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "recruteur-forfait_epuise",
+  "largeur": 320,
+  "url": "espace-recruteur.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)"
+  ],
+  "horsFenetre": [],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "recruteur-sans_forfait",
+  "largeur": 320,
+  "url": "espace-recruteur.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)"
+  ],
+  "horsFenetre": [],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "recruteur-non_certifie",
+  "largeur": 320,
+  "url": "espace-recruteur.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)"
+  ],
+  "horsFenetre": [],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "candidat-telephone_a_confirmer",
+  "largeur": 320,
+  "url": "espace-candidat.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)"
+  ],
+  "horsFenetre": [],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "candidat-premier_depot",
+  "largeur": 320,
+  "url": "espace-candidat.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)"
+  ],
+  "horsFenetre": [],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "candidat-en_attente",
+  "largeur": 320,
+  "url": "espace-candidat.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)"
+  ],
+  "horsFenetre": [],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "candidat-attestation_a_corriger",
+  "largeur": 320,
+  "url": "espace-candidat.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)"
+  ],
+  "horsFenetre": [],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "candidat-visible",
+  "largeur": 320,
+  "url": "espace-candidat.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)"
+  ],
+  "horsFenetre": [],
+  "ancres": [
+   {
+    "ancre": "#certification",
+    "basEntete": 181,
+    "hautTitre": 194,
+    "basTitre": 224,
+    "fenetre": 720,
+    "ok": true
+   },
+   {
+    "ancre": "#gratuits",
+    "basEntete": 181,
+    "hautTitre": 194,
+    "basTitre": 223,
+    "fenetre": 720,
+    "ok": true
+   },
+   {
+    "ancre": "#simulation",
+    "basEntete": 181,
+    "hautTitre": 194,
+    "basTitre": 223,
+    "fenetre": 720,
+    "ok": true
+   },
+   {
+    "ancre": "#offres",
+    "basEntete": 181,
+    "hautTitre": 194,
+    "basTitre": 223,
+    "fenetre": 720,
+    "ok": true
+   },
+   {
+    "ancre": "#avis",
+    "basEntete": 181,
+    "hautTitre": 194,
+    "basTitre": 223,
+    "fenetre": 720,
+    "ok": true
+   }
+  ],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "public-index-html",
+  "largeur": 320,
+  "url": "index.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [
+   "label.lecteur-seul « Poste recherché »",
+   "label.lecteur-seul « Pays »",
+   "figcaption.lecteur-seul « Exemple de profil certifié tel que le vo »",
+   "label.lecteur-seul « Secteur »",
+   "label.lecteur-seul « Type de contrat »",
+   "label.lecteur-seul « Ville »"
+  ],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)",
+   "figcaption « Votre parcours mérite d’être lu en entie » 1.12:1 (seuil 4.5)",
+   "figcaption « Vous rencontrez des candidats dont le pa » 1.00:1 (seuil 4.5)"
+  ],
+  "horsFenetre": [],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "public-inscription-candidat-html",
+  "largeur": 320,
+  "url": "inscription-candidat.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)"
+  ],
+  "horsFenetre": [],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "public-inscription-recruteur-html",
+  "largeur": 320,
+  "url": "inscription-recruteur.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)"
+  ],
+  "horsFenetre": [],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "public-connexion-html-espace-recruteur",
+  "largeur": 320,
+  "url": "connexion.html?espace=recruteur",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)"
+  ],
+  "horsFenetre": [],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "public-app-index-html",
+  "largeur": 320,
+  "url": "app/index.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [
+   "label.lecteur-seul « Poste recherché »",
+   "span.lecteur-seul « Rechercher »"
+  ],
+  "contrastes": [
+   "label.lecteur-seul « Poste recherché » 1.00:1 (seuil 4.5)"
+  ],
+  "horsFenetre": [],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "public-depot-pieces-html",
+  "largeur": 320,
+  "url": "depot-pieces.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)"
+  ],
+  "horsFenetre": [],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "console",
+  "largeur": 320,
+  "url": "console.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)"
+  ],
+  "horsFenetre": [],
+  "erreursJs": [
+   "The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a <meta> element."
+  ],
+  "ressources404": []
+ },
+ {
+  "cas": "recruteur-or_3_sur_150",
+  "largeur": 390,
+  "url": "espace-recruteur.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)"
+  ],
+  "horsFenetre": [],
+  "ancres": [
+   {
+    "ancre": "#offres",
+    "basEntete": 181,
+    "hautTitre": 194,
+    "basTitre": 223,
+    "fenetre": 844,
+    "ok": true
+   },
+   {
+    "ancre": "#analyse",
+    "basEntete": 181,
+    "hautTitre": 194,
+    "basTitre": 223,
+    "fenetre": 844,
+    "ok": true
+   },
+   {
+    "ancre": "#revelations",
+    "basEntete": 181,
+    "hautTitre": 194,
+    "basTitre": 224,
+    "fenetre": 844,
+    "ok": true
+   },
+   {
+    "ancre": "#services",
+    "basEntete": 181,
+    "hautTitre": 194,
+    "basTitre": 223,
+    "fenetre": 844,
+    "ok": true
+   },
+   {
+    "ancre": "#profil",
+    "basEntete": 181,
+    "hautTitre": 194,
+    "basTitre": 223,
+    "fenetre": 844,
+    "ok": true
+   },
+   {
+    "ancre": "#avis",
+    "basEntete": 181,
+    "hautTitre": 194,
+    "basTitre": 223,
+    "fenetre": 844,
+    "ok": true
+   }
+  ],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "recruteur-platinium",
+  "largeur": 390,
+  "url": "espace-recruteur.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)"
+  ],
+  "horsFenetre": [],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "recruteur-forfait_epuise",
+  "largeur": 390,
+  "url": "espace-recruteur.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)"
+  ],
+  "horsFenetre": [],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "recruteur-sans_forfait",
+  "largeur": 390,
+  "url": "espace-recruteur.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)"
+  ],
+  "horsFenetre": [],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "recruteur-non_certifie",
+  "largeur": 390,
+  "url": "espace-recruteur.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)"
+  ],
+  "horsFenetre": [],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "candidat-telephone_a_confirmer",
+  "largeur": 390,
+  "url": "espace-candidat.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)"
+  ],
+  "horsFenetre": [],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "candidat-premier_depot",
+  "largeur": 390,
+  "url": "espace-candidat.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)"
+  ],
+  "horsFenetre": [],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "candidat-en_attente",
+  "largeur": 390,
+  "url": "espace-candidat.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)"
+  ],
+  "horsFenetre": [],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "candidat-attestation_a_corriger",
+  "largeur": 390,
+  "url": "espace-candidat.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)"
+  ],
+  "horsFenetre": [],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "candidat-visible",
+  "largeur": 390,
+  "url": "espace-candidat.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)"
+  ],
+  "horsFenetre": [],
+  "ancres": [
+   {
+    "ancre": "#certification",
+    "basEntete": 153,
+    "hautTitre": 166,
+    "basTitre": 195,
+    "fenetre": 844,
+    "ok": true
+   },
+   {
+    "ancre": "#gratuits",
+    "basEntete": 153,
+    "hautTitre": 166,
+    "basTitre": 196,
+    "fenetre": 844,
+    "ok": true
+   },
+   {
+    "ancre": "#simulation",
+    "basEntete": 153,
+    "hautTitre": 166,
+    "basTitre": 195,
+    "fenetre": 844,
+    "ok": true
+   },
+   {
+    "ancre": "#offres",
+    "basEntete": 153,
+    "hautTitre": 166,
+    "basTitre": 196,
+    "fenetre": 844,
+    "ok": true
+   },
+   {
+    "ancre": "#avis",
+    "basEntete": 153,
+    "hautTitre": 166,
+    "basTitre": 195,
+    "fenetre": 844,
+    "ok": true
+   }
+  ],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "public-index-html",
+  "largeur": 390,
+  "url": "index.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [
+   "label.lecteur-seul « Poste recherché »",
+   "label.lecteur-seul « Pays »",
+   "figcaption.lecteur-seul « Exemple de profil certifié tel que le vo »",
+   "label.lecteur-seul « Secteur »",
+   "label.lecteur-seul « Type de contrat »",
+   "label.lecteur-seul « Ville »"
+  ],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)",
+   "figcaption « Votre parcours mérite d’être lu en entie » 1.12:1 (seuil 4.5)",
+   "figcaption « Vous rencontrez des candidats dont le pa » 1.00:1 (seuil 4.5)"
+  ],
+  "horsFenetre": [],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "public-inscription-candidat-html",
+  "largeur": 390,
+  "url": "inscription-candidat.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)"
+  ],
+  "horsFenetre": [],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "public-inscription-recruteur-html",
+  "largeur": 390,
+  "url": "inscription-recruteur.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)"
+  ],
+  "horsFenetre": [],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "public-connexion-html-espace-recruteur",
+  "largeur": 390,
+  "url": "connexion.html?espace=recruteur",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)"
+  ],
+  "horsFenetre": [],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "public-app-index-html",
+  "largeur": 390,
+  "url": "app/index.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [
+   "label.lecteur-seul « Poste recherché »",
+   "span.lecteur-seul « Rechercher »"
+  ],
+  "contrastes": [
+   "label.lecteur-seul « Poste recherché » 1.00:1 (seuil 4.5)"
+  ],
+  "horsFenetre": [],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "public-depot-pieces-html",
+  "largeur": 390,
+  "url": "depot-pieces.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)"
+  ],
+  "horsFenetre": [],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "console",
+  "largeur": 390,
+  "url": "console.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)"
+  ],
+  "horsFenetre": [],
+  "erreursJs": [
+   "The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a <meta> element."
+  ],
+  "ressources404": []
+ },
+ {
+  "cas": "recruteur-or_3_sur_150",
+  "largeur": 768,
+  "url": "espace-recruteur.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)"
+  ],
+  "horsFenetre": [],
+  "ancres": [
+   {
+    "ancre": "#offres",
+    "basEntete": 153,
+    "hautTitre": 166,
+    "basTitre": 195,
+    "fenetre": 1024,
+    "ok": true
+   },
+   {
+    "ancre": "#analyse",
+    "basEntete": 153,
+    "hautTitre": 166,
+    "basTitre": 195,
+    "fenetre": 1024,
+    "ok": true
+   },
+   {
+    "ancre": "#revelations",
+    "basEntete": 153,
+    "hautTitre": 166,
+    "basTitre": 195,
+    "fenetre": 1024,
+    "ok": true
+   },
+   {
+    "ancre": "#services",
+    "basEntete": 153,
+    "hautTitre": 166,
+    "basTitre": 195,
+    "fenetre": 1024,
+    "ok": true
+   },
+   {
+    "ancre": "#profil",
+    "basEntete": 153,
+    "hautTitre": 166,
+    "basTitre": 196,
+    "fenetre": 1024,
+    "ok": true
+   },
+   {
+    "ancre": "#avis",
+    "basEntete": 153,
+    "hautTitre": 264,
+    "basTitre": 293,
+    "fenetre": 1024,
+    "ok": true
+   }
+  ],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "recruteur-platinium",
+  "largeur": 768,
+  "url": "espace-recruteur.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)"
+  ],
+  "horsFenetre": [],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "recruteur-forfait_epuise",
+  "largeur": 768,
+  "url": "espace-recruteur.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)"
+  ],
+  "horsFenetre": [],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "recruteur-sans_forfait",
+  "largeur": 768,
+  "url": "espace-recruteur.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)"
+  ],
+  "horsFenetre": [],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "recruteur-non_certifie",
+  "largeur": 768,
+  "url": "espace-recruteur.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)"
+  ],
+  "horsFenetre": [],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "candidat-telephone_a_confirmer",
+  "largeur": 768,
+  "url": "espace-candidat.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)"
+  ],
+  "horsFenetre": [],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "candidat-premier_depot",
+  "largeur": 768,
+  "url": "espace-candidat.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)"
+  ],
+  "horsFenetre": [],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "candidat-en_attente",
+  "largeur": 768,
+  "url": "espace-candidat.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)"
+  ],
+  "horsFenetre": [],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "candidat-attestation_a_corriger",
+  "largeur": 768,
+  "url": "espace-candidat.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)"
+  ],
+  "horsFenetre": [],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "candidat-visible",
+  "largeur": 768,
+  "url": "espace-candidat.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)"
+  ],
+  "horsFenetre": [],
+  "ancres": [
+   {
+    "ancre": "#certification",
+    "basEntete": 125,
+    "hautTitre": 138,
+    "basTitre": 168,
+    "fenetre": 1024,
+    "ok": true
+   },
+   {
+    "ancre": "#gratuits",
+    "basEntete": 125,
+    "hautTitre": 138,
+    "basTitre": 167,
+    "fenetre": 1024,
+    "ok": true
+   },
+   {
+    "ancre": "#simulation",
+    "basEntete": 125,
+    "hautTitre": 138,
+    "basTitre": 167,
+    "fenetre": 1024,
+    "ok": true
+   },
+   {
+    "ancre": "#offres",
+    "basEntete": 125,
+    "hautTitre": 138,
+    "basTitre": 168,
+    "fenetre": 1024,
+    "ok": true
+   },
+   {
+    "ancre": "#avis",
+    "basEntete": 125,
+    "hautTitre": 264,
+    "basTitre": 293,
+    "fenetre": 1024,
+    "ok": true
+   }
+  ],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "public-index-html",
+  "largeur": 768,
+  "url": "index.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [
+   "label.lecteur-seul « Poste recherché »",
+   "label.lecteur-seul « Pays »",
+   "figcaption.lecteur-seul « Exemple de profil certifié tel que le vo »",
+   "label.lecteur-seul « Secteur »",
+   "label.lecteur-seul « Type de contrat »",
+   "label.lecteur-seul « Ville »"
+  ],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)",
+   "figcaption « Votre parcours mérite d’être lu en entie » 1.12:1 (seuil 4.5)",
+   "figcaption « Vous rencontrez des candidats dont le pa » 1.00:1 (seuil 4.5)"
+  ],
+  "horsFenetre": [],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "public-inscription-candidat-html",
+  "largeur": 768,
+  "url": "inscription-candidat.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)"
+  ],
+  "horsFenetre": [],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "public-inscription-recruteur-html",
+  "largeur": 768,
+  "url": "inscription-recruteur.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)"
+  ],
+  "horsFenetre": [],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "public-connexion-html-espace-recruteur",
+  "largeur": 768,
+  "url": "connexion.html?espace=recruteur",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)"
+  ],
+  "horsFenetre": [],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "public-app-index-html",
+  "largeur": 768,
+  "url": "app/index.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [
+   "label.lecteur-seul « Poste recherché »",
+   "span.lecteur-seul « Rechercher »"
+  ],
+  "contrastes": [
+   "label.lecteur-seul « Poste recherché » 1.00:1 (seuil 4.5)"
+  ],
+  "horsFenetre": [],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "public-depot-pieces-html",
+  "largeur": 768,
+  "url": "depot-pieces.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)"
+  ],
+  "horsFenetre": [],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "console",
+  "largeur": 768,
+  "url": "console.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)"
+  ],
+  "horsFenetre": [],
+  "erreursJs": [
+   "The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a <meta> element."
+  ],
+  "ressources404": []
+ },
+ {
+  "cas": "recruteur-or_3_sur_150",
+  "largeur": 1440,
+  "url": "espace-recruteur.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)"
+  ],
+  "horsFenetre": [],
+  "ancres": [
+   {
+    "ancre": "#offres",
+    "basEntete": 73,
+    "hautTitre": 86,
+    "basTitre": 115,
+    "fenetre": 900,
+    "ok": true
+   },
+   {
+    "ancre": "#analyse",
+    "basEntete": 73,
+    "hautTitre": 86,
+    "basTitre": 115,
+    "fenetre": 900,
+    "ok": true
+   },
+   {
+    "ancre": "#revelations",
+    "basEntete": 73,
+    "hautTitre": 86,
+    "basTitre": 115,
+    "fenetre": 900,
+    "ok": true
+   },
+   {
+    "ancre": "#services",
+    "basEntete": 73,
+    "hautTitre": 86,
+    "basTitre": 116,
+    "fenetre": 900,
+    "ok": true
+   },
+   {
+    "ancre": "#profil",
+    "basEntete": 73,
+    "hautTitre": 86,
+    "basTitre": 116,
+    "fenetre": 900,
+    "ok": true
+   },
+   {
+    "ancre": "#avis",
+    "basEntete": 73,
+    "hautTitre": 140,
+    "basTitre": 170,
+    "fenetre": 900,
+    "ok": true
+   }
+  ],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "recruteur-platinium",
+  "largeur": 1440,
+  "url": "espace-recruteur.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)"
+  ],
+  "horsFenetre": [],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "recruteur-forfait_epuise",
+  "largeur": 1440,
+  "url": "espace-recruteur.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)"
+  ],
+  "horsFenetre": [],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "recruteur-sans_forfait",
+  "largeur": 1440,
+  "url": "espace-recruteur.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)"
+  ],
+  "horsFenetre": [],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "recruteur-non_certifie",
+  "largeur": 1440,
+  "url": "espace-recruteur.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)"
+  ],
+  "horsFenetre": [],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "candidat-telephone_a_confirmer",
+  "largeur": 1440,
+  "url": "espace-candidat.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)"
+  ],
+  "horsFenetre": [],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "candidat-premier_depot",
+  "largeur": 1440,
+  "url": "espace-candidat.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)"
+  ],
+  "horsFenetre": [],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "candidat-en_attente",
+  "largeur": 1440,
+  "url": "espace-candidat.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)"
+  ],
+  "horsFenetre": [],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "candidat-attestation_a_corriger",
+  "largeur": 1440,
+  "url": "espace-candidat.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)"
+  ],
+  "horsFenetre": [],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "candidat-visible",
+  "largeur": 1440,
+  "url": "espace-candidat.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)"
+  ],
+  "horsFenetre": [],
+  "ancres": [
+   {
+    "ancre": "#certification",
+    "basEntete": 73,
+    "hautTitre": 86,
+    "basTitre": 115,
+    "fenetre": 900,
+    "ok": true
+   },
+   {
+    "ancre": "#gratuits",
+    "basEntete": 73,
+    "hautTitre": 86,
+    "basTitre": 116,
+    "fenetre": 900,
+    "ok": true
+   },
+   {
+    "ancre": "#simulation",
+    "basEntete": 73,
+    "hautTitre": 86,
+    "basTitre": 115,
+    "fenetre": 900,
+    "ok": true
+   },
+   {
+    "ancre": "#offres",
+    "basEntete": 73,
+    "hautTitre": 86,
+    "basTitre": 116,
+    "fenetre": 900,
+    "ok": true
+   },
+   {
+    "ancre": "#avis",
+    "basEntete": 73,
+    "hautTitre": 140,
+    "basTitre": 170,
+    "fenetre": 900,
+    "ok": true
+   }
+  ],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "public-index-html",
+  "largeur": 1440,
+  "url": "index.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [
+   "label.lecteur-seul « Poste recherché »",
+   "label.lecteur-seul « Pays »",
+   "figcaption.lecteur-seul « Exemple de profil certifié tel que le vo »",
+   "label.lecteur-seul « Secteur »",
+   "label.lecteur-seul « Type de contrat »",
+   "label.lecteur-seul « Ville »"
+  ],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)",
+   "figcaption « Votre parcours mérite d’être lu en entie » 1.12:1 (seuil 4.5)",
+   "figcaption « Vous rencontrez des candidats dont le pa » 1.00:1 (seuil 4.5)"
+  ],
+  "horsFenetre": [],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "public-inscription-candidat-html",
+  "largeur": 1440,
+  "url": "inscription-candidat.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)"
+  ],
+  "horsFenetre": [],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "public-inscription-recruteur-html",
+  "largeur": 1440,
+  "url": "inscription-recruteur.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)"
+  ],
+  "horsFenetre": [],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "public-connexion-html-espace-recruteur",
+  "largeur": 1440,
+  "url": "connexion.html?espace=recruteur",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)"
+  ],
+  "horsFenetre": [],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "public-app-index-html",
+  "largeur": 1440,
+  "url": "app/index.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [
+   "label.lecteur-seul « Poste recherché »",
+   "span.lecteur-seul « Rechercher »"
+  ],
+  "contrastes": [
+   "label.lecteur-seul « Poste recherché » 1.00:1 (seuil 4.5)"
+  ],
+  "horsFenetre": [],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "public-depot-pieces-html",
+  "largeur": 1440,
+  "url": "depot-pieces.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)"
+  ],
+  "horsFenetre": [],
+  "erreursJs": [],
+  "ressources404": []
+ },
+ {
+  "cas": "console",
+  "largeur": 1440,
+  "url": "console.html",
+  "textesVides": [],
+  "debordementPage": 0,
+  "coupes": [],
+  "contrastes": [
+   "span « Job » 2.79:1 (seuil 3)"
+  ],
+  "horsFenetre": [],
+  "erreursJs": [
+   "The Content Security Policy directive 'frame-ancestors' is ignored when delivered via a <meta> element."
+  ],
+  "ressources404": []
+ }
+]

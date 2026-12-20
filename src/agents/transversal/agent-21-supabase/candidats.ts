@@ -215,16 +215,13 @@ export async function commiterTariffCountrySiAbsent(
   }
 }
 
-export async function setPalierValideActuel(
-  candidatId: string,
-  palier: PalierCandidat | null
-): Promise<void> {
-  const { error } = await getSupabaseClient()
-    .from('candidats')
-    .update({ palier_valide_actuel: palier })
-    .eq('id', candidatId);
-
+// Palier validé : une seule règle, appliquée par la base (V1, audit du 19/12/2026, DT-046) —
+// plus haut niveau validé sans trou, plafonné au palier payé. Recalculé aussi par la base à
+// chaque niveau écrit et à chaque paiement confirmé ; cet appel rend la valeur à jour.
+export async function recalculerPalierValide(candidatId: string): Promise<PalierCandidat | null> {
+  const { data, error } = await getSupabaseClient().rpc('fn_recalculer_palier_valide', { p_candidat: candidatId });
   if (error) {
     throw error;
   }
+  return (data as PalierCandidat | null) ?? null;
 }

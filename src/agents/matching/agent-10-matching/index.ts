@@ -6,6 +6,8 @@ import {
   type OptionsPreFiltrage,
 } from '../../transversal/agent-21-supabase';
 import { ScoreurCompatibilite, scoreurCompatibiliteSimule } from './scoreur-ia';
+import { creerScoreurCompatibiliteIA } from './scoreur-deepseek';
+import { ConsentementAnalyseIAAbsentError, estAnalyseIAEnAttente } from '../../transversal/agent-22-deepseek';
 
 export type { ScoreurCompatibilite } from './scoreur-ia';
 export { scoreurCompatibiliteSimule } from './scoreur-ia';
@@ -24,6 +26,10 @@ export const LIMITE_MAX_CANDIDATS_IA = 50;
 export interface ResultatMatching {
   candidat: CandidatPreFiltre;
   scoreCompatibilite: number;
+  /** Moteur qui a donné ce score (V3) : comparaison des compétences ou IA. */
+  moteur: 'formule' | 'ia';
+  /** Raison du repli vers la formule quand l'IA était demandée et n'a pas pu conclure. */
+  repli?: string;
 }
 
 export interface DependancesMatching {
@@ -32,10 +38,16 @@ export interface DependancesMatching {
   scoreur: ScoreurCompatibilite;
 }
 
+// V3 (audit du 19/12/2026, DT-047) : la formule (compétences retrouvées dans l'offre 70 %,
+// score du profil 30 %) reste le classement par défaut tant que l'IA n'a pas été comparée sur
+// des profils fictifs annotés (protocole dans DT-047). ELITEJOB_CLASSEMENT=ia branche le
+// scoreur IA ; un candidat que l'IA ne peut pas noter retombe sur la formule, repli tracé.
 const dependancesParDefaut: DependancesMatching = {
   chargerOffre: getOffre,
   prefiltrer: prefiltrerCandidatsPourOffre,
-  scoreur: scoreurCompatibiliteSimule,
+  get scoreur() {
+    return process.env.ELITEJOB_CLASSEMENT === 'ia' ? creerScoreurCompatibiliteIA() : scoreurCompatibiliteSimule;
+  },
 };
 
 export interface OptionsMatching {
@@ -72,11 +84,24 @@ export async function matcherOffre(
   }
 
   // Étape 2 : scoring IA, uniquement sur les candidats pré-filtrés.
+  const scoreur = dependances.scoreur;
+  const moteur = scoreur.moteur ?? 'formule';
   const resultats: ResultatMatching[] = [];
   for (const candidat of candidats) {
-    const scoreCompatibilite = await dependances.scoreur.scorer(offre, candidat);
-    resultats.push({ candidat, scoreCompatibilite });
+    try {
+      resultats.push({ candidat, scoreCompatibilite: await scoreur.scorer(offre, candidat), moteur });
+    } catch (erreur) {
+      if (moteur !== 'ia' || !estAnalyseIAEnAttente(erreur)) throw erreur;
+      resultats.push({
+        candidat,
+        scoreCompatibilite: await scoreurCompatibiliteSimule.scorer(offre, candidat),
+        moteur: 'formule',
+        repli: erreur instanceof ConsentementAnalyseIAAbsentError ? 'analyse IA non autorisée pour ce profil' : 'IA indisponible',
+      });
+    }
   }
+  const replis = resultats.filter((r) => r.repli).length;
+  if (replis > 0) console.info(`[#10] classement : ${replis} profil(s) sur ${resultats.length} notés par la formule (repli)`);
 
   return resultats.sort((a, b) => b.scoreCompatibilite - a.scoreCompatibilite);
 }

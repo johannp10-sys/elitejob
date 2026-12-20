@@ -1,0 +1,121 @@
+/* Application téléphone Elite Job (PWA) : complète ../style.css. Même langage que le site
+   (bleu nuit, or, Inter), écrans pensés pour le pouce, onglets en bas, zones sûres des
+   téléphones à encoche. Refait le 18/12/2026 sur le modèle d'elitejob.online. */
+body.appli{background:var(--creme);padding-bottom:calc(76px + env(safe-area-inset-bottom));overscroll-behavior-y:contain;-webkit-tap-highlight-color:transparent}
+.appli svg{width:20px;height:20px;flex:none}
+
+/* Barre du haut : continue avec l'en-tête bleu nuit de chaque écran */
+.barre-app{position:sticky;top:0;z-index:6;background:var(--navy);color:var(--blanc);display:flex;justify-content:space-between;align-items:center;padding:calc(12px + env(safe-area-inset-top)) 18px 12px}
+.logo-app{display:inline-flex;align-items:center;gap:10px;color:var(--blanc);text-decoration:none;font-weight:900;letter-spacing:-.03em;text-transform:uppercase;font-size:1.05rem}
+.logo-app b{color:var(--or-clair);font-weight:900}
+.logo-carre{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:9px;background:var(--or-clair);color:var(--navy);font-weight:900;letter-spacing:0}
+.installer{background:transparent;border:1px solid rgba(217,179,106,.6);color:var(--or-clair);border-radius:10px;padding:7px 14px;font:inherit;font-weight:700;font-size:.85rem}
+.hors-ligne,.astuce-ios{margin:0;padding:9px 18px;font-size:.85rem;text-align:center}
+.hors-ligne{background:var(--attente-pale);color:var(--bronze);font-weight:600}
+.astuce-ios{background:var(--navy2);color:var(--or-clair)}
+
+main.ecran{max-width:640px;padding:0;margin:0 auto}
+.tete-vue{background:var(--navy);color:var(--blanc);padding:10px 18px 30px;background-image:radial-gradient(90% 80% at 100% 100%,rgba(217,179,106,.14),transparent 70%)}
+.tete-vue h1{font-size:1.85rem;line-height:1.08;letter-spacing:-.045em;font-weight:850;margin:4px 0 8px;color:var(--blanc)}
+.tete-vue p{margin:0;color:#b9c4d2;font-size:.95rem;line-height:1.5}
+.tete-accueil{padding-bottom:22px}
+.tete-accueil h1{font-size:2.05rem}
+.tete-courte{padding-bottom:16px}
+.corps-vue{padding:20px 16px 28px}
+.corps-vue h2{font-size:1.15rem;letter-spacing:-.025em;margin:24px 2px 10px}
+.corps-vue h2:first-child{margin-top:4px}
+
+/* Recherche */
+.recherche-app{display:flex;align-items:center;gap:8px;background:var(--blanc);border-radius:14px;padding:6px 6px 6px 14px;margin:20px 0 14px;box-shadow:0 12px 30px rgba(3,10,20,.35)}
+.recherche-app>svg{color:var(--gris)}
+.recherche-app input{flex:1;min-width:0;border:0;padding:10px 2px;font:inherit;font-size:16px;background:transparent;color:var(--navy)}
+.recherche-app input:focus{outline:none}
+.recherche-app:focus-within{box-shadow:0 0 0 3px rgba(217,179,106,.55),0 12px 30px rgba(3,10,20,.35)}
+.recherche-app button{width:46px;height:46px;padding:0;border-radius:10px;display:inline-flex;align-items:center;justify-content:center}
+.puces{display:flex;gap:8px;overflow-x:auto;margin:0 -18px;padding:2px 18px;scrollbar-width:none}
+.puces::-webkit-scrollbar{display:none}
+.puces button{flex:none;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#dfe6ee;border-radius:10px;padding:8px 14px;font:inherit;font-weight:600;font-size:.9rem;min-height:40px}
+.puces button[aria-checked=true]{background:var(--or-clair);border-color:var(--or-clair);color:var(--navy)}
+
+/* Raccourcis de l'écran d'accueil */
+.raccourcis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:-4px}
+.raccourcis a{background:var(--blanc);border:1px solid var(--creme2);border-radius:14px;padding:14px 10px 12px;display:flex;flex-direction:column;align-items:flex-start;gap:8px;text-decoration:none;color:var(--navy);min-height:118px}
+.raccourcis .nom{font-weight:700;font-size:.86rem;line-height:1.25;flex:1}
+.icone{display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:10px;background:var(--or-pale);color:var(--bronze);flex:none}
+.prix-etiquette{display:inline-block;font-size:.7rem;font-weight:700;border-radius:6px;padding:2px 7px;background:var(--or-pale);color:var(--bronze);white-space:nowrap}
+.prix-etiquette.gratuit{background:var(--vert-pale);color:var(--vert)}
+
+/* Liste des offres */
+.liste-tete{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-top:26px}
+.liste-tete h2{margin:0 2px 10px}
+.resultat-nombre{margin:0;color:var(--gris);font-size:.85rem;font-weight:600}
+.plus-filtres{background:var(--blanc);border:1px solid var(--creme2);border-radius:12px;padding:2px 14px;margin:0 0 12px}
+.plus-filtres summary{display:flex;align-items:center;gap:8px;font-weight:700;font-size:.92rem;padding:11px 0;cursor:pointer;list-style:none}
+.plus-filtres summary::-webkit-details-marker{display:none}
+.plus-filtres summary svg{color:var(--bronze);width:18px;height:18px}
+.plus-filtres summary::after{content:"";margin-left:auto;width:8px;height:8px;border-right:2px solid var(--gris);border-bottom:2px solid var(--gris);transform:rotate(45deg) translateY(-3px)}
+.plus-filtres[open] summary::after{transform:rotate(-135deg) translateY(-2px)}
+.plus-filtres label{display:block;font-weight:600;font-size:.86rem;margin:6px 0 4px}
+.plus-filtres select{width:100%;padding:12px;border:1px solid var(--ligne);border-radius:10px;font:inherit;font-size:16px;background:var(--blanc);color:var(--navy);margin-bottom:12px}
+.liste-offres{display:flex;flex-direction:column;gap:12px}
+.liste-offres .offre{padding:18px 16px 16px}
+.liste-offres .offre .action{min-height:44px;display:inline-flex;align-items:center}
+.liste-offres .vide{text-align:center;color:var(--gris);padding:24px 0}
+
+/* Services */
+.bandeau-photo{position:relative;margin:0;border-radius:16px;overflow:hidden;aspect-ratio:16/10;background:var(--navy)}
+.bandeau-photo img{width:100%;height:100%;object-fit:cover;object-position:50% 30%}
+.bandeau-photo figcaption{position:absolute;left:12px;right:12px;bottom:12px;background:rgba(10,25,44,.82);color:var(--blanc);border-radius:12px;padding:11px 14px;font-weight:600;font-size:.9rem;line-height:1.4;backdrop-filter:blur(6px)}
+.liste-services{list-style:none;margin:0;padding:0;background:var(--blanc);border:1px solid var(--creme2);border-radius:16px;overflow:hidden}
+.liste-services li+li{border-top:1px solid var(--creme2)}
+.liste-services a{display:flex;align-items:center;gap:12px;padding:14px 12px 14px 14px;text-decoration:none;color:var(--navy);min-height:64px}
+.liste-services .texte{flex:1;display:flex;flex-direction:column;gap:3px;min-width:0}
+.liste-services .nom{font-weight:700;font-size:.96rem;display:flex;flex-direction:column;align-items:flex-start;gap:5px}
+.liste-services .nom .prix-etiquette{order:-1}
+.liste-services .detail{color:var(--gris);font-size:.84rem;line-height:1.4}
+.liste-services .chevron{width:18px;height:18px;color:#a4adb9}
+.corps-vue .aide{margin:16px 2px 0;font-size:.85rem}
+
+/* Certification : parcours vertical */
+.etapes-niveaux{list-style:none;margin:0;padding:0;position:relative}
+.etapes-niveaux li{position:relative;display:flex;gap:14px;padding:0 0 22px}
+.etapes-niveaux li:not(:last-child)::before{content:"";position:absolute;left:21px;top:46px;bottom:4px;width:2px;background:linear-gradient(var(--creme2),var(--ligne))}
+.pastille-niveau{flex:none;width:44px;height:44px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-weight:800;color:var(--navy);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 6px 14px rgba(10,25,44,.18)}
+.n1 .pastille-niveau{background:linear-gradient(145deg,#e2b07c,#a86c37)}
+.n2 .pastille-niveau{background:linear-gradient(145deg,#f1f3f6,#a3adb8)}
+.n3 .pastille-niveau{background:linear-gradient(145deg,#f0d495,#bd9450)}
+.n4 .pastille-niveau{background:linear-gradient(145deg,#d9f1fb,#7fbfdc)}
+.etapes-niveaux li>div{flex:1;background:var(--blanc);border:1px solid var(--creme2);border-radius:14px;padding:13px 15px 14px}
+.etapes-niveaux .rang{font-size:.78rem;font-weight:700;color:var(--bronze)}
+.etapes-niveaux h2{margin:2px 0 4px;font-size:1.05rem}
+.etapes-niveaux p{margin:0;color:var(--gris);font-size:.88rem;line-height:1.45}
+.n3>div{border-color:#e4cfa5;box-shadow:0 8px 22px rgba(189,148,80,.15)}
+
+/* Compte */
+.appli .profil{background:var(--blanc);border:1px solid var(--creme2);border-radius:18px;overflow:hidden;margin-bottom:16px}
+.appli .profil img{width:100%;height:150px;object-fit:cover;object-position:50% 30%}
+.profil-corps{padding:16px 16px 18px}
+.appli .profil .nom{font-size:1.2rem;font-weight:800;letter-spacing:-.03em}
+.appli .profil .detail{color:var(--gris);margin:4px 0 10px;font-size:.92rem}
+.appli .profil.sombre{background:var(--navy);border-color:var(--navy);color:var(--blanc)}
+.appli .profil.sombre .detail{color:#b9c4d2}
+.appli .profil.sombre .action.secondaire{background:transparent;color:var(--blanc);border-color:rgba(255,255,255,.28)}
+.action.large{display:flex;justify-content:center;width:100%;text-align:center;padding:14px;margin-top:10px}
+.centre{text-align:center;margin-top:18px}
+
+/* Aide */
+.vue-aide .corps-vue{padding-top:14px}
+.vue-aide .chat-panneau.integre{position:static;width:100%;height:calc(100vh - 220px - env(safe-area-inset-bottom) - env(safe-area-inset-top));border:1px solid var(--creme2);box-shadow:none}
+.chat-panneau.integre .chat-saisie input{font-size:16px;min-width:0}
+
+/* Onglets du bas */
+.onglets-bas{position:fixed;left:0;right:0;bottom:0;z-index:7;display:grid;grid-template-columns:repeat(5,1fr);background:rgba(255,255,255,.96);backdrop-filter:blur(12px);border-top:1px solid var(--creme2);padding:6px 6px calc(6px + env(safe-area-inset-bottom));box-shadow:0 -6px 20px rgba(10,25,44,.06)}
+.onglets-bas a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--gris);text-decoration:none;font-size:.7rem;font-weight:600;min-height:52px;border-radius:12px}
+.onglets-bas svg{width:23px;height:23px}
+.onglets-bas a[aria-current=page]{color:var(--navy)}
+.onglets-bas a[aria-current=page] svg{color:var(--bronze)}
+.onglets-bas a[aria-current=page]::after{content:"";width:18px;height:3px;border-radius:3px;background:var(--or);margin-top:1px}
+@media (min-width:900px){
+  body.appli{padding-bottom:0}
+  .onglets-bas{max-width:640px;margin:0 auto;border-radius:18px 18px 0 0;border:1px solid var(--creme2)}
+}

@@ -164,12 +164,12 @@ Un appel API DeepSeek par paire candidat×offre est **infaisable dès l'Année 1
 **Décision** :
 1. **Un seul niveau** : toute question juridique se règle dans les **CGU** acceptées à l'inscription, jamais par un consentement propre à un agent. Le consentement à l'analyse IA est une **clause des CGU**, vérifiée via une **table de traçabilité des CGU** (version + variante pays) — à modéliser ; aucune table de consentement séparée.
 2. **Rôle d'Agent #19** : proposer lui-même le texte des CGU de chaque pays (pas au fondateur de le rédiger), **fondé sur le texte réel** des 5 lois (ARTCI, CDP, APDP, CIL, HAPDP), pas sur une génération générique. Objectif : « avoir le droit de notre côté ». Sa base de connaissance est organisée par pays et par domaine, avec sources tracées (URL ou document fourni, date de récupération) ; les textes sont ingérés par recherche web et/ou documents fournis.
-3. **Revue humaine finale obligatoire** par un conseil juridique local avant toute mise en production réelle — en particulier pour le transfert transfrontalier vers DeepSeek.
+3. **Validation finale par le fondateur** des CGU et documents rédigés par l'Agent #19 avant toute publication (décision du fondateur, 17/12/2026 : pas de relecture par un avocat ou un conseil juridique extérieur).
 4. **Vision long terme** : les 5 pays actuels sont une phase pilote ; le projet vise toute la zone francophone d'Afrique. Prévoir un futur **Agent #27** (veille légale + expansion pays) — non conçu, non urgent. **Ne pas rigidifier davantage** les contraintes SQL qui codent en dur la liste des pays (les `CHECK` existants restent, sans en ajouter de nouveaux de ce type).
 
 **Raisonnement** : une clause unique, versionnée et traçable est vérifiable et auditable ; des consentements éparpillés ne le sont pas.
 
-**Ce qui ferait revenir sur cette décision** : avis du conseil juridique local exigeant un consentement distinct pour certains traitements (ex. données sensibles ou transfert transfrontalier).
+**Ce qui ferait revenir sur cette décision** : une loi d'un pays (lue par l'Agent #19) exigeant un consentement distinct pour certains traitements (ex. données sensibles ou transfert transfrontalier).
 
 ---
 
@@ -195,7 +195,7 @@ Un appel API DeepSeek par paire candidat×offre est **infaisable dès l'Année 1
 
 **Point ouvert** : ~~statut suspendu ou rejeté~~ — tranché par DT-014 (une mention avérée = `rejete`, définitif).
 
-**Ce qui ferait revenir sur cette décision** : avis du conseil juridique local sur l'usage du casier dans chaque pays (revue prévue par DT-011).
+**Ce qui ferait revenir sur cette décision** : texte de loi d'un pays (Agent #19) limitant l'usage du casier.
 
 ---
 
@@ -216,7 +216,7 @@ Un appel API DeepSeek par paire candidat×offre est **infaisable dès l'Année 1
 
 **Choix faits par Claude Code, à confirmer** : document illisible ou suspect de falsification à l'étape 1 → traité comme l'identité non confirmée (resoumission possible) ; contenu illisible après identité confirmée → `en_attente` (échec technique, relance sur le même document), jamais `rejete` ni `suspendu` ; aucune notification n'est encore envoyée pour un `rejete`.
 
-**Ce qui ferait revenir sur cette décision** : avis du conseil juridique local (DT-011) sur l'usage du casier ou sur le rejet définitif.
+**Ce qui ferait revenir sur cette décision** : texte de loi d'un pays (Agent #19) sur l'usage du casier ou sur le rejet définitif.
 
 ---
 
@@ -253,19 +253,19 @@ Le lien avec le diagnostic gratuit de l'Agent #8b (Diagnostic CV) est réglé pa
 **Branché (accord du fondateur, 25/09/2026)** : Agent #1 (Certif N1 Identité) expose `verifierIdentiteParCapture` ; Agent #23 (QAPS Pipeline) reçoit `dossierPieceIdentite` (capture guidée) à la place de l'ancien `documentCni`, lit l'identité déclarée en base et la fournit à l'Agent #4 (Certif N4 Intégrité) seulement une fois le niveau 1 validé (l'ancien paramètre `identiteCni` disparaît). États : `conforme` → niveau 1 validé (+ repli `tariff_country`) ; `recapture` → `en_attente` + email de nouvelle capture, gratuit, sans suspension ; `incoherente` → `suspendu` non corrigible (resoumission possible, l'identité d'inscription restant modifiable avant validation) ; lecture IA indisponible (CGU non vérifiables) → `en_attente`, sans pénalité. **Le niveau 1 ne confirme encore que le téléphone et la pièce : la confirmation du CV (DT-015, points 1 à 5) reste à coder.** **B3 (fondateur : oui)** : une erreur d'identité après validation du niveau 1 ne se corrige pas en modifiant un champ ; la procédure d'exception passe par une **nouvelle capture d'une pièce à jour** (non codée : elle demandera de lever le verrou d'identité de façon contrôlée).
 Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer après essais réels sur des cartes d'exemple ; les CNI des 5 pays n'ont pas toutes une MRZ (à vérifier) ; précision de l'OCR sur ces cartes inconnue ; l'origine des images (capture guidée) ne peut pas être prouvée côté serveur ; emplacement de stockage des images (Supabase Storage proposé) ; interface de capture (navigateur mobile ou application) ; branchement sur l'Agent #1 et l'Agent #23 (accord attendu).
 
-**Schéma** (migration non poussée) : colonnes `nom`, `prenoms`, `date_naissance`, `lieu_naissance`, `nationalite`, `numero_whatsapp` sur `candidats`, toutes `NOT NULL` (table vide) ; **`genre`** (`feminin` | `masculin`) et **`statut_matrimonial`** (`celibataire` | `marie` | `veuf` | `divorce`, valeurs neutres, l'affichage s'accorde avec le genre) `NOT NULL`, en listes de choix fermées ; **`nom_epouse`** optionnel, accepté seulement si le genre est féminin et le statut non célibataire (confirmé par le fondateur le 25/09/2026 : un nom d'épouse est impossible pour une célibataire) ; contraintes : champs d'identité non vides, date de naissance ≥ 1900, téléphone et WhatsApp au format E.164 (BACKEND_SPEC §2 l'exigeait pour le téléphone sans le contrôler) ; pas de liste de pays sur la nationalité (DT-011). **Verrou d'identité** (trigger, même principe que `tariff_country`) : dès que le niveau 1 est validé, nom, prénoms, date et lieu de naissance, nationalité, genre et nom d'épouse ne sont plus modifiables (le statut matrimonial reste modifiable : il peut changer dans la vie) — sans cela, une identité pourrait être changée pour coïncider avec le casier d'un tiers.
+**Schéma** (migration en base le 17/12/2026) : colonnes `nom`, `prenoms`, `date_naissance`, `lieu_naissance`, `nationalite`, `numero_whatsapp` sur `candidats`, toutes `NOT NULL` (table vide) ; **`genre`** (`feminin` | `masculin`) et **`statut_matrimonial`** (`celibataire` | `marie` | `veuf` | `divorce`, valeurs neutres, l'affichage s'accorde avec le genre) `NOT NULL`, en listes de choix fermées ; **`nom_epouse`** optionnel, accepté seulement si le genre est féminin et le statut non célibataire (confirmé par le fondateur le 25/09/2026 : un nom d'épouse est impossible pour une célibataire) ; contraintes : champs d'identité non vides, date de naissance ≥ 1900, téléphone et WhatsApp au format E.164 (BACKEND_SPEC §2 l'exigeait pour le téléphone sans le contrôler) ; pas de liste de pays sur la nationalité (DT-011). **Verrou d'identité** (trigger, même principe que `tariff_country`) : dès que le niveau 1 est validé, nom, prénoms, date et lieu de naissance, nationalité, genre et nom d'épouse ne sont plus modifiables (le statut matrimonial reste modifiable : il peut changer dans la vie) — sans cela, une identité pourrait être changée pour coïncider avec le casier d'un tiers.
 
 **Nationalité (fondateur, 25/09/2026)** : **code pays** (ISO 3166-1 alpha-2, ex. `CI`, `SN`, `BF`), choisi dans une liste à l'inscription ; la migration ne contrôle que le format (deux lettres majuscules), sans liste de pays en dur (DT-011).
 
 **Points ouverts** : (1) ~~format de la nationalité~~ — tranché (code pays) ; (2) ~~verrouillage du téléphone~~ — tranché : **le téléphone et l'email ne sont PAS figés**, ils restent modifiables mais tout changement les remet « à vérifier » (`telephone_verifie` / `email_verifie` repassent à faux, trigger `fn_reverifier_contact_candidat`), la re-vérification étant **gratuite** ; les codes/liens actifs envoyés à l'ancien contact sont invalidés (fondateur, 25/09/2026) ; reste à préciser l'effet d'un contact non re-vérifié sur le niveau 1 et le compte ; (3) corriger une faute de frappe d'identité après validation du niveau 1 n'est plus possible (procédure d'exception à définir) ; (4) l'Agent #1 réel doit encore comparer la CNI/le passeport à l'identité déclarée (aujourd'hui, bouchon) ; (5) `BACKEND_SPEC.md` (§2, table `candidats`) ne liste pas ces champs — l'original est à mettre à jour côté fondateur.
 
-**Ce qui ferait revenir sur cette décision** : avis du conseil juridique local sur la conservation de ces données (DT-011).
+**Ce qui ferait revenir sur cette décision** : texte de loi d'un pays (Agent #19) sur la conservation de ces données.
 
 ---
 
 ## DT-016 — Diagnostic CV gratuit (Agent #8b) : le CV seul, sans niveau 1
 
-**Statut : décision prise (fondateur, 25/09/2026) ; Agent #8b (Diagnostic CV) non construit**
+**Statut : décision prise (fondateur, 25/09/2026) ; Agent #8b (Diagnostic CV) codé le 17/12/2026 (DT-025)**
 
 **Décision** : le diagnostic gratuit peut être utilisé pour diagnostiquer son CV **sans passer le niveau 1**, mais **une inscription est nécessaire**. Il **ne diagnostique que le CV** : il **ne vérifie pas les informations personnelles** (identité, contact, croisement avec la CNI — cela reste le rôle du niveau 1, DT-015). Il vérifie : le **professionnalisme** du CV, les **incohérences de dates** (dates des diplômes et des expériences de travail), la **présentation** et les **fautes de grammaire et d'orthographe**.
 
@@ -287,7 +287,7 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 - Les CGU recruteurs sont distinctes des CGU candidats ; le « contrat de protection des données » du recruteur est une clause de ses CGU, pas un contrat séparé.
 - L'Agent #19 est recentré sur les CGU ; suppression du déclencheur de paiement et des colonnes de consentement par une migration, et adaptation des tests.
 
-**Mise à jour des CGU : clause de réserve et acceptation tacite (fondateur, 06/11/2026).** Les CGU contiennent une clause par laquelle la plateforme **se réserve le droit de les mettre à jour**. Chaque mise à jour fait l'objet d'une **notification par e-mail** à tous les candidats et à tous les recruteurs (envoi par l'Agent #16, rédaction et version par l'Agent #19). **Le fait de ne pas se désabonner (ne pas quitter la plateforme) après la notification vaut acceptation de la nouvelle version.** Conséquences : pas d'écran de réacceptation obligatoire ; trois types d'acceptation tracés : *expresse* (inscription), *tacite* (après notification sans désabonnement). À conserver comme preuve : version notifiée, date et adresse d'envoi, résultat de l'envoi, date d'entrée en vigueur, et l'absence de désabonnement à cette date. **Points juridiques à valider par le conseil juridique local de chaque pays avant production** : validité de l'acceptation tacite (notamment pour les consommateurs), durée du préavis, contenu minimal de la notification, droit de résilier sans frais. Les adresses e-mail doivent être vérifiées (déjà exigé à l'inscription).
+**Mise à jour des CGU : clause de réserve et acceptation tacite (fondateur, 06/11/2026).** Les CGU contiennent une clause par laquelle la plateforme **se réserve le droit de les mettre à jour**. Chaque mise à jour fait l'objet d'une **notification par e-mail** à tous les candidats et à tous les recruteurs (envoi par l'Agent #16, rédaction et version par l'Agent #19). **Le fait de ne pas se désabonner (ne pas quitter la plateforme) après la notification vaut acceptation de la nouvelle version.** Conséquences : pas d'écran de réacceptation obligatoire ; trois types d'acceptation tracés : *expresse* (inscription), *tacite* (après notification sans désabonnement). À conserver comme preuve : version notifiée, date et adresse d'envoi, résultat de l'envoi, date d'entrée en vigueur, et l'absence de désabonnement à cette date. **Points juridiques à vérifier par l'Agent #19 dans la loi de chaque pays, puis à valider par le fondateur avant production** : validité de l'acceptation tacite (notamment pour les consommateurs), durée du préavis, contenu minimal de la notification, droit de résilier sans frais. Les adresses e-mail doivent être vérifiées (déjà exigé à l'inscription).
 
 **Précisions du fondateur (06/11/2026).** « Se désabonner » signifie **résilier son compte** (le fait de rester inscrit après l'entrée en vigueur vaut acceptation). **Le préavis n'est pas fixe** : il est indiqué dans la notification de chaque mise à jour et **fixé au cas par cas** selon la mise à jour concernée. Conséquence de modèle : chaque version des CGU porte sa propre date de notification et sa propre date d'entrée en vigueur (ou sa durée de préavis), et l'acceptation tacite est constatée à cette date propre. Le préavis minimal acceptable par pays reste à valider par le conseil juridique local.
 
@@ -347,7 +347,7 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 
 ## DT-021 — Avoirs : paiement d'un service déjà acquis ou impossible à rendre (11/12/2026)
 
-**Statut :** obligatoire (décisions du fondateur dans la conversation du 11/12/2026). Migration `20261211010000`, non poussée.
+**Statut :** obligatoire (décisions du fondateur dans la conversation du 11/12/2026). Migration `20261211010000`, en base le 17/12/2026.
 
 **Constat :** un paiement confirmé par l'agrégateur n'est jamais refusé (l'argent est pris). Quand le service n'a plus de sens (anomalies de paiement, relecture SQL du 10/12/2026), le client avait payé pour rien.
 
@@ -362,19 +362,391 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 
 **Raisonnement :** respecte le non-remboursement universel tout en ne gardant pas l'argent d'un service non rendu ; tout reste en base (règles et montants), sans prix en dur.
 
-**Ce qui ferait revenir sur cette décision :** une exigence légale locale de remboursement en argent (revue des CGU par un conseil juridique, DT-011), ou un traitement comptable différent demandé par le comptable (facture d'avoir, TVA).
+**Ce qui ferait revenir sur cette décision :** une exigence légale locale de remboursement en argent (relevée par l'Agent #19 dans la loi d'un pays), ou un traitement comptable différent demandé par le comptable (facture d'avoir, TVA).
 
 ## DT-022 — Routeur de modèles IA dans l'Agent #22 (proposée le 15/12/2026)
 
-**Statut :** proposé — à confirmer par le fondateur.
+**Statut :** orchestration maison **choisie par le fondateur le 16/12/2026** (« essayons orchestrateur maison ») ; le reste du routeur suit le plan §2 et §7.
 
 **Constat :** le fondateur veut utiliser plusieurs modèles (« deepseek 4 FLASH, 1 pro, kimi k3 et deepseek harness pour orchestrer tous les agents »). #22 n'a aujourd'hui que deux réglages fixes, tous deux sur `deepseek-flash`.
 
-**Décision :** #22 devient un routeur : chaque agent demande une tâche, une table des routes en base (modifiable depuis la console) choisit le modèle principal et le secours ; bascule automatique, jamais de validation par défaut en cas d'échec ; journal des coûts. `deepseek-flash` par défaut, `deepseek-v4-pro` pour la rédaction (#15, #26b, #19) et les cas douteux de #7, Kimi K3 en secours. L'orchestration des agents reste dans le code (#23). DeepSeek Harness n'est pas utilisé en production. Détail : `PLAN_RELANCE.md` §2.
+**Décision :** #22 devient un routeur : chaque agent demande une tâche, une table des routes en base (modifiable depuis la console) choisit le modèle principal et le secours ; bascule automatique, jamais de validation par défaut en cas d'échec ; journal des coûts. `deepseek-flash` par défaut, `deepseek-v4-pro` pour la rédaction (#15, #26b, #19) et les cas douteux de #7, Kimi K3 en secours. L'orchestration des agents reste dans le code (#23). DeepSeek Harness n'est pas utilisé en production. **Routage selon la difficulté** (demande du fondateur, 16/12/2026) : chaque tâche a un niveau (simple, moyen, difficile) qui fixe le modèle de départ ; une réponse incomplète, invalide ou peu sûre de Flash remonte une fois vers Pro (escalade), et un document image reste sur Flash (Pro ne lit pas les images). Pas de version gratuite de DeepSeek pour les données des candidats : l'API officielle n'en a pas, et les offres gratuites d'intermédiaires ne garantissent ni la disponibilité ni le sort des données. Détail : `PLAN_RELANCE.md` §2 et §7.
 
-**Raisonnement :** un seul point de passage garde le verrou CGU (DT-011) et la règle des clés (DT-012) ; changer de modèle devient un réglage, pas du code ; le secours évite qu'une panne d'un fournisseur bloque la plateforme. Harness est un outil de bureau en préversion sans audit : inadapté aux pièces d'identité et casiers.
+**Raisonnement :** un seul point de passage garde le verrou CGU (DT-011) et la règle des clés (DT-012) ; changer de modèle devient un réglage, pas du code ; le secours évite qu'une panne d'un fournisseur bloque la plateforme. Harness est un outil de bureau en préversion sans audit : inadapté aux pièces d'identité et casiers. Vérifié le 15/12/2026 : Harness se pilote aussi par programme (SDK TypeScript) avec des sous-agents, mais il est en alpha, sans compatibilité garantie entre versions, et ses sous-agents ont un terminal et l'accès aux fichiers du serveur ; il passerait à côté de #22. L'orchestration maison reprend ses bonnes idées (parallèle plafonné, profondeur limitée, réponses JSON vérifiées) sans ces accès. Harness pourra être testé plus tard sur #24 (OCI, sans pièces sensibles).
 
 **Ce qui ferait revenir sur cette décision :** un fournisseur qui ne lit pas les images ou change de prix fortement ; Kimi impossible à payer sans WeChat/Alipay ; un audit de sécurité publié pour Harness.
+
+## DT-023 — Fournisseurs SMS et email : Orange et Brevo (17/12/2026)
+
+**Statut :** obligatoire (choix du fondateur le 17/12/2026 : « ok codons », après comparaison).
+
+**Constat :** l'étape 0 (#1) et les notifications (#16) envoyaient leurs SMS et emails en simulation. Twilio coûte environ 150 F (BF) à 290 F (CI) le SMS ; les prix SMS de Brevo et de CinetPay ne sont pas publics.
+
+**Décision :** SMS par l'API SMS d'Orange (developer.orange.com : 7 à 35 F le SMS, forfait payé en crédit de communication ou Orange Money, un forfait par pays, nom d'expéditeur à faire valider) ; emails par l'API transactionnelle de Brevo (gratuite jusqu'à 300 emails par jour). Code dans `agent-16-notification/fournisseurs/`, seul endroit qui connaît leurs adresses et le nom de leurs secrets (barrière ESLint). Les pays ouverts aux SMS sont une variable du serveur (`ORANGE_SMS_INDICATIFS`), jamais une liste dans le code. Sans réglage : simulation en développement, refus en production (un code ne passe jamais pour envoyé). Le canal WhatsApp reçoit son code par SMS en attendant un fournisseur WhatsApp.
+
+**Raisonnement :** payable sans carte bancaire (exigence du fondateur), tarif local bas, société européenne pour les emails ; les adaptateurs sont petits, un autre fournisseur s'ajoute sans toucher à la logique métier.
+
+**Ce qui ferait revenir sur cette décision :** Orange ne livre pas les autres réseaux (liste blanche refusée) ou pas le Niger ; volume d'emails au-delà de l'offre gratuite ; délivrabilité mauvaise en pratique.
+
+## DT-024 — Écran d'envoi des pièces : envoi direct vers l'espace privé, lien personnel signé (17/12/2026)
+
+- **Contexte** : le candidat doit envoyer sa pièce d'identité (photo guidée, DT-015), son CV et ses autres pièces. Une fonction Lambda refuse les requêtes de plus de 6 Mo et l'API Gateway coupe à 30 secondes, alors qu'une pièce fait jusqu'à 10 Mo et que l'analyse IA peut durer plusieurs minutes. Aucun système de compte candidat n'existe encore.
+- **Décision** :
+  1. Le navigateur envoie chaque fichier **directement** dans l'espace privé `pieces-candidats`, par un lien d'envoi signé à usage unique (`createSignedUploadUrl`, 2 heures, jamais d'écrasement). Le serveur ne fait que préparer les liens puis **relire et contrôler** chaque fichier (propriétaire, type, format réel sur les octets, 10 Mo au plus, dimensions des photos, empreinte) avant d'appeler #23.
+  2. Le candidat est reconnu par un **lien personnel signé** (HMAC-SHA256, usage `depot-pieces`, 7 jours), envoyé par email (#16) une fois l'email vérifié. Le jeton est placé après `#` dans l'adresse de la page : il n'est jamais transmis au serveur qui sert la page ni écrit dans ses journaux ; la page l'envoie dans l'en-tête `Authorization`. Secret `ELITEJOB_SECRET_JETONS` (32 caractères au moins), défini par le fondateur ; obligatoire en production, aléatoire par processus en développement.
+  3. Routes `POST /api/depot-pieces/preparer` et `POST /api/depot-pieces/soumettre` (`src/api/depot-pieces.ts`), servies par une **URL de fonction Lambda** (`src/api/lambda.ts`, pas de limite de 30 s), CORS limité à `ELITEJOB_URL_PUBLIQUE`. Erreurs neutres côté candidat, aucun nom ni contenu de fichier dans les journaux.
+  4. Écran `web/depot-pieces.html` (HTML, CSS et JavaScript sans bibliothèque ni service tiers) : photo guidée de la CNI (recto et verso) ou du passeport par l'appareil photo arrière, cadre au format de la pièce, résolution minimale 1280 × 720 refusée sinon, alerte de flou (netteté mesurée sur la photo) ; la pièce d'identité exige l'appareil photo (sur ordinateur : « ouvrez ce lien sur votre téléphone ») ; CV PDF ou Word ; diplôme, attestation et casier par photo guidée ou photo de l'appareil. Envoi partiel possible.
+- **Hypothèses retenues (à revoir)** : le lien personnel tient lieu de connexion jusqu'à l'écran d'inscription et de compte ; le traitement reste synchrone (le candidat attend la réponse, page ouverte) ; seuil de netteté à ajuster sur de vrais téléphones.
+- **Aucune migration.**
+
+## DT-025 — Analyse de CV : une lecture pour #8a et #8b, séniorité calculée par le code (17/12/2026)
+
+- **Décision** : les Agents #8a (extraction structurée) et #8b (diagnostic gratuit, DT-016) partagent **une seule lecture IA** du CV (tâche `analyse-cv`, Flash puis Pro une fois, texte seul, prompt `analyse-cv` v1). Cette lecture ne demande **aucune donnée d'identité ni de contact** ; le niveau 1 garde sa propre lecture (`analyse-cv-niveau1`), seule à lire le nom et les contacts pour les croiser avec la pièce d'identité.
+- **#8a** rend secteurs, compétences (30 au plus), langues, expériences (poste, entreprise, début et fin au mois), diplômes (intitulé, établissement, année). **#8b** rend le professionnalisme, les remarques de présentation, les fautes et les **incohérences de dates calculées par le code** (fin avant début, dates futures ou manquantes, plus de deux postes « en cours »).
+- **#8 (superviseur)** : `analyserCv` enregistre le profil et son score (#9), et la séniorité dans `candidats.niveau_seniorite` ; les préférences déjà déclarées (types de contrat, lieux, pays visés) sont gardées. `diagnosticCvGratuit` n'enregistre rien. Clause IA non acceptée, panne ou réponse peu sûre : `en_attente`, rien n'est écrit.
+- **Hypothèse retenue (à valider par le fondateur)** : séniorité = mois d'expérience cumulés, chevauchements comptés une fois, poste en cours compté jusqu'à aujourd'hui ; moins de 3 ans **junior**, de 3 à moins de 8 ans **confirmé**, 8 ans et plus **senior** (constantes `MOIS_CONFIRME`, `MOIS_SENIOR`).
+- **Migration** `20261217010000_routes_ia_cv_commentaires.sql` (partagée avec DT-026) : une ligne dans `routes_ia` pour cette tâche, aucune table ni colonne. À relire puis pousser par le fondateur ; d'ici là la route est absente et l'analyse reste `en_attente`.
+
+## DT-026 — Filtre des commentaires des recruteurs (Agent #7) : le code bloque, l'IA confirme, le doute va à un humain (17/12/2026)
+
+- **Contexte** : règle métier n° 8 (100 % des commentaires filtrés) et anonymat : un commentaire ne doit jamais porter un moyen de contact. Le bouchon de #12 laissait tout passer.
+- **Décision** : `verification/agent-7-anti-fraude`, branché par défaut dans #12 (`enregistrerReaction`). Deux passages ; un commentaire n'est `ok` que s'il réussit les deux :
+  1. **le code** (`detecteur-contact.ts`) bloque téléphone (8 chiffres ou plus, séparés ou écrits en lettres, années exclues), email (y compris « arobase », « (at) », « point com »), lien ou nom de domaine, réseau social ou messagerie (y compris lettres espacées), invitation à se contacter ou à sortir de la plateforme ; plus de 1 000 caractères = bloqué. Les mots courants (« signal », « zoom ») sont laissés à l'IA pour ne pas bloquer à tort ;
+  2. **l'IA** (tâche `filtre-commentaire`, texte du recruteur seul, aucune donnée de candidat, donc pas de clause CGU candidat à vérifier) : contact déguisé, propos insultants, discriminatoires, sexuels ou menaçants, demande d'argent = `bloque` ; confiance sous 0,8 = `en_attente_validation`.
+- IA indisponible, route absente, réponse inexploitable : `en_attente_validation` (relecture humaine), **jamais `ok` par défaut**.
+- **Reste** : console de relecture des commentaires en attente ; livraison au candidat des seuls commentaires `ok` ; détection des falsifications de documents (autre volet de #7).
+- **Migration** : route `filtre-commentaire` dans `20261217010000_routes_ia_cv_commentaires.sql` (en base le 17/12/2026 ; d'ici là tout commentaire part en relecture humaine).
+
+## DT-027 — Certification des recruteurs (Agent #6) : documents lus par l'IA, contrôlés par le code, IFU vérifié en ligne avant certification (17/12/2026)
+
+- **Contexte** : un recruteur ne voit des candidats qu'une fois son entreprise certifiée (RCCM, IFU, signataire). Le pays du registre fixe aussi le palier tarifaire de l'entreprise (règle n° 4).
+- **Décision** : `verification/agent-6-certif-recruteur`. `certifierEntreprise` lit la photo de l'extrait RCCM puis celle de l'attestation IFU (tâches `analyse-rccm`, `analyse-ifu`, Flash seul car ce sont des images ; documents d'entreprise, aucune donnée de candidat), puis le code contrôle :
+  - numéro RCCM au format OHADA (`BF-OUA-2019-B-123`), pays du registre parmi les 5 pays, forme déduite de la lettre (A = entreprise individuelle) ;
+  - même dénomination sur les deux documents et à l'inscription (forme juridique et accents ignorés) ;
+  - IFU présent et non radié ; indices de falsification signalés par la lecture ;
+  - recruteur (nom exact et premier prénom, lus sur sa pièce par #1a) parmi les dirigeants inscrits au RCCM : c'est le signataire extrait.
+- **Statuts** : écart = `a_corriger` avec tous les motifs (le recruteur corrige et renvoie, comme pour les candidats) ; document conforme = `en_attente` de la vérification de l'IFU en ligne ; IFU `actif` en ligne = `certifiee` ; `desactive` = `a_corriger`. Panne IA ou route absente = `en_attente`. **Rien n'est certifié par défaut.**
+- `certifierEtEnregistrerEntreprise` écrit RCCM, IFU, forme, signataire, statut IFU et `certifiee` sur la fiche `entreprises` (colonnes existantes, aucune migration de schéma) ; le pays (`tariff_country`) n'est écrit qu'une fois l'entreprise certifiée, une seule fois (trigger de verrouillage).
+- **Hypothèses** : le vérificateur d'IFU en ligne est branchable par pays ; aucun n'est écrit (pas de service public d'API connu à ce jour), donc sans lui une entreprise reste `en_attente` (question au fondateur, `QUESTIONS.md` Q-010). L'identité du recruteur est fournie par l'appelant (pas de colonnes d'identité dans `comptes_recruteurs`). **Remplacé par DT-037 (17/12/2026).**
+- **Migration** : routes `analyse-rccm` et `analyse-ifu` ajoutées à `20261217010000_routes_ia_cv_commentaires.sql` (en base le 17/12/2026, 4 lignes de route au total).
+
+## DT-028 — Rédaction payante (Agent #15) : un document par paiement, à partir du CV seul, sans rien inventer (17/12/2026)
+
+- **Contexte** : produits payants `cv_personnalise`, `lettre_motivation`, `mail_recruteur` et `pack_complet` (les trois), déjà dans la grille et activés par #17 sous forme de fourniture de service (`fournitures_service`). Rien ne les rédigeait.
+- **Décision** : `communication/agent-15-redaction`, `redigerDocument` :
+  - **droit** : une fourniture du produit (ou du pack) pas encore utilisée pour ce document ; sinon `non_paye` et rien n'est lu ni envoyé à l'IA ;
+  - **source unique** : le texte du CV déposé (et l'offre visée) ; tâches `redaction-cv`, `redaction-lettre` (Pro, déjà en base) et `redaction-mail` (Flash puis Pro, nouvelle) ; clause IA des CGU vérifiée par le routeur ;
+  - **rien d'inventé** : consigne au modèle, et contrôle par le code : un employeur ou un établissement absent du CV rend la rédaction `en_attente` (rien n'est consommé) ;
+  - **identité** : le modèle n'écrit ni nom ni contact ; le code ajoute l'en-tête du CV et la signature depuis la fiche du candidat ;
+  - **anonymat** : pas de lettre ni de mail pour une offre publiée sur la plateforme (le recruteur contacte le premier) ; possibles pour une offre externe (#24) ou une candidature spontanée ;
+  - **livraison** : texte enregistré dans `redactions`, une ligne par fourniture et par document ; jamais modifié, supprimable (purge des données, CGU 2 ans).
+- **Hypothèses** : texte brut livré (mise en page PDF/Word plus tard) ; une seule rédaction par paiement, sans retouche gratuite (à confirmer par le fondateur si une retouche doit être offerte).
+- **Migration (proposition de schéma, en base le 17/12/2026)** : `20261217020000_redactions.sql` (table `redactions`, trigger de contrôle du droit, route `redaction-mail`).
+- **Reste** : correction de cohérence à 1 000 F (flux `corrections_cv`), export PDF/Word, écran candidat.
+
+## DT-029 — Aide en ligne (Agents #13 et #14) : réponses tirées des seules fiches validées par le fondateur (17/12/2026)
+
+- **Contexte** : un assistant qui répond aux candidats et aux recruteurs engage la plateforme (prix, remboursement, délais). Il ne doit rien promettre que le fondateur n'a pas écrit.
+- **Décision** : moteur commun `communication/aide-en-ligne` (`repondreQuestion`), appelé par #13 (`repondreCandidat`) et #14 (`repondreRecruteur`) :
+  1. fiches d'aide en base (`faq_entrees`), publiées seulement au statut `valide`, avec qui a validé et quand ;
+  2. question très proche d'une fiche (80 % de ses mots retrouvés, nettement devant la suivante) : la fiche est rendue telle quelle, **sans IA** (c'est le cache prévu pour #22 : gratuit, instantané, stable) ;
+  3. sinon : l'IA (tâche `reponse-faq`, Flash, déjà en base) reformule à partir des 5 fiches les plus proches ; réponse écartée si elle cite un montant, une fiche inconnue ou si sa confiance est sous 0,7 ;
+  4. sinon, ou IA indisponible : « pas encore de réponse sûre », et la question est notée dans `faq_questions_ouvertes`, coordonnées masquées et sans identifiant de personne, pour compléter l'aide.
+- **Prix** : jamais écrits dans une fiche ; le repère `{{prix:<produit>}}` affiche le prix de la grille du palier du visiteur s'il est connu, sinon les deux paliers, sinon « le prix affiché au moment du paiement ».
+- L'assistant ne lit ni ne modifie aucun compte et ne dit rien d'un candidat (aucune donnée de candidat envoyée à l'IA, donc pas de clause CGU à vérifier ; coordonnées masquées avant envoi).
+- **Contenu** : 14 fiches en brouillon dans `docs/FAQ_A_VALIDER.md`, à corriger et valider par le fondateur (promesses aux clients).
+- **Migration (proposition de schéma, en base le 17/12/2026)** : `20261217030000_faq_chatbots.sql`.
+- **Reste** : écran de l'assistant, console (valider les fiches, lire les questions ouvertes).
+
+## DT-030 — Pack RH (Agents #26a et #26b) : conseils gratuits sans conservation, simulation payante une session par paiement (17/12/2026)
+
+- **#26a, conseils d'entretien gratuits** (`pack-rh/agent-26a-conseils`) : pour un poste (offre connue ou intitulé saisi), 5 conseils, 5 questions probables, 3 points à préparer. Entrée : secteurs et compétences du profil seulement (ni CV ni identité) ; tâche `conseils-entretien` (Flash, nouvelle) ; clause IA des CGU vérifiée ; rien n'est conservé.
+- **#26b, simulation d'entretien payante** (`pack-rh/agent-26b-simulation`) :
+  - démarrage seulement contre une fourniture `simulation_entretien` non encore utilisée ; 6 questions générées d'après le poste et le CV (tâche `simulation-entretien`, Pro, déjà en base) ; la session est alors créée ; panne ou réponse peu sûre : rien n'est créé ni consommé ;
+  - réponses une à une, ajoutées en base de façon atomique (`fn_ajouter_reponse_simulation` : propriétaire, session en cours, pas plus de réponses que de questions) ;
+  - à la dernière réponse : note de chaque réponse sur 10, points forts, à améliorer, réponse conseillée, note globale sur 100, synthèse et 3 priorités ; évaluation incomplète ou IA indisponible : la session reste en cours et s'évalue plus tard ; une session terminée n'est plus modifiable (supprimable pour la purge).
+  - **repli manuel** : sans offre connue (lien illisible, offre hors plateforme), le candidat saisit l'intitulé et la description du poste.
+- **Hypothèses** : 6 questions par session ; pas de limite d'usage de #26a codée (à poser à l'exposition de l'écran).
+- **Migration (proposition de schéma, en base le 17/12/2026)** : `20261217040000_pack_rh.sql` (table `simulations_entretien`, contrôle du droit, fonction d'ajout de réponse, route `conseils-entretien`).
+- **Reste** : lecture d'un lien d'offre externe (capacité de #24), écrans, limite d'usage des conseils gratuits.
+
+## DT-031 — Statistiques (Agent #18) : agrégées par la base, sans identité ni IA (17/12/2026)
+
+- **Candidat** : `fn_statistiques_candidat(candidat, depuis)` compte vues, likes, favoris, commentaires livrables (statut `ok` seulement) et le nombre de recruteurs distincts. Jamais l'identité d'un recruteur (règle d'anonymat dans les deux sens). Périodes : jour, semaine, 30 jours, tout.
+- **Fondateur** : `fn_tableau_de_bord(début, fin)` rend un objet : candidats (total, nouveaux, visibles, par palier validé), entreprises (certifiées, IFU désactivé), recettes réussies par type, appels IA (échecs, coût estimé par tâche), désactivations et réactivations IFU, réactions. Stocks lus à l'instant, flux sur la période.
+- **Historique IFU** : table `historique_ifu` remplie par un trigger sur `entreprises.ifu_statut` (ajout seul ; supprimée avec l'entreprise lors d'une purge).
+- **Pas d'IA** (PLAN_RELANCE §7) : #18 ne lit que des nombres.
+- **Hypothèse** : la satisfaction n'est pas mesurée tant qu'aucune note n'existe.
+- **Migration (proposition, en base le 17/12/2026)** : `20261217050000_statistiques.sql`.
+
+## DT-032 — Supervision (Agent #20) : santé IA, plafond du jour et priorités (17/12/2026)
+
+- **Santé** : `fn_sante_ia(depuis)` (migration `20261217050000`) agrège le journal des appels IA par tâche (appels, échecs, durée moyenne, coût). #20 lit la dernière heure et le jour en cours (UTC).
+- **États** : `normal` ; `degrade` si une tâche dépasse 30 % d'échecs sur au moins 5 appels ; `surcharge` si plus de 50 % des appels échouent (au moins 10) ou si le plafond de dépense du jour est atteint. Seuils = hypothèses, à revoir avec le trafic.
+- **Plafond** : variable du serveur `ELITEJOB_PLAFOND_IA_JOUR_USD`, fixée par le fondateur ; absente = pas de plafond.
+- **Priorités** : haute (certification #1-#4, #23, #6, #7, #16, #17, #19, #21, #22), moyenne (#8, #9-#15, #24, #26b), basse (#5, #18, #25, #26a). Admission : en état dégradé, les tâches basses attendent ; en surcharge, seules les hautes passent. Une tâche refusée reste « en attente », jamais perdue.
+- **Hébergement** : Lambda partout, OCI pour #24 seulement (DT-003).
+- **Branchement** : le routeur IA (#22) consulte l'admission avant chaque appel ; l'état est gardé 5 minutes ; si la supervision ne peut pas lire le journal (fonction absente, base injoignable), la plateforme reste ouverte.
+- **Reste** : alerte au fondateur.
+
+## DT-033 — Agent #5 : présence des employeurs, indicateur sans effet sur N3 (17/12/2026)
+
+- **Rôle** : dire si l'employeur inscrit sur une attestation (N3) existe réellement. Renommé « présence des employeurs » : aucun réseau social n'est lu directement (conditions d'utilisation, comptes requis).
+- **Étapes** : 1) entreprise certifiée sur EliteJob portant ce nom, dans ce pays (`fn_entreprise_certifiee_nommee`, gratuit) ; 2) sinon, si une source de recherche web est réglée, recherche du nom et du pays, puis lecture IA « presence-entreprise » (Flash) : seules les adresses https des résultats peuvent être retenues comme sources ; doute = « non vérifiée ».
+- **Données** : seul le nom de l'entreprise et le pays partent ; jamais une donnée du candidat (pas de contrôle de consentement nécessaire).
+- **Hypothèse (Q-011)** : indicateur seulement ; un employeur introuvable n'invalide pas N3 (beaucoup de petites entreprises de la zone n'ont aucune présence en ligne). **Confirmé par le fondateur (DT-039).**
+- **Source de recherche** : non choisie (compte et coût éventuel à décider par le fondateur, Q-011) ; sans source, le résultat est « non vérifiée ». **Remplacé par DT-039 : Tavily.**
+- **Migration** : fonction et route ajoutées à `20261217050000_statistiques.sql` (en base le 17/12/2026).
+
+## DT-034 — Agent #24 : sourcing d'offres par flux autorisés, rangées par l'IA, purge à chaque session (17/12/2026)
+
+- **Rôle** : alimenter la base d'offres (recommandations #11, simulation #26b) avec des offres publiées ailleurs, deux fois par semaine (lundi et jeudi, DT-007), sur un serveur OCI (`sourcing/agent-24-sourcing/lancer.ts`).
+- **Sources** : uniquement des flux RSS/Atom en https déclarés dans `sources_offres`. Une source ne peut être activée qu'après vérification de ses conditions d'utilisation (date notée, contrainte en base). Aucune source fournie : le fondateur les choisit (Q-012). Pas de lecture de pages web « à la volée » ni de site qui l'interdit. **Remplacé par DT-038 (17/12/2026).**
+- **Tri** : une offre déjà connue (même lien) est écartée avant tout appel IA. Sinon lecture IA « tri-offre » (Flash, escalade Pro) : est-ce une offre, secteur et type de contrat parmi les listes, pays, ville, date limite, employeur, résumé. Le code contrôle tout : valeur hors liste = « Autre », pays hors zone = rejet, date limite passée = rejet, date invalide ou à plus d'un an = aucune date, courriels et téléphones retirés du texte. Doute = l'offre attend la session suivante.
+- **Référentiel** : 25 secteurs et 13 types de contrat dans `referentiel_offres` (liste proposée, `docs/CATEGORIES_OFFRES_A_VALIDER.md`), modifiables sans code.
+- **Purge** : `fn_purger_offres` supprime physiquement, à chaque session, les offres dont la date limite est passée, celles marquées expirées ou purgées, et les offres collectées sans date publiées il y a plus de 90 jours (hypothèse). Les rédactions (#15) et simulations (#26b) qui citaient une offre gardent leur contenu ; seul le lien vers l'offre est effacé (`on delete set null`, seul changement permis sur ces tables en ajout seul).
+- **Durée** : une session s'arrête proprement après 3 h 30 (« interrompue ») ; une source en panne n'arrête pas les autres ; le journal `sessions_sourcing` ne garde que des nombres.
+- **Migration** : `20261217060000_sourcing.sql` (en base le 17/12/2026) ; `20261217020000` et `20261217040000` ajustées (`on delete set null`), elles aussi en base le 17/12/2026s.
+
+## DT-035 — Agent #19 : base juridique séparée, réponses et brouillons fondés sur des articles cités (17/12/2026)
+
+- **Base** : schéma `juridique` (demande du fondateur, 15/12/2026), non exposé par l'API ; accès par les seules fonctions `fn_juridique_*` (clé serveur, DT-005). Tables : `sources` (texte officiel versionné, empreinte SHA-256, adresse https ou fichier d'origine ; ajout seul), `articles` (découpés article par article, domaines, recherche plein texte en français sans accents ; seuls les domaines se reclassent), `regles` (proposées, puis validées par le fondateur ; une règle validée ne change plus), `modeles_documents` (CGU candidats, CGU recruteurs, politique de confidentialité, par pays : brouillon → relu → publié → retiré ; texte figé après validation par le fondateur ; une seule version publiée par type et pays), `verifications` (questions des agents ; ajout seul). Pays lus dans `pays`.
+- **Import** : le code découpe le texte en articles (« Article 12 », « Art. 12 bis », « Article premier »), sans IA ; même texte déjà importé = rien d'ajouté ; texte modifié = version suivante, l'ancienne gardée. L'IA (Flash, « classement-articles ») range les articles dans 12 domaines fixes ; un lot non classé reste sans domaine. Outil : `agent-19-juridique/importer.ts`.
+- **Réponses aux agents** (`repondreQuestionJuridique`) : articles les plus proches de la question (dernière version de chaque texte) et règles validées, lecture IA « analyse-juridique » (Pro) ; une réponse sans article cité parmi ceux fournis est refusée (« sans réponse ») ; doute = en attente ; la réponse reste « à valider par le fondateur » tant qu'aucune règle validée ne la fonde. Courriels et téléphones retirés de la question.
+- **Brouillons** (`redigerBrouillonDocument`) : lecture IA « redaction-juridique » (Pro) avec les articles, les règles validées et les exigences de la plateforme (CGU acceptées à l'inscription, analyse IA hors du pays, non-remboursement et avoirs, aucun prix écrit, pas de garantie d'embauche, CV gardé 2 ans, anonymat, engagements des recruteurs) ; chaque section indique ses fondements ; montant écrit par l'IA remplacé par un renvoi à la grille ; aucune section fondée = rien d'enregistré. Tout document reste un brouillon jusqu'à sa validation par le fondateur (DT-011, décision du 17/12/2026 : pas d'avocat).
+- **Pas encore** : recherches web de nouvelles versions des lois (source à choisir, comme Q-011) ; passage d'un document publié vers `versions_cgu` (étape 1) depuis la console. Source : Tavily (DT-039).
+- **Migration** : `20261217070000_juridique.sql` (en base le 17/12/2026) ; routes `classement-articles` (Flash → Pro) et `redaction-juridique` (Pro).
+
+## DT-036 — Agent #25 : relances des candidats avec leur accord, campagnes validées, désabonnement (17/12/2026)
+
+- **Périmètre** : relances internes des candidats inscrits (ciblage interne, CLAUDE.md §4). Les réseaux sociaux sont confiés à l'agence IA du fondateur ; #25 ne publie rien en ligne.
+- **Accord** : décision du fondateur (17/12/2026) : les questions juridiques se règlent par les CGU acceptées à l'inscription, **pas d'accord séparé**. Les CGU candidats prévoient ces messages (au plus un toutes les deux semaines) ; un candidat qui a accepté les CGU les reçoit, sauf s'il les refuse par le lien de désabonnement ou depuis son espace (`consentements_marketing` ne note que ces retraits, ajout seul, le dernier fait foi). Les messages liés au compte (vérification, paiement, certification) ne sont pas concernés. Question Q-013 retirée.
+- **Segments** : profil incomplet (score < 50), inscrit depuis plus de 7 jours sans palier, certification payée mais non achevée, certifié Bronze ou Argent (pas encore visible). Ciblage par la base (`fn_cibles_activation`) : accord, adresse ou numéro vérifié, aucun message depuis 14 jours (cadence de CLAUDE.md §4, à valider), 500 au plus par campagne.
+- **Campagne** : brouillon rédigé par l'IA (Flash, « message-activation »), contrôlé par le code (ni montant, ni lien, ni courriel, ni téléphone, ni promesse d'embauche ; 160 caractères pour un SMS) ; texte refusé = rien d'enregistré. Envoi seulement après validation par un administrateur actif ; le texte est figé dès la validation ; une campagne envoyée ne change plus.
+- **Envoi** : par #16 (email Brevo, SMS Orange, message interne). Chaque envoi est noté avant de partir, sous verrou du candidat (`fn_noter_sollicitation`) : accord retiré ou message récent = ignoré ; une seule fois par campagne. Chaque message porte un lien de désabonnement signé (90 jours, usage `desabonnement-marketing`).
+- **Désabonnement** : page `web/desabonnement.html` ; le lien seul ne désabonne pas (des messageries ouvrent les liens toutes seules) : le candidat appuie sur un bouton qui appelle `POST /api/desabonnement` (même fonction Lambda que l'envoi des pièces).
+- **Pas encore** : console (rédaction, relecture et validation des campagnes), envoi programmé.
+- **Migration** : `20261217080000_activation.sql` (en base le 17/12/2026) ; route `message-activation` (Flash → Pro).
+
+## DT-037 — Agent #6 : vérification de l'IFU en ligne sur le site officiel de chaque pays (17/12/2026)
+
+- **Décision du fondateur (17/12/2026, réponse à Q-010)** : la vérification du numéro IFU existe en ligne dans l'espace francophone ; elle doit être automatique, pays par pays. Exemple donné par le fondateur pour le Burkina : la page « Vérification de Numéro IFU » du site de la DGI (`dgi.bf/verification/verification-ifu`).
+- **Base** : table `services_officiels` (pays, type `verification_ifu` / `fiscal` / `registre`, domaine officiel, adresse de la page de vérification, découverte manuelle ou automatique, actif). Pages de départ : DGI du Burkina, e-impots de Côte d'Ivoire (vérification NCC), e-ninea du Sénégal ; domaines fiscaux du Burkina, de Côte d'Ivoire, du Sénégal et du Mali. Pays lus dans `pays` (aucun nouveau `CHECK` de pays, DT-011).
+- **Ordre** : 1) lien de vérification imprimé sur l'attestation IFU (lu par l'IA, gardé seulement s'il mène à un domaine officiel connu ou gouvernemental) ; 2) page de vérification du pays en base ; 3) sinon recherche web d'une page officielle (domaine `.gouv.xx` ou `.gov.xx` portant un formulaire), notée en base comme découverte automatique.
+- **Contrôle** : le code remplit le formulaire de la page avec le numéro (GET ou POST, cookies gardés, aucune sortie des domaines officiels) ; une page avec test anti-robot n'est pas forcée. L'IA (Flash, route `verification-ifu`) lit la page de résultat ; le code exige que les chiffres de l'IFU figurent dans la page et compare la dénomination.
+- **Effets** : IFU trouvé, actif et même dénomination = certifiée ; introuvable, radié ou autre dénomination = `a_corriger` ; aucun service en ligne pour le pays = certifiée sur documents contrôlés, avec nouvelle vérification chaque mois ; site injoignable ou réponse douteuse = `en_attente` (jamais certifiée par défaut).
+- **Limite connue** : les sites officiels n'ont pas pu être ouverts depuis l'environnement de développement ; si une page exige JavaScript, il faudra un adaptateur pour ce pays (`A_VOIR_PLUS_TARD.md`).
+- **Migration** : `20261217090000_verification_ifu.sql` (en base le 17/12/2026).
+
+## DT-038 — Agent #24 : base de sites d'offres par pays, découverte par l'orchestrateur, robots.txt respecté (17/12/2026)
+
+- **Décision du fondateur (17/12/2026, réponse à Q-012)** : une petite base de sites d'offres d'emploi par pays, alimentée au fil du temps ; l'orchestrateur trouve lui-même des sites pour chaque pays. Premiers sites donnés par le fondateur pour le Burkina : `www.emploiburkina.com` et `emploisburkina.bf`.
+- **Base** : `sources_offres` redéfinie : adresse https unique, type `rss` ou `page`, pays par défaut, statut (`a_verifier`, `active`, `refusee_robots`, `retiree`), découverte manuelle ou automatique, date de vérification du robots.txt (obligatoire pour une source active), plafond d'offres par session.
+- **Découverte** : à chaque session, pour un pays qui a moins de 5 sources, recherche web (3 requêtes), réseaux sociaux exclus, domaines déjà connus écartés ; l'IA (Flash, `decouverte-sources-offres`) choisit parmi les résultats numérotés ; les sites retenus entrent « à vérifier ».
+- **Robots.txt** : lu avant toute lecture ; un site qui l'interdit passe `refusee_robots` et n'est jamais lu ; robots.txt absent (4xx) = autorisé ; panne = on réessaie à la session suivante.
+- **Lecture** : flux RSS/Atom s'il existe (déclaré ou annoncé par la page) ; sinon liens de la page d'accueil (même site, https, 300 au plus), l'IA (`extraction-offres-page`) désigne les liens d'offres par leur numéro, puis chaque page d'offre est lue et passe par le tri habituel (`tri-offre`, DT-034).
+- **Migration** : `20261217060000_sourcing.sql` (en base le 17/12/2026), mise à jour.
+
+## DT-039 — Recherche web : Tavily, partagée par #5 et #24 (17/12/2026)
+
+- **Décision du fondateur (17/12/2026, réponse à Q-011)** : « une simple recherche sur Google suffit » pour vérifier qu'un employeur existe. Indicateur seulement : un employeur introuvable n'invalide pas N3 (DT-033).
+- **Source** : Tavily (API de recherche pour agents, quota gratuit sans carte bancaire), module commun `transversal/recherche-web`. Clé `TAVILY_API_KEY` facultative, définie par le fondateur sur le serveur ; sans clé, la recherche est sautée (« non vérifiée » pour #5, pas de découverte pour #24). Barrière ESLint : adresse de l'API et nom du secret uniquement dans ce module.
+- **Données** : seuls le nom de l'entreprise et le pays (#5), ou le pays (#24, #6) partent dans une requête ; jamais une donnée de candidat ; aucun réseau social lu ; seuls les résultats https sont gardés.
+
+## DT-040 — Espaces candidat et recruteur : connexion par code reçu par email (18/12/2026)
+
+- **Demande du fondateur (18/12/2026)** : « il reste les interfaces des candidats et des recruteurs, les dashboards ».
+- **Connexion** : pas de mot de passe. L'utilisateur donne son email, reçoit un code de 6 chiffres (Brevo, #16), valable 10 minutes, 5 essais, 5 codes par heure au plus. La base ne garde que l'empreinte HMAC du code (`empreinteCode`, secret `ELITEJOB_SECRET_JETONS`). Même réponse que le compte existe ou non. Session : jeton signé de 12 heures, propre à l'espace (`session-candidat`, `session-recruteur`), gardé dans l'onglet du navigateur seulement.
+- **Inscription** : une seule case, l'acceptation des CGU en vigueur pour le pays (lien `/cgu/<public>-<pays|commun>-<version>.html`, publié par #19). Adresse IP lue par AWS (`requestContext.http.sourceIp`), jamais par un en-tête envoyé par le navigateur.
+- **Recruteur** : `comptes_recruteurs` reçoit email, nom, prénoms, téléphone, fonction ; l'entreprise est créée non certifiée (pays du registre = palier tarifaire, DT-027). Publication d'offres seulement une fois l'entreprise certifiée.
+- **Prix** : tous lus dans `grille_tarifaire` selon le pays du compte (`fn_tarifs_espace`) ; aucun montant dans les pages ni dans le code.
+- **Paiement** : chaque compte ne peut payer que ses propres commandes (`fn_commande_du_compte`). Sans agrégateur branché, la commande est gardée et la page le dit (503).
+- **DT-017 appliqué au garde des paiements** : le trigger `fn_check_consentement_avant_paiement` (init) exigeait l'ancienne case `consentement_non_remboursement`, ce qui aurait bloqué tout paiement des nouveaux comptes. Il accepte désormais aussi une acceptation des CGU (candidat, ou un recruteur de l'entreprise). Rien n'est supprimé ; l'ancienne colonne reste lisible.
+- **Anonymat** : le recruteur voit compétences, séniorité et scores ; l'identité n'arrive qu'après révélation (quota de l'abonnement, sinon facture `revelation_profil`). Commentaires filtrés par #7 avant enregistrement ; le candidat ne voit que les commentaires `ok`.
+- **Migration** : `20261218010000_espaces_connexion.sql`, proposée, à relire et pousser par le fondateur.
+
+## DT-041 — Analyse multi-CV des recruteurs dans leur espace (18/12/2026)
+
+- **Demande du fondateur** : « il manque des services au niveau des recruteurs : l'analyse multi-CV ».
+- Le recruteur envoie de 1 à 500 CV (PDF ou Word) pour une offre ou un poste saisi, avec des critères facultatifs ; mode classement ou tri. Prix par CV lu dans `grille_analyse_multi_cv` (tranches dégressives), compris dans l'abonnement qui l'inclut (`analyse_multi_cv_illimitee`). Facture par #17 avant toute lecture ; fichiers envoyés directement dans l'espace privé par lots de 10, lus par #8a, classés par le routeur IA. Résultats : rang, score, points forts et faibles.
+
+## DT-042 — Avis sur Elite Job, publiés après relecture (18/12/2026)
+
+- **Demande du fondateur** : « un espace avis et commentaires ».
+- Un avis par compte (note de 1 à 5 et texte), filtré par l'Agent #7 avant enregistrement (un avis « bloque » n'est jamais publié), puis publié ou retiré par le super-administrateur depuis la console. L'avis publié montre la note, le texte, le type de compte et le pays, jamais le nom ni l'entreprise. Un avis modifié repasse en relecture.
+
+## DT-043 — Console de l'équipe : double vérification et écran (18/12/2026)
+
+- **Demande du fondateur** : « n'oublie pas de coder l'interface super-administrateur ». Plan : `ARCHITECTURE.md` §5 et §7 point 7.
+- **Connexion** : code email (même mécanisme que DT-040, espace `console`, comptes actifs de l'équipe seulement), puis code à 6 chiffres d'une application d'authentification (TOTP, RFC 6238, codé avec `node:crypto`, sans bibliothèque). À la première connexion, la clé est montrée une seule fois pour l'ajouter à l'application ; elle est gardée chiffrée (AES-256-GCM, clé dérivée de `ELITEJOB_SECRET_JETONS`). Un code ne sert qu'une fois (dernier pas gardé en base). Session `session-console` de 2 heures.
+- **Droits** : l'acteur vient toujours de la session, jamais du navigateur ; chaque action appelle une fonction `fn_admin_*` d'une liste fermée (`agent-21-supabase/console.ts`) qui vérifie le droit en base. Le membre est relu à chaque requête (compte désactivé = console fermée aussitôt). Un membre qui perd son téléphone : le super-administrateur efface sa clé (`fn_admin_reinitialiser_totp`), il en ajoute une nouvelle après le code email.
+- **Écran** (`web/console.html`) : onglets selon les droits : tableau de bord et fil, prix et historique, finance, anomalies et avoirs, équipe, pays et agrégateurs, IA (routes, modèles, coûts), avis, CGU (publication d'une version validée : la base garde l'empreinte SHA-256 du texte), journal.
+- **Pourquoi pas Supabase Auth** : la plateforme n'utilise Supabase que par la clé `service_role` (DT-005) ; ajouter Supabase Auth ouvrirait un second chemin d'accès. Les deux facteurs restent tenus par le serveur.
+- **Migration** : section 9 de `20261218010000_espaces_connexion.sql` (non poussée).
+
+## DT-044 — Agrégateur de paiement : PayDunya (18/12/2026)
+
+- **Décision du fondateur** (18/12/2026) : « essayons paydunya ». InTouch, seul agrégateur agréé par la BCEAO au Burkina avec KERRY Payments, n'a pas encore répondu à son inscription.
+- **Faits vérifiés** : liste BCEAO des établissements de paiement au 31/08/2026 : Dunya Digital Payment (PayDunya) agréé en Côte d'Ivoire (EP.CI.008/2025) et au Sénégal (EP.SN.001/2025) ; chaque agrément vaut pour un pays. La documentation SOFTPAY de PayDunya montre Orange Money et Moov au Burkina et au Mali ; le Niger n'y figure pas. Le fondateur a noté une couverture du Burkina par partenariat bancaire : à confirmer par PayDunya à l'ouverture du compte.
+- **Code** : `agent-17-paiement/adaptateur-paydunya.ts`. Facture PayDunya (« checkout invoice ») avec la référence de la plateforme dans `custom_data` ; retour du client sur son espace (`?paiement=retour` ou `annule`). La notification n'est jamais crue : son `hash` (SHA-512 de la clé principale) prouve seulement qu'elle vient de PayDunya, puis la plateforme relit le statut par l'API (`confirm/<jeton>`), contrôle la référence, et la base contrôle montant et devise. Route `POST /api/paiement/notification/<code>` (`src/api/paiement.ts`).
+- **Réglages du serveur** (définis par le fondateur, jamais dans le chat) : `PAYDUNYA_MASTER_KEY`, `PAYDUNYA_PRIVATE_KEY`, `PAYDUNYA_TOKEN`, `PAYDUNYA_MODE` (`test` par défaut, `live` obligatoire en production), `ELITEJOB_URL_API` (adresse de la fonction, où PayDunya envoie ses notifications). Sans eux, le paiement répond « pas encore ouvert ». Barrière ESLint : adresse de l'API et noms des clés seulement dans l'adaptateur.
+- **Console** : onglet Pays : ajouter l'agrégateur `paydunya`, le relier à chaque pays, l'activer. Aucune migration.
+- **Ce qui ferait revenir sur cette décision** : PayDunya refuse une société enregistrée au Burkina, ou la BCEAO exige un agrément local ; InTouch reste prévu pour le Burkina et le Mali (un agrégateur par pays est déjà possible).
+
+## DT-045 — Deux versions du site : ordinateur et application téléphone (PWA) (18/12/2026)
+
+**Contexte.** Le fondateur a envoyé trois maquettes (« version définitive », « 2e version », version DeepSeek) en précisant qu'elles ne sont pas l'aspect définitif et qu'il faut deux versions : une pour ordinateur et une PWA qui pourra devenir une application Android et iOS.
+
+**Décision.**
+- **Site pour ordinateur** : `web/index.html` + `web/accueil.js` (recherche d'offres, niveaux de certification, services, choix du profil, avis publiés, aide en ligne). Palette et mise en page reprises de « version définitive » (fond `#f5f0eb`, bleu nuit, or), slogan de la version DeepSeek.
+- **Application téléphone** : `web/app/` (onglets en bas : Offres, Services, Certification, Compte, Aide), installable depuis le navigateur (`manifest.webmanifest`, icônes, `sw.js` qui garde les fichiers de l'application pour l'ouvrir sans réseau ; l'API n'est jamais mise en cache, seules les dernières offres publiques sont gardées sur le téléphone). Passage en application Android et iOS prévu plus tard en l'emballant (Capacitor), sans réécrire les écrans.
+- **Code commun** : `web/offres-publiques.js` ; aide en ligne intégrée à la page (`chatIntegre`) ou en bulle (`installerChat`).
+- **API publique sans connexion** (aucune migration) : `POST /api/connexion/referentiel` (pays, secteurs, contrats lus en base) et `POST /api/connexion/offres` (offres actives non échues, filtres contrôlés, 50 au plus) ; #21 `lireOffresPubliques`.
+- **Non repris des maquettes** : faux témoignages et faux chiffres (seuls les avis relus et des compteurs lus en base sont affichés), détection du pays par l'adresse IP (ipapi.co : donnée envoyée à un tiers, et le tarif ne se déduit jamais de l'IP), listes de pays et de villes écrites en dur, prix en dur (« 4 990 FCFA »), candidature directe à un recruteur (anonymat : une offre de la plateforme n'affiche ni entreprise ni lien, le candidat passe par son compte ; seule une offre relayée par #24 renvoie vers sa page d'origine, en https seulement), boutons de notifications factices, polices Google (bloquées par la politique de sécurité des pages).
+
+**Conséquences.** Les deux versions partagent l'API et le style ; l'aspect reste modifiable sans toucher au code de la plateforme. À héberger avec le reste (même site que les pages `web/`).
+
+**Refonte du design (18/12/2026, même jour).** Premier jet jugé insuffisant par le fondateur (« ça va effrayer mes clients »). Design refait sur le modèle d'elitejob.online : en-tête blanc et logo carré « E », grand titre Inter très gras « Des talents révélés. Des recrutements simplifiés. » sur fond bleu nuit `#0A192C`, boutons or, sections alternées blanc et sable, photos de professionnels reprises du site du fondateur (`web/images/`), police Inter servie par le site (`web/polices/`, licence OFL, aucune police externe). Accueil : `web/accueil.css` ; base commune `web/style.css` (pages de connexion, d'inscription et espaces héritent du nouveau style). Application : écrans refaits (en-tête bleu nuit, recherche en carte, raccourcis, liste de services, parcours de certification, onglets du bas clairs), cache `elitejob-app-v2`. Rendu vérifié en captures d'un vrai Chromium (ordinateur 1440 px, téléphone 390 px).
+
+## DT-046 — Corrections de l'audit du 19/12/2026, lot 1 « Candidat »
+
+**Statut :** obligatoire. Migration `20261219010000_audit_lot1_candidat.sql`, **à relire et à pousser par le fondateur**.
+
+**Constat :** audit indépendant de la version 503bfd4e (`docs/audits/2026-12-19-503bfd4e/`). Un candidat pouvait payer Or après la validation de ses pièces et rester invisible (V1) ; le profil exploitable par la recherche n'était jamais créé par le parcours public (V2) ; le numéro de téléphone ne pouvait pas être confirmé depuis l'espace, bloquant le niveau 1 (C1) ; les niveaux 2 et 3 validaient une pièce sans aucune déclaration du CV (C2) ; aucun texte de CGU n'était servi, le lien d'inscription menait à une page absente (E1).
+
+**Décision :**
+- **V1** : une seule règle du palier validé, dans la base (`fn_recalculer_palier_valide`) : plus haut niveau validé sans trou, plafonné au palier payé, rien sans palier payé. Appliquée par déclencheurs à chaque niveau écrit ou retiré et à chaque changement du palier payé (paiement confirmé), dans la même transaction. L'Agent #23 n'a plus de calcul propre (`recalculerPalierValide`). Une confirmation répétée ne crée toujours qu'une fourniture.
+- **V2 et C2** : un CV envoyé par l'écran des pièces est lu par l'Agent #8 (`analyserCv`) : profil et score (#9) pour la recherche des recruteurs, et études et expériences déclarées, rangées par version de CV (`declarations_cv`). Les niveaux 2 et 3 comparent la pièce à ces déclarations (`certification/declarations.ts`) : CV non lu = en attente (indéterminé), pièce absente du CV ou dates différentes = suspendu et corrigible, correspondance = validé. Établissements et employeurs comparés souplement (sigles, mots en commun), dates au mois près (à l'année pour un diplôme). Une pièce envoyée avant le CV est relue quand le CV arrive. Le diagnostic gratuit (#8b) n'enregistre toujours rien.
+- **C1** : un code de connexion valable prouve l'adresse email (`email_verifie`) ; le téléphone n'est confirmé que par le code SMS, demandé et saisi dans l'espace candidat (routes `candidat/telephone-code` et `candidat/telephone-confirmer`), une minute au moins entre deux envois, cinq essais par code.
+- **E1** : la console publie la version des CGU avec son texte (`fn_admin_publier_cgu_avec_texte`) ; la base recalcule et contrôle l'empreinte, le texte n'est jamais modifié (`textes_cgu`, ajout seul). Page publique `web/cgu.html` (une version précise, ou la version en vigueur par public et pays) ; sans version publiée, inscription bloquée avec un motif clair. Base de démonstration : `supabase/demo/cgu_fictives.sql` (texte annoncé sans valeur juridique).
+- **Écran candidat** : bloc « prochaine étape » en tête (confirmer le numéro, corriger la pièce signalée avec lien direct vers elle, commencer, attendre, choisir un palier, profil visible) ; statistiques montrées quand elles ont un sens ; défilement sous l'en-tête fixe ; noms des niveaux en bleu nuit.
+
+**Raisonnement :** la règle du palier et la comparaison CV/pièces vivent chacune à un seul endroit ; l'ordre des événements ne peut plus produire deux résultats différents. Une donnée absente n'est jamais prise pour une correspondance.
+
+**Ce qui ferait revenir sur cette décision :** des suspensions injustifiées en recette sur des noms d'établissements ou d'employeurs (affiner `nomsProches`), ou une règle de visibilité différente décidée par le fondateur.
+
+## DT-047 — Corrections de l'audit du 19/12/2026, lot 2 « Recruteur »
+
+**Statut :** obligatoire. Migration `20261219020000_audit_lot2_recruteur.sql`, **à relire et à pousser par le fondateur**.
+
+**Constat :** une entreprise nouvelle ne pouvait pas envoyer son RCCM et son IFU depuis son espace, ni être certifiée par l'Agent #6 (R1) ; l'espace ne montrait que 50 profils révélés et comptait la liste affichée (R2) ; le bouton public « Postuler avec mon compte » perdait l'offre et promettait une candidature que l'anonymat interdit (R3, S3) ; le moteur de classement et la signification des deux scores n'étaient pas visibles (V3).
+
+**Décision :**
+- **R1** : photos du RCCM et de l'IFU envoyées depuis l'espace recruteur dans l'espace privé (rangées sous l'identifiant de l'entreprise), contrôlées puis lues par l'Agent #6 (`certifierEtEnregistrerEntreprise`). Chaque demande est gardée (`demandes_certification_entreprise` : en cours, certifiée, à corriger, en attente, motifs, responsable) et montrée au recruteur. Le pays de facturation vient toujours du registre vérifié. Publication refusée avant certification (inchangé). **Le moment où la certification est facturée reste à décider par le fondateur** : aujourd'hui, la certification ne dépend que des documents.
+- **R2** : `fn_historique_recruteur` (révélations, offres, commandes, analyses) : total indépendant de la page, pages, recherche (caractères spéciaux pris à la lettre). L'espace renvoie des totaux. Un profil déjà acquis se rouvre sans nouvelle consommation (inchangé, vérifié à 101 révélations sur 150).
+- **R3 et S3** : le bouton d'une offre Elite Job devient « Être repéré pour cette offre » ; l'offre et le service choisis avant la connexion sont gardés dans l'onglet (même après une création de compte) et rappelés dans l'espace. Le candidat ne contacte toujours jamais le recruteur. La promesse commerciale (recherche dans tout le vivier, API) reste à décider par le fondateur.
+- **V3** : le moteur qui a donné chaque score est tracé (`moteur` : formule ou IA ; `repli` si l'IA demandée n'a pas pu noter un profil). La formule (compétences retrouvées dans l'offre 70 %, score du profil 30 %) reste le défaut ; `ELITEJOB_CLASSEMENT=ia` branche le scoreur IA, avec repli par profil. Les deux scores sont expliqués au recruteur. Protocole de comparaison avant tout changement de défaut : 20 profils fictifs annotés par le fondateur (pertinent ou non) pour 3 offres, classement par la formule puis par l'IA, comparaison des 5 premiers ; on bascule si l'IA fait mieux sans coût excessif.
+- **Écran recruteur** : forfait lisible (« Abonnement Or », révélations restantes à part), actions fréquentes en tête (publier, analyser), explications repliées ; profils anonymes numérotés avec l'effet de la révélation sur le forfait ou le prix affiché avant le clic ; commentaire gardé en cas d'erreur, erreur sous le champ, « Réessayer ».
+
+**Raisonnement :** le recruteur voit à chaque étape qui traite sa demande et ce qui manque ; aucun historique ne disparaît au-delà d'une page.
+
+**Ce qui ferait revenir sur cette décision :** la décision du fondateur sur le moment de facturation de la certification et sur la promesse de recherche.
+
+## DT-048 — Corrections de l'audit du 19/12/2026, lot 3 « Analyse multi-CV »
+
+**Statut :** obligatoire. Migration `20261219030000_audit_lot3_multi_cv.sql`, **à relire et à pousser par le fondateur**.
+
+**Constat :** une analyse pouvait être créée sans commande payable (pays tarifaire manquant) et rester bloquée (M1) ; la reprise renumérotait les fichiers selon l'ordre choisi (M2) ; un même numéro envoyé deux fois était lu deux fois par l'IA (M3) ; une ancienne commande confirmée après remplacement pouvait livrer en double ou se perdre (M4) ; une tâche IA dépassant son délai continuait en arrière-plan (I2) ; les CV de personnes extérieures pouvaient rester stockés sans suppression tracée, coordonnées comprises dans l'envoi à l'IA (I3).
+
+**Décision :**
+- **M1** : analyse refusée à la création si l'entreprise n'est pas facturable (`fn_exiger_facturable_entreprise`) ; une analyse « à régler » se règle depuis l'espace (route `analyse-payer`), jamais avec une seconde commande en attente.
+- **M4** : toutes les commandes d'une analyse sont gardées (`commandes_analyses_multi_cv`) ; une commande en attente n'en remplace pas une autre ; à la confirmation, l'analyse s'ouvre une seule fois, une confirmation tardive d'une analyse déjà réglée crée une anomalie `analyse_deja_reglee` pour le rapprochement.
+- **M2, M3** : chaque fichier est rattaché à son numéro et au nom du fichier dès sa préparation (`fichiers_analyse_multi_cv`) ; le numéro est réservé avant l'appel IA (`fn_reserver_position_analyse`, refus si déjà lu, en cours ou fichier d'un autre numéro), libéré si la lecture n'aboutit pas ; doublons d'un lot écartés ; état et CV manquants lus en base ; la reprise rattache les fichiers par nom.
+- **I2** : une tâche qui dépasse son délai est annulée (signal d'annulation) et garde sa place jusqu'à sa vraie fin.
+- **I3** : courriels, téléphones et liens masqués avant l'envoi à l'IA (dates gardées) ; chaque suppression tracée ; purge quotidienne (`analyse-multi-cv/purger.ts`) des fichiers lus, d'une analyse terminée, ou préparés depuis plus de 7 jours. **Ce délai de 7 jours est provisoire : la durée de conservation est à décider par le fondateur.**
+
+**Raisonnement :** chaque CV payé est lu une fois et une seule, la reprise ne dépend plus de l'ordre des fichiers, et aucun CV extérieur ne reste stocké sans trace.
+
+**Ce qui ferait revenir sur cette décision :** la décision du fondateur sur le délai de conservation ; le stockage du jeton de paiement (lot 4, F2) permettra de rouvrir la commande en attente au lieu de demander d'attendre.
+
+## DT-049 — Corrections de l'audit du 19/12/2026, lot 4 « Services payés et récupération »
+
+**Statut :** obligatoire. Migration `20261219040000_audit_lot4_services.sql`, **à relire et à pousser par le fondateur**.
+
+**Constat :** la relance d'un paiement PayDunya n'avait que la référence et ne relisait rien (F2) ; un avoir était bloqué dès la facture, sans retour sur panier abandonné (F3) ; CV personnalisé, lettre, mail et pack se vendaient sans écran pour les obtenir, la correction payante sans livraison du tout (S1) ; un entretien commencé n'était retrouvé que dans l'onglet (S2) ; les commentaires recruteurs « à relire » n'avaient ni file ni responsable (S4).
+
+**Décision :**
+- **F2** : le jeton de l'agrégateur est gardé dès l'ouverture (`ouvertures_paiement`), avant d'envoyer le client payer ; la relance relit chaque jeton gardé ; au retour de la page de paiement, l'espace relit le statut (`paiement-verifier`) ; tâche planifiée toutes les 5 minutes (`agent-17-paiement/relancer.ts`), espacée à 1 h après la première heure, arrêtée à 7 jours. La base reste seule juge (confirmation idempotente).
+- **F3** : un avoir est **réservé** par la commande en attente et **consommé** à sa confirmation. Une nouvelle commande du client rend la réservation de l'ancienne ; une réservation de plus de **24 heures (délai provisoire, à décider par le fondateur)** est rendue. Reprendre un paiement reprend l'avoir s'il est libre, sinon refus clair (« refaites votre commande »). Paiement tardif d'une commande dont l'avoir a servi ailleurs : service livré, anomalie `avoir_deja_utilise` pour le rapprochement ; l'avoir garde une seule destination.
+- **S1** : la correction de CV par la plateforme n'est plus proposée, ni commandable (refus de la base), et les deux courriels qui l'annonçaient avec un prix écrit dans le code ne la proposent plus ; la correction gratuite reste. CV personnalisé, lettre et mail (et pack) se rédigent depuis « Mes documents » à partir du dernier CV lu, sont retrouvés à chaque connexion (ouvrir, copier, télécharger), avec les droits restants. Toujours pas de lettre ni de mail pour une offre Elite Job (anonymat).
+- **S2** : l'espace renvoie les entretiens en cours et terminés ; reprise sur un autre appareil sans rachat ; évaluations passées consultables.
+- **S4** : file « Commentaires de recruteurs à relire » dans la console (droit `commentaires.moderer`) : responsable qui s'en occupe, transmission ou refus avec motif, décision gardée au journal.
+
+**Raisonnement :** chaque achat se retrouve depuis le compte, un paiement perdu se rattrape sans intervention, et un avoir n'a jamais deux destinations.
+
+**Ce qui ferait revenir sur cette décision :** la durée de réservation des avoirs fixée par le fondateur ; la décision de livrer la correction payante (il faudra alors la rouvrir dans la base et l'écran) ; le prestataire de paiement finalement retenu (même test de notification perdue à rejouer).
+
+## DT-050 — Corrections de l'audit du 19/12/2026, lot 5 « Avant le pilote »
+
+**Statut :** obligatoire. Migration `20261219050000_audit_lot5_exploitation.sql`, **à relire et à pousser par le fondateur**.
+
+**Constat :** quand la supervision ne pouvait pas lire la dépense IA, tout restait permis, marketing compris (I1) ; rien ne comparait automatiquement les appels SQL du code aux fonctions de la base (E2) ; rien ne disait quels pays étaient réellement prêts à ouvrir (E3).
+
+**Décision :**
+- **I1** : le plafond IA du jour reste une **priorité**, pas une limite stricte : plafond atteint, seules les tâches haute priorité partent (certification, paiement, filtre, notifications, lois) ; les services payés attendent sans rien consommer. Supervision illisible : état « dégradé » par prudence (marketing, statistiques, conseils gratuits et revérification attendent), relu au bout d'une minute. Règles affichées dans l'onglet IA de la console. **Un plafond strict (budget réservé avant chaque appel) reste une décision du fondateur.**
+- **E2** : test automatique : chaque fonction SQL appelée par le code existe et connaît ses paramètres ; chaque fonction de la console exige un acteur. Liste des contrôles à faire sur la recette : `docs/audits/2026-12-19-503bfd4e/VERIFICATION_RECETTE.md`.
+- **E3** : `fn_admin_pays_prets` (droit `pays.lire`) : par pays, CGU publiées avec leur texte pour chaque public, agrégateur réel actif, tarifs, lois chargées et règles validées, source d'offres active, FAQ validées ; ce qui manque est nommé dans l'onglet « Pays et paiement ».
+
+**Raisonnement :** une dépense inconnue ne doit pas laisser partir les dépenses facultatives ; une ouverture de pays se décide sur des conditions vérifiées par la base, pas de mémoire.
+
+**Ce qui ferait revenir sur cette décision :** le choix d'un plafond strict par le fondateur ; une condition d'ouverture qu'il juge facultative.
+
+## DT-051 — Analyse multi-CV : prix progressif par tranches de 50 CV (F1, audit du 19/12/2026)
+
+**Statut :** obligatoire (décision du fondateur, 20/12/2026).
+
+**Constat :** le prix de la tranche du volume total s'appliquait à tous les CV du lot ; le total baissait en passant de 5 à 6, 20 à 21, 50 à 51 et 100 à 101 CV (100 000 F pour 100 CV, 80 800 F pour 101 CV).
+
+**Décision :**
+- Tranches de 50 CV, de 1 à 500 (plafond inchangé), prix par CV dégressif.
+- Calcul **progressif** : chaque CV paie le prix de sa tranche (`fn_prix_analyse_multi_cv` = somme des CV de chaque tranche × son prix) ; même calcul affiché dans l'espace recruteur (`prixAnalyseMultiCv`).
+- Montants de départ validés par le fondateur (modifiables depuis la console, avec historique) : 1-50 : 1 200 F · 51-100 : 900 F · 101-150 : 800 F · 151-200 : 750 F · 201-250 : 700 F · 251-300 : 650 F · 301-350 : 600 F · 351-400 : 575 F · 401-450 : 550 F · 451-500 : 500 F. Totaux : 50 CV = 60 000 F ; 100 = 105 000 F ; 250 = 217 500 F ; 500 = 361 250 F.
+- La base refuse une grille dont les tranches ne se suivent pas sans trou à partir de 1 CV (le calcul progressif sauterait des CV), en plus des règles existantes (pas de chevauchement, prix par CV non croissant).
+- Migration `20261220010000_prix_multi_cv_progressif.sql` (35e), à relire et pousser par le fondateur.
+
+**Raisonnement :** le total doit toujours augmenter avec le nombre de CV ; seul le calcul progressif le garantit, quelles que soient les tranches. Les montants gardent des totaux proches de l'ancienne grille à 50, 100 et 500 CV ; les petits lots coûtent moins cher (1 200 F par CV au lieu de 2 000 ou 1 500 F).
+
+**Ce qui ferait revenir sur cette décision :** une recette des petits lots jugée trop faible (monter la première tranche), ou un besoin d'analyses de plus de 500 CV (ajouter des tranches).
+
+## DT-052 — Console : avoirs réservés comptés à part ; démonstration de bout en bout (audit du 19/12/2026)
+
+**Statut :** obligatoire.
+
+**Constat :** le tableau de bord comptait comme « utilisé » un avoir seulement réservé par une commande en attente (limite notée au lot 4, F3 / interface 01). La démonstration de bout en bout demandée par le plan de correction n'existait pas.
+
+**Décision :**
+- `fn_admin_tableau_de_bord` (migration `20261220020000_console_avoirs_reserves.sql`, 36e) : `avoirs_utilises` = déduits d'une commande payée, datés à la **confirmation** (et non plus à la création du mouvement : les chiffres d'une période déjà consultée peuvent changer) ; `avoirs_reserves` (nouveau, à date) = retenus par une commande en attente, ni payée ni libérée, avoir non expiré ; `avoirs_en_cours` exclut les réservés (libellé « Avoirs disponibles (dette client, hors réservés) » : dette totale = disponibles + réservés).
+- Démonstration : `src/test-support/demonstration-parcours.test.ts` rejoue les vraies routes de l'API sur la vraie base locale (double du client Supabase `src/test-support/client-pglite.ts`, branché par `remplacerClientSupabasePourTests`, refusé en production). Certification de l'entreprise rendue injectable (`creerCertificationEntreprise`), comportement par défaut inchangé.
+
+**Raisonnement :** une réservation n'est pas une dépense ; une démonstration doit passer par les routes et la base réelles, seuls les prestataires externes étant simulés.
+
+**Ce qui ferait revenir sur cette décision :** un indicateur comptable attendu sur la date de création des mouvements ; la recette en ligne, qui remplacera la démonstration locale.
+
+## DT-053 — Décisions du fondateur sur les arbitrages de l'audit du 19/12/2026 (20/12/2026)
+
+**Statut :** obligatoire.
+
+**Décision :**
+- **C3 — Diamant :** concept 100 % IA, aucun réexamen humain. Un casier avec mention reste `rejete` définitif (DT-014 inchangé).
+- **R1 — Certification d'entreprise payée avant la vérification**, au tarif du pays déclaré à l'inscription : « on certifie ce qui est déclaré, et on paie le processus de certification », jamais son résultat (aucun remboursement ; nouveaux envois des pièces sans nouveau paiement). `fn_creer_compte_recruteur` fige `entreprises.tariff_country` au pays déclaré ; `fn_ouvrir_demande_certification` refuse une vérification non payée (`fn_certification_entreprise_payee`, réponse 402 dans l'espace) ; l'Agent #6 met « à corriger » un RCCM d'un autre pays que celui déclaré. Remplace la règle de DT-027 « tarif figé seulement une fois certifiée ».
+- **R3 — Accès d'un abonnement** : les candidats qui résident dans le pays de l'abonnement (pays de résidence déclaré, décision du 26/09/2026), pendant la période de la formule ; illimité = sans quota dans ce périmètre. `fn_reveler_profil_quota` l'impose ; hors pays, révélation payante à l'unité.
+- **F2 — Paiement** : PayDunya (agrément BCEAO Sénégal et Côte d'Ivoire), dans un système multi-agrégateur (un agrégateur par pays, réglé dans la console).
+- **F3 — Réservation d'un avoir** par une commande non payée : 2 mois (`RESERVATION_AVOIR_HEURES` = 61 jours).
+- **I1, I3** : plafond IA par priorités (en place) ; CV d'analyse multi-CV conservés 7 jours.
+- Migration `20261220030000_decisions_fondateur.sql` (37e), à pousser après `20261220020000`.
+
+**Ce qui ferait revenir sur cette décision :** une entreprise qui s'est trompée de pays à l'inscription (le pays tarifaire est figé : nouveau compte pour l'autre pays).
+
+## DT-054 — Modification du profil (décision du fondateur, 20/12/2026)
+
+**Statut :** obligatoire.
+
+**Décision :**
+- **Candidat** : l'identité vérifiée sur la pièce d'identité (nom, prénoms, date et lieu de naissance) ne change pas (verrou DT-015 inchangé). Téléphone, WhatsApp et email modifiables, appliqués seulement après confirmation du NOUVEAU contact (code SMS, ou lien vers `web/verifier-email.html` qui ne confirme qu'au clic). Routes `candidat/contact-changer`, `candidat/contact-confirmer`, `connexion/verifier-email`. Une demande par minute et par canal, 10 par jour, contrôlées avant tout test d'unicité.
+- **Recruteur** : email (code envoyé au nouvel email ; il sert ensuite à se connecter ; une demande par minute, 5 par heure, 5 essais), téléphone, fonction et nom du responsable toujours modifiables (`recruteur/profil`, `recruteur/email-code`, `recruteur/email-confirmer`). Nom de l'entreprise modifiable tant qu'elle n'est pas certifiée ; pays modifiable tant que la certification n'est ni payée (elle l'est au tarif du pays déclaré, DT-053) ni obtenue ; RCCM et IFU jamais modifiés à la main. Une autre entreprise ou un autre pays = un autre compte. Verrou aussi en base (`trg_entreprises_verrou_certifiee`). Chaque changement tracé (`historique_profils_recruteurs`).
+- Migration `20261220040000_profil_modifiable.sql` (38e), à pousser après `20261220030000`.
+
+**Non fait (à connaître) :** l'ancien email n'est pas prévenu d'un changement d'email ; le téléphone actuel du recruteur n'est pas affiché dans le formulaire (non renvoyé par l'espace) ; si une revérification IFU retire la certification, le nom redevient modifiable (le pays reste figé, certification payée).
 
 ## Modèle d'entrée pour les futures décisions
 
