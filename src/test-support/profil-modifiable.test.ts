@@ -173,3 +173,12 @@ test('candidat : une demande de changement par minute et par canal', async () =>
   assert.equal((await appel('/api/candidat/contact-changer', { canal: 'telephone', valeur: '+22670616161' }, session)).statut, 200);
   assert.equal((await appel('/api/candidat/contact-changer', { canal: 'telephone', valeur: '+22670616162' }, session)).statut, 429);
 });
+
+test('point 9 : le téléphone du recruteur est rendu à son espace ; pré-filtre du matching à search_path figé', async () => {
+  const { session } = await inscrire('tel@bitsgenius.bf');
+  const e = await appel('/api/recruteur/espace', {}, session);
+  assert.equal(e.statut, 200);
+  assert.equal(e.corps.recruteur.telephone, '+22670000000');
+  const config = await un<string[] | null>(`select proconfig as v from pg_proc where proname = 'prefiltrer_candidats_pour_offre'`);
+  assert.ok((config ?? []).some((x) => x.startsWith('search_path=')), JSON.stringify(config));
+});

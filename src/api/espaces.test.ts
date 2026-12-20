@@ -706,3 +706,27 @@ test('R1 (DT-053) : la certification ne se commande pas deux fois (reprise de la
   assert.equal((await commander()).status, 409);
   assert.equal(appels.commande.length, 1);
 });
+
+test('point 9 : l’ancien email est prévenu quand le recruteur change d’email (pas si le code est faux)', async () => {
+  const auth = { Authorization: `Bearer ${signerJeton(RECRUTEUR, 'session-recruteur', new Date(Date.now() + 3600_000))}` };
+  let codeBon = false;
+  const prevenus: { ancienEmail: string; nouvelEmail: string }[] = [];
+  const { deps } = environnement({
+    async lireEspaceRecruteur() {
+      return { recruteur: { prenoms: 'Issa', email: 'ancien@bati.bf' }, entreprise: { id: ENTREPRISE, certifiee: true } };
+    },
+    async confirmerChangementEmailRecruteur() {
+      return codeBon;
+    },
+  });
+  deps.notifierChangementEmail = async (n) => { prevenus.push(n); };
+  const confirmer = () => traiterRequeteEspaces(requete('/recruteur/email-confirmer', { email: 'nouveau@bati.bf', code: '123456' }, auth), deps);
+  assert.equal((await confirmer()).status, 422);
+  assert.equal(prevenus.length, 0, 'code faux : personne n’est prévenu');
+  codeBon = true;
+  assert.equal((await confirmer()).status, 200);
+  assert.deepEqual(prevenus, [{ ancienEmail: 'ancien@bati.bf', nouvelEmail: 'nouveau@bati.bf' }]);
+  // L'envoi qui échoue n'annule pas le changement déjà enregistré.
+  deps.notifierChangementEmail = async () => { throw new Error('Brevo indisponible'); };
+  assert.equal((await confirmer()).status, 200);
+});

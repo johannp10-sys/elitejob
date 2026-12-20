@@ -261,3 +261,30 @@ export async function notifierCodeConnexion(
       `Si vous n'avez pas demandé ce code, ignorez ce message.`
   );
 }
+
+// Point 9 de la recette (20/12/2026) : l'ancienne adresse est prévenue quand le recruteur change
+// d'email, pour qu'un changement fait à son insu se voie. La nouvelle adresse est masquée.
+export interface NotificationChangementEmail {
+  ancienEmail: string;
+  nouvelEmail: string;
+}
+
+export function masquerEmail(adresse: string): string {
+  const [local, domaine] = adresse.split('@');
+  if (!domaine) return '***';
+  return `${local.slice(0, 1)}***@${domaine}`;
+}
+
+export async function notifierChangementEmailRecruteur(
+  input: NotificationChangementEmail,
+  envoyeur: EnvoyeurEmail = envoyeurEmailParDefaut()
+): Promise<void> {
+  await envoyeur.envoyer(
+    input.ancienEmail,
+    'Votre email de connexion Elite Job a été changé',
+    `L'email de connexion de votre compte recruteur Elite Job vient d'être remplacé par ${masquerEmail(input.nouvelEmail)}.\n\n` +
+      `Cette adresse-ci ne permet plus de vous connecter. Si vous n'êtes pas à l'origine de ce changement, ` +
+      `répondez à ce message ou écrivez au support Elite Job sans attendre.`
+  );
+}
+

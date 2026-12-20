@@ -624,12 +624,18 @@ function afficherProfil(d, ref) {
   $('#profil-prenoms').value = rec.prenoms ?? '';
   $('#profil-nom').value = rec.nom ?? '';
   $('#profil-fonction').value = rec.fonction ?? '';
+  $('#profil-telephone').value = rec.telephone ?? '';
   $('#profil-entreprise').value = ent.nom ?? '';
   options($('#profil-pays'), ref.pays, ref.nomsPays);
   if (ent.paysTarif) $('#profil-pays').value = ent.paysTarif;
   $('#profil-entreprise').disabled = Boolean(ent.certifiee);
-  $('#profil-pays').disabled = Boolean(ent.certifiee);
-  $('#profil-entreprise-aide').hidden = !ent.certifiee;
+  // DT-054 : le pays est figé dès que la certification est réglée (elle l'est au tarif de ce pays).
+  $('#profil-pays').disabled = Boolean(ent.certifiee || d.certificationPayee);
+  const aide = $('#profil-entreprise-aide');
+  aide.hidden = !(ent.certifiee || d.certificationPayee);
+  aide.textContent = ent.certifiee
+    ? 'Entreprise certifiée : son nom et son pays ne se modifient plus. Pour une autre entreprise, ouvrez un autre compte.'
+    : 'Certification réglée pour ce pays : le pays ne se modifie plus. Pour un autre pays, ouvrez un autre compte.';
 }
 
 $('#form-profil').addEventListener('submit', async (e) => {
@@ -637,10 +643,8 @@ $('#form-profil').addEventListener('submit', async (e) => {
   const v = (id) => $(`#${id}`).value.trim();
   const corps = { prenoms: v('profil-prenoms'), nom: v('profil-nom'), fonction: v('profil-fonction') || null };
   if (v('profil-telephone')) corps.telephone = v('profil-telephone');
-  if (!$('#profil-entreprise').disabled) {
-    corps.entreprise = v('profil-entreprise');
-    corps.pays = v('profil-pays');
-  }
+  if (!$('#profil-entreprise').disabled) corps.entreprise = v('profil-entreprise');
+  if (!$('#profil-pays').disabled) corps.pays = v('profil-pays');
   const r = await appeler('recruteur/profil', corps, 'recruteur');
   if (!r.ok) return afficherMessage(message, r.corps.erreur ?? 'Profil non enregistré.');
   afficherMessage(message, r.corps.message ?? 'Profil enregistré.', 'succes');

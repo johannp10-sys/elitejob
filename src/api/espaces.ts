@@ -61,7 +61,7 @@ import {
   type DependancesPaiement,
   relancerStatut,
 } from '../agents/transversal/agent-17-paiement';
-import { notifierCodeConnexion, type NotificationCodeConnexion } from '../agents/communication/agent-16-notification';
+import { notifierChangementEmailRecruteur, notifierCodeConnexion, type NotificationChangementEmail, type NotificationCodeConnexion } from '../agents/communication/agent-16-notification';
 import { enregistrerReaction, recommanderCandidats } from '../agents/matching/agent-12-recommandation-candidats';
 import { redigerDocument } from '../agents/communication/agent-15-redaction';
 import { statistiquesCandidat } from '../agents/transversal/agent-18-analytics';
@@ -331,6 +331,8 @@ export interface DependancesEspaces {
   statistiques?: typeof statistiquesCandidat;
   genererCode?: () => string;
   maintenant?: () => Date;
+  /** Point 9 (20/12/2026) : prévient l'ancienne adresse d'un changement d'email du recruteur. */
+  notifierChangementEmail?: (input: NotificationChangementEmail) => Promise<void>;
 }
 
 class RequeteInvalideError extends Error {
@@ -1103,8 +1105,18 @@ async function routeRecruteur(
       const adresse = email(corps.email);
       const code = exige(corps.code, 'Code', 6);
       if (!/^[0-9]{6}$/.test(code)) throw new RequeteInvalideError('Le code a 6 chiffres');
+      const avant = (await base.lireEspaceRecruteur(recruteur)) as { recruteur?: { email?: unknown } } | null;
       const ok = await base.confirmerChangementEmailRecruteur({ recruteurId: recruteur, empreinte: empreinteCode('recruteur', adresse, code) });
       if (!ok) throw new CodeInvalideOuExpireError('Code faux ou expiré');
+      const ancien = avant?.recruteur?.email;
+      if (typeof ancien === 'string' && ancien !== adresse) {
+        try {
+          await (deps.notifierChangementEmail ?? ((n) => notifierChangementEmailRecruteur(n)))({ ancienEmail: ancien, nouvelEmail: adresse });
+        } catch {
+          // Le changement est enregistré ; l'avis à l'ancienne adresse n'a pas pu partir.
+          console.error('[espaces] avis de changement d’email non envoyé');
+        }
+      }
       return json(200, { ok: true, message: 'Nouvel email enregistré : utilisez-le pour vous connecter.' });
     }
     // Historiques complets (R2, DT-047) : pages, recherche, total indépendant de la page.
