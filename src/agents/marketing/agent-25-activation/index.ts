@@ -1,4 +1,5 @@
 import {
+  campagnesAEnvoyer,
   ciblesActivation,
   cloturerCampagneActivation,
   creerCampagneActivation,
@@ -175,5 +176,46 @@ export async function executerCampagne(campagneId: string, deps: DependancesActi
     await noterIssue(campagneId, cible.candidatId, issue);
   }
   await (deps.cloturer ?? cloturerCampagneActivation)(campagneId, bilan.envoyes, bilan.echecs, bilan.simulations);
+  return bilan;
+}
+
+// ---------------------------------------------------------------------------
+// Déclenchement automatique (contrôle des agents du 20/12/2026) : la tâche planifiée
+// `lancer.ts` envoie les campagnes validées par un administrateur, les plus anciennes
+// d'abord. Une campagne en échec reste `validee` et sera reprise au passage suivant : les
+// candidats déjà sollicités par cette campagne ne le sont jamais deux fois (base).
+// ---------------------------------------------------------------------------
+
+export interface DependancesEnvoiCampagnes {
+  aEnvoyer?: (limite: number) => Promise<string[]>;
+  executer?: (campagneId: string) => Promise<BilanCampagne>;
+}
+
+export interface BilanEnvoiCampagnes {
+  campagnes: number;
+  envoyees: number;
+  echecs: number;
+  messagesEnvoyes: number;
+  simulations: number;
+}
+
+export async function envoyerCampagnesValidees(
+  deps: DependancesEnvoiCampagnes = {},
+  limite = 10
+): Promise<BilanEnvoiCampagnes> {
+  const ids = await (deps.aEnvoyer ?? ((l: number) => campagnesAEnvoyer(l)))(limite);
+  const executer = deps.executer ?? ((id: string) => executerCampagne(id));
+  const bilan: BilanEnvoiCampagnes = { campagnes: ids.length, envoyees: 0, echecs: 0, messagesEnvoyes: 0, simulations: 0 };
+  for (const id of ids) {
+    try {
+      const b = await executer(id);
+      bilan.envoyees++;
+      bilan.messagesEnvoyes += b.envoyes;
+      bilan.simulations += b.simulations;
+    } catch (e) {
+      bilan.echecs++;
+      console.error('[#25] campagne en échec :', e instanceof Error ? e.name : 'erreur');
+    }
+  }
   return bilan;
 }

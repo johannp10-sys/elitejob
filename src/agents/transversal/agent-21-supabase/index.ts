@@ -289,3 +289,16 @@ export {
   preparerTotpConsole,
   accepterTotpConsole,
 } from './console';
+export {
+  enregistrerPresenceEmployeur,
+  lirePresenceEmployeur,
+  offresARecommander,
+  noterRecommandationOffre,
+  campagnesAEnvoyer,
+  TENTATIVES_RECOMMANDATION_MAX,
+} from './declenchements';
+export type {
+  StatutPresenceEmployeur,
+  RaisonPresenceNonVerifiee,
+  PresenceEmployeurEnregistree,
+} from './declenchements';

@@ -40,6 +40,9 @@ export interface ResultatVerificationNiveau {
   // Niveau 1 : la pièce d'identité a été jugée conforme dans cet envoi (le CV a pu être lu).
   // Sans elle, aucune lecture IA du CV dans le dossier de certification (A1, 20/12/2026).
   pieceConforme?: boolean;
+  // Niveau 3 validé : employeur lu sur l'attestation, pour l'indicateur de présence (#5,
+  // DT-033). Jamais utilisé pour valider ou invalider le niveau.
+  employeurAttestation?: { nom: string; pays: PaysCode | null };
 }
 
 export interface RapportCv {

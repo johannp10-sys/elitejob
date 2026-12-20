@@ -83,6 +83,7 @@ function dependances(id: string, options: {
   const suffixe = String(index).padStart(6, '0');
   const cvOk: LectureCv = { lisible: true, nomComplet: 'Safiatou Ouedraogo', email: `candidat${suffixe}@test.local`, telephones: [`+225${suffixe}`], fautes: [] };
   const deps: DependancesOrchestrateur = {
+    presenceEmployeur: null, // #5 a ses propres tests (declenchements-agents) : aucune recherche web réelle ici
     lecteurPieceIdentite: () => ({ lire: async () => ({ ...LECTURE, ...options.piece }) }),
     lecteurCv: () => ({ lire: async () => { compte.lecturesCvNiveau1++; return cvOk; } }),
     analyseCv: async (_c, document) => {

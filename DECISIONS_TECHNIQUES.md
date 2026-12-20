@@ -755,7 +755,7 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 **Constat :** contrôle des agents du 20/12/2026 (`docs/audits/2026-12-20-47e3e1f3/`), six écarts reproduits en local : le CV partait à l'IA avant une pièce d'identité conforme (A1) ; les niveaux 2 et 3 se validaient contre un ancien CV quand le nouveau était illisible (A2) ; une réponse IA « lisible » mais incomplète effaçait le profil (A3) ; un score IA de 140 devenait 100/100 (A4) ; une simulation de message interne comptait comme un envoi et bloquait les relances 14 jours, et #11 répétait la même offre (A5) ; l'écran de dépôt ne disait pas si le CV avait été analysé (A6).
 
 **Décision :**
-- **A1** : dans un dossier de certification, aucune lecture IA du CV (niveau 1 ou Agent #8) tant que la pièce n'est pas conforme (dans l'envoi, niveau 1 validé, ou niveau 1 qui attend le CV après une pièce conforme) ; un CV reçu plus tôt est repris quand la pièce devient conforme, sauf s'il a été jugé illisible. Coordonnées masquées avant l'extraction #8a (`shared/masquage.ts`, formats de numéros de la zone). Le reste du texte du CV (nom, adresse s'ils y figurent) part toujours à l'IA.
+- **A1** : dans un dossier de certification, aucune lecture IA du CV (niveau 1 ou Agent #8) tant que la pièce n'est pas conforme (dans l'envoi, niveau 1 validé, ou niveau 1 qui attend le CV après une pièce conforme) ; un CV reçu plus tôt est repris quand la pièce devient conforme, sauf s'il a été jugé illisible. Coordonnées masquées avant l'extraction #8a (`shared/masquage.ts`, formats de numéros de la zone). Le reste du texte du CV (nom, adresse s'ils y figurent) part toujours à l'IA (nom et adresse masqués depuis DT-056).
 - **A2** : chaque CV envoyé est noté (`cv_certification`, état : reçu, en attente de la pièce, en attente de l'analyse, analysé, illisible) ; le plus récent est le CV courant ; les niveaux 2 et 3 ne se comparent qu'à ses déclarations, sinon en attente, relus quand il devient lisible.
 - **A3** : la lecture « analyse-cv » exige les listes du parcours et refuse une confiance trop basse ou non numérique (escalade, sinon attente) ; profil, score, séniorité et déclarations s'écrivent en une transaction (`fn_enregistrer_analyse_cv`) ; la séniorité suit toujours le CV lu.
 - **A4** : un score IA hors de 0 à 100 est refusé (seconde lecture si prévue, sinon formule avec le motif « réponse IA invalide »), plus jamais ramené à 100 ou 0.
@@ -765,6 +765,24 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 **Raisonnement :** chaque contrôle repose sur la bonne version du CV et sur une réponse IA complète ; une simulation n'est jamais présentée comme un service rendu.
 
 **Ce qui ferait revenir sur cette décision :** une recette en ligne (vrais appels DeepSeek, comptes fictifs annotés) qui montrerait des attentes trop fréquentes (règle de suffisance trop stricte) ou un format de numéro encore non masqué.
+
+## DT-056 — Déclenchements automatiques de #5, #11 et #25 ; nom et adresse masqués avant l'IA (20/12/2026)
+
+**Statut :** obligatoire. Migration `20261220070000_declenchements_agents.sql`, **à relire et à pousser par le fondateur, après `20261220060000`** (relecture `ecc:database-reviewer` à faire sur son PC avant le push).
+
+**Constat :** contrôle des agents du 20/12/2026, point hors périmètre : aucun appel automatique de #5 (après #3), #11 et #25 ; seuls les tests les appelaient. Relecture de DT-055 : le nom et l'adresse écrits dans le CV partaient encore à l'IA (#8a).
+
+**Décision :**
+- **#5** : appelé par #23 juste après un niveau 3 validé, avec l'employeur lu sur l'attestation ; résultat gardé dans `presences_employeurs` (une ligne par attestation). Indicateur seulement : une panne (recherche, IA, base) est notée au journal et le niveau 3 reste tel quel (DT-033). Une entreprise dont le nom contient le nom du candidat (« Ets Koné Moussa ») n'est pas cherchée sur le web : seule la base est consultée, statut `non_verifiee`, raison `nom_personnel`.
+- **#11** : tâche planifiée (`agent-11-recommandation-offres/lancer.ts`, toutes les 15 minutes proposé) ; chaque offre active et non expirée, publiée par un recruteur ou collectée par #24, est recommandée une fois (`recommandations_offres`) ; une offre en échec est reprise, 3 essais au total au plus. Un même candidat ne reçoit jamais deux fois la même offre (DT-055).
+- **#25** : tâche planifiée (`agent-25-activation/lancer.ts`, toutes les 15 minutes proposé) ; envoie les campagnes au statut `validee`, les plus anciennes d'abord ; un brouillon ne part jamais ; une campagne en échec reste `validee` et repasse, sans double message (verrou par candidat, DT-036).
+- **Masquage (#8a)** : avant l'IA, le nom du candidat (nom, prénoms, nom complet, nom d'épouse) et les adresses avec intitulé (« Adresse : », « Domicile - », « Résidant à », boîtes postales) sont masqués. Une particule (« de », « da », « le ») ou un nom de 2 lettres n'est masqué qu'à côté d'un autre mot du nom. Le nom masqué est remis dans les employeurs et écoles rendus par l'IA (« Établissements Traoré »), pour que la comparaison avec les attestations reste juste.
+
+**Hypothèses retenues (à confirmer par le fondateur) :** cadence de 15 minutes pour les deux tâches ; 3 essais au plus par offre.
+
+**Limites connues :** une adresse sans intitulé, la date et le lieu de naissance, la nationalité et les noms des personnes citées en référence partent encore à l'IA ; l'indicateur de #5 n'est pas encore affiché au recruteur (avant la révélation, n'afficher que le statut : le nom d'un petit employeur peut identifier le candidat) ; une campagne qui échoue toujours n'est jamais abandonnée, et ses compteurs ne gardent que le dernier passage ; #5 s'exécute pendant la requête de dépôt (recherche web jusqu'à 30 s).
+
+**Ce qui ferait revenir sur cette décision :** un volume d'offres ou de candidats qui rendrait la tâche de 15 minutes trop longue (passer à une file) ; des noms de candidats qui masqueraient trop de mots du CV.
 
 ## Modèle d'entrée pour les futures décisions
 

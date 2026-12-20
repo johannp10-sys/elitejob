@@ -45,6 +45,7 @@ import type { DeclarationsDiplomes, DeclarationsExperiences } from '../declarati
 import { documentPourLecture } from '../documents';
 import { analyserCv, type IssueAnalyseCv } from '../../analyse-cv/agent-8-analyse-cv';
 import type { PalierCandidat } from '../../../shared/types';
+import { verifierEtNoterPresenceEmployeur } from '../../verification/agent-5-presence-entreprise';
 
 
 export interface UploadDocumentsInput {
@@ -99,6 +100,10 @@ export interface DependancesOrchestrateur {
     statut: typeof statutCvCertification;
     lireCourant: typeof lireCvCertificationCourant;
   };
+  // Présence de l'employeur (#5, DT-033), appelée après un niveau 3 validé ; null : jamais.
+  presenceEmployeur?:
+    | ((candidatId: string, cheminAttestation: string | null, employeur: { nom: string; pays: string | null }) => Promise<unknown>)
+    | null;
 }
 
 const MOTIF_CV_NON_LU = /CV n'a pas encore été lu/;
@@ -276,6 +281,17 @@ export async function traiterUploadDocuments(
     );
     resultats.push(resultatNiveau3);
     await traiterResultatNiveau(input.candidatId, candidat.email, resultatNiveau3, input.documentAttestationTravail.chemin);
+
+    // #5 (DT-033) : indicateur pour le recruteur, jamais une condition du niveau 3. Une panne
+    // (recherche, IA, base) est notée au journal et n'arrête pas la certification.
+    const presence = dependances.presenceEmployeur === undefined ? verifierEtNoterPresenceEmployeur : dependances.presenceEmployeur;
+    if (presence && resultatNiveau3.statut === 'valide' && resultatNiveau3.employeurAttestation) {
+      try {
+        await presence(input.candidatId, input.documentAttestationTravail.chemin ?? null, resultatNiveau3.employeurAttestation);
+      } catch (e) {
+        console.error('[#23] présence de l’employeur non vérifiée :', e instanceof Error ? e.name : 'erreur');
+      }
+    }
   }
 
   if (input.documentCasierJudiciaire) {

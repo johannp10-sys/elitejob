@@ -107,7 +107,7 @@ flowchart LR
 | Domaine | Agents | État |
 |---|---|---|
 | Certification (niveaux 1 à 4) | #1, #1a, #2, #3, #4, orchestrés par #23 | ✅ codés ; vérificateurs IA réels branchés par le routeur le 17/12/2026 (niveau en attente tant que l'IA ne peut pas conclure) |
-| Matching | #9 scoring, #10 matching (≤ 50 candidats scorés, DT-001/010), #11, #12 | ✅ ; scoreur IA réel prêt (passe par le routeur), non branché dans #10 |
+| Matching | #9 scoring, #10 matching (≤ 50 candidats scorés, DT-001/010), #11, #12 ; #11 lancé par une tâche planifiée qui recommande chaque nouvelle offre une fois (DT-056) | ✅ ; scoreur IA réel prêt (passe par le routeur), non branché dans #10 |
 | Transversal | #21 accès base et stockage privé des pièces (liens temporaires de 10 minutes, 17/12/2026), #19 consentement non-remboursement, #22 DeepSeek (routeur IA par tâche et orchestration en parallèle codés le 16/12/2026 ; verrou levé seulement par une acceptation des CGU avec clause IA, DT-011/012/017/022) | ✅ / 🟡 |
 | Anti-fraude | #7 filtre des commentaires des recruteurs : le code bloque les contacts, l'IA confirme, le doute va à une relecture humaine ; branché dans #12 (DT-026). Falsifications de documents : à faire | 🟡 codé, route IA en base le 17/12/2026 |
 | Analyse de CV | #8 superviseur, #8a extraction (secteurs, compétences, expériences, diplômes, séniorité), #8b diagnostic gratuit ; une lecture IA « analyse-cv » sans identité (DT-025) | ✅ codé, route IA en base le 17/12/2026 |
@@ -122,10 +122,10 @@ flowchart LR
 | Pack RH | #26a conseils d'entretien gratuits ; #26b simulation d'entretien payante (questions, réponses, évaluation), une session par paiement (DT-030) | 🟡 codé, migration en base |
 | Statistiques | #18 : compteurs du candidat, tableau de bord du fondateur, historique IFU ; agrégés par la base, aucune identité (DT-031) | 🟡 codé, migration en base |
 | Supervision | #20 : santé des appels IA, plafond de dépense du jour, priorités et admission des tâches (DT-032) | 🟡 codé, branché dans le routeur IA |
-| Présence des employeurs | #5 : employeur certifié sur EliteJob, sinon recherche web publique + jugement IA ; recherche par Tavily ; indicateur sans effet sur N3 (DT-033, DT-039) | 🟡 codé, clé de recherche facultative |
+| Présence des employeurs | #5 : employeur certifié sur EliteJob, sinon recherche web publique + jugement IA ; recherche par Tavily ; indicateur sans effet sur N3 (DT-033, DT-039) ; appelé par #23 après chaque niveau 3 validé, résultat dans `presences_employeurs`, jamais de recherche web pour une entreprise au nom du candidat (DT-056) | 🟡 codé, clé de recherche facultative ; affichage au recruteur à faire |
 | Recherche d'offres | #24 : base de sites d'offres par pays, découverte par recherche web, robots.txt respecté, flux RSS/Atom ou pages lues par l'IA (DT-038), offres connues écartées avant l'IA, tri IA contrôlé par le code (25 secteurs, 13 types de contrat), purge à chaque session (DT-034) | 🟡 codé, migration en base |
 | Juridique | #19 : base `juridique` séparée (lois découpées en articles, règles validées par le fondateur, brouillons de CGU et de confidentialité, journal des questions), réponses aux agents et brouillons toujours fondés sur des articles cités (DT-035) | 🟡 codé, lois à importer, CGU à valider par le fondateur |
-| Activation | #25 : relances internes des candidats par segment, prévues par les CGU acceptées à l'inscription, 1 message / 14 jours au plus, campagne validée par un administrateur, lien de désabonnement (DT-036) | 🟡 codé, migration en base |
+| Activation | #25 : relances internes des candidats par segment, prévues par les CGU acceptées à l'inscription, 1 message / 14 jours au plus, campagne validée par un administrateur, lien de désabonnement (DT-036) ; campagnes validées envoyées par une tâche planifiée (DT-056) | 🟡 codé, migration en base |
 
 ⚠️ Tant que le filtre de commentaires (#7) est un bouchon qui laisse tout passer, aucun commentaire de recruteur ne doit atteindre un vrai candidat.
 
@@ -256,6 +256,7 @@ Offre → pré-filtrage SQL (normalisé, DT-001) → ≤ 50 candidats scorés pa
 |---|---|---|
 | Backend (agents) | AWS Lambda, af-south-1, limite 15 min | ⬜ non déployé |
 | Agent #24 sourcing | OCI Ampere (sessions de 3 h 30 au plus), lundi et jeudi à heure fixe ; point d'entrée `lancer.ts` | 🟡 codé, à déployer |
+| Tâches planifiées (AWS) | relance des paiements toutes les 5 min (`agent-17-paiement/relancer.ts`) ; purge des CV de l'analyse multi-CV chaque jour (`analyse-multi-cv/purger.ts`) ; recommandation des nouvelles offres toutes les 15 min (`agent-11-recommandation-offres/lancer.ts`, DT-056) ; envoi des campagnes validées toutes les 15 min (`agent-25-activation/lancer.ts`, DT-056) | ⬜ à installer par le fondateur ou son prestataire |
 | Base | Supabase eu-west-1, projet « Elite Job » (plan gratuit, restauré le 06/11/2026 après mise en pause) | ✅ 29 migrations en base (11 le 06/11/2026, 8 puis 9 le 17/12/2026 : `20261217010000` à `20261217090000`, 1 le 18/12/2026 : `20261218010000_espaces_connexion.sql` (espaces DT-040, analyse multi-CV DT-041, avis DT-042, console DT-043) ; droits des rôles vérifiés le 06/11/2026 |
 | Code | GitHub, dépôt privé `johannp10-sys/elitejob`, branche `main` | ✅ à jour |
 | Tests | `npm test` : 287 tests sur Postgres en mémoire (PGlite) qui rejoue toutes les migrations ; `tsc` et `eslint` propres | ✅ |
@@ -280,6 +281,7 @@ Offre → pré-filtrage SQL (normalisé, DT-001) → ≤ 50 candidats scorés pa
 | 20261211010000 | avoirs (DT-021) : émission automatique sur anomalie, 12 mois, déduits d'office à la facture, complément chez l'agrégateur, console et états financiers | ✅ poussée le 17/12/2026 |
 | 20261216010000 | étape 1 (DT-017, DT-022) : versions et acceptations des CGU, création de compte candidat liée aux CGU en vigueur, autorisation d'analyse IA, modèles et routes IA (historique), journal des appels IA sans contenu | ✅ poussée le 17/12/2026 |
 | 20261220060000 | contrôle des agents du 20/12/2026 (DT-055) : CV déposés et leur état (`cv_certification`), écriture groupée de l'analyse du CV, messagerie interne (`messages_internes`), issue des sollicitations (`sollicitations_issues`) | ⬜ écrite le 20/12/2026, à relire et pousser par le fondateur |
+| 20261220070000 | déclenchements automatiques (DT-056) : présence de l'employeur (`presences_employeurs`), offres à recommander (`recommandations_offres`), campagnes à envoyer | ⬜ écrite le 20/12/2026, à relire et pousser par le fondateur, après `20261220060000` |
 
 Contrôle fait le 06/11/2026 sur la vraie base : anon et authenticated ne lisent ni les transactions ni les vues et ne peuvent pas appeler les fonctions d administration ; seul service_role y accède. **Super-administrateur créé le 06/11/2026** (`fn_creer_super_admin`) : Johann MOUTOME, fondateur et promoteur, manager@elitejob.online. Aucune connexion branchée pour l instant.
 

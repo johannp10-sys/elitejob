@@ -1,4 +1,4 @@
-import { getOffre, type Offre } from '../../transversal/agent-21-supabase';
+import { getOffre, noterRecommandationOffre, offresARecommander, type Offre } from '../../transversal/agent-21-supabase';
 import { matcherOffre, type ResultatMatching } from '../agent-10-matching';
 import {
   notifierRecommandationOffre,
@@ -63,4 +63,63 @@ export async function recommanderOffre(
   }
 
   return deposes;
+}
+
+// ---------------------------------------------------------------------------
+// Déclenchement automatique (contrôle des agents du 20/12/2026) : la tâche planifiée
+// `lancer.ts` prend les offres actives pas encore recommandées, qu'elles viennent d'un
+// recruteur (publication dans son espace) ou du sourcing (#24), et recommande chacune une
+// fois. Une offre en échec (base, IA) est reprise aux passages suivants : 3 essais au total au plus.
+// ---------------------------------------------------------------------------
+
+export interface DependancesTraitementOffres {
+  offresATraiter?: (limite: number) => Promise<string[]>;
+  noter?: (offreId: string, reussie: boolean, deposes: number) => Promise<void>;
+  recommander?: (offreId: string) => Promise<string[]>;
+}
+
+export interface BilanRecommandations {
+  offres: number;
+  reussies: number;
+  echecs: number;
+  messagesDeposes: number;
+}
+
+async function noterSansArreter(
+  noter: (offreId: string, reussie: boolean, deposes: number) => Promise<void>,
+  offreId: string,
+  reussie: boolean,
+  deposes: number
+): Promise<void> {
+  try {
+    await noter(offreId, reussie, deposes);
+  } catch (e) {
+    console.error('[#11] essai non noté :', e instanceof Error ? e.name : 'erreur');
+  }
+}
+
+export async function recommanderOffresNouvelles(
+  deps: DependancesTraitementOffres = {},
+  limite = 20
+): Promise<BilanRecommandations> {
+  const offres = await (deps.offresATraiter ?? ((l: number) => offresARecommander(l)))(limite);
+  const noter = deps.noter ?? noterRecommandationOffre;
+  const recommander = deps.recommander ?? ((id: string) => recommanderOffre(id));
+  const bilan: BilanRecommandations = { offres: offres.length, reussies: 0, echecs: 0, messagesDeposes: 0 };
+  for (const offreId of offres) {
+    let deposes: string[];
+    try {
+      deposes = await recommander(offreId);
+    } catch (e) {
+      bilan.echecs++;
+      console.error('[#11] recommandation en échec :', e instanceof Error ? e.name : 'erreur');
+      await noterSansArreter(noter, offreId, false, 0);
+      continue;
+    }
+    bilan.reussies++;
+    bilan.messagesDeposes += deposes.length;
+    // Note perdue : l'offre repasse plus tard, sans double message (la messagerie refuse le doublon).
+    await noterSansArreter(noter, offreId, true, deposes.length);
+  }
+  return bilan;
 }
