@@ -171,3 +171,6 @@ set search_path = public, pg_temp as $$
   from comptes_recruteurs r
   where r.id = p_recruteur;
 $$;
+
+-- Index de clé étrangère (relecture SQL du 20/12/2026).
+create index idx_demandes_certification_recruteur on demandes_certification_entreprise (recruteur_id);

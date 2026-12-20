@@ -182,6 +182,7 @@ create table fichiers_analyse_multi_cv (
 alter table fichiers_analyse_multi_cv enable row level security;
 create index idx_fichiers_analyse_numero on fichiers_analyse_multi_cv (analyse_id, numero);
 create index idx_fichiers_analyse_purge on fichiers_analyse_multi_cv (prepare_le) where supprime_le is null;
+create index idx_fichiers_analyse_chemin on fichiers_analyse_multi_cv (chemin) where supprime_le is null;
 
 -- Fichier préparé pour un numéro : refusé si ce numéro est déjà lu.
 create or replace function fn_preparer_fichier_analyse(p_analyse uuid, p_numero integer, p_chemin text, p_nom text)

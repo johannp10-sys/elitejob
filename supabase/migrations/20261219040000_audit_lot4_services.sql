@@ -169,11 +169,14 @@ language plpgsql
 set search_path = public, pg_temp as $$
 declare v integer;
 begin
+  -- Commandes verrouillées (relecture SQL du 20/12/2026) : une confirmation de paiement simultanée
+  -- attend ou est écartée, sinon l'avoir pourrait servir deux fois.
   insert into reservations_avoirs_liberees (commande_id, motif)
   select c.id, 'delai_depasse' from commandes c
    where c.statut = 'en_attente' and c.created_at < now() - p_duree
      and exists (select 1 from avoirs_mouvements m where m.commande_id = c.id and m.nature = 'utilisation')
      and not exists (select 1 from reservations_avoirs_liberees l where l.commande_id = c.id)
+   for update of c skip locked
   on conflict do nothing;
   get diagnostics v = row_count;
   return v;
@@ -401,3 +404,7 @@ begin
           jsonb_build_object('reaction', p_reaction));
 end;
 $$;
+
+-- Index des clés étrangères (relecture SQL du 20/12/2026).
+create index idx_moderation_commentaires_responsable on moderation_commentaires (responsable_id);
+create index idx_moderation_commentaires_decide_par on moderation_commentaires (decide_par);
