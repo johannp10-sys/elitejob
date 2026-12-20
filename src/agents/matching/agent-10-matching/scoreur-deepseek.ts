@@ -13,8 +13,11 @@ import type { ScoreurCompatibilite } from './scoreur-ia';
 // que des données non identifiantes (compétences, séniorité, description d'offre).
 const LONGUEUR_MAX_DESCRIPTION = 2000;
 
-function scoreValide(r: Record<string, unknown>): boolean {
-  return typeof r.score === 'number' && Number.isFinite(r.score);
+// A4 (contrôle des agents du 20/12/2026) : un score hors de 0 à 100 (140, -1), absent ou qui
+// n'est pas un nombre est refusé AVANT le classement : seconde lecture si la route le prévoit,
+// sinon l'Agent #10 revient à la formule avec le motif. Jamais ramené de force à 100 ou à 0.
+export function scoreValide(r: Record<string, unknown>): boolean {
+  return typeof r.score === 'number' && Number.isFinite(r.score) && r.score >= 0 && r.score <= 100;
 }
 
 export function creerScoreurCompatibiliteIA(
@@ -42,7 +45,7 @@ export function creerScoreurCompatibiliteIA(
         },
         deps
       );
-      return Math.min(100, Math.max(0, Math.round(r.score as number)));
+      return Math.round(r.score as number);
     },
   };
 }
