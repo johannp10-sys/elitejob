@@ -4,7 +4,7 @@ import type { PGlite } from '@electric-sql/pglite';
 import { creerBaseDeTest, insererCandidat, insererOffre } from './base-de-test';
 import { clientRpcPglite } from './client-pglite';
 import { remplacerClientSupabasePourTests } from '../agents/transversal/agent-21-supabase/client';
-import { campagnesAEnvoyer, lirePresenceEmployeur, offresARecommander } from '../agents/transversal/agent-21-supabase';
+import { campagnesAEnvoyer, cloturerCampagneActivation, lirePresenceEmployeur, offresARecommander } from '../agents/transversal/agent-21-supabase';
 import { verifierExperience } from '../agents/certification/agent-3-experience';
 import { traiterUploadDocuments, type DependancesOrchestrateur } from '../agents/certification/agent-23-orchestrateur';
 import { verifierEtNoterPresenceEmployeur } from '../agents/verification/agent-5-presence-entreprise';
@@ -278,11 +278,14 @@ test('#25 : seules les campagnes validées sont envoyées par la tâche planifi�
     executer: async (id) => {
       executees.push(id);
       if (id === v1) throw new Error('fournisseur en panne');
-      return { campagneId: id, cibles: 3, envoyes: 2, ignores: 0, echecs: 0, simulations: 1 };
+      return { campagneId: id, cibles: 3, envoyes: 2, ignores: 0, echecs: 0, simulations: 1, resultat: 'partielle' as const, terminee: true, aReprendre: 0 };
     },
   });
   assert.deepEqual(executees, [v1, v2]);
-  assert.deepEqual(bilan, { campagnes: 2, envoyees: 1, echecs: 1, messagesEnvoyes: 2, simulations: 1 });
+  assert.deepEqual(bilan, {
+    campagnes: 2, traitees: 1, terminees: 1, reussies: 0, partielles: 1, enEchec: 0, simulees: 0, sansCible: 0,
+    erreurs: 1, messagesEnvoyes: 2, messagesEnEchec: 0, simulations: 1,
+  });
 });
 
 test('#25 : envoi de bout en bout par la tâche planifiée (envoyeur interne simulé), campagne close ensuite', async () => {
@@ -307,9 +310,12 @@ test('#25 : envoi de bout en bout par la tâche planifiée (envoyeur interne sim
         noter: async () => true,
         noterIssue: async (_c, _id, issue) => { issues.push(issue); },
         interne: { envoyer: async (candidat, _sujet, message) => { envois.push({ candidat, message }); return 'depose'; } },
+        cloturer: cloturerCampagneActivation,
       }),
     });
-    assert.deepEqual(bilan, { campagnes: 1, envoyees: 1, echecs: 0, messagesEnvoyes: 1, simulations: 0 });
+    assert.equal(bilan.terminees, 1);
+    assert.equal(bilan.reussies, 1);
+    assert.equal(bilan.messagesEnvoyes, 1);
     assert.equal(envois.length, 1);
     assert.equal(envois[0].candidat, cible);
     assert.match(envois[0].message, /Découvrez la certification Elite Job\.[\s\S]*desabonnement/);

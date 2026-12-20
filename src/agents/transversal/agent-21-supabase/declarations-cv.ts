@@ -60,12 +60,20 @@ export interface AnalyseCvPersistee {
   experiences: ExperienceDeclaree[];
 }
 
+export type IssueEcritureAnalyse = 'enregistree' | 'depassee';
+
 /**
  * A3 (contrôle des agents du 20/12/2026) : profil, score, séniorité et déclarations du CV écrits
  * en une seule transaction ; si une écriture échoue, rien ne change.
+ * Contre-audit de la PR n° 10 : avec la version du dépôt, rien n'est écrit si un CV plus récent a
+ * été déposé entre-temps (« depassee »).
  */
-export async function enregistrerAnalyseCv(candidatId: string, a: AnalyseCvPersistee): Promise<void> {
-  const { error } = await getSupabaseClient().rpc('fn_enregistrer_analyse_cv', {
+export async function enregistrerAnalyseCv(
+  candidatId: string,
+  a: AnalyseCvPersistee,
+  versionCv?: number
+): Promise<IssueEcritureAnalyse> {
+  const params = {
     p_candidat: candidatId,
     p_secteurs: a.secteurs,
     p_competences: a.competences,
@@ -77,6 +85,14 @@ export async function enregistrerAnalyseCv(candidatId: string, a: AnalyseCvPersi
     p_chemin_cv: a.cheminCv ?? null,
     p_diplomes: a.diplomes,
     p_experiences: a.experiences,
-  });
-  if (error) throw new Error(`fn_enregistrer_analyse_cv : ${error.message}`);
+  };
+  if (versionCv === undefined) {
+    const { error } = await getSupabaseClient().rpc('fn_enregistrer_analyse_cv', params);
+    if (error) throw new Error(`fn_enregistrer_analyse_cv : ${error.message}`);
+    return 'enregistree';
+  }
+  const { data, error } = await getSupabaseClient().rpc('fn_enregistrer_analyse_cv_version', { ...params, p_version: versionCv });
+  if (error) throw new Error(`fn_enregistrer_analyse_cv_version : ${error.message}`);
+  if (data !== 'enregistree' && data !== 'depassee') throw new Error('fn_enregistrer_analyse_cv_version : issue illisible');
+  return data;
 }

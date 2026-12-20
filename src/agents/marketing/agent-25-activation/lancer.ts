@@ -11,8 +11,10 @@ import { envoyerCampagnesValidees } from '.';
 envoyerCampagnesValidees()
   .then((b) =>
     console.log(
-      `Campagnes : ${b.campagnes} à envoyer, ${b.envoyees} envoyée(s), ${b.echecs} en échec, ` +
-        `${b.messagesEnvoyes} message(s) livré(s), ${b.simulations} simulé(s)`
+      `Campagnes : ${b.campagnes} prise(s), ${b.traitees} traitée(s), ${b.terminees} close(s), ` +
+        `${b.reussies} réussie(s), ${b.partielles} partielle(s), ${b.enEchec} en échec, ${b.simulees} simulée(s), ` +
+        `${b.erreurs} interrompue(s) ; messages : ${b.messagesEnvoyes} livré(s), ${b.messagesEnEchec} en échec, ` +
+        `${b.simulations} simulé(s)`
     )
   )
   .catch((e: unknown) => {

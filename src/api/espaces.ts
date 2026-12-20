@@ -324,7 +324,7 @@ const servicesParDefaut: ServicesEspaces = {
   certifierEntreprise: creerCertificationEntreprise(),
   historiqueRecruteur: lireHistoriqueRecruteur,
   rediger: (d, o) => redigerDocument(d, o),
-  lireMessages: (c, l) => lireMessagesCandidat(c, l),
+  lireMessages: (c, l, avant) => lireMessagesCandidat(c, l, avant),
   marquerMessageLu: (c, m) => marquerMessageLu(c, m),
 };
 
@@ -827,12 +827,27 @@ async function routeCandidat(
     }
     // Messagerie interne (A5) : offres recommandées et messages de la plateforme, déposés dans
     // la boîte du candidat ; lus depuis son espace.
-    case 'messages':
-      return json(200, await services.lireMessages(candidat, 50));
+    case 'messages': {
+      // Page suivante (contre-audit de la PR n° 10) : messages plus anciens que ce curseur.
+      let avant: { deposeLe: string; id: string } | undefined;
+      if (corps.avant !== undefined && corps.avant !== null) {
+        const a = corps.avant as Record<string, unknown>;
+        if (
+          typeof a !== 'object' || typeof a.deposeLe !== 'string' || a.deposeLe.length > 40 ||
+          !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$/.test(a.deposeLe) ||
+          Number.isNaN(Date.parse(a.deposeLe))
+        ) {
+          throw new RequeteInvalideError('Curseur invalide');
+        }
+        avant = { deposeLe: a.deposeLe, id: identifiant(a.id, 'Curseur') };
+      }
+      return json(200, await services.lireMessages(candidat, 50, avant));
+    }
     case 'message-lu': {
       const id = identifiant(corps.messageId, 'Message');
       if (!(await services.marquerMessageLu(candidat, id))) throw new RequeteInvalideError('Message introuvable');
-      return json(200, { ok: true });
+      // Nombre de non-lus après cette lecture : l'écran le prend tel quel (contre-audit de la PR n° 10).
+      return json(200, { ok: true, nonLus: (await services.lireMessages(candidat, 1)).nonLus });
     }
     // Lien d'envoi direct du CV (diagnostic gratuit, simulation d'entretien).
     case 'cv': {

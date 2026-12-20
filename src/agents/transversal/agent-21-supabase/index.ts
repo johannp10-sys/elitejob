@@ -27,11 +27,18 @@ export {
   recalculerPalierValide,
 } from './candidats';
 
-export type { DiplomeDeclare, ExperienceDeclaree, DeclarationsCv, AnalyseCvPersistee } from './declarations-cv';
+export type { DiplomeDeclare, ExperienceDeclaree, DeclarationsCv, AnalyseCvPersistee, IssueEcritureAnalyse } from './declarations-cv';
 export { enregistrerDeclarationsCv, lireDernieresDeclarationsCv, enregistrerAnalyseCv } from './declarations-cv';
 export type { StatutCvCertification, CvCertification } from './cv-certification';
-export { enregistrerCvCertification, statutCvCertification, lireCvCertificationCourant } from './cv-certification';
-export type { OrigineMessageInterne, IssueDepotMessage, MessageInterne, BoiteMessages } from './messages-internes';
+export {
+  enregistrerCvCertification,
+  statutCvCertification,
+  lireCvCertificationCourant,
+  deposerCvCertification,
+  statutCvCertificationVersion,
+  versionCvCourante,
+} from './cv-certification';
+export type { OrigineMessageInterne, IssueDepotMessage, MessageInterne, BoiteMessages, CurseurMessages } from './messages-internes';
 export { deposerMessageInterne, lireMessagesCandidat, marquerMessageLu } from './messages-internes';
 
 export type { TypeHistoriqueRecruteur, PageHistorique } from './certification-entreprise';
@@ -257,8 +264,18 @@ export {
   ciblesActivation,
   noterSollicitation,
   cloturerCampagneActivation,
+  ciblesCampagne,
+  etatCampagne,
+  cloturerCampagneBilan,
 } from './activation';
-export type { SegmentActivation, CanalActivation, CampagneActivation, CibleActivation } from './activation';
+export type {
+  SegmentActivation,
+  CanalActivation,
+  CampagneActivation,
+  CibleActivation,
+  ResultatCampagne,
+  EtatCampagne,
+} from './activation';
 
 export type { Espace, InscriptionRecruteur, OffrePourCandidat, OffreAPublier } from './espaces';
 export {

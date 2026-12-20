@@ -28,6 +28,8 @@ import type { NiveauSeniorite } from '../../../shared/types';
 export type IssueAnalyseCv =
   | { statut: 'en_attente' }
   | { statut: 'illisible' }
+  // Contre-audit de la PR n° 10 : un CV plus récent a été déposé pendant l'analyse ; rien n'est écrit.
+  | { statut: 'depassee' }
   | {
       statut: 'ok';
       diagnostic: DiagnosticCv;
@@ -43,6 +45,8 @@ export interface DependancesAnalyseCv extends OptionsLectureCv {
   // A3 : écriture groupée (profil, score, séniorité, déclarations) en une transaction ; utilisée
   // par défaut, sauf si un test injecte les trois écritures séparées ci-dessus.
   enregistrerAnalyse?: typeof enregistrerAnalyseCv;
+  /** Version du dépôt du CV (#23) : le résultat n'est écrit que si ce CV est encore le courant. */
+  versionCv?: number;
   maintenant?: Date;
 }
 
@@ -101,7 +105,7 @@ export async function analyserCv(
     // A3 : tout ou rien. Déclarations rattachées à cette version du CV (C2, DT-046) : seul un CV
     // rangé dans l'espace privé en a.
     scoreProfil = calculerScoreProfil(profil);
-    await (deps.enregistrerAnalyse ?? enregistrerAnalyseCv)(candidatId, {
+    const ecriture = await (deps.enregistrerAnalyse ?? enregistrerAnalyseCv)(candidatId, {
       secteurs: profil.secteurs,
       competences: profil.competences,
       typesContrat: profil.typesContrat,
@@ -112,7 +116,8 @@ export async function analyserCv(
       cheminCv: document.chemin,
       diplomes,
       experiences,
-    });
+    }, deps.versionCv);
+    if (ecriture === 'depassee') return { statut: 'depassee' };
   } else {
     scoreProfil = await (deps.enregistrerProfil ?? enregistrerProfilEtScore)(candidatId, profil);
     if (niveauSeniorite) {

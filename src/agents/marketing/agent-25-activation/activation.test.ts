@@ -65,7 +65,10 @@ test('#25 : seule une campagne validée part ; désabonné ignoré ; lien de dé
     noterIssue: async () => undefined,
     cloturer: async (_id, e, f) => { cloture = [e, f]; },
   });
-  assert.deepEqual(bilan, { campagneId: 'c-1', cibles: 3, envoyes: 1, ignores: 1, echecs: 1, simulations: 0 });
+  assert.deepEqual(bilan, {
+    campagneId: 'c-1', cibles: 3, envoyes: 1, ignores: 1, echecs: 1, simulations: 0,
+    resultat: 'partielle', terminee: true, resultatFinal: 'partielle', aReprendre: 0,
+  });
   assert.deepEqual(cloture, [1, 1]);
   assert.match(envoyes[0].message, /desabonnement\.html#jeton=a/);
 });
