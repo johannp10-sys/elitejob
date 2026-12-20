@@ -688,7 +688,39 @@ $('#confirmer-contact').addEventListener('click', async () => {
   charger();
 });
 
+// --- Mes messages (A5, contrôle des agents du 20/12/2026) : messagerie interne du candidat.
+
+async function chargerMessages() {
+  const r = await appeler('candidat/messages', {}, 'candidat');
+  const liste = $('#liste-messages');
+  if (!r.ok) return vide(liste, 'Vos messages n’ont pas pu être chargés.');
+  const badge = $('#messages-non-lus');
+  const nonLus = Number(r.corps.nonLus ?? 0);
+  badge.hidden = nonLus === 0;
+  badge.textContent = nonLus === 1 ? '1 non lu' : `${nonLus} non lus`;
+  const messages = r.corps.messages ?? [];
+  if (!messages.length) return vide(liste, 'Aucun message pour l’instant.');
+  liste.replaceChildren(...messages.map((m) => {
+    const corps = element('pre', { classe: 'document-redige', hidden: true }, m.message);
+    const ouvrir = element('button', { type: 'button', classe: 'action secondaire', 'aria-expanded': 'false' }, 'Lire');
+    ouvrir.addEventListener('click', async () => {
+      const visible = corps.hidden;
+      corps.hidden = !visible;
+      ouvrir.setAttribute('aria-expanded', String(visible));
+      ouvrir.textContent = visible ? 'Masquer' : 'Lire';
+      if (visible && !m.luLe) {
+        const lu = await appeler('candidat/message-lu', { messageId: m.id }, 'candidat');
+        if (lu.ok) { m.luLe = new Date().toISOString(); chargerMessages(); }
+      }
+    });
+    return element('li', { classe: m.luLe ? '' : 'non-lu' },
+      element('div', { classe: 'titre' }, m.luLe ? m.sujet : `${m.sujet} · nouveau`),
+      element('div', { classe: 'detail' }, `reçu le ${formatDate(m.deposeLe)}`), ouvrir, corps);
+  }));
+}
+
 async function charger() {
+  chargerMessages();
   const r = await appeler('candidat/espace', {}, 'candidat');
   if (r.ok) {
     afficher(r.corps);

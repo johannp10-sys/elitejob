@@ -4,6 +4,7 @@ import {
   creerCampagneActivation,
   lireCampagneActivation,
   noterSollicitation,
+  issueSollicitation,
   type CampagneActivation,
   type CanalActivation,
   type CibleActivation,
@@ -18,7 +19,9 @@ import {
 } from '../../transversal/agent-22-deepseek';
 import {
   envoyeurEmailParDefaut,
-  envoyeurMessageInterneSimule,
+  envoyeurMessageInterneParDefaut,
+  envoyeurEmailSimule,
+  envoyeurSmsSimule,
   envoyeurSmsParDefaut,
   type EnvoyeurEmail,
   type EnvoyeurMessageInterne,
@@ -68,6 +71,7 @@ export interface DependancesActivation {
   lire?: typeof lireCampagneActivation;
   cibles?: typeof ciblesActivation;
   noter?: typeof noterSollicitation;
+  noterIssue?: typeof issueSollicitation;
   cloturer?: typeof cloturerCampagneActivation;
   email?: EnvoyeurEmail;
   sms?: EnvoyeurSmsReel;
@@ -115,22 +119,30 @@ export function lienDesabonnement(candidatId: string, maintenant: Date = new Dat
 export interface BilanCampagne {
   campagneId: string;
   cibles: number;
-  envoyes: number;
+  envoyes: number; // livrés (boîte du candidat, fournisseur d'email ou de SMS)
   ignores: number;
   echecs: number;
+  simulations: number; // simulés (développement) : jamais comptés comme envoyés (A5)
 }
 
-async function envoyer(c: CampagneActivation, cible: CibleActivation, lien: string, deps: DependancesActivation): Promise<void> {
+type IssueEnvoi = 'livree' | 'simulee';
+
+async function envoyer(c: CampagneActivation, cible: CibleActivation, lien: string, deps: DependancesActivation): Promise<IssueEnvoi> {
   if (c.canal === 'email') {
-    await (deps.email ?? envoyeurEmailParDefaut()).envoyer(cible.email, c.sujet ?? 'Elite Job',
+    const envoyeur = deps.email ?? envoyeurEmailParDefaut();
+    await envoyeur.envoyer(cible.email, c.sujet ?? 'Elite Job',
       `${c.message}\n\nVous recevez ce message car vous êtes inscrit sur Elite Job. ` +
       `Pour ne plus les recevoir : ${lien}`);
-  } else if (c.canal === 'sms') {
-    await (deps.sms ?? envoyeurSmsParDefaut()).envoyer(cible.telephone, `${c.message} Stop : ${lien}`);
-  } else {
-    await (deps.interne ?? envoyeurMessageInterneSimule).envoyer(cible.candidatId, c.sujet ?? 'Elite Job',
-      `${c.message}\n\nPour ne plus recevoir ces messages : ${lien}`);
+    return envoyeur === envoyeurEmailSimule ? 'simulee' : 'livree';
   }
+  if (c.canal === 'sms') {
+    const envoyeur = deps.sms ?? envoyeurSmsParDefaut();
+    await envoyeur.envoyer(cible.telephone, `${c.message} Stop : ${lien}`);
+    return envoyeur === envoyeurSmsSimule ? 'simulee' : 'livree';
+  }
+  const issue = await (deps.interne ?? envoyeurMessageInterneParDefaut).envoyer(cible.candidatId, c.sujet ?? 'Elite Job',
+    `${c.message}\n\nPour ne plus recevoir ces messages : ${lien}`, { origine: 'activation' });
+  return issue === 'simule' ? 'simulee' : 'livree';
 }
 
 /** Envoie une campagne validée par un administrateur, une seule fois. */
@@ -140,22 +152,28 @@ export async function executerCampagne(campagneId: string, deps: DependancesActi
   if (c.statut !== 'validee') throw new Error('Seule une campagne validée par un administrateur peut être envoyée');
 
   const cibles = await (deps.cibles ?? ciblesActivation)(c.segment, c.canal, DELAI_ENTRE_SOLLICITATIONS_JOURS, LIMITE_PAR_CAMPAGNE);
-  const bilan: BilanCampagne = { campagneId, cibles: cibles.length, envoyes: 0, ignores: 0, echecs: 0 };
+  const bilan: BilanCampagne = { campagneId, cibles: cibles.length, envoyes: 0, ignores: 0, echecs: 0, simulations: 0 };
   const lien = deps.lienDesabonnement ?? ((id: string) => lienDesabonnement(id));
+  const noterIssue = deps.noterIssue ?? issueSollicitation;
   for (const cible of cibles) {
     // Noté avant l'envoi, sous verrou : accord retiré ou relance récente = ignoré.
     if (!(await (deps.noter ?? noterSollicitation)(campagneId, cible.candidatId, DELAI_ENTRE_SOLLICITATIONS_JOURS))) {
       bilan.ignores++;
       continue;
     }
+    // Issue notée après l'envoi (A5) : une simulation ou un échec ne bloque pas la relance suivante.
+    let issue: IssueEnvoi | 'echec';
     try {
-      await envoyer(c, cible, lien(cible.candidatId), deps);
-      bilan.envoyes++;
+      issue = await envoyer(c, cible, lien(cible.candidatId), deps);
     } catch (e) {
-      bilan.echecs++;
+      issue = 'echec';
       console.error('[#25] envoi en échec :', e instanceof Error ? e.name : 'erreur');
     }
+    if (issue === 'livree') bilan.envoyes++;
+    else if (issue === 'simulee') bilan.simulations++;
+    else bilan.echecs++;
+    await noterIssue(campagneId, cible.candidatId, issue);
   }
-  await (deps.cloturer ?? cloturerCampagneActivation)(campagneId, bilan.envoyes, bilan.echecs);
+  await (deps.cloturer ?? cloturerCampagneActivation)(campagneId, bilan.envoyes, bilan.echecs, bilan.simulations);
   return bilan;
 }

@@ -76,7 +76,19 @@ export async function noterSollicitation(campagneId: string, candidatId: string,
   return data === true;
 }
 
-export async function cloturerCampagneActivation(id: string, envoyes: number, echecs: number): Promise<void> {
-  const { error } = await getSupabaseClient().rpc('fn_cloturer_campagne', { p_campagne: id, p_envoyes: envoyes, p_echecs: echecs });
+export async function cloturerCampagneActivation(id: string, envoyes: number, echecs: number, simulations = 0): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('fn_cloturer_campagne', {
+    p_campagne: id, p_envoyes: envoyes, p_echecs: echecs, p_simulations: simulations,
+  });
+  if (error) throw error;
+}
+
+/**
+ * Issue d'une sollicitation après l'envoi (A5, contrôle des agents du 20/12/2026) : seule une
+ * sollicitation livrée écarte le candidat des relances pendant 14 jours.
+ */
+export async function issueSollicitation(campagneId: string, candidatId: string, issue: 'livree' | 'simulee' | 'echec'): Promise<void> {
+  const { error } = await getSupabaseClient()
+    .rpc('fn_issue_sollicitation', { p_campagne: campagneId, p_candidat: candidatId, p_issue: issue });
   if (error) throw error;
 }

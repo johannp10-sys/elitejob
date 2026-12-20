@@ -31,6 +31,8 @@ export type { DiplomeDeclare, ExperienceDeclaree, DeclarationsCv, AnalyseCvPersi
 export { enregistrerDeclarationsCv, lireDernieresDeclarationsCv, enregistrerAnalyseCv } from './declarations-cv';
 export type { StatutCvCertification, CvCertification } from './cv-certification';
 export { enregistrerCvCertification, statutCvCertification, lireCvCertificationCourant } from './cv-certification';
+export type { OrigineMessageInterne, IssueDepotMessage, MessageInterne, BoiteMessages } from './messages-internes';
+export { deposerMessageInterne, lireMessagesCandidat, marquerMessageLu } from './messages-internes';
 
 export type { TypeHistoriqueRecruteur, PageHistorique } from './certification-entreprise';
 export { ouvrirDemandeCertification, deciderDemandeCertification, lireHistoriqueRecruteur } from './certification-entreprise';
@@ -247,6 +249,7 @@ export type {
   TypeDocumentJuridique,
 } from './juridique';
 export {
+  issueSollicitation,
   noterConsentementMarketing,
   creerCampagneActivation,
   lireCampagneActivation,

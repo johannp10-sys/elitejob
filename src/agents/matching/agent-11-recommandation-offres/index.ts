@@ -2,6 +2,7 @@ import { getOffre, type Offre } from '../../transversal/agent-21-supabase';
 import { matcherOffre, type ResultatMatching } from '../agent-10-matching';
 import {
   notifierRecommandationOffre,
+  type IssueMessageInterne,
   type NotificationRecommandationOffre,
 } from '../../communication/agent-16-notification';
 
@@ -18,7 +19,7 @@ export const SEUIL_COMPATIBILITE_DEFAUT = 70;
 export interface DependancesRecommandationOffres {
   chargerOffre: (offreId: string) => Promise<Offre | null>;
   matcher: (offreId: string) => Promise<ResultatMatching[]>;
-  notifier: (notification: NotificationRecommandationOffre) => Promise<void>;
+  notifier: (notification: NotificationRecommandationOffre) => Promise<IssueMessageInterne>;
 }
 
 const dependancesParDefaut: DependancesRecommandationOffres = {
@@ -27,8 +28,9 @@ const dependancesParDefaut: DependancesRecommandationOffres = {
   notifier: (notification) => notifierRecommandationOffre(notification),
 };
 
-// TODO : mémoriser les recommandations déjà envoyées pour ne pas renvoyer
-// deux fois la même offre au même candidat (aucune table dédiée pour l'instant).
+// Une offre n'est recommandée qu'une fois au même candidat (A5, contrôle des agents du
+// 20/12/2026) : la messagerie interne refuse le doublon. Renvoie les candidats à qui l'offre
+// a été déposée pendant cet appel (ni les doublons, ni les simulations).
 export async function recommanderOffre(
   offreId: string,
   options: { seuil?: number } = {},
@@ -44,9 +46,11 @@ export async function recommanderOffre(
   const resultats = await dependances.matcher(offreId);
   const retenus = resultats.filter((r) => r.scoreCompatibilite >= seuil);
 
+  const deposes: string[] = [];
   for (const resultat of retenus) {
-    await dependances.notifier({
+    const issue = await dependances.notifier({
       candidatId: resultat.candidat.candidatId,
+      offreId: offre.id,
       titre: offre.titre,
       secteur: offre.secteur,
       localisation: offre.localisation,
@@ -55,7 +59,8 @@ export async function recommanderOffre(
       dateLimiteSoumission: offre.dateLimiteSoumission,
       lienExterne: offre.lienExterne,
     });
+    if (issue === 'depose') deposes.push(resultat.candidat.candidatId);
   }
 
-  return retenus.map((r) => r.candidat.candidatId);
+  return deposes;
 }

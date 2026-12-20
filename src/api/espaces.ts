@@ -51,6 +51,8 @@ import {
   dernierCvCandidat,
   lireDocumentCandidat,
   type ModificationProfilRecruteur,
+  lireMessagesCandidat,
+  marquerMessageLu,
 } from '../agents/transversal/agent-21-supabase';
 import { certifierEtEnregistrerEntreprise, type DecisionCertificationEntreprise } from '../agents/verification/agent-6-certif-recruteur';
 import {
@@ -229,6 +231,9 @@ export interface ServicesEspaces {
   certifierEntreprise: (input: DemandeCertificationEntreprise) => Promise<DecisionCertificationEntreprise>;
   historiqueRecruteur: typeof lireHistoriqueRecruteur;
   rediger: typeof redigerDocument;
+  /** Messagerie interne du candidat (A5, contrôle des agents du 20/12/2026). */
+  lireMessages: typeof lireMessagesCandidat;
+  marquerMessageLu: typeof marquerMessageLu;
 }
 
 export interface DemandeCertificationEntreprise {
@@ -319,6 +324,8 @@ const servicesParDefaut: ServicesEspaces = {
   certifierEntreprise: creerCertificationEntreprise(),
   historiqueRecruteur: lireHistoriqueRecruteur,
   rediger: (d, o) => redigerDocument(d, o),
+  lireMessages: (c, l) => lireMessagesCandidat(c, l),
+  marquerMessageLu: (c, m) => marquerMessageLu(c, m),
 };
 
 export interface DependancesEspaces {
@@ -817,6 +824,15 @@ async function routeCandidat(
         ...espaceCandidat, statistiques, offres, monAvis, avisPublies,
         lienDepotPieces: lienDepotPieces(candidat, maintenant).lien,
       });
+    }
+    // Messagerie interne (A5) : offres recommandées et messages de la plateforme, déposés dans
+    // la boîte du candidat ; lus depuis son espace.
+    case 'messages':
+      return json(200, await services.lireMessages(candidat, 50));
+    case 'message-lu': {
+      const id = identifiant(corps.messageId, 'Message');
+      if (!(await services.marquerMessageLu(candidat, id))) throw new RequeteInvalideError('Message introuvable');
+      return json(200, { ok: true });
     }
     // Lien d'envoi direct du CV (diagnostic gratuit, simulation d'entretien).
     case 'cv': {
