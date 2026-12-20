@@ -38,6 +38,9 @@ import {
   lireTexteCguEnVigueur,
   lireHistoriqueRecruteur,
   ouvrirDemandeCertification,
+  modifierProfilRecruteur,
+  demanderChangementEmailRecruteur,
+  confirmerChangementEmailRecruteur,
   deciderDemandeCertification,
   lirePieceDeposee,
   type TypeHistoriqueRecruteur,
@@ -46,6 +49,7 @@ import {
   preparerReprisePaiement,
   dernierCvCandidat,
   lireDocumentCandidat,
+  type ModificationProfilRecruteur,
 } from '../agents/transversal/agent-21-supabase';
 import { certifierEtEnregistrerEntreprise, type DecisionCertificationEntreprise } from '../agents/verification/agent-6-certif-recruteur';
 import {
@@ -82,6 +86,12 @@ import { documentPourLecture } from '../agents/certification/documents';
 import {
   CodeInvalideOuExpireError,
   CodeTropRapprocheError,
+  ContactInvalideError,
+  TelephoneOuEmailDejaUtiliseError,
+  confirmerCodeContact,
+  confirmerLienEmail,
+  demarrerChangementContact,
+  type CanalContact,
   confirmerCodeTelephone,
   envoyerCodeTelephoneInscrit,
   TelephoneDejaVerifieError,
@@ -126,6 +136,9 @@ const TYPES_REACTION: TypeReaction[] = ['vue', 'like', 'favori', 'commentaire'];
 
 /** Accès base utilisés par les espaces (Agent #21 en production, simulés en test). */
 export interface BaseEspaces {
+  modifierProfilRecruteur: typeof modifierProfilRecruteur;
+  demanderChangementEmailRecruteur: typeof demanderChangementEmailRecruteur;
+  confirmerChangementEmailRecruteur: typeof confirmerChangementEmailRecruteur;
   demanderCodeConnexion: typeof demanderCodeConnexion;
   verifierCodeConnexion: typeof verifierCodeConnexion;
   lireVersionCguEnVigueur: typeof lireVersionCguEnVigueur;
@@ -150,6 +163,9 @@ export interface BaseEspaces {
 }
 
 const baseParDefaut: BaseEspaces = {
+  modifierProfilRecruteur,
+  demanderChangementEmailRecruteur,
+  confirmerChangementEmailRecruteur,
   demanderCodeConnexion,
   verifierCodeConnexion,
   lireVersionCguEnVigueur,
@@ -202,6 +218,10 @@ export interface ServicesEspaces {
   analyserLot: typeof analyserLotMultiCv;
   envoyerCodeTelephone: (candidatId: string) => Promise<void>;
   confirmerTelephone: (candidatId: string, code: string) => Promise<void>;
+  /** Changement de contact du candidat (DT-054) : code ou lien envoyé au NOUVEAU contact. */
+  changerContact: (candidatId: string, canal: CanalContact, valeur: string) => Promise<void>;
+  confirmerContact: (candidatId: string, canal: 'telephone' | 'whatsapp', code: string) => Promise<void>;
+  confirmerEmail: (jeton: string) => Promise<void>;
   preparerDepotEntreprise: (entrepriseId: string, type: 'rccm' | 'ifu', format: FormatPiece) => ReturnType<typeof preparerDepotPiece>;
   certifierEntreprise: (input: DemandeCertificationEntreprise) => Promise<DecisionCertificationEntreprise>;
   historiqueRecruteur: typeof lireHistoriqueRecruteur;
@@ -215,6 +235,8 @@ export interface DemandeCertificationEntreprise {
   recruteur: { nom: string; prenoms: string };
   cheminRccm: string;
   cheminIfu: string;
+  /** Pays déclaré à l'inscription (DT-053). */
+  paysDeclare?: string | null;
 }
 
 /**
@@ -222,29 +244,48 @@ export interface DemandeCertificationEntreprise {
  * l'Agent #6 enregistrée (certifiée, à corriger ou en attente) ; le pays de facturation
  * vient du registre vérifié. Une panne laisse la demande « en attente », sans pénalité.
  */
-async function certifierEntrepriseParDefaut(d: DemandeCertificationEntreprise): Promise<DecisionCertificationEntreprise> {
-  await lirePieceDeposee({ candidatId: d.entrepriseId, type: 'rccm', chemin: d.cheminRccm });
-  await lirePieceDeposee({ candidatId: d.entrepriseId, type: 'ifu', chemin: d.cheminIfu });
-  const demande = await ouvrirDemandeCertification(d);
-  let decision: DecisionCertificationEntreprise;
-  try {
-    const [rccm, ifu] = await Promise.all([
-      documentPourLecture({ chemin: d.cheminRccm, type: 'rccm' }),
-      documentPourLecture({ chemin: d.cheminIfu, type: 'ifu' }),
-    ]);
-    decision = await certifierEtEnregistrerEntreprise({
-      entrepriseId: d.entrepriseId,
-      denominationDeclaree: d.denomination,
-      rccmUrl: rccm.url,
-      ifuUrl: ifu.url,
-      recruteur: d.recruteur,
-    });
-  } catch (e) {
-    await deciderDemandeCertification(demande, 'en_attente', ['Vérification momentanément impossible : elle sera reprise sans nouvel envoi de votre part']);
-    throw e;
-  }
-  await deciderDemandeCertification(demande, decision.statut, decision.motifs);
-  return decision;
+/** Dépendances de la certification d'entreprise : stockage des pièces et lecture par l'Agent #6. */
+export interface DependancesCertificationEspace {
+  lirePiece?: (input: { candidatId: string; type: 'rccm' | 'ifu'; chemin: string }) => Promise<unknown>;
+  documentPourLecture?: (d: { chemin: string; type: 'rccm' | 'ifu' }) => Promise<{ url: string }>;
+  certification?: Parameters<typeof certifierEtEnregistrerEntreprise>[1];
+}
+
+/**
+ * Certification de l'entreprise depuis l'espace (R1, DT-047) : pièces relues dans l'espace privé,
+ * demande ouverte, lecture par l'Agent #6, décision enregistrée. Les dépendances servent aux tests
+ * (stockage et lecture IA simulés) ; par défaut, tout est réel.
+ */
+export function creerCertificationEntreprise(
+  deps: DependancesCertificationEspace = {}
+): (d: DemandeCertificationEntreprise) => Promise<DecisionCertificationEntreprise> {
+  const lirePiece = deps.lirePiece ?? lirePieceDeposee;
+  const lirePourIa = deps.documentPourLecture ?? documentPourLecture;
+  return async function certifierEntrepriseDepuisEspace(d: DemandeCertificationEntreprise): Promise<DecisionCertificationEntreprise> {
+    await lirePiece({ candidatId: d.entrepriseId, type: 'rccm', chemin: d.cheminRccm });
+    await lirePiece({ candidatId: d.entrepriseId, type: 'ifu', chemin: d.cheminIfu });
+    const demande = await ouvrirDemandeCertification(d);
+    let decision: DecisionCertificationEntreprise;
+    try {
+      const [rccm, ifu] = await Promise.all([
+        lirePourIa({ chemin: d.cheminRccm, type: 'rccm' }),
+        lirePourIa({ chemin: d.cheminIfu, type: 'ifu' }),
+      ]);
+      decision = await certifierEtEnregistrerEntreprise({
+        entrepriseId: d.entrepriseId,
+        denominationDeclaree: d.denomination,
+        rccmUrl: rccm.url,
+        ifuUrl: ifu.url,
+        recruteur: d.recruteur,
+        paysDeclare: d.paysDeclare ?? null,
+      }, deps.certification);
+    } catch (e) {
+      await deciderDemandeCertification(demande, 'en_attente', ['Vérification momentanément impossible : elle sera reprise sans nouvel envoi de votre part']);
+      throw e;
+    }
+    await deciderDemandeCertification(demande, decision.statut, decision.motifs);
+    return decision;
+  };
 }
 
 const servicesParDefaut: ServicesEspaces = {
@@ -268,8 +309,11 @@ const servicesParDefaut: ServicesEspaces = {
   analyserLot: (a, l, d) => analyserLotMultiCv(a, l, d),
   envoyerCodeTelephone: (c) => envoyerCodeTelephoneInscrit(c),
   confirmerTelephone: (c, code) => confirmerCodeTelephone(c, code),
+  changerContact: (c, canal, valeur) => demarrerChangementContact(c, canal, valeur),
+  confirmerContact: (c, canal, code) => confirmerCodeContact(c, canal, code),
+  confirmerEmail: (jeton) => confirmerLienEmail(jeton),
   preparerDepotEntreprise: (entrepriseId, type, format) => preparerDepotPiece({ candidatId: entrepriseId, type, format }),
-  certifierEntreprise: certifierEntrepriseParDefaut,
+  certifierEntreprise: creerCertificationEntreprise(),
   historiqueRecruteur: lireHistoriqueRecruteur,
   rediger: (d, o) => redigerDocument(d, o),
 };
@@ -389,6 +433,12 @@ const MESSAGES_BASE: [RegExp, string, number][] = [
   [/est déjà payé/i, 'Ce palier est déjà payé.', 409],
   [/déjà révélé/i, 'Ce profil vous est déjà révélé.', 409],
   [/pas visible des recruteurs/i, 'Profil introuvable.', 404],
+  [/CGU du nouveau pays non acceptées/i, 'Les conditions générales de ce pays sont différentes : le changement de pays n’est pas possible depuis votre profil. Contactez le support.', 409],
+  [/Entreprise certifiée : son nom et son pays/i, 'Entreprise certifiée : son nom et son pays ne se modifient plus. Pour une autre entreprise, ouvrez un autre compte.', 409],
+  [/Un code vient d'être envoyé/i, 'Un code vient d’être envoyé : attendez une minute avant d’en demander un autre.', 429],
+  [/Téléphone invalide/i, 'Téléphone invalide : format international attendu (ex. +22670000000).', 422],
+  [/Nom du responsable|Prénoms du responsable|Fonction : 2 à 100|Email invalide|Champ non modifiable/i, 'Une information du profil est invalide : vérifiez-la.', 422],
+  [/Certification de l'entreprise non réglée/i, 'Réglez la certification de votre entreprise avant d’envoyer vos pièces.', 402],
   [/gratuit ou déjà réglé/i, 'Ce service est gratuit ou déjà réglé.', 409],
   [/Nombre de CV : 1 à 500/i, 'Nombre de CV : de 1 à 500 par analyse.', 422],
   [/Poste visé obligatoire/i, 'Indiquez le poste visé (ou choisissez une offre) pour classer les CV.', 422],
@@ -407,6 +457,8 @@ function reponseErreur(e: unknown): Response {
   if (e instanceof PieceRefuseeError || e instanceof AnalyseNonPreteError) return json(422, { erreur: e.message });
   if (e instanceof CodeInvalideOuExpireError) return json(422, { erreur: 'Code faux ou expiré. Demandez un nouveau code.' });
   if (e instanceof CodeTropRapprocheError) return json(429, { erreur: e.message });
+  if (e instanceof ContactInvalideError) return json(422, { erreur: e.message });
+  if (e instanceof TelephoneOuEmailDejaUtiliseError) return json(409, { erreur: e.message });
   if (e instanceof TelephoneDejaVerifieError) return json(409, { erreur: 'Votre numéro est déjà confirmé.' });
   if (e instanceof AgregateurNonConfigure) {
     return json(503, { erreur: "Le paiement en ligne n'est pas encore ouvert. Votre commande est gardée." });
@@ -766,6 +818,28 @@ async function routeCandidat(
       await services.confirmerTelephone(candidat, code);
       return json(200, { ok: true, message: 'Numéro confirmé.' });
     }
+    // Changement de contact (DT-054) : l'identité vérifiée ne change pas (DT-015) ; le nouveau
+    // téléphone, WhatsApp ou email n'est appliqué qu'une fois confirmé.
+    case 'contact-changer': {
+      const canal = corps.canal as CanalContact;
+      if (canal !== 'telephone' && canal !== 'whatsapp' && canal !== 'email') throw new RequeteInvalideError('Contact inconnu');
+      const valeur = canal === 'email' ? email(corps.valeur) : exige(corps.valeur, 'Numéro', 20);
+      await services.changerContact(candidat, canal, valeur);
+      return json(200, {
+        ok: true,
+        message: canal === 'email'
+          ? 'Un lien de confirmation vient de partir vers votre nouvel email.'
+          : 'Un code à 5 chiffres vient de partir par SMS vers votre nouveau numéro.',
+      });
+    }
+    case 'contact-confirmer': {
+      const canal = corps.canal;
+      if (canal !== 'telephone' && canal !== 'whatsapp') throw new RequeteInvalideError('Contact inconnu');
+      const code = exige(corps.code, 'Code', 5);
+      if (!/^[0-9]{5}$/.test(code)) throw new RequeteInvalideError('Le code a 5 chiffres');
+      await services.confirmerContact(candidat, canal, code);
+      return json(200, { ok: true, message: 'Nouveau numéro confirmé.' });
+    }
     // Diagnostic du CV gratuit (#8b) : rien n'est enregistré.
     case 'diagnostic': {
       const document = await services.documentCv(cheminCvDuCandidat(corps.chemin, candidat));
@@ -956,11 +1030,13 @@ async function routeRecruteur(
     }
     case 'certification-soumettre': {
       const espaceRecruteur = (await base.lireEspaceRecruteur(recruteur)) as
-        | { entreprise?: { id?: string; nom?: string; certifiee?: boolean }; recruteur?: { nom?: string; prenoms?: string } }
+        | { entreprise?: { id?: string; nom?: string; certifiee?: boolean; paysTarif?: string | null }; recruteur?: { nom?: string; prenoms?: string } }
         | null;
       const ent = espaceRecruteur?.entreprise;
       if (!ent?.id || !ent.nom) throw new JetonInvalideError('Compte introuvable');
       if (ent.certifiee) return json(409, { erreur: 'Votre entreprise est déjà certifiée.' });
+      // DT-053 : on certifie ce qui est déclaré ; sans pays déclaré, rien à comparer au RCCM.
+      if (!ent.paysTarif) return json(409, { erreur: 'Pays de votre entreprise inconnu : contactez le support.' });
       const cheminRccm = exige(corps.rccm, 'Extrait RCCM', 300);
       const cheminIfu = exige(corps.ifu, 'Attestation IFU', 300);
       for (const [chemin, type] of [[cheminRccm, 'rccm'], [cheminIfu, 'ifu']] as const) {
@@ -975,8 +1051,41 @@ async function routeRecruteur(
         recruteur: { nom: espaceRecruteur?.recruteur?.nom ?? '', prenoms: espaceRecruteur?.recruteur?.prenoms ?? '' },
         cheminRccm,
         cheminIfu,
+        paysDeclare: ent.paysTarif ?? null,
       });
       return json(200, { statut: decision.statut, motifs: decision.motifs });
+    }
+    // Profil (DT-054) : responsable, téléphone, fonction ; nom et pays de l'entreprise avant la
+    // certification seulement (la base l'impose).
+    case 'profil': {
+      const modifs: ModificationProfilRecruteur = {};
+      if (corps.nom !== undefined) modifs.nom = exige(corps.nom, 'Nom', 100);
+      if (corps.prenoms !== undefined) modifs.prenoms = exige(corps.prenoms, 'Prénoms', 150);
+      if (corps.telephone !== undefined) modifs.telephone = texte(corps.telephone, 'Téléphone', 20, false);
+      if (corps.fonction !== undefined) modifs.fonction = texte(corps.fonction, 'Fonction', 100, false);
+      if (corps.entreprise !== undefined) modifs.entreprise = exige(corps.entreprise, "Nom de l'entreprise", 200);
+      if (corps.pays !== undefined) modifs.pays = pays(corps.pays);
+      if (Object.keys(modifs).length === 0) throw new RequeteInvalideError('Aucune modification');
+      await base.modifierProfilRecruteur(recruteur, modifs);
+      return json(200, { ok: true, message: 'Profil enregistré.' });
+    }
+    // Nouvel email : code envoyé au nouvel email, puis confirmation ; il sert ensuite à se connecter.
+    case 'email-code': {
+      const adresse = email(corps.email);
+      const code = (deps.genererCode ?? codeAleatoire)();
+      await base.demanderChangementEmailRecruteur({
+        recruteurId: recruteur, email: adresse, empreinte: empreinteCode('recruteur', adresse, code), dureeMinutes: DUREE_CODE_MINUTES,
+      });
+      await (deps.envoyerCode ?? ((n) => notifierCodeConnexion(n)))({ email: adresse, code, dureeMinutes: DUREE_CODE_MINUTES });
+      return json(200, { ok: true, message: 'Un code vient de partir vers votre nouvel email.' });
+    }
+    case 'email-confirmer': {
+      const adresse = email(corps.email);
+      const code = exige(corps.code, 'Code', 6);
+      if (!/^[0-9]{6}$/.test(code)) throw new RequeteInvalideError('Le code a 6 chiffres');
+      const ok = await base.confirmerChangementEmailRecruteur({ recruteurId: recruteur, empreinte: empreinteCode('recruteur', adresse, code) });
+      if (!ok) throw new CodeInvalideOuExpireError('Code faux ou expiré');
+      return json(200, { ok: true, message: 'Nouvel email enregistré : utilisez-le pour vous connecter.' });
     }
     // Historiques complets (R2, DT-047) : pages, recherche, total indépendant de la page.
     case 'historique': {
@@ -1087,6 +1196,11 @@ export async function traiterRequeteEspaces(requete: Request, deps: DependancesE
       else if (action === 'referentiel') reponse = await referentielPublic(base);
       else if (action === 'offres') reponse = await offresPubliques(corps, base);
       else if (action === 'cgu-texte') reponse = await texteCgu(corps, base);
+      // Lien de confirmation d'un nouvel email de candidat (DT-054).
+      else if (action === 'verifier-email') {
+        await ({ ...servicesParDefaut, ...deps.services }).confirmerEmail(identifiant(corps.token, 'Lien'));
+        reponse = json(200, { ok: true, message: 'Nouvel email confirmé.' });
+      }
       // Visiteur du site : assistant d'aide sur les fiches seulement (sans IA) et avis publiés.
       else if (action === 'aide') {
         const q = exige(corps.question, 'Question', LONGUEUR_QUESTION_AIDE_MAX);

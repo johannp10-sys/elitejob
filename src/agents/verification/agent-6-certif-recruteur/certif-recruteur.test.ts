@@ -246,3 +246,10 @@ test('#6 (base) : sites officiels par pays, page de vérification obligatoire po
     await db.close();
   }
 });
+
+test('#6 (DT-053) : on certifie ce qui est déclaré : RCCM d’un autre pays que celui déclaré = à corriger', () => {
+  const d = evaluerDossier({ ...DOSSIER, paysDeclare: 'CI' }, interpreterRccm(RCCM), interpreterIfu(IFU));
+  assert.equal(d.statut, 'a_corriger');
+  assert.ok(d.motifs.some((m) => /pays déclaré/.test(m)), JSON.stringify(d.motifs));
+  assert.equal(evaluerDossier({ ...DOSSIER, paysDeclare: 'BF' }, interpreterRccm(RCCM), interpreterIfu(IFU)).statut, 'en_attente');
+});

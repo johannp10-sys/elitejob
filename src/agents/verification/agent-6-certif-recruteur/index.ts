@@ -75,6 +75,8 @@ export interface DossierEntreprise {
   rccmUrl: string;
   ifuUrl: string;
   recruteur: IdentiteRecruteur;
+  /** Pays déclaré à l'inscription (pays tarifaire) : le RCCM doit en être (DT-053). */
+  paysDeclare?: string | null;
 }
 
 export type TypeStructure = 'sarl_sa' | 'individuelle';
@@ -164,7 +166,7 @@ export function typeStructure(lettre: string, formeJuridique: string | undefined
 }
 
 export function evaluerDossier(
-  dossier: Pick<DossierEntreprise, 'denominationDeclaree' | 'recruteur'>,
+  dossier: Pick<DossierEntreprise, 'denominationDeclaree' | 'recruteur' | 'paysDeclare'>,
   rccm: LectureRccm | null,
   ifu: LectureIfu | null
 ): DecisionCertificationEntreprise {
@@ -177,6 +179,9 @@ export function evaluerDossier(
 
   const numero = analyserNumeroRccm(rccm.numero);
   if (!numero) motifs.push("Numéro RCCM absent ou au format inconnu, ou d'un pays non couvert");
+  else if (dossier.paysDeclare && numero.pays !== dossier.paysDeclare) {
+    motifs.push(`Le RCCM est enregistré dans un autre pays (${numero.pays}) que le pays déclaré à l'inscription (${dossier.paysDeclare})`);
+  }
   if (!ifu.numero) motifs.push("Numéro IFU absent de l'attestation");
   if (ifu.radie) motifs.push("L'attestation indique un IFU radié ou suspendu");
   if (!denominationsConcordent(rccm.denomination, ifu.denomination)) {

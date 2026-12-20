@@ -15,7 +15,7 @@
 </head>
 <body>
 <header><a class="logo" href="./">Elite<span>Job</span></a>
-<nav><a href="#offres">Mes offres</a><a href="#analyse">Analyse multi-CV</a><a href="#revelations">Profils révélés</a><a href="#services">Abonnements</a><a href="#avis">Avis</a><a href="#" id="deconnexion" class="bouton-nav">Me déconnecter</a></nav></header>
+<nav><a href="#offres">Mes offres</a><a href="#analyse">Analyse multi-CV</a><a href="#revelations">Profils révélés</a><a href="#services">Abonnements</a><a href="#profil">Mon profil</a><a href="#avis">Avis</a><a href="#" id="deconnexion" class="bouton-nav">Me déconnecter</a></nav></header>
 
 <section class="hero compact">
   <div class="dedans">
@@ -108,6 +108,35 @@
   <h2>Mes commandes <span class="total" id="total-commandes"></span></h2>
   <ul class="liste" id="commandes"></ul>
   <div class="pages" id="pages-commandes"></div>
+
+  <h2 id="profil">Mon profil</h2>
+  <details id="bloc-profil">
+    <summary>Modifier mon profil</summary>
+    <form id="form-profil" class="formulaire" novalidate>
+      <div class="ligne">
+        <div><label for="profil-prenoms">Prénoms du responsable</label><input id="profil-prenoms" maxlength="150" autocomplete="given-name"></div>
+        <div><label for="profil-nom">Nom du responsable</label><input id="profil-nom" maxlength="100" autocomplete="family-name"></div>
+      </div>
+      <div class="ligne">
+        <div><label for="profil-telephone">Téléphone</label><input id="profil-telephone" maxlength="20" inputmode="tel" placeholder="+22670000000" autocomplete="tel"></div>
+        <div><label for="profil-fonction">Fonction</label><input id="profil-fonction" maxlength="100"></div>
+      </div>
+      <div class="ligne" id="profil-entreprise-bloc">
+        <div><label for="profil-entreprise">Nom de l’entreprise</label><input id="profil-entreprise" maxlength="200"></div>
+        <div><label for="profil-pays">Pays</label><select id="profil-pays"></select></div>
+      </div>
+      <p class="aide" id="profil-entreprise-aide" hidden>Entreprise certifiée : son nom et son pays ne se modifient plus. Pour une autre entreprise, ouvrez un autre compte.</p>
+      <button type="submit" class="action">Enregistrer</button>
+    </form>
+    <form id="form-email" class="formulaire" novalidate>
+      <label for="nouvel-email">Nouvel email de connexion</label>
+      <div class="ligne-code"><input id="nouvel-email" type="email" maxlength="200" autocomplete="email"><button type="submit" class="action secondaire">Recevoir un code</button></div>
+      <div id="bloc-code-email" hidden>
+        <label for="code-email">Code reçu (6 chiffres)</label>
+        <div class="ligne-code"><input id="code-email" inputmode="numeric" maxlength="6" autocomplete="one-time-code"><button type="button" id="confirmer-email" class="action">Confirmer</button></div>
+      </div>
+    </form>
+  </details>
 
   <h2 id="avis">Avis et commentaires</h2>
   <div id="mon-avis"></div>

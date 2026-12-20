@@ -81,11 +81,11 @@ test('une modification incohérente est refusée et rien n\'est changé', async 
 
 test('tranche d\'analyse multi-CV : modifiable avec le droit, tracée', async () => {
   const editeur = await creer('tranches@example.test', ['prix.modifier']);
-  await db.query(`select fn_admin_modifier_tranche_analyse($1, 21, 1250)`, [editeur]);
+  await db.query(`select fn_admin_modifier_tranche_analyse($1, 1, 1250)`, [editeur]);
   const r = await db.query<{ p: string }>('select fn_prix_analyse_multi_cv(30) as p');
   assert.equal(Number(r.rows[0].p), 37500);
   const h = await db.query<{ modifie_par: string }>(
-    `select modifie_par from historique_prix where produit = 'analyse_multi_cv' and tranche_min = 21`);
+    `select modifie_par from historique_prix where produit = 'analyse_multi_cv' and tranche_min = 1 order by modifie_le desc limit 1`);
   assert.equal(h.rows[0].modifie_par, editeur);
 });
 

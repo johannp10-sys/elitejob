@@ -606,7 +606,7 @@ test('R1 (DT-047) : pièces de l\'entreprise envoyées puis lues par #6 ; chemin
   let certifiee = false;
   const { deps } = environnement({
     async lireEspaceRecruteur() {
-      return { recruteur: { prenoms: 'Issa', nom: 'Sawadogo' }, entreprise: { id: ENTREPRISE, nom: 'Bâtir SA', certifiee } };
+      return { recruteur: { prenoms: 'Issa', nom: 'Sawadogo' }, entreprise: { id: ENTREPRISE, nom: 'Bâtir SA', certifiee, paysTarif: 'BF' } };
     },
   });
   deps.services = {

@@ -92,6 +92,24 @@
   <h2>Mes commandes</h2>
   <ul class="liste" id="commandes"></ul>
 
+  <h2 id="coordonnees">Mes coordonnées</h2>
+  <details id="bloc-contact">
+    <summary>Changer mon téléphone, WhatsApp ou email</summary>
+    <p class="aide">Votre nom et votre identité, vérifiés sur votre pièce d’identité, ne se modifient pas. Le nouveau contact n’est enregistré qu’après confirmation.</p>
+    <form id="form-contact" class="formulaire" novalidate>
+      <div class="ligne">
+        <div><label for="contact-canal">Contact à changer</label>
+          <select id="contact-canal"><option value="telephone">Téléphone</option><option value="whatsapp">WhatsApp</option><option value="email">Email</option></select></div>
+        <div><label for="contact-valeur">Nouveau contact</label><input id="contact-valeur" maxlength="200" placeholder="+22670000000 ou nom@exemple.com"></div>
+      </div>
+      <button type="submit" class="action secondaire">Recevoir la confirmation</button>
+      <div id="bloc-code-contact" hidden>
+        <label for="code-contact">Code reçu par SMS (5 chiffres)</label>
+        <div class="ligne-code"><input id="code-contact" inputmode="numeric" maxlength="5" autocomplete="one-time-code"><button type="button" id="confirmer-contact" class="action">Confirmer</button></div>
+      </div>
+    </form>
+  </details>
+
   <h2 id="avis">Avis et commentaires</h2>
   <div id="mon-avis"></div>
   <div id="avis-publies"></div>

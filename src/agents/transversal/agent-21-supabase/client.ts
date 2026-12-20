@@ -1,4 +1,5 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import { estEnProduction } from '../../../shared/configuration';
 
 // Agent #21 — accès base de données.
 // Règle CLAUDE.md : Agent #21 est le SEUL module autorisé à parler à Supabase.
@@ -26,4 +27,16 @@ export function getSupabaseClient(): SupabaseClient {
   });
 
   return client;
+}
+
+/**
+ * Tests seulement : remplace le client par un double branché sur une base locale (PGlite), pour
+ * rejouer les vraies routes sur la vraie base (démonstration de bout en bout, audit du 19/12/2026).
+ * `null` rend le client normal. Refusé en production.
+ */
+export function remplacerClientSupabasePourTests(remplacant: Pick<SupabaseClient, 'rpc' | 'from'> | null): void {
+  if (estEnProduction()) {
+    throw new Error('Remplacement du client Supabase interdit en production (Agent #21).');
+  }
+  client = remplacant as unknown as SupabaseClient | null;
 }

@@ -160,7 +160,7 @@ async function ongletTableau() {
       surPeriode.length ? element('div', { classe: 'compteurs clair' }, ...surPeriode.map(carteIndicateur)) : element('p', { classe: 'aide' }, 'Rien sur la période.'),
       element('h3', {}, 'À ce jour'),
       aDate.length ? element('div', { classe: 'compteurs clair' }, ...aDate.map(carteIndicateur)) : element('p', { classe: 'aide' }, 'Rien en cours.'),
-      element('p', { classe: 'aide' }, 'Un tiret signifie « sans objet ». Les avoirs déduits comptent aussi ceux réservés par une commande pas encore payée.'),
+      element('p', { classe: 'aide' }, 'Un tiret signifie « sans objet ». Les avoirs déduits ne comptent que les commandes payées ; ceux retenus par une commande en attente sont comptés à part, comme réservés.'),
       element('h3', {}, 'Fil d’activité'),
       tableau(
         [

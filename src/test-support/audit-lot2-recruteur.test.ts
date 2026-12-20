@@ -36,7 +36,7 @@ async function candidatVisible(): Promise<string> {
   index += 1;
   const id = await insererCandidat(db, index);
   await db.query(`insert into certifications_niveaux (candidat_id, niveau, statut) values ($1, 1, 'valide'), ($1, 2, 'valide'), ($1, 3, 'valide')`, [id]);
-  await db.query(`update candidats set consentement_non_remboursement = true, palier_paye = 'or' where id = $1`, [id]);
+  await db.query(`update candidats set consentement_non_remboursement = true, palier_paye = 'or', pays_residence_declare = 'BF' where id = $1`, [id]);
   return id;
 }
 
@@ -44,6 +44,10 @@ test('R1 : demande de certification ouverte, décidée une fois, montrée dans l
   const { recruteurId, entrepriseId } = await recruteur('r1@batir.bf');
   const autre = await recruteur('r1b@autre.bf');
   assert.equal((await un<Json>(`select fn_espace_recruteur($1) as v`, [recruteurId])).certification, null, 'aucune demande');
+  // Certification payée avant la vérification (DT-053), par un agrégateur réel (un paiement simulé ne compte pas).
+  await db.query(`insert into agregateurs (code, nom, mode, actif) values ('aggr', 'Test', 'reel', true) on conflict do nothing`);
+  await db.query(`insert into transactions (entreprise_id, type, montant_du, statut, agregateur, reference_paiement, pays, produit)
+                  values ($1, fn_type_transaction('certif_entreprise'), 1, 'reussi', 'aggr', 'R1-CERT', 'BF', 'certif_entreprise')`, [entrepriseId]);
   await assert.rejects(() => db.query(`select fn_ouvrir_demande_certification($1, $2, 'a', 'b')`, [entrepriseId, autre.recruteurId]),
     /étranger/);
   const d = await un<string>(`select fn_ouvrir_demande_certification($1, $2, $3, $4) as v`,

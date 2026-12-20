@@ -188,3 +188,23 @@ test('S4 : commentaire en attente relu par un responsable, décision tracée ; s
   const sansDroit = await un<string>(`select fn_admin_creer_utilisateur($1, 'm@example.test', 'Moderateur', array['console.lire']) as v`, [fondateur]);
   await assert.rejects(() => db.query(`select fn_admin_commentaires_a_relire($1)`, [sansDroit]), /commentaires\.moderer/);
 });
+
+test('F3 (console) : un avoir réservé par une commande en attente n’est pas compté comme utilisé', async () => {
+  const indicateurs = async () => {
+    const r = await db.query<{ indicateur: string; montant: string }>(
+      `select indicateur, montant from fn_admin_tableau_de_bord($1, now() - interval '1 day', now() + interval '1 day')`, [fondateur]);
+    const m = (i: string) => Number(r.rows.find((l) => l.indicateur === i)?.montant ?? 0);
+    return { utilises: m('avoirs_utilises'), reserves: m('avoirs_reserves') };
+  };
+  const avant = await indicateurs();
+  const c = await candidat();
+  await avoirDe500(c);
+  const a = await commander(c, ['simulation_entretien']);
+  const reserve = await indicateurs();
+  assert.equal(reserve.utilises, avant.utilises, 'réservation non comptée comme utilisée');
+  assert.equal(reserve.reserves, avant.reserves + 500, 'réservation comptée à part');
+  assert.equal(await confirmer(a), 'reussi');
+  const paye = await indicateurs();
+  assert.equal(paye.utilises, avant.utilises + 500, 'utilisé une fois la commande payée');
+  assert.equal(paye.reserves, avant.reserves, 'plus réservé');
+});

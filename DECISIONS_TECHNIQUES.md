@@ -691,6 +691,63 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 
 **Ce qui ferait revenir sur cette décision :** le choix d'un plafond strict par le fondateur ; une condition d'ouverture qu'il juge facultative.
 
+## DT-051 — Analyse multi-CV : prix progressif par tranches de 50 CV (F1, audit du 19/12/2026)
+
+**Statut :** obligatoire (décision du fondateur, 20/12/2026).
+
+**Constat :** le prix de la tranche du volume total s'appliquait à tous les CV du lot ; le total baissait en passant de 5 à 6, 20 à 21, 50 à 51 et 100 à 101 CV (100 000 F pour 100 CV, 80 800 F pour 101 CV).
+
+**Décision :**
+- Tranches de 50 CV, de 1 à 500 (plafond inchangé), prix par CV dégressif.
+- Calcul **progressif** : chaque CV paie le prix de sa tranche (`fn_prix_analyse_multi_cv` = somme des CV de chaque tranche × son prix) ; même calcul affiché dans l'espace recruteur (`prixAnalyseMultiCv`).
+- Montants de départ validés par le fondateur (modifiables depuis la console, avec historique) : 1-50 : 1 200 F · 51-100 : 900 F · 101-150 : 800 F · 151-200 : 750 F · 201-250 : 700 F · 251-300 : 650 F · 301-350 : 600 F · 351-400 : 575 F · 401-450 : 550 F · 451-500 : 500 F. Totaux : 50 CV = 60 000 F ; 100 = 105 000 F ; 250 = 217 500 F ; 500 = 361 250 F.
+- La base refuse une grille dont les tranches ne se suivent pas sans trou à partir de 1 CV (le calcul progressif sauterait des CV), en plus des règles existantes (pas de chevauchement, prix par CV non croissant).
+- Migration `20261220010000_prix_multi_cv_progressif.sql` (35e), à relire et pousser par le fondateur.
+
+**Raisonnement :** le total doit toujours augmenter avec le nombre de CV ; seul le calcul progressif le garantit, quelles que soient les tranches. Les montants gardent des totaux proches de l'ancienne grille à 50, 100 et 500 CV ; les petits lots coûtent moins cher (1 200 F par CV au lieu de 2 000 ou 1 500 F).
+
+**Ce qui ferait revenir sur cette décision :** une recette des petits lots jugée trop faible (monter la première tranche), ou un besoin d'analyses de plus de 500 CV (ajouter des tranches).
+
+## DT-052 — Console : avoirs réservés comptés à part ; démonstration de bout en bout (audit du 19/12/2026)
+
+**Statut :** obligatoire.
+
+**Constat :** le tableau de bord comptait comme « utilisé » un avoir seulement réservé par une commande en attente (limite notée au lot 4, F3 / interface 01). La démonstration de bout en bout demandée par le plan de correction n'existait pas.
+
+**Décision :**
+- `fn_admin_tableau_de_bord` (migration `20261220020000_console_avoirs_reserves.sql`, 36e) : `avoirs_utilises` = déduits d'une commande payée, datés à la **confirmation** (et non plus à la création du mouvement : les chiffres d'une période déjà consultée peuvent changer) ; `avoirs_reserves` (nouveau, à date) = retenus par une commande en attente, ni payée ni libérée, avoir non expiré ; `avoirs_en_cours` exclut les réservés (libellé « Avoirs disponibles (dette client, hors réservés) » : dette totale = disponibles + réservés).
+- Démonstration : `src/test-support/demonstration-parcours.test.ts` rejoue les vraies routes de l'API sur la vraie base locale (double du client Supabase `src/test-support/client-pglite.ts`, branché par `remplacerClientSupabasePourTests`, refusé en production). Certification de l'entreprise rendue injectable (`creerCertificationEntreprise`), comportement par défaut inchangé.
+
+**Raisonnement :** une réservation n'est pas une dépense ; une démonstration doit passer par les routes et la base réelles, seuls les prestataires externes étant simulés.
+
+**Ce qui ferait revenir sur cette décision :** un indicateur comptable attendu sur la date de création des mouvements ; la recette en ligne, qui remplacera la démonstration locale.
+
+## DT-053 — Décisions du fondateur sur les arbitrages de l'audit du 19/12/2026 (20/12/2026)
+
+**Statut :** obligatoire.
+
+**Décision :**
+- **C3 — Diamant :** concept 100 % IA, aucun réexamen humain. Un casier avec mention reste `rejete` définitif (DT-014 inchangé).
+- **R1 — Certification d'entreprise payée avant la vérification**, au tarif du pays déclaré à l'inscription : « on certifie ce qui est déclaré, et on paie le processus de certification », jamais son résultat (aucun remboursement ; nouveaux envois des pièces sans nouveau paiement). `fn_creer_compte_recruteur` fige `entreprises.tariff_country` au pays déclaré ; `fn_ouvrir_demande_certification` refuse une vérification non payée (`fn_certification_entreprise_payee`, réponse 402 dans l'espace) ; l'Agent #6 met « à corriger » un RCCM d'un autre pays que celui déclaré. Remplace la règle de DT-027 « tarif figé seulement une fois certifiée ».
+- **R3 — Accès d'un abonnement** : les candidats qui résident dans le pays de l'abonnement (pays de résidence déclaré, décision du 26/09/2026), pendant la période de la formule ; illimité = sans quota dans ce périmètre. `fn_reveler_profil_quota` l'impose ; hors pays, révélation payante à l'unité.
+- **F2 — Paiement** : PayDunya (agrément BCEAO Sénégal et Côte d'Ivoire), dans un système multi-agrégateur (un agrégateur par pays, réglé dans la console).
+- **F3 — Réservation d'un avoir** par une commande non payée : 2 mois (`RESERVATION_AVOIR_HEURES` = 61 jours).
+- **I1, I3** : plafond IA par priorités (en place) ; CV d'analyse multi-CV conservés 7 jours.
+- Migration `20261220030000_decisions_fondateur.sql` (37e), à pousser après `20261220020000`.
+
+**Ce qui ferait revenir sur cette décision :** une entreprise qui s'est trompée de pays à l'inscription (le pays tarifaire est figé : nouveau compte pour l'autre pays).
+
+## DT-054 — Modification du profil (décision du fondateur, 20/12/2026)
+
+**Statut :** obligatoire.
+
+**Décision :**
+- **Candidat** : l'identité vérifiée sur la pièce d'identité (nom, prénoms, date et lieu de naissance) ne change pas (verrou DT-015 inchangé). Téléphone, WhatsApp et email modifiables, appliqués seulement après confirmation du NOUVEAU contact (code SMS, ou lien vers `web/verifier-email.html` qui ne confirme qu'au clic). Routes `candidat/contact-changer`, `candidat/contact-confirmer`, `connexion/verifier-email`. Une demande par minute et par canal, 10 par jour, contrôlées avant tout test d'unicité.
+- **Recruteur** : email (code envoyé au nouvel email ; il sert ensuite à se connecter ; une demande par minute, 5 par heure, 5 essais), téléphone, fonction et nom du responsable toujours modifiables (`recruteur/profil`, `recruteur/email-code`, `recruteur/email-confirmer`). Nom de l'entreprise modifiable tant qu'elle n'est pas certifiée ; pays modifiable tant que la certification n'est ni payée (elle l'est au tarif du pays déclaré, DT-053) ni obtenue ; RCCM et IFU jamais modifiés à la main. Une autre entreprise ou un autre pays = un autre compte. Verrou aussi en base (`trg_entreprises_verrou_certifiee`). Chaque changement tracé (`historique_profils_recruteurs`).
+- Migration `20261220040000_profil_modifiable.sql` (38e), à pousser après `20261220030000`.
+
+**Non fait (à connaître) :** l'ancien email n'est pas prévenu d'un changement d'email ; le téléphone actuel du recruteur n'est pas affiché dans le formulaire (non renvoyé par l'espace) ; si une revérification IFU retire la certification, le nom redevient modifiable (le pays reste figé, certification payée).
+
 ## Modèle d'entrée pour les futures décisions
 
 ```

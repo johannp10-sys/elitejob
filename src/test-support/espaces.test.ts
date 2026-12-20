@@ -55,7 +55,7 @@ test('inscription recruteur : entreprise non certifiée, compte, CGU acceptées 
     `select r.email, e.certifiee, e.tariff_country from comptes_recruteurs r join entreprises e on e.id = r.entreprise_id where r.id = $1`,
     [recruteurId]
   );
-  assert.deepEqual(r.rows[0], { email: 'rh@batir.bf', certifiee: false, tariff_country: null });
+  assert.deepEqual(r.rows[0], { email: 'rh@batir.bf', certifiee: false, tariff_country: 'BF' });
   assert.equal(await un(`select count(*)::int as v from acceptations_cgu where compte_recruteur_id = $1`, [recruteurId]), 1);
   assert.ok(entrepriseId);
   await erreur(

@@ -20,6 +20,16 @@ async function un<T = Json>(sql: string, params: unknown[] = []): Promise<T> {
 }
 
 async function recruteur(email: string, facturable = true): Promise<{ recruteurId: string; entrepriseId: string }> {
+  if (!facturable) {
+    // Entreprise d'avant DT-053 (pays tarifaire non figé à l'inscription) : cas encore possible en base.
+    const entrepriseId = await un<string>(`insert into entreprises (nom) values ('Sahel Routes') returning id as v`);
+    const recruteurId = await un<string>(
+      `insert into comptes_recruteurs (entreprise_id, email, nom, prenoms) values ($1, $2, 'Sawadogo', 'Issouf') returning id as v`,
+      [entrepriseId, email]);
+    await db.query(`insert into acceptations_cgu (compte_recruteur_id, version_id, adresse_ip, appareil) values ($1, $2, '10.0.0.1', 'test')`,
+      [recruteurId, version]);
+    return { recruteurId, entrepriseId };
+  }
   const r = await un<{ recruteurId: string; entrepriseId: string }>(
     `select fn_creer_compte_recruteur($1::jsonb, $2::jsonb, $3::uuid, '10.0.0.1'::inet, 'test') as v`,
     [JSON.stringify({ nom: 'Sahel Routes', pays: 'BF' }), JSON.stringify({ email, nom: 'Sawadogo', prenoms: 'Issouf' }), version]);

@@ -1,15 +1,9 @@
 # Elite Job • Compte rendu des corrections de l'audit du 19 décembre 2026
 
 Branche de travail : `claude/corrections-audit-2026-12-19` (partie de `claude/etape1-routeur-cgu`, version auditée 503bfd4e).
-**À faire par le fondateur :** pousser les migrations `20261219010000` à `20261219050000` (dans l'ordre, `npx supabase db push`), installer les tâches planifiées listées dans `VERIFICATION_RECETTE.md`, puis trancher les décisions ci-dessous.
+**À faire par le fondateur :** pousser les migrations `20261219010000` à `20261219050000` puis `20261220010000`, `20261220020000` et `20261220030000` (dans l'ordre, `npx supabase db push`), installer les tâches planifiées listées dans `VERIFICATION_RECETTE.md`, puis trancher les décisions ci-dessous.
 
-**Décisions du fondateur (valeurs provisoires dans le code en attendant) :**
-- F1 · Prix de l'analyse multi-CV : le total baisse en passant de 5 à 6, 20 à 21, 50 à 51 et 100 à 101 CV.
-- C3 · Niveau Diamant : réexamen avant un rejet définitif.
-- R3, S3 · Promesse au recruteur (accès, API, signal d'intérêt d'un candidat).
-- R1 · Moment où la certification d'entreprise est facturée.
-- F2 · Prestataire de paiement retenu ; F3 · durée de réservation des avoirs (24 heures provisoires).
-- I1 · Plafond IA strict ou priorités (priorités en place) ; I3 · conservation des CV d'analyse (7 jours provisoires).
+**Décisions du fondateur : toutes tranchées** (F1 le 20/12/2026, DT-051 ; les autres le 20/12/2026, DT-053) : C3 100 % IA sans réexamen humain ; R1 certification payée avant la vérification au tarif du pays déclaré ; R3 accès limité aux candidats qui résident dans le pays de l'abonnement, pendant sa période ; F2 PayDunya (SN, CI) en multi-agrégateur ; F3 réservation d'un avoir 2 mois ; I1 priorités ; I3 7 jours. Appliquées dans la migration `20261220030000_decisions_fondateur.sql` et le code ; tests `src/test-support/decisions-2026-12-20.test.ts` ; la démonstration paie désormais la certification avant d'envoyer les pièces.
 
 Toutes les preuves ci-dessous sont **locales** : base PostgreSQL en mémoire qui rejoue les vraies migrations, services simulés, aucun envoi, paiement ou appel IA réel. Aucune vérification n'a été faite sur la base Supabase en ligne ni sur un téléphone physique.
 
@@ -70,7 +64,7 @@ Limites de la preuve : stockage et IA simulés ; la purge doit être planifiée 
 
 Régression : suite complète verte (499 tests), vérification des types et lint sans erreur. Un ancien test commandait la correction payante : il commande désormais la simulation.
 
-Limites de la preuve : PayDunya en bac à sable simulé (aucun appel réel) ; tâches planifiées à installer sur le serveur (`npx tsx src/agents/transversal/agent-17-paiement/relancer.ts` toutes les 5 minutes). Le tableau de bord de la console compte encore une réservation d'avoir comme « utilisée » (à distinguer avec l'interface 01). Rédaction IA simulée ; écrans non vus dans un vrai navigateur.
+Limites de la preuve : PayDunya en bac à sable simulé (aucun appel réel) ; tâches planifiées à installer sur le serveur (`npx tsx src/agents/transversal/agent-17-paiement/relancer.ts` toutes les 5 minutes). ~~Le tableau de bord de la console compte encore une réservation d'avoir comme « utilisée »~~ : corrigé le 20/12/2026 (DT-052, migration `20261220020000`), avoirs réservés comptés à part. Rédaction IA simulée ; écrans non vus dans un vrai navigateur.
 
 ## Lot 5 · Avant le pilote
 
@@ -97,3 +91,23 @@ Limites : les contrôles sur la base en ligne, le stockage et les prestataires s
 | 07 · Lisibilité et clavier | Noms des niveaux en bleu nuit (lot 1) ; texte bronze assombri (contraste 4,5:1 atteint sur fond crème) ; dépôt mobile : intitulé et statut sur leur ligne, bouton dessous ; onglets de la console : un seul arrêt de tabulation, flèches, Début et Fin, panneau relié à son onglet. | `web/style.css`, `web/console.js` | Relecture du code |
 
 Limites : aucun navigateur n'est disponible dans cet environnement (téléchargement de Chromium bloqué) : les écrans n'ont pas été vus ni mesurés aux quatre largeurs. La recette visuelle reste à faire sur un téléphone et un ordinateur.
+
+## Démonstration de bout en bout (20/12/2026, DT-052)
+
+Test : `src/test-support/demonstration-parcours.test.ts` — vraies routes de l'API (`/api/connexion`, `/api/recruteur`), Agent #21 et base locale qui rejoue les 36 migrations. Résultat : **réussi** ; suite complète verte (508 tests), types et lint sans erreur.
+
+| Étape | Résultat | Réel ou simulé |
+| --- | --- | --- |
+| Candidat Or : niveaux 1 à 3 validés, palier Or payé | Or validé et visible, recalculé par la base | Pièces écrites en base (**manuel**) ; commande réelle, notification de l'agrégateur rejouée |
+| Inscription du recruteur avec les CGU du pays | Compte créé, CGU de recette fictives publiées avec leur texte | Réel |
+| Connexion par code | Session ouverte | Email du code intercepté (**Brevo à brancher**) |
+| Offre avant certification | Refusée | Réel |
+| Dépôt RCCM + IFU, Agent #6 | Entreprise certifiée, demande « certifiée » visible | Stockage des photos, lecture IA et site officiel de l'IFU simulés (**Storage, DeepSeek et site DGI à tester en recette**) |
+| Abonnement Bronze | Facture de la base, paiement confirmé | Notification de l'agrégateur rejouée (**PayDunya en bac à sable à tester**) |
+| Offre publiée, recherche | Profil remonté, sans nom, email ni téléphone | Pré-filtre SQL réel ; score IA simulé (**scoreur réel non branché dans #10**) |
+| Révélation | Révélé, un débit du quota | Réel |
+| Reconnexion par un nouveau code | Email et téléphone retrouvés dans « Mes révélations » ; seconde révélation sans second débit | Réel |
+
+Observation : deux sessions ouvertes par le même compte dans la même seconde portent le même jeton signé (expiration identique). Sans conséquence de sécurité ; signalé pour la revue de fin de projet.
+
+Relectures ECC (20/12/2026) : `database-reviewer` sur `20261220010000` et `20261220020000`, `typescript-reviewer` sur le code : rien de bloquant. Corrigé : tranches modifiées en place (historique lisible), réglage de l'auteur valable hors transaction, total arrondi au franc, avoirs expirés exclus des réservés, libellé de la dette client, protection de production par `estEnProduction()`, types et doubles de test. **Non corrigé, à connaître :** la protection de production suppose `NODE_ENV=production` sur la Lambda (à inscrire dans la liste de mise en ligne) ; `commandes_reglees_par_avoir` ne retire pas encore les commandes dont l'avoir a été libéré (défaut antérieur, sans effet tant qu'aucun paiement réel n'existe).

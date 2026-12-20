@@ -113,3 +113,33 @@ export async function publierOffreRecruteur(recruteurId: string, o: OffreAPublie
 export async function commandeDuCompte(espace: Espace, compteId: string, commandeId: string): Promise<boolean> {
   return (await appeler<boolean | null>('fn_commande_du_compte', { p_commande: commandeId, p_espace: espace, p_compte: compteId })) === true;
 }
+
+/** Modification du profil du recruteur (DT-054) : responsable, téléphone, fonction ; nom et pays de l'entreprise avant la certification. */
+export interface ModificationProfilRecruteur {
+  nom?: string;
+  prenoms?: string;
+  telephone?: string | null;
+  fonction?: string | null;
+  entreprise?: string;
+  pays?: string;
+}
+
+export async function modifierProfilRecruteur(recruteurId: string, modifs: ModificationProfilRecruteur): Promise<void> {
+  await appeler<null>('fn_modifier_profil_recruteur', { p_recruteur: recruteurId, p_modifs: modifs });
+}
+
+/** Changement d'email du recruteur : code envoyé au nouvel email (empreinte seule en base). */
+export async function demanderChangementEmailRecruteur(input: {
+  recruteurId: string; email: string; empreinte: string; dureeMinutes: number;
+}): Promise<void> {
+  await appeler<null>('fn_demander_changement_email_recruteur', {
+    p_recruteur: input.recruteurId, p_email: input.email, p_empreinte: input.empreinte, p_duree_minutes: input.dureeMinutes,
+  });
+}
+
+/** Vrai si le code est bon : le nouvel email remplace l'ancien (connexion comprise). */
+export async function confirmerChangementEmailRecruteur(input: { recruteurId: string; empreinte: string }): Promise<boolean> {
+  return Boolean(await appeler<boolean>('fn_confirmer_changement_email_recruteur', {
+    p_recruteur: input.recruteurId, p_empreinte: input.empreinte,
+  }));
+}

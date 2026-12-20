@@ -15,21 +15,56 @@ async function prixTotal(n: number): Promise<number> {
   return Number(r.rows[0].p);
 }
 
-test('analyse multi-CV : prix calculé selon la tranche, volume hors grille refusé', async () => {
-  assert.equal(await prixTotal(3), 6000);
+test('analyse multi-CV : prix progressif par tranches de 50 (F1, DT-051), volume hors grille refusé', async () => {
+  // Chaque CV paie le prix de sa tranche : 1-50 à 1 200 F, 51-100 à 900 F, 101-150 à 800 F...
+  assert.equal(await prixTotal(3), 3600);
   assert.equal(await prixTotal(30), 36000);
-  assert.equal(await prixTotal(500), 400000);
+  assert.equal(await prixTotal(50), 60000);
+  assert.equal(await prixTotal(51), 60900);
+  assert.equal(await prixTotal(100), 105000);
+  assert.equal(await prixTotal(101), 105800);
+  assert.equal(await prixTotal(250), 217500);
+  assert.equal(await prixTotal(500), 361250);
   await assert.rejects(() => prixTotal(501), /hors grille/);
+  await assert.rejects(() => prixTotal(0), /hors grille/);
 });
 
-test('analyse multi-CV : cohérence vérifiée au commit (chevauchement, prix croissant)', async () => {
+test('analyse multi-CV : le total augmente à chaque CV ajouté, de 1 à 500 (aucune chute au changement de tranche)', async () => {
+  const r = await db.query<{ n: number; p: string }>(
+    'select n, fn_prix_analyse_multi_cv(n) as p from generate_series(1, 500) as n order by n');
+  let precedent = 0;
+  for (const ligne of r.rows) {
+    const total = Number(ligne.p);
+    assert.ok(total > precedent, `total de ${ligne.n} CV (${total}) <= total de ${ligne.n - 1} CV (${precedent})`);
+    precedent = total;
+  }
+});
+
+test('analyse multi-CV : 10 tranches de 50 CV, de 1 à 500', async () => {
+  const r = await db.query<{ min_cv: number; max_cv: number; prix_par_cv: string }>(
+    'select min_cv, max_cv, prix_par_cv from grille_analyse_multi_cv order by min_cv');
+  assert.deepEqual(
+    r.rows.map((l) => [l.min_cv, l.max_cv, Number(l.prix_par_cv)]),
+    [[1, 50, 1200], [51, 100, 900], [101, 150, 800], [151, 200, 750], [201, 250, 700],
+     [251, 300, 650], [301, 350, 600], [351, 400, 575], [401, 450, 550], [451, 500, 500]]);
+});
+
+test('analyse multi-CV : cohérence vérifiée au commit (chevauchement, prix croissant, trou entre tranches)', async () => {
   await assert.rejects(
-    () => db.exec(`update grille_analyse_multi_cv set prix_par_cv = 9000 where min_cv = 101`),
+    () => db.exec(`update grille_analyse_multi_cv set prix_par_cv = 9000 where min_cv = 451`),
     /ne peut pas augmenter/
   );
   await assert.rejects(
     () => db.exec(`insert into grille_analyse_multi_cv (min_cv, max_cv, prix_par_cv) values (10, 30, 1000)`),
     /chevauchent/
+  );
+  await assert.rejects(
+    () => db.exec(`delete from grille_analyse_multi_cv where min_cv = 51`),
+    /se suivre/
+  );
+  await assert.rejects(
+    () => db.exec(`update grille_analyse_multi_cv set min_cv = 2 where min_cv = 1`),
+    /se suivre/
   );
 });
 
@@ -73,10 +108,9 @@ test('admin : modifie plusieurs prix en une transaction ; tout est historisé av
     update grille_tarifaire set prix = 5100 where produit = 'revelation_profil' and palier_pays = 'palier_1';
     update grille_tarifaire set prix = 5100 where produit = 'revelation_profil' and palier_pays = 'palier_2';
     commit;`);
-  assert.equal(await prixTotal(3), 6300);
-  const h = await db.query<{ n: string; admins: string }>(
-    `select count(*) as n, string_agg(distinct modifie_par, ',') as admins
-       from historique_prix where ancien_prix is not null`);
-  assert.equal(Number(h.rows[0].n), 7);
-  assert.equal(h.rows[0].admins, 'admin-1');
+  assert.equal(await prixTotal(3), 3900);
+  // 10 tranches + 2 lignes de la grille, toutes au nom de l'administrateur.
+  const h = await db.query<{ n: string }>(
+    `select count(*) as n from historique_prix where ancien_prix is not null and modifie_par = 'admin-1'`);
+  assert.equal(Number(h.rows[0].n), 12);
 });

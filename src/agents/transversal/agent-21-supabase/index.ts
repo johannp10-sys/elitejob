@@ -41,6 +41,7 @@ export {
   getVerificationParValeur,
   marquerVerificationConsommee,
   marquerVerificationVerifiee,
+  compterVerificationsDepuis,
   incrementerTentativesVerification,
 } from './verifications-contact';
 
@@ -267,9 +268,12 @@ export {
   candidatVisible,
   publierOffreRecruteur,
   commandeDuCompte,
+  modifierProfilRecruteur,
+  demanderChangementEmailRecruteur,
+  confirmerChangementEmailRecruteur,
 } from './espaces';
 
-export type { EspaceConnexion } from './espaces';
+export type { EspaceConnexion, ModificationProfilRecruteur } from './espaces';
 export type { FonctionConsole, ProfilConsole } from './console';
 export {
   FONCTIONS_CONSOLE,

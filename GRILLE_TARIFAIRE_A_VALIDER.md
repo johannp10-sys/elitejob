@@ -60,19 +60,26 @@ Différenciation exclusive par le quota de révélations de CV sur 30 jours glis
 Décisions attendues :
 1. Feu vert explicite pour `supabase db push` des deux migrations de prix (rien n'est poussé à ce jour).
 
-## 5. Analyse multi-CV (recruteurs) — ajoutée le 13/10/2026
+## 5. Analyse multi-CV (recruteurs) — ajoutée le 13/10/2026, refaite le 20/12/2026 (DT-051)
 
-Diagnostic de plusieurs CV d'un même profil, ou classement de CV par rapport à une offre sur plusieurs critères (comme un concours). Prix identique dans les deux paliers pays, dégressif selon le volume total :
+Diagnostic de plusieurs CV d'un même profil, ou classement de CV par rapport à une offre sur plusieurs critères (comme un concours). Prix identique dans les deux paliers pays, dégressif par tranches de 50 CV, **calcul progressif : chaque CV paie le prix de sa tranche** (décision du fondateur, 20/12/2026). Le total augmente donc toujours avec le nombre de CV.
 
-| Volume | Prix par CV |
+| Tranche | Prix par CV |
 |---|---:|
-| 1–5 CV | 2 000 F |
-| 6–20 CV | 1 500 F |
-| 21–50 CV | 1 200 F |
-| 51–100 CV | 1 000 F |
-| 101–500 CV | 800 F |
+| 1–50 CV | 1 200 F |
+| 51–100 CV | 900 F |
+| 101–150 CV | 800 F |
+| 151–200 CV | 750 F |
+| 201–250 CV | 700 F |
+| 251–300 CV | 650 F |
+| 301–350 CV | 600 F |
+| 351–400 CV | 575 F |
+| 401–450 CV | 550 F |
+| 451–500 CV | 500 F |
 
-**Hypothèses à confirmer** : (a) le tarif de la tranche s'applique à tous les CV du lot (30 CV = 30 × 1 200 F = 36 000 F) ; (b) maximum 500 CV par analyse ; (c) grille validée par le fondateur (13/10/2026).
+Exemples : 30 CV = 36 000 F ; 50 CV = 60 000 F ; 51 CV = 60 900 F ; 100 CV = 105 000 F ; 250 CV = 217 500 F ; 500 CV = 361 250 F. Maximum 500 CV par analyse.
+
+~~Ancienne grille (13/10/2026) : 1–5 CV 2 000 F, 6–20 CV 1 500 F, 21–50 CV 1 200 F, 51–100 CV 1 000 F, 101–500 CV 800 F, tarif de la tranche appliqué à tous les CV du lot.~~ Remplacée : le total baissait au passage d'une tranche (constat F1 de l'audit du 19/12/2026).
 
 **Modifiable par l'administrateur à tout moment** : tranches et prix sont des lignes de `grille_analyse_multi_cv` (comme tous les prix de `grille_tarifaire`). Chaque changement est tracé dans `historique_prix` (ancien prix, nouveau prix, date, identifiant admin via `app.admin_id`). La cohérence (tranches sans chevauchement, prix par CV non croissant, pack < somme, paliers ordonnés) est vérifiée au commit, donc plusieurs prix peuvent être changés ensemble.
 

@@ -196,10 +196,10 @@ export interface DepotRelances {
   libererReservationsEchues(dureeHeures: number): Promise<number>;
 }
 
-// Délai de réservation d'un avoir par une commande non payée (F3). Provisoire : la durée est
-// à décider par le fondateur. Passé ce délai, l'avoir est rendu ; il est repris à la reprise du
-// paiement s'il est encore libre.
-export const RESERVATION_AVOIR_HEURES = 24;
+// Délai de réservation d'un avoir par une commande non payée (F3). Passé ce délai, l'avoir est
+// rendu ; il est repris à la reprise du paiement s'il est encore libre.
+/** Réservation d'un avoir par une commande non payée : 2 mois (décision du fondateur, 20/12/2026, DT-053). */
+export const RESERVATION_AVOIR_HEURES = 61 * 24;
 
 /**
  * Tâche planifiée (F2, F3) : relit chez l'agrégateur chaque commande ouverte restée en attente,

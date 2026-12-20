@@ -10,6 +10,7 @@ import {
   marquerVerificationConsommee,
   marquerVerificationVerifiee,
   incrementerTentativesVerification,
+  compterVerificationsDepuis,
   marquerTelephoneVerifie,
   marquerEmailVerifie,
   appliquerChangementContact,
@@ -47,6 +48,8 @@ export class CodeTropRapprocheError extends Error {}
 
 // Délai minimal entre deux envois de code au même numéro (coût des SMS, abus).
 const DELAI_ENTRE_DEUX_CODES_MS = 60_000;
+/** Changements de contact : 10 demandes par jour au plus et par candidat (SMS payants, DT-054). */
+const CHANGEMENTS_CONTACT_MAX_PAR_JOUR = 10;
 
 export type CanalContact = 'telephone' | 'email' | 'whatsapp';
 
@@ -198,7 +201,7 @@ export async function demarrerVerificationEmail(
   await creerVerificationContact({ candidatId, canal: 'email', valeur: token, cible: email, expireLe });
   await envoyeur.envoyer(
     email,
-    `Confirmez votre email Elite Job : ${urlPubliqueElitejob()}/verifier-email?token=${token}`
+    `Confirmez votre email Elite Job : ${urlPubliqueElitejob()}/verifier-email.html?token=${token}`
   );
 }
 
@@ -220,6 +223,16 @@ export async function demarrerChangementContact(
   nouveauContact: string,
   envoyeurs: { sms?: EnvoyeurSms; email?: EnvoyeurEmail } = {}
 ): Promise<void> {
+  // Limite de fréquence AVANT tout contrôle d'unicité (pas d'énumération, pas d'envois en masse) :
+  // une demande par minute et par canal, 10 par jour.
+  const maintenant = Date.now();
+  if (await compterVerificationsDepuis(candidatId, new Date(maintenant - DELAI_ENTRE_DEUX_CODES_MS), canal) > 0) {
+    throw new CodeTropRapprocheError('Une confirmation vient d\'être envoyée : attendez une minute avant d\'en demander une autre');
+  }
+  if (await compterVerificationsDepuis(candidatId, new Date(maintenant - 86_400_000)) >= CHANGEMENTS_CONTACT_MAX_PAR_JOUR) {
+    throw new CodeTropRapprocheError('Trop de demandes aujourd\'hui : réessayez demain');
+  }
+
   const candidat = await getCandidat(candidatId);
   const actuel =
     canal === 'telephone' ? candidat.telephone : canal === 'email' ? candidat.email : candidat.numeroWhatsapp;

@@ -100,12 +100,25 @@ export function formatFichierCv(nom) {
   return ext === 'pdf' || ext === 'docx' ? ext : null;
 }
 
-/** Prix d'une analyse multi-CV d'après les tranches de la grille : nombre de CV × prix de sa tranche. */
+/**
+ * Prix d'une analyse multi-CV d'après les tranches de la grille (DT-051) : chaque CV paie le prix
+ * de sa tranche, comme la base (`fn_prix_analyse_multi_cv`). Volume non couvert par la grille : null.
+ */
 export function prixAnalyseMultiCv(tranches, nbCv) {
   const n = Math.floor(Number(nbCv));
   if (!Array.isArray(tranches) || !(n > 0)) return null;
-  const t = tranches.find((x) => n >= Number(x.min) && (x.max === null || x.max === undefined || n <= Number(x.max)));
-  return t ? n * Number(t.prixParCv) : null;
+  const triees = [...tranches].sort((a, b) => Number(a.min) - Number(b.min));
+  let total = 0;
+  let couverts = 0;
+  for (const t of triees) {
+    const min = Number(t.min);
+    if (min > n) break;
+    const max = t.max === null || t.max === undefined ? n : Math.min(n, Number(t.max));
+    if (min !== couverts + 1 || max < min) return null;
+    total += (max - min + 1) * Number(t.prixParCv);
+    couverts = max;
+  }
+  return couverts === n ? total : null;
 }
 
 /** Note de 1 à 5 en étoiles pleines et vides. */
@@ -345,12 +358,13 @@ const INDICATEURS = {
   commandes_reglees_par_avoir: ['Commandes réglées par avoir', 'periode'],
   anomalies_paiement: ['Anomalies de paiement', 'periode'],
   avoirs_emis: ['Avoirs émis', 'periode'],
-  avoirs_utilises: ['Avoirs déduits des commandes', 'periode'],
+  avoirs_utilises: ['Avoirs déduits des commandes payées', 'periode'],
+  avoirs_reserves: ['Avoirs réservés par une commande en attente', 'a_date'],
   avoirs_expires: ['Avoirs expirés', 'periode'],
   paiements_en_attente: ['Paiements en attente', 'a_date'],
   abonnements_actifs: ['Abonnements actifs', 'a_date'],
   abonnements_expirant_7j: ['Abonnements finissant sous 7 jours', 'a_date'],
-  avoirs_en_cours: ['Avoirs non utilisés (dette client)', 'a_date'],
+  avoirs_en_cours: ['Avoirs disponibles (dette client, hors réservés)', 'a_date'],
 };
 
 export function libelleIndicateur(code) {

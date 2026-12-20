@@ -660,6 +660,31 @@ function ramenerALaSection() {
   document.getElementById(decodeURIComponent(window.location.hash.slice(1)))?.scrollIntoView({ block: 'start' });
 }
 
+// --- Mes coordonnées (DT-054) : l'identité vérifiée ne change pas ; le nouveau contact est confirmé.
+
+let canalEnAttente = null; // canal du dernier code envoyé : c'est lui que l'on confirme
+
+$('#form-contact').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const canal = $('#contact-canal').value;
+  const r = await appeler('candidat/contact-changer', { canal, valeur: $('#contact-valeur').value.trim() }, 'candidat');
+  if (!r.ok) return afficherMessage(message, r.corps.erreur ?? 'Confirmation non envoyée.');
+  canalEnAttente = canal === 'email' ? null : canal;
+  $('#bloc-code-contact').hidden = canal === 'email';
+  if (canal !== 'email') $('#code-contact').focus();
+  afficherMessage(message, r.corps.message, 'succes');
+});
+
+$('#confirmer-contact').addEventListener('click', async () => {
+  if (!canalEnAttente) return afficherMessage(message, 'Demandez d’abord un code.');
+  const r = await appeler('candidat/contact-confirmer', { canal: canalEnAttente, code: $('#code-contact').value.trim() }, 'candidat');
+  if (!r.ok) return afficherMessage(message, r.corps.erreur ?? 'Code faux ou expiré.');
+  $('#bloc-code-contact').hidden = true;
+  $('#form-contact').reset();
+  afficherMessage(message, r.corps.message, 'succes');
+  charger();
+});
+
 async function charger() {
   const r = await appeler('candidat/espace', {}, 'candidat');
   if (r.ok) {

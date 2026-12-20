@@ -66,11 +66,12 @@ test('format du CV d’après le nom du fichier', () => {
   assert.equal(formatFichierCv('photo.jpg'), null);
 });
 
-test('prix de l’analyse multi-CV lu dans les tranches', () => {
+test('prix de l’analyse multi-CV lu dans les tranches : chaque CV au prix de sa tranche (DT-051)', () => {
   const tranches = [{ min: 1, max: 10, prixParCv: 500 }, { min: 11, max: 50, prixParCv: 400 }, { min: 51, max: null, prixParCv: 300 }];
   assert.equal(prixAnalyseMultiCv(tranches, 10), 5000);
-  assert.equal(prixAnalyseMultiCv(tranches, 11), 4400);
-  assert.equal(prixAnalyseMultiCv(tranches, 120), 36000);
+  assert.equal(prixAnalyseMultiCv(tranches, 11), 5400);
+  assert.equal(prixAnalyseMultiCv(tranches, 120), 42000);
+  assert.equal(prixAnalyseMultiCv(tranches.slice(0, 2), 51), null);
   assert.equal(prixAnalyseMultiCv([], 3), null);
   assert.equal(prixAnalyseMultiCv(tranches, 0), null);
 });
@@ -128,7 +129,7 @@ test('F2 : message au retour de paiement selon le statut relu chez l’agrégate
 test('interface 01 : indicateurs de la console en français, période et « à ce jour » séparés', () => {
   assert.deepEqual(libelleIndicateur('paiements_reussis'), { libelle: 'Paiements reçus', portee: 'periode', simule: false });
   assert.deepEqual(libelleIndicateur('paiements_simules_en_attente'), { libelle: 'Paiements en attente (démonstration)', portee: 'a_date', simule: true });
-  assert.equal(libelleIndicateur('avoirs_simules_en_cours').libelle, 'Avoirs non utilisés (dette client) (démonstration)');
+  assert.equal(libelleIndicateur('avoirs_simules_en_cours').libelle, 'Avoirs disponibles (dette client, hors réservés) (démonstration)');
   assert.equal(libelleIndicateur('commandes_simulees_reglees_par_avoir').libelle, 'Commandes réglées par avoir (démonstration)');
   assert.equal(libelleIndicateur('anomalies_paiement_simulees').simule, true);
   assert.equal(libelleIndicateur('abonnements_expirant_7j').portee, 'a_date');

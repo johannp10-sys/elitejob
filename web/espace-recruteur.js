@@ -77,6 +77,7 @@ function afficher(d) {
   options($('#typeContrat'), ref.typesContrat);
   options($('#pays'), ref.pays, ref.nomsPays);
   $('#bloc-publier').hidden = !e.certifiee;
+  afficherProfil(d, ref);
 
   if (d.offres?.length) {
     $('#liste-offres').replaceChildren(
@@ -258,7 +259,7 @@ function afficherPrixAnalyse() {
   $('#etiquette-analyse').className = `etiquette ${info.illimitee ? 'inclus' : 'payant'}`;
   if (info.illimitee) return void ($('#analyse-prix').textContent = n ? `${n} CV · inclus dans votre abonnement` : 'Analyses incluses dans votre abonnement.');
   const prix = prixAnalyseMultiCv(info.tranches, n);
-  const tranches = (info.tranches ?? []).map((t) => `${t.max ? `${t.min} à ${t.max}` : `${t.min} et plus`} CV : ${formatMontant(t.prixParCv)} par CV`).join(' · ');
+  const tranches = (info.tranches ?? []).map((t) => `${t.max ? `${t.min} à ${t.max}` : `${t.min} et plus`} CV : ${formatMontant(t.prixParCv)} par CV`).join(' · ') + (info.tranches?.length ? ' (chaque CV au prix de sa tranche)' : '');
   $('#analyse-prix').textContent = n && prix !== null ? `${n} CV · ${formatMontant(prix)}` : tranches || 'Prix bientôt disponible dans votre pays.';
 }
 
@@ -596,6 +597,57 @@ function ramenerALaSection() {
   sectionRamenee = true;
   document.getElementById(decodeURIComponent(window.location.hash.slice(1)))?.scrollIntoView({ block: 'start' });
 }
+
+// --- Mon profil (DT-054) -----------------------------------------------------------------
+// Responsable, téléphone, fonction et email toujours modifiables ; nom et pays de l'entreprise
+// seulement avant la certification (la base l'impose aussi).
+
+function afficherProfil(d, ref) {
+  const rec = d.recruteur ?? {};
+  const ent = d.entreprise ?? {};
+  $('#profil-prenoms').value = rec.prenoms ?? '';
+  $('#profil-nom').value = rec.nom ?? '';
+  $('#profil-fonction').value = rec.fonction ?? '';
+  $('#profil-entreprise').value = ent.nom ?? '';
+  options($('#profil-pays'), ref.pays, ref.nomsPays);
+  if (ent.paysTarif) $('#profil-pays').value = ent.paysTarif;
+  $('#profil-entreprise').disabled = Boolean(ent.certifiee);
+  $('#profil-pays').disabled = Boolean(ent.certifiee);
+  $('#profil-entreprise-aide').hidden = !ent.certifiee;
+}
+
+$('#form-profil').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const v = (id) => $(`#${id}`).value.trim();
+  const corps = { prenoms: v('profil-prenoms'), nom: v('profil-nom'), fonction: v('profil-fonction') || null };
+  if (v('profil-telephone')) corps.telephone = v('profil-telephone');
+  if (!$('#profil-entreprise').disabled) {
+    corps.entreprise = v('profil-entreprise');
+    corps.pays = v('profil-pays');
+  }
+  const r = await appeler('recruteur/profil', corps, 'recruteur');
+  if (!r.ok) return afficherMessage(message, r.corps.erreur ?? 'Profil non enregistré.');
+  afficherMessage(message, r.corps.message ?? 'Profil enregistré.', 'succes');
+  charger();
+});
+
+$('#form-email').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const r = await appeler('recruteur/email-code', { email: $('#nouvel-email').value.trim() }, 'recruteur');
+  if (!r.ok) return afficherMessage(message, r.corps.erreur ?? 'Code non envoyé.');
+  $('#bloc-code-email').hidden = false;
+  $('#code-email').focus();
+  afficherMessage(message, r.corps.message, 'succes');
+});
+
+$('#confirmer-email').addEventListener('click', async () => {
+  const r = await appeler('recruteur/email-confirmer', { email: $('#nouvel-email').value.trim(), code: $('#code-email').value.trim() }, 'recruteur');
+  if (!r.ok) return afficherMessage(message, r.corps.erreur ?? 'Code faux ou expiré.');
+  $('#bloc-code-email').hidden = true;
+  $('#form-email').reset();
+  afficherMessage(message, r.corps.message, 'succes');
+  charger();
+});
 
 async function charger() {
   const r = await appeler('recruteur/espace', {}, 'recruteur');
