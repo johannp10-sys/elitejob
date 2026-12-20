@@ -15,7 +15,7 @@ Branche de travail : `claude/corrections-audit-2026-12-19` (partie de `claude/et
 ### Reste — Claude, sans dépendance
 6. 🔄 (en cours depuis le 20/12/2026 : serveur de recette avec la vraie API et des données fictives en préparation) Recette visuelle des interfaces 01 à 07 aux quatre largeurs dans Chrome (jamais vues : vérifiées par relecture du code seulement).
 7. ⬜ Contrôler que l'espace de stockage des pièces (`pieces-candidats`) est privé (VERIFICATION_RECETTE.md, point 3).
-8. ⬜ Enregistrer et envoyer sur GitHub : corrections de la relecture SQL (migrations des lots 2, 3, 4), `CLAUDE.md`, cette fiche — **accord du fondateur requis**.
+8. ✅ Envoyé sur GitHub le 20/12/2026 sur accord du fondateur : cette fiche (d84918d), corrections de la relecture SQL des lots 2, 3, 4 et `CLAUDE.md` (296e89d). Les fichiers de migration du dépôt sont identiques à ceux de la base.
 9. ⬜ Défauts mineurs connus, sans effet tant qu'il n'y a pas de paiement réel : `commandes_reglees_par_avoir` compte les avoirs libérés ; ancien email du recruteur non prévenu d'un changement ; téléphone du recruteur non affiché dans son formulaire ; `prefiltrer_candidats_pour_offre` sans `search_path` figé (antérieur à l'audit, migration à relire par le fondateur).
 10. ⬜ Réouverture d'une commande en attente depuis l'espace (lot 3) : à vérifier contre ce qui a été fait au lot 4 (F2).
 11. ⬜ Comparaison du classement IA sur profils annotés (lot 2) : possible seulement une fois le scoreur réel branché dans #10.
