@@ -20,7 +20,9 @@ Le fondateur consulte un conseiller (Claude Cowork) qui lit ce dossier. Pour év
 
 - **Contrôle des agents du 20/12/2026 (PR #9, écarts A1 à A6) corrigé** sur la branche `claude/project-thread-gu2e7i` (DT-055) : **migration `20261220060000_controle_agents_a1_a6.sql` à relire et pousser par le fondateur** ; messagerie interne désormais réelle (plus un bouchon une fois la migration en base). Suivi : `docs/audits/2026-12-20-47e3e1f3/`.
 
-- **Déclenchements automatiques de #5, #11, #25 et masquage du nom et de l'adresse avant l'IA (DT-056, 20/12/2026, même branche)** : **migration `20261220070000_declenchements_agents.sql` à relire et pousser après la précédente** ; deux tâches planifiées à installer (`agent-11-recommandation-offres/lancer.ts` et `agent-25-activation/lancer.ts`, toutes les 15 minutes proposé) ; 574 tests verts.
+- **Déclenchements automatiques de #5, #11, #25 et masquage du nom et de l'adresse avant l'IA (DT-056, 20/12/2026, même branche)** : **migration `20261220070000_declenchements_agents.sql` à relire et pousser après la précédente** ; deux tâches planifiées à installer (`agent-11-recommandation-offres/lancer.ts` et `agent-25-activation/lancer.ts`, toutes les 15 minutes proposé) ; 574 tests verts. **Les migrations 20261220060000 et 20261220070000 ont été appliquées en base le 20/12/2026 à 20:20 (41 en base).**
+
+- **Contre-audit de la PR n° 10 corrigé (DT-057, 20/12/2026, même branche)** : CV dépassé refusé (version par dépôt), campagnes avec résultat réel et reprise des seuls échecs, « Lire » sur place, messages précédents par pages ; **migration `20261220080000_contre_audit_pr10.sql` à relire avant application** ; 595 tests verts.
 
 - **Dossier de travail : `C:\dev\elitejob-claude`.** Le dossier OneDrive (`Documents\elite job\claude`) ne contient
   que des documents de référence et un `CLAUDE.md` de redirection ; les shells n'y écrivent pas de façon fiable.

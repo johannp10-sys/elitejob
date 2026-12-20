@@ -784,6 +784,23 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 
 **Ce qui ferait revenir sur cette décision :** un volume d'offres ou de candidats qui rendrait la tâche de 15 minutes trop longue (passer à une file) ; des noms de candidats qui masqueraient trop de mots du CV.
 
+## DT-057 — Corrections du contre-audit de la PR n° 10 (20/12/2026)
+
+**Statut :** obligatoire. Migration `20261220080000_contre_audit_pr10.sql`, **à relire par le fondateur avant application** ; elle se joue après `20261220060000` et `20261220070000`, déjà en base, sans les modifier.
+
+**Constat :** contre-audit de la PR n° 10 (`docs/audits/2026-12-20-f9b0f1c/CONTRE_AUDIT_PR10_f9b0f1c.md`, branche de la PR n° 9) : le résultat d'un ancien CV pouvait remplacer le profil du CV courant (haut) ; une campagne dont tous les envois échouaient était annoncée envoyée et jamais reprise (haut) ; le premier clic sur « Lire » refermait le message (moyen) ; au-delà de 50 messages, les plus anciens étaient inaccessibles (moyen).
+
+**Décision :**
+- **CV** : chaque dépôt reçoit une version (compteur par candidat, recalculé pour les CV déjà en base) ; dépôts et écritures passent l'un après l'autre (verrou de transaction par candidat). Le résultat d'une analyse, le statut du CV et le niveau 1 jugé avec ce CV ne sont écrits que si sa version est encore la dernière ; sinon « analyse dépassée » et rien n'est écrit. Les anciennes fonctions gardent leur signature et refusent aussi un CV qui n'est plus le courant.
+- **Campagnes (#25)** : un destinataire en échec est repris aux passages suivants, 3 essais au plus (`sollicitations_essais`, ajout seul), sans renvoi à ceux qui ont reçu le message. La campagne reste ouverte si le passage a laissé un échec reprenable, si sa page de 500 cibles était pleine (la suite part au passage suivant), ou si un envoi a commencé il y a moins d'une heure ; sinon elle est close avec son résultat (`reussie`, `partielle`, `echec`, `simulee`, `aucune_cible`) et ses compteurs recalculés depuis les sollicitations. Un destinataire en échec devenu injoignable (désabonné, sorti du segment) ou un envoi resté sans issue compte comme un échec définitif. Le délai de 14 jours part du dernier essai. Le bilan de la tâche planifiée compte campagnes traitées, closes, réussies, partielles, en échec, simulées, interrompues, et messages livrés, en échec et simulés.
+- **Messagerie** : « Lire » met à jour la ligne et le compteur sur place (le serveur rend le nombre de non-lus après la lecture) ; « Charger les messages précédents » avec un curseur (date de dépôt, identifiant) côté base (`fn_messages_candidat_page`), API (`avant`, format ISO strict) et écran (`web/boite-messages.js`).
+
+**Hypothèses retenues (à confirmer par le fondateur) :** 3 essais par destinataire ; un envoi sans issue depuis plus d'une heure compte en échec.
+
+**Limites connues :** un échec ambigu chez Brevo ou Orange (délai dépassé alors que le message est peut-être parti) est repris comme un échec net, donc un doublon reste possible dans ce cas ; deux passages planifiés qui se chevauchent sur la même campagne ne sont pas exclus par un verrou (la base empêche le double envoi à un même destinataire) ; l'ancienne `fn_enregistrer_analyse_cv` ne signale pas qu'elle n'a rien écrit.
+
+**Ce qui ferait revenir sur cette décision :** une recette en ligne qui montrerait des campagnes trop longues pour 15 minutes (passer à une file) ou des reprises trop fréquentes.
+
 ## Modèle d'entrée pour les futures décisions
 
 ```
