@@ -110,7 +110,7 @@ main.ecran{max-width:640px;padding:0;margin:0 auto}
 
 /* Onglets du bas */
 .onglets-bas{position:fixed;left:0;right:0;bottom:0;z-index:7;display:grid;grid-template-columns:repeat(5,1fr);background:rgba(255,255,255,.96);backdrop-filter:blur(12px);border-top:1px solid var(--creme2);padding:6px 6px calc(6px + env(safe-area-inset-bottom));box-shadow:0 -6px 20px rgba(10,25,44,.06)}
-.onglets-bas a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:#7a8595;text-decoration:none;font-size:.7rem;font-weight:600;min-height:52px;border-radius:12px}
+.onglets-bas a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:var(--gris);text-decoration:none;font-size:.7rem;font-weight:600;min-height:52px;border-radius:12px}
 .onglets-bas svg{width:23px;height:23px}
 .onglets-bas a[aria-current=page]{color:var(--navy)}
 .onglets-bas a[aria-current=page] svg{color:var(--bronze)}

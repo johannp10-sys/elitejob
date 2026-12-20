@@ -7,6 +7,7 @@ import {
   associerFichiersAuxNumeros,
   LIBELLES_STATUTS_COMMANDE,
   TAILLE_MAX_CV,
+  affichables,
   afficherMessage,
   allerConnexion,
   appeler,
@@ -57,7 +58,7 @@ function afficher(d) {
   const e = d.entreprise;
   $('#bonjour').textContent = `Bonjour ${d.recruteur.prenoms}`;
   const badge = $('#certification');
-  badge.textContent = e.certifiee ? 'Entreprise certifiée' : 'Certification en attente';
+  badge.textContent = e.certifiee ? 'Entreprise certifiée' : d.certification ? LIBELLES_CERTIF[d.certification.statut] ?? 'Contrôle en cours' : 'Pas encore certifiée';
   badge.className = `badge ${e.certifiee ? 'ok' : 'attente'}`;
   $('#resume').textContent = e.certifiee ? e.nom : `${e.nom} · certification de l’entreprise à faire avant de publier une offre`;
 
@@ -453,7 +454,7 @@ const LIBELLES_CERTIF = {
 function afficherTete(d) {
   const zone = $('#tete-recruteur');
   zone.hidden = false;
-  if (!d.entreprise.certifiee) return zone.replaceChildren(...blocCertification(d));
+  if (!d.entreprise.certifiee) return zone.replaceChildren(...affichables(blocCertification(d)));
   const a = d.abonnements?.[0];
   const q = revelationsRestantes(a);
   const publier = element('button', { type: 'button', classe: 'action' }, 'Publier une offre');
@@ -475,6 +476,21 @@ function afficherTete(d) {
 /** R1 : photos du RCCM et de l'IFU, envoyées dans l'espace privé, puis lues par l'Agent #6. */
 function blocCertification(d) {
   const c = d.certification;
+  // DT-053 : la vérification se règle avant l'envoi des pièces, au tarif du pays déclaré.
+  if (!c && d.certificationPayee === false) {
+    const tarif = (d.tarifs ?? []).find((t) => t.produit === 'certif_entreprise');
+    const regler = element('button', { type: 'button', classe: 'action' }, 'Régler la certification');
+    regler.addEventListener('click', () => commander('certif_entreprise', regler));
+    return [
+      element('p', { classe: 'surtitre' }, 'Étape 1 sur 3 · régler la certification'),
+      element('h2', { id: 'titre-tete' }, 'Certifiez votre entreprise pour publier vos offres'),
+      element('p', {}, tarif
+        ? `La vérification de votre RCCM et de votre IFU coûte ${formatMontant(tarif.prix, tarif.devise)}, au tarif du pays déclaré. Elle se règle avant l’envoi des pièces et n’est pas remboursée ; une pièce à corriger se renvoie sans nouveau paiement.`
+        : 'La vérification de votre RCCM et de votre IFU se règle avant l’envoi des pièces. Elle n’est pas remboursée ; une pièce à corriger se renvoie sans nouveau paiement.'),
+      element('div', { classe: 'actions' }, regler),
+      element('p', { classe: 'detail' }, 'Ensuite : photos de l’extrait RCCM et de l’attestation IFU. Le recruteur doit figurer parmi les dirigeants.'),
+    ];
+  }
   const entrees = ['rccm', 'ifu'].map((type) => element('input', { id: `piece-${type}`, type: 'file', accept: 'image/jpeg,image/png,image/webp', capture: 'environment' }));
   const zone = element('div', { classe: 'resultat', 'aria-live': 'polite' });
   const envoyer = element('button', { type: 'submit', classe: 'action' }, c?.statut === 'a_corriger' ? 'Renvoyer mes pièces' : 'Envoyer mes pièces');
@@ -512,7 +528,7 @@ function blocCertification(d) {
     }
   });
   return [
-    element('p', { classe: 'surtitre' }, c ? LIBELLES_CERTIF[c.statut] ?? c.statut : 'Étape 1 sur 2 · certification de l’entreprise'),
+    element('p', { classe: 'surtitre' }, c ? LIBELLES_CERTIF[c.statut] ?? c.statut : 'Étape 2 sur 3 · pièces de l’entreprise'),
     element('h2', { id: 'titre-tete' }, c?.statut === 'en_cours' ? 'Vos pièces sont en cours de vérification' : 'Certifiez votre entreprise pour publier vos offres'),
     element('p', {}, 'Le pays de facturation et le droit de publier viennent du registre vérifié : extrait RCCM et attestation IFU de l’entreprise. Le recruteur doit figurer parmi les dirigeants.'),
     c?.motifs?.length ? listePuces(c.motifs) : null,

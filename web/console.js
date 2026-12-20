@@ -1,6 +1,9 @@
 import {
   adresseApi,
+  affichables,
+  libelleFil,
   libelleIndicateur,
+  produitsFil,
   afficherMessage,
   codeValide,
   element,
@@ -69,7 +72,7 @@ function filtrePeriode(surChangement) {
   const ilYa30 = new Date(aujourdHui.getTime() - 30 * 86400000);
   const debut = element('input', { type: 'date', value: ilYa30.toISOString().slice(0, 10) });
   const fin = element('input', { type: 'date', value: aujourdHui.toISOString().slice(0, 10) });
-  const bouton = element('button', { type: 'button', classe: 'secondaire' }, 'Afficher');
+  const bouton = element('button', { type: 'button', classe: 'action secondaire' }, 'Afficher');
   const lire = () => ({ debut: debut.value, fin: new Date(new Date(fin.value).getTime() + 86400000).toISOString().slice(0, 10) });
   bouton.addEventListener('click', () => surChangement(lire()));
   return {
@@ -165,8 +168,9 @@ async function ongletTableau() {
       tableau(
         [
           { titre: 'Quand', rendu: date('horodatage') },
-          { titre: 'Catégorie', cle: 'categorie' },
-          { titre: 'Événement', cle: 'evenement' },
+          { titre: 'Catégorie', rendu: (l) => libelleFil(l.categorie) },
+          { titre: 'Événement', rendu: (l) => libelleFil(l.evenement) },
+          { titre: 'Détail', rendu: (l) => (l.categorie === 'paiement' ? produitsFil(l.detail) : l.categorie === 'abonnement' ? libelleFil(l.detail) : '—') },
           { titre: 'Pays', cle: 'pays' },
           { titre: 'Montant', rendu: (l) => (l.montant == null ? '—' : formatMontant(Number(l.montant), l.devise ?? 'XOF')) },
         ],
@@ -225,7 +229,7 @@ async function ongletPrix() {
   filtre.addEventListener('input', afficherGrille);
   afficherGrille();
   const historique = peut('historique.lire') ? await appelerConsole('historique') : null;
-  contenu.replaceChildren(
+  contenu.replaceChildren(...affichables(
     element('h2', {}, 'Grille tarifaire'),
     element('p', { classe: 'aide' }, 'Un prix enregistré s’applique tout de suite et reste dans l’historique.'),
     filtre,
@@ -250,13 +254,13 @@ async function ongletPrix() {
               { titre: 'Service', rendu: (l) => (l.produit ? libelleProduit(l.produit) : `Tranche ${l.tranche_min}`) },
               { titre: 'Palier', cle: 'palier_pays' },
               { titre: 'Avant', rendu: (l) => (l.ancien_prix == null ? '—' : formatMontant(Number(l.ancien_prix))) },
-              { titre: 'Après', rendu: (l) => formatMontant(Number(l.nouveau_prix ?? 0)) },
+              { titre: 'Après', rendu: (l) => (l.nouveau_prix == null ? 'Supprimé' : formatMontant(Number(l.nouveau_prix))) },
             ],
             historique.corps,
           ),
         )
       : null,
-  );
+  ));
 }
 
 async function ongletFinance() {
@@ -361,7 +365,7 @@ async function ongletAnomalies() {
         return f;
       })()
     : null;
-  contenu.replaceChildren(
+  contenu.replaceChildren(...affichables(
     element('h2', {}, 'Anomalies de paiement'),
     tableau(
       [
@@ -389,7 +393,7 @@ async function ongletAnomalies() {
     formAvoir,
     element('h3', {}, 'Écarts de rapprochement'),
     ecarts,
-  );
+  ));
 }
 
 async function ongletEquipe() {
@@ -484,7 +488,7 @@ async function ongletPays() {
         element('div', { classe: 'titre' }, `${x.nom} `, element('span', { classe: `badge ${x.pret ? 'ok' : 'attente'}` }, x.pret ? 'Prêt' : `${x.manques.length} point(s) manquant(s)`)),
         x.pret ? null : element('div', { classe: 'detail' }, `À faire : ${x.manques.join(' ; ')}.`)))))
     : null;
-  contenu.replaceChildren(
+  contenu.replaceChildren(...affichables(
     element('h2', {}, 'Pays'),
     blocPrets,
     tableau(
@@ -519,7 +523,7 @@ async function ongletPays() {
       'Aucun agrégateur branché pour le moment.',
     ),
     ...(peut('agregateurs.gerer') ? formulairesAgregateurs(r.corps.pays ?? [], r.corps.agregateurs ?? []) : []),
-  );
+  ));
 }
 
 // Ajouter un agrégateur réel (code connu du serveur, ex. « paydunya ») et le relier à un pays.

@@ -360,3 +360,24 @@ body:has(.chat-bouton) main{padding-bottom:96px}
   .piece .libelle{flex:1 1 100%;order:-1}
   .piece .action{flex:1 1 auto}
 }
+
+/* --- Recette des interfaces du 20/12/2026 (Chrome, 320 à 1440 px) -------------------- */
+/* Un élément masqué (attribut hidden) le reste, même quand une classe lui donne un affichage. */
+[hidden]{display:none!important}
+/* Volets dépliables : un repère montre qu'ils s'ouvrent ; ceux qui sont des actions gardent l'allure d'un bouton. */
+details>summary{font-weight:600;color:var(--bronze)}
+details>summary:not(.action)::before{content:"";display:inline-block;width:.45em;height:.45em;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);margin:0 .6em .12em 0;transition:transform .15s}
+details[open]>summary:not(.action)::before{transform:rotate(45deg)}
+summary.action{background:var(--or-clair);color:var(--navy);border-radius:10px;padding:11px 20px;font-weight:700;display:inline-flex;width:auto}
+/* Bloc « à faire » (fond bleu nuit) : une étiquette par ligne au-dessus de son champ. */
+.a-faire label{display:block;font-weight:600;margin:12px 0 4px}
+.a-faire input[type=file]{display:block;max-width:100%;color:#d5dde6}
+/* Cartes de services : le nom ne passe plus sous l'étiquette « Payant ». */
+.carte:has(>.etiquette) .nom{padding-right:76px}
+/* Recherche dans les historiques : champ de saisie normal (la règle des codes ne s'y applique pas). */
+.ligne-code input[type=search]{max-width:none;flex:1 1 220px;min-width:0;font:inherit;font-size:1rem;letter-spacing:normal;text-align:left;padding:10px 12px;border:1px solid var(--ligne);border-radius:10px;background:var(--blanc)}
+/* Notes en étoiles : les étoiles vides restent visibles (contraste 3:1 au moins). */
+.choix-etoiles label{color:#8a95a3}
+/* La bulle d'aide ne cache plus les liens du pied de page. */
+body:has(.chat-bouton) footer{padding-bottom:104px}
+

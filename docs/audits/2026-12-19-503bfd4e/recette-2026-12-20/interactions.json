@@ -1,0 +1,168 @@
+{
+ "03-commentaire": {
+  "effetRevelationVisible": true,
+  "extraitCarte": "Profil anonyme n°1 · 51 % compatible avec l’offre\nréseaux mobiles, fibre optique, supervision\nQue signifient les deux scores ?\n\nUtilise 1 révélation de votre abonnement (147 restantes)\n\nRévéler le profil\nJ’aime\nFavori\nLaisser un commentaire au candidat\nVotre commentaire\nEnvoyer le commentaire",
+  "apresEchec": {
+   "texte": "Profil intéressant pour notre chantier de Koudougou.",
+   "erreurVisible": true,
+   "erreur": "Service momentanément indisponible. Votre texte est gardé : réessayez.",
+   "bouton": "Réessayer",
+   "focus": true,
+   "decrit": "commentaire-1-erreur"
+  },
+  "apresSucces": {
+   "texte": "",
+   "message": "Commentaire reçu : il sera relu avant d’être transmis."
+  }
+ },
+ "03-inscription-candidat": {
+  "champsSignales": 10,
+  "focusSurPremier": true,
+  "focus": "civilite",
+  "messagesLies": 10,
+  "paysGarde": "BF",
+  "casesGardee": true
+ },
+ "03-inscription-recruteur": {
+  "champsSignales": 4,
+  "focusSurPremier": true,
+  "focus": "entreprise",
+  "messagesLies": 4,
+  "paysGarde": "BF",
+  "casesGardee": true
+ },
+ "07-console-clavier": {
+  "onglets": 10,
+  "suite": [
+   {
+    "focus": "onglet-prix",
+    "selectionne": "onglet-prix"
+   },
+   {
+    "focus": "onglet-finance",
+    "selectionne": "onglet-finance"
+   },
+   {
+    "focus": "onglet-journal",
+    "selectionne": "onglet-journal"
+   },
+   {
+    "focus": "onglet-tableau",
+    "selectionne": "onglet-tableau"
+   },
+   {
+    "focus": "onglet-journal",
+    "selectionne": "onglet-journal"
+   }
+  ],
+  "tabindex": [
+   "-1",
+   "-1",
+   "-1",
+   "-1",
+   "-1",
+   "-1",
+   "-1",
+   "-1",
+   "-1",
+   "0"
+  ],
+  "contourFocus": "solid 3px rgb(217, 179, 106) / none"
+ },
+ "06-console-prix": {
+  "filtre": true,
+  "lignes": 64,
+  "tranches": [
+   "CV personnalisé\tpalier_1\t\nEnregistrer\n\t20/12/2026",
+   "CV personnalisé\tpalier_2\t\nEnregistrer\n\t20/12/2026",
+   "Pack complet (CV, lettre et mail)\tpalier_1\t\nEnregistrer\n\t20/12/2026",
+   "Pack complet (CV, lettre et mail)\tpalier_2\t\nEnregistrer\n\t20/12/2026",
+   "Tranche\tNombre de CV\tPrix par CV",
+   "20/12/2026\tAnalyse multi-CV\t—\t2 000 F CFA\t1 200 F CFA",
+   "20/12/2026\tAnalyse multi-CV\t—\t1 000 F CFA\t900 F CFA",
+   "20/12/2026\tAnalyse multi-CV\t—\t—\t750 F CFA",
+   "20/12/2026\tAnalyse multi-CV\t—\t—\t700 F CFA",
+   "20/12/2026\tAnalyse multi-CV\t—\t1 500 F CFA\tSupprimé",
+   "20/12/2026\tAnalyse multi-CV\t—\t—\t600 F CFA",
+   "20/12/2026\tAnalyse multi-CV\t—\t—\t575 F CFA"
+  ]
+ },
+ "07-console-320": [
+  {
+   "onglet": "Tableau de bord",
+   "debordement": 0,
+   "tableauxDefilants": [
+    "auto"
+   ]
+  },
+  {
+   "onglet": "Prix",
+   "debordement": 0,
+   "tableauxDefilants": [
+    "auto",
+    "auto",
+    "auto"
+   ]
+  },
+  {
+   "onglet": "Finance",
+   "debordement": 0,
+   "tableauxDefilants": [
+    "auto",
+    "auto",
+    "auto"
+   ]
+  },
+  {
+   "onglet": "Anomalies et avoirs",
+   "debordement": 0,
+   "tableauxDefilants": [
+    "auto",
+    "auto"
+   ]
+  },
+  {
+   "onglet": "Équipe",
+   "debordement": 0,
+   "tableauxDefilants": [
+    "auto"
+   ]
+  },
+  {
+   "onglet": "Pays et paiement",
+   "debordement": 0,
+   "tableauxDefilants": [
+    "auto",
+    "auto"
+   ]
+  },
+  {
+   "onglet": "IA",
+   "debordement": 0,
+   "tableauxDefilants": [
+    "auto",
+    "auto",
+    "auto"
+   ]
+  },
+  {
+   "onglet": "Avis et commentaires",
+   "debordement": 0,
+   "tableauxDefilants": []
+  },
+  {
+   "onglet": "CGU",
+   "debordement": 0,
+   "tableauxDefilants": [
+    "auto"
+   ]
+  },
+  {
+   "onglet": "Journal",
+   "debordement": 0,
+   "tableauxDefilants": [
+    "auto"
+   ]
+  }
+ ]
+}

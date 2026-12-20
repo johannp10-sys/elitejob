@@ -20,6 +20,7 @@ import {
   lireCommande,
   lireEspaceCandidat,
   lireEspaceRecruteur,
+  certificationEntreprisePayee,
   lireOffresPourCandidat,
   lireOffresPubliques,
   lireReferentielOffres,
@@ -148,6 +149,7 @@ export interface BaseEspaces {
   creerCompteRecruteur: typeof creerCompteRecruteur;
   lireEspaceCandidat: typeof lireEspaceCandidat;
   lireEspaceRecruteur: typeof lireEspaceRecruteur;
+  certificationEntreprisePayee: typeof certificationEntreprisePayee;
   lireOffresPourCandidat: typeof lireOffresPourCandidat;
   lireReferentielOffres: typeof lireReferentielOffres;
   lireOffresPubliques: typeof lireOffresPubliques;
@@ -175,6 +177,7 @@ const baseParDefaut: BaseEspaces = {
   creerCompteRecruteur,
   lireEspaceCandidat,
   lireEspaceRecruteur,
+  certificationEntreprisePayee,
   lireOffresPourCandidat,
   lireReferentielOffres,
   lireOffresPubliques,
@@ -774,6 +777,17 @@ async function verifierPaiement(
   return json(200, { statut });
 }
 
+/** Commande de certification d'entreprise qui attend encore son paiement (la plus récente), s'il y en a une. */
+async function commandeCertificationOuverte(recruteur: string, base: BaseEspaces, paiement: DependancesPaiement): Promise<Facture | null> {
+  const espace = (await base.lireEspaceRecruteur(recruteur)) as { commandes?: { id?: unknown; statut?: unknown }[] } | null;
+  for (const c of espace?.commandes ?? []) {
+    if (c.statut !== 'en_attente' || typeof c.id !== 'string') continue;
+    const f = await paiement.depot.lireCommande(c.id);
+    if (f.statut === 'en_attente' && f.lignes.some((l) => l.produit === 'certif_entreprise')) return f;
+  }
+  return null;
+}
+
 // ----------------------------------------------------------------------------
 // Espace candidat
 
@@ -933,12 +947,16 @@ async function routeRecruteur(
     case 'espace': {
       const espaceRecruteur = await base.lireEspaceRecruteur(recruteur);
       if (!espaceRecruteur) throw new JetonInvalideError('Compte introuvable');
-      const [referentiel, monAvis, avisPublies] = await Promise.all([
+      const ent = espaceRecruteur.entreprise as { id?: string; certifiee?: boolean } | undefined;
+      const [referentiel, monAvis, avisPublies, certificationPayee] = await Promise.all([
         base.lireReferentielOffres(),
         services.lireMonAvis('recruteur', recruteur),
         services.lireAvisPublies(12),
+        // DT-053 : l'écran propose de régler la certification avant d'envoyer les pièces.
+        // Lecture en échec : null (l'écran montre alors l'envoi des pièces, que la base refuse s'il n'est pas réglé).
+        ent?.certifiee ? Promise.resolve(true) : typeof ent?.id === 'string' ? base.certificationEntreprisePayee(ent.id).catch(() => null) : Promise.resolve(false),
       ]);
-      return json(200, { ...espaceRecruteur, referentiel, monAvis, avisPublies });
+      return json(200, { ...espaceRecruteur, certificationPayee, referentiel, monAvis, avisPublies });
     }
     // Analyse multi-CV (DT-041) : création (prix de la grille, ou incluse dans l'abonnement).
     case 'analyse': {
@@ -990,9 +1008,11 @@ async function routeRecruteur(
       if (!a) return json(404, { erreur: 'Analyse introuvable.' });
       if (a.statut !== 'a_payer') return json(409, { erreur: 'Cette analyse est déjà réglée.' });
       if (a.commandeActive) {
-        return json(409, {
-          erreur: 'Un paiement est déjà ouvert pour cette analyse. Terminez-le, ou attendez sa confirmation : l’analyse s’ouvrira toute seule.',
-        });
+        // Paiement déjà ouvert (page de l'agrégateur fermée, par exemple) : on le reprend, sans
+        // seconde commande (recette du 20/12/2026 ; une seule commande payable à la fois, M1).
+        const ouverte = await paiement.depot.lireCommande(a.commandeActive);
+        if (ouverte.statut === 'en_attente') return json(200, { analyse: a, facture: factureAffichee(ouverte), reprise: true });
+        return json(409, { erreur: 'Le paiement de cette analyse est en cours de confirmation : elle s’ouvrira toute seule.' });
       }
       const entrepriseId = await entreprise(recruteur, base);
       const facture = await preparerFacture(paiement, { entrepriseId, lignes: [{ produit: 'analyse_multi_cv', analyseId: a.id }] });
@@ -1160,6 +1180,14 @@ async function routeRecruteur(
     case 'commande': {
       const liste = produits(corps.produits, PRODUITS_RECRUTEUR.filter((p) => p !== 'revelation_profil'));
       const entrepriseId = await entreprise(recruteur, base);
+      // DT-053 : la certification (non remboursable) ne se paie qu'une fois ; une commande ouverte est reprise.
+      if (liste.includes('certif_entreprise')) {
+        if (await base.certificationEntreprisePayee(entrepriseId)) {
+          return json(409, { erreur: 'La certification de votre entreprise est déjà réglée : envoyez vos pièces.' });
+        }
+        const ouverte = await commandeCertificationOuverte(recruteur, base, paiement);
+        if (ouverte) return json(200, { facture: factureAffichee(ouverte), reprise: true });
+      }
       const facture = await preparerFacture(paiement, { entrepriseId, lignes: liste.map((produit) => ({ produit })) });
       return json(200, { facture: factureAffichee(facture) });
     }

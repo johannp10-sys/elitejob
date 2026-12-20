@@ -262,6 +262,7 @@ export {
   verifierCodeConnexion,
   lireEspaceCandidat,
   lireEspaceRecruteur,
+  certificationEntreprisePayee,
   lireOffresPourCandidat,
   entrepriseDuRecruteur,
   offreDuRecruteur,

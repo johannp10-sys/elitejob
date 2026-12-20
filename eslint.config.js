@@ -129,5 +129,10 @@ export default tseslint.config(
   {
     files: ['web/**/*.test.mjs'],
     languageOptions: { globals: globals.node },
+  },
+  // Scripts de recette en navigateur (Node + code évalué dans la page).
+  {
+    files: ['src/test-support/recette-interfaces/navigateur/*.mjs'],
+    languageOptions: { globals: { ...globals.node, ...globals.browser } },
   }
 );

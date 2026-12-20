@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  affichables,
+  libelleFil,
+  produitsFil,
   associerFichiersAuxNumeros,
   libelleIndicateur,
   messagePaiementVerifie,
@@ -134,4 +137,22 @@ test('interface 01 : indicateurs de la console en français, période et « à c
   assert.equal(libelleIndicateur('anomalies_paiement_simulees').simule, true);
   assert.equal(libelleIndicateur('abonnements_expirant_7j').portee, 'a_date');
   assert.equal(libelleIndicateur('indicateur_inconnu').libelle, 'indicateur inconnu');
+});
+
+test('affichables : aucun « null » ni « undefined » ne s’affiche dans une zone remplie (recette 20/12/2026)', () => {
+  const a = { nodeType: 1 };
+  assert.deepEqual(affichables('Titre', null, a, undefined, false, 0, ''), ['Titre', a, 0]);
+  assert.deepEqual(affichables(), []);
+});
+
+test('fil d’activité de la console : catégories, événements et produits en français (recette 20/12/2026)', () => {
+  assert.equal(libelleFil('inscription'), 'Inscription');
+  assert.equal(libelleFil('recruteur_inscrit'), 'Nouvelle entreprise');
+  assert.equal(libelleFil('commande_reussi'), 'Paiement confirmé');
+  assert.equal(libelleFil('commande_en_attente'), 'Commande en attente de paiement');
+  assert.equal(libelleFil('abonnement_active'), 'Abonnement activé');
+  assert.equal(libelleFil('code_inconnu_futur'), 'Code inconnu futur');
+  assert.equal(libelleFil(null), '—');
+  assert.equal(produitsFil('certif_entreprise, abonnement_or'), 'Certification de l\'entreprise, Abonnement Or');
+  assert.equal(produitsFil(null), '—');
 });

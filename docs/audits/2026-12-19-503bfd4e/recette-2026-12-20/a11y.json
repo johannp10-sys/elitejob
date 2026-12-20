@@ -1,0 +1,254 @@
+{
+ "espace-recruteur.html-390": {
+  "lang": "fr",
+  "h1": 1,
+  "sautsDeNiveau": 0,
+  "sansEtiquette": [],
+  "imagesSansAlt": [],
+  "boutonsSansNom": [],
+  "petitesCibles": [
+   "input «  » 13×13",
+   "input «  » 13×13",
+   "input#note-recruteur-5 «  » 13×13",
+   "input#note-recruteur-4 «  » 13×13",
+   "input#note-recruteur-3 «  » 13×13",
+   "input#note-recruteur-2 «  » 13×13",
+   "input#note-recruteur-1 «  » 13×13",
+   "a « CGU » 32×17",
+   "a « Mentions légales » 115×17"
+  ],
+  "landmarks": [
+   "main",
+   "nav",
+   "header",
+   "footer"
+  ]
+ },
+ "espace-candidat.html-390": {
+  "lang": "fr",
+  "h1": 1,
+  "sautsDeNiveau": 0,
+  "sansEtiquette": [],
+  "imagesSansAlt": [],
+  "boutonsSansNom": [],
+  "petitesCibles": [
+   "input#note-candidat-5 «  » 13×13",
+   "input#note-candidat-4 «  » 13×13",
+   "input#note-candidat-3 «  » 13×13",
+   "input#note-candidat-2 «  » 13×13",
+   "input#note-candidat-1 «  » 13×13",
+   "a « CGU » 32×17",
+   "a « Mentions légales » 115×17"
+  ],
+  "landmarks": [
+   "main",
+   "nav",
+   "header",
+   "footer"
+  ]
+ },
+ "console.html-390": {
+  "lang": "fr",
+  "h1": 1,
+  "sautsDeNiveau": 0,
+  "sansEtiquette": [],
+  "imagesSansAlt": [],
+  "boutonsSansNom": [],
+  "petitesCibles": [],
+  "landmarks": [
+   "main",
+   "nav",
+   "header",
+   "footer"
+  ]
+ },
+ "index.html-390": {
+  "lang": "fr",
+  "h1": 1,
+  "sautsDeNiveau": 1,
+  "sansEtiquette": [],
+  "imagesSansAlt": [],
+  "boutonsSansNom": [],
+  "petitesCibles": [],
+  "landmarks": [
+   "nav",
+   "header",
+   "footer"
+  ]
+ },
+ "app/index.html-390": {
+  "lang": "fr",
+  "h1": 5,
+  "sautsDeNiveau": 0,
+  "sansEtiquette": [],
+  "imagesSansAlt": [],
+  "boutonsSansNom": [],
+  "petitesCibles": [],
+  "landmarks": [
+   "main",
+   "nav"
+  ]
+ },
+ "inscription-candidat.html-390": {
+  "lang": "fr",
+  "h1": 1,
+  "sautsDeNiveau": 0,
+  "sansEtiquette": [],
+  "imagesSansAlt": [],
+  "boutonsSansNom": [],
+  "petitesCibles": [
+   "a « CGU » 32×17",
+   "a « Mentions légales » 115×17"
+  ],
+  "landmarks": [
+   "main",
+   "nav",
+   "header",
+   "footer"
+  ]
+ },
+ "connexion.html-390": {
+  "lang": "fr",
+  "h1": 1,
+  "sautsDeNiveau": 0,
+  "sansEtiquette": [],
+  "imagesSansAlt": [],
+  "boutonsSansNom": [],
+  "petitesCibles": [
+   "a « CGU » 32×17",
+   "a « Mentions légales » 115×17"
+  ],
+  "landmarks": [
+   "main",
+   "nav",
+   "header",
+   "footer"
+  ]
+ },
+ "espace-recruteur.html-1440": {
+  "lang": "fr",
+  "h1": 1,
+  "sautsDeNiveau": 0,
+  "sansEtiquette": [],
+  "imagesSansAlt": [],
+  "boutonsSansNom": [],
+  "petitesCibles": [
+   "input «  » 13×13",
+   "input «  » 13×13",
+   "input#note-recruteur-5 «  » 13×13",
+   "input#note-recruteur-4 «  » 13×13",
+   "input#note-recruteur-3 «  » 13×13",
+   "input#note-recruteur-2 «  » 13×13",
+   "input#note-recruteur-1 «  » 13×13",
+   "a « CGU » 32×17",
+   "a « Mentions légales » 115×17"
+  ],
+  "landmarks": [
+   "main",
+   "nav",
+   "header",
+   "footer"
+  ]
+ },
+ "espace-candidat.html-1440": {
+  "lang": "fr",
+  "h1": 1,
+  "sautsDeNiveau": 0,
+  "sansEtiquette": [],
+  "imagesSansAlt": [],
+  "boutonsSansNom": [],
+  "petitesCibles": [
+   "input#note-candidat-5 «  » 13×13",
+   "input#note-candidat-4 «  » 13×13",
+   "input#note-candidat-3 «  » 13×13",
+   "input#note-candidat-2 «  » 13×13",
+   "input#note-candidat-1 «  » 13×13",
+   "a « CGU » 32×17",
+   "a « Mentions légales » 115×17"
+  ],
+  "landmarks": [
+   "main",
+   "nav",
+   "header",
+   "footer"
+  ]
+ },
+ "console.html-1440": {
+  "lang": "fr",
+  "h1": 1,
+  "sautsDeNiveau": 0,
+  "sansEtiquette": [],
+  "imagesSansAlt": [],
+  "boutonsSansNom": [],
+  "petitesCibles": [],
+  "landmarks": [
+   "main",
+   "nav",
+   "header",
+   "footer"
+  ]
+ },
+ "index.html-1440": {
+  "lang": "fr",
+  "h1": 1,
+  "sautsDeNiveau": 1,
+  "sansEtiquette": [],
+  "imagesSansAlt": [],
+  "boutonsSansNom": [],
+  "petitesCibles": [],
+  "landmarks": [
+   "nav",
+   "header",
+   "footer"
+  ]
+ },
+ "app/index.html-1440": {
+  "lang": "fr",
+  "h1": 5,
+  "sautsDeNiveau": 0,
+  "sansEtiquette": [],
+  "imagesSansAlt": [],
+  "boutonsSansNom": [],
+  "petitesCibles": [],
+  "landmarks": [
+   "main",
+   "nav"
+  ]
+ },
+ "inscription-candidat.html-1440": {
+  "lang": "fr",
+  "h1": 1,
+  "sautsDeNiveau": 0,
+  "sansEtiquette": [],
+  "imagesSansAlt": [],
+  "boutonsSansNom": [],
+  "petitesCibles": [
+   "a « CGU » 32×17",
+   "a « Mentions légales » 115×17"
+  ],
+  "landmarks": [
+   "main",
+   "nav",
+   "header",
+   "footer"
+  ]
+ },
+ "connexion.html-1440": {
+  "lang": "fr",
+  "h1": 1,
+  "sautsDeNiveau": 0,
+  "sansEtiquette": [],
+  "imagesSansAlt": [],
+  "boutonsSansNom": [],
+  "petitesCibles": [
+   "a « CGU » 32×17",
+   "a « Mentions légales » 115×17"
+  ],
+  "landmarks": [
+   "main",
+   "nav",
+   "header",
+   "footer"
+  ]
+ }
+}

@@ -1,0 +1,122 @@
+{
+ "04-candidat": {
+  "service": "Diagnostic de CV",
+  "choixConnexion": "Je suis candidat:true | Je suis recruteur:false",
+  "url": "/espace-candidat.html#gratuits",
+  "basEntete": 153,
+  "hautTitre": 166,
+  "titre": "Mes services gratuits",
+  "ok": true
+ },
+ "04-recruteur": {
+  "service": "Analyse de plusieurs CV",
+  "choixConnexion": "Je suis candidat:false | Je suis recruteur:true",
+  "url": "/espace-recruteur.html#analyse",
+  "basEntete": 181,
+  "hautTitre": 194,
+  "titre": "Analyse de plusieurs CV",
+  "ok": true
+ },
+ "06-fiches-320": {
+  "debordementPage": 0,
+  "elementsHorsFenetre": [],
+  "rangNomNoteSurLaFiche": true,
+  "pointsFortsEtFaibles": 2,
+  "nomCvCoupe": false,
+  "hauteurTete": 142,
+  "bulleRecouvre": []
+ },
+ "06-fiches-390": {
+  "debordementPage": 0,
+  "elementsHorsFenetre": [],
+  "rangNomNoteSurLaFiche": true,
+  "pointsFortsEtFaibles": 2,
+  "nomCvCoupe": false,
+  "hauteurTete": 77,
+  "bulleRecouvre": [
+   "Recevoir un code"
+  ]
+ },
+ "07-depot-320": {
+  "debordementPage": 0,
+  "lignes": [
+   {
+    "texte": "Recto de la carte / Pas encore prise / Prendre la photo",
+    "boutonSousIntitule": null,
+    "statutChevaucheBouton": null
+   },
+   {
+    "texte": "Verso de la carte / Pas encore prise / Prendre la photo",
+    "boutonSousIntitule": null,
+    "statutChevaucheBouton": null
+   },
+   {
+    "texte": " /          /         Page avec votre photoPas encore prise /         ",
+    "boutonSousIntitule": null,
+    "statutChevaucheBouton": null
+   },
+   {
+    "texte": "Votre CV / Pas encore choisi / Choisir le fichier",
+    "boutonSousIntitule": null,
+    "statutChevaucheBouton": null
+   },
+   {
+    "texte": "Diplôme le plus élevé / Pas encore envoyé / Photo",
+    "boutonSousIntitule": null,
+    "statutChevaucheBouton": null
+   },
+   {
+    "texte": "Attestation de travail / Pas encore envoyée / Photo",
+    "boutonSousIntitule": null,
+    "statutChevaucheBouton": null
+   },
+   {
+    "texte": "Extrait de casier judiciaire / Pas encore envoyé / Photo",
+    "boutonSousIntitule": null,
+    "statutChevaucheBouton": null
+   }
+  ],
+  "erreur": "Ce lien n'est pas valable. Demandez un nouveau lien depuis votre espace candidat."
+ },
+ "07-depot-390": {
+  "debordementPage": 0,
+  "lignes": [
+   {
+    "texte": "Recto de la carte / Pas encore prise / Prendre la photo",
+    "boutonSousIntitule": null,
+    "statutChevaucheBouton": null
+   },
+   {
+    "texte": "Verso de la carte / Pas encore prise / Prendre la photo",
+    "boutonSousIntitule": null,
+    "statutChevaucheBouton": null
+   },
+   {
+    "texte": " /          /         Page avec votre photoPas encore prise /         ",
+    "boutonSousIntitule": null,
+    "statutChevaucheBouton": null
+   },
+   {
+    "texte": "Votre CV / Pas encore choisi / Choisir le fichier",
+    "boutonSousIntitule": null,
+    "statutChevaucheBouton": null
+   },
+   {
+    "texte": "Diplôme le plus élevé / Pas encore envoyé / Photo",
+    "boutonSousIntitule": null,
+    "statutChevaucheBouton": null
+   },
+   {
+    "texte": "Attestation de travail / Pas encore envoyée / Photo",
+    "boutonSousIntitule": null,
+    "statutChevaucheBouton": null
+   },
+   {
+    "texte": "Extrait de casier judiciaire / Pas encore envoyé / Photo",
+    "boutonSousIntitule": null,
+    "statutChevaucheBouton": null
+   }
+  ],
+  "erreur": "Ce lien n'est pas valable. Demandez un nouveau lien depuis votre espace candidat."
+ }
+}

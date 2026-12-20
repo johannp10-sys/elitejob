@@ -542,9 +542,12 @@ test('M1 (DT-048) : une analyse restée à régler se règle depuis l’espace, 
   assert.equal((await corpsDe(ouvert)).facture.commandeId, COMMANDE);
   assert.equal(appels.commande.length, 1);
   analyse = analyseFictive({ statut: 'a_payer', commandeActive: COMMANDE });
+  // Recette du 20/12/2026 : le paiement déjà ouvert est repris (même commande), au lieu d'un refus sans issue.
   const deja = await appel('/recruteur/analyse-payer', { analyseId: ANALYSE });
-  assert.equal(deja.status, 409);
-  assert.match((await corpsDe(deja)).erreur, /déjà ouvert/);
+  assert.equal(deja.status, 200);
+  const reprise = await corpsDe(deja);
+  assert.equal(reprise.facture.commandeId, COMMANDE);
+  assert.equal(reprise.reprise, true);
   analyse = analyseFictive({ statut: 'prete' });
   assert.equal((await appel('/recruteur/analyse-payer', { analyseId: ANALYSE })).status, 409);
   assert.equal(appels.commande.length, 1, 'aucune seconde commande');
@@ -651,4 +654,55 @@ test('R2 (DT-047) : historique paginé avec recherche ; type et bornes contrôl�
   assert.deepEqual(appels[0], { r: RECRUTEUR, type: 'revelations', options: { recherche: 'Awa', decalage: 100, limite: 50 } });
   assert.equal((await traiterRequeteEspaces(requete('/recruteur/historique', { type: 'candidats' }, auth), deps)).status, 400);
   assert.equal((await traiterRequeteEspaces(requete('/recruteur/historique', { type: 'offres', limite: 500 }, auth), deps)).status, 400);
+});
+
+test('R1 (DT-053) : l’espace d’une entreprise non certifiée dit si la certification est déjà réglée', async () => {
+  const auth = { Authorization: `Bearer ${signerJeton(RECRUTEUR, 'session-recruteur', new Date(Date.now() + 3600_000))}` };
+  const reglee = new Set<string>();
+  const { deps } = environnement({
+    async lireEspaceRecruteur() {
+      return { recruteur: { prenoms: 'Issa' }, entreprise: { id: ENTREPRISE, certifiee: false, paysTarif: 'BF' } };
+    },
+    async certificationEntreprisePayee(entrepriseId: string) {
+      return reglee.has(entrepriseId);
+    },
+  });
+  let e = await corpsDe(await traiterRequeteEspaces(requete('/recruteur/espace', {}, auth), deps));
+  assert.equal(e.certificationPayee, false);
+  reglee.add(ENTREPRISE);
+  e = await corpsDe(await traiterRequeteEspaces(requete('/recruteur/espace', {}, auth), deps));
+  assert.equal(e.certificationPayee, true);
+});
+
+test('R1 (DT-053) : la certification ne se commande pas deux fois (reprise de la commande ouverte, refus si réglée)', async () => {
+  const auth = { Authorization: `Bearer ${signerJeton(RECRUTEUR, 'session-recruteur', new Date(Date.now() + 3600_000))}` };
+  let payee = false;
+  let commandes: unknown[] = [];
+  const { deps, appels } = environnement({
+    async lireEspaceRecruteur() {
+      return { recruteur: { prenoms: 'Issa' }, entreprise: { id: ENTREPRISE, certifiee: false, paysTarif: 'BF' }, commandes };
+    },
+    async certificationEntreprisePayee() {
+      return payee;
+    },
+  });
+  const ligneCertif = [{ produit: 'certif_entreprise', montant: 15900, montantAvoir: 0, palierAvant: null, cibleCandidatId: null }];
+  deps.paiement!.depot.lireCommande = async () => facture({ lignes: ligneCertif, montantTotal: 15900 });
+  const commander = () => traiterRequeteEspaces(requete('/recruteur/commande', { produits: ['certif_entreprise'] }, auth), deps);
+
+  // Première commande : créée.
+  assert.equal((await commander()).status, 200);
+  assert.equal(appels.commande.length, 1);
+  // Une commande de certification attend son paiement : elle est reprise, aucune seconde commande.
+  commandes = [{ id: COMMANDE, statut: 'en_attente', montant: 15900 }];
+  const reprise = await commander();
+  assert.equal(reprise.status, 200);
+  const corps = await corpsDe(reprise);
+  assert.equal(corps.facture.commandeId, COMMANDE);
+  assert.equal(corps.reprise, true);
+  assert.equal(appels.commande.length, 1, 'aucune seconde commande');
+  // Certification déjà réglée : refus.
+  payee = true;
+  assert.equal((await commander()).status, 409);
+  assert.equal(appels.commande.length, 1);
 });

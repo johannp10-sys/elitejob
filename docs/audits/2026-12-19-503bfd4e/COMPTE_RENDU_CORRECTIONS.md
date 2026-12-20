@@ -13,11 +13,11 @@ Branche de travail : `claude/corrections-audit-2026-12-19` (partie de `claude/et
 5. ✅ Contrôle de la base après envoi : aucune fonction ni table accessible aux rôles `anon` et `authenticated` ; protection par ligne active sur toutes les tables ; prix multi-CV vérifiés (50 CV = 60 000 F, 51 = 60 900 F, 500 = 361 250 F).
 
 ### Reste — Claude, sans dépendance
-6. 🔄 (en cours depuis le 20/12/2026 : serveur de recette avec la vraie API et des données fictives en préparation) Recette visuelle des interfaces 01 à 07 aux quatre largeurs dans Chrome (jamais vues : vérifiées par relecture du code seulement).
+6. ✅ Recette visuelle des interfaces 01 à 07 dans Chrome aux quatre largeurs (20/12/2026) : 68 pages sur 68 sans défaut après corrections ; 10 défauts corrigés, dont une double commande possible de la certification. Détail : `RECETTE_INTERFACES_2026-12-20.md`. Restent hors de portée ici : téléphone physique et lecteur d'écran réel.
 7. ⬜ Contrôler que l'espace de stockage des pièces (`pieces-candidats`) est privé (VERIFICATION_RECETTE.md, point 3).
 8. ✅ Envoyé sur GitHub le 20/12/2026 sur accord du fondateur : cette fiche (d84918d), corrections de la relecture SQL des lots 2, 3, 4 et `CLAUDE.md` (296e89d). Les fichiers de migration du dépôt sont identiques à ceux de la base.
 9. ⬜ Défauts mineurs connus, sans effet tant qu'il n'y a pas de paiement réel : `commandes_reglees_par_avoir` compte les avoirs libérés ; ancien email du recruteur non prévenu d'un changement ; téléphone du recruteur non affiché dans son formulaire ; `prefiltrer_candidats_pour_offre` sans `search_path` figé (antérieur à l'audit, migration à relire par le fondateur).
-10. ⬜ Réouverture d'une commande en attente depuis l'espace (lot 3) : à vérifier contre ce qui a été fait au lot 4 (F2).
+10. ✅ Commande en attente d'une analyse multi-CV : « Régler » reprend le paiement déjà ouvert (avant : erreur sans issue). Vérifié dans Chrome, test mis à jour (20/12/2026).
 11. ⬜ Comparaison du classement IA sur profils annotés (lot 2) : possible seulement une fois le scoreur réel branché dans #10.
 
 ### Reste — fondateur ou prestataires
@@ -25,6 +25,9 @@ Branche de travail : `claude/corrections-audit-2026-12-19` (partie de `claude/et
 13. ⬜ Définir sur le serveur, hors du chat : `DEEPSEEK_API_KEY`, `ELITEJOB_SECRET_JETONS`, `ELITEJOB_PLAFOND_IA_JOUR_USD`, `NODE_ENV=production` sur la Lambda.
 14. ⬜ Installer les tâches planifiées une fois le serveur en ligne : relance des paiements (5 min), purge des CV multi-CV (1 fois par jour), sourcing (lundi et jeudi).
 15. ⬜ Console : connexion fondateur, onglet « Pays et paiement », liste « À faire » de chaque pays (CGU, agrégateur réel, lois, FAQ).
+16. ⬜ Essais sur téléphone physique (Android, iPhone) et avec un lecteur d'écran réel (impossible ici).
+17. ⬜ À décider : en-tête sur téléphone (menu sur 2 à 3 lignes, 153 à 181 px) et slogan en anglais du pied de page.
+18. ⬜ Mise en ligne : règle `frame-ancestors` de la console à envoyer en en-tête HTTP (la balise `<meta>` est ignorée).
 
 ### Historique (texte d'origine, conservé)
 ~~**À faire par le fondateur :** pousser les migrations~~ (fait le 20/12/2026, point 4) ; installer les tâches planifiées listées dans `VERIFICATION_RECETTE.md` (point 14) ; ~~trancher les décisions ci-dessous~~ (fait).

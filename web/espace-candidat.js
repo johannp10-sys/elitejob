@@ -8,6 +8,7 @@ import {
   LIBELLES_STATUTS_COMMANDE,
   LIBELLES_STATUTS_NIVEAU,
   TAILLE_MAX_CV,
+  affichables,
   afficherMessage,
   allerConnexion,
   appeler,
@@ -179,11 +180,11 @@ function afficherSimulation() {
   const tarif = (donnees?.tarifs ?? []).find((t) => t.produit === 'simulation_entretien');
   const bouton = element('button', { type: 'button', classe: 'action' }, 'Commander la simulation');
   bouton.addEventListener('click', () => commander('simulation_entretien', bouton));
-  zone.replaceChildren(
+  zone.replaceChildren(...affichables(
     tarif ? element('p', { classe: 'montant' }, element('strong', {}, formatMontant(tarif.prix, tarif.devise))) : element('p', { classe: 'vide' }, 'Pas encore ouverte dans votre pays.'),
     tarif ? element('div', { classe: 'actions' }, bouton) : null,
     blocEvaluationsPassees(),
-  );
+  ));
 }
 
 function afficherDepartSimulation(zone) {
@@ -334,7 +335,7 @@ function afficherReprise(zone, s) {
 }
 
 function afficherEvaluation(zone, ev) {
-  zone.replaceChildren(
+  zone.replaceChildren(...affichables(
     element('p', {}, element('span', { classe: `score ${ev.noteGlobale >= 7 ? 'haut' : ev.noteGlobale < 5 ? 'bas' : ''}` }, `${ev.noteGlobale}/10`), ' ', ev.synthese),
     ev.priorites?.length ? element('div', { classe: 'bloc' }, element('h4', {}, 'À travailler en priorité'), listePuces(ev.priorites)) : null,
     ...ev.retours.map((q, i) =>
@@ -347,7 +348,7 @@ function afficherEvaluation(zone, ev) {
         element('p', {}, element('strong', {}, 'Réponse conseillée : '), q.reponseConseillee),
       ),
     ),
-  );
+  ));
 }
 
 // --- Tableau de bord ------------------------------------------------------------------
@@ -356,6 +357,8 @@ function afficherEvaluation(zone, ev) {
 
 const PIECE_PAR_NIVEAU = { 1: 'identite', 2: 'diplome', 3: 'attestation_travail', 4: 'casier_judiciaire' };
 const PIECE_LIBELLE = { 1: 'ma pièce d’identité', 2: 'mon diplôme', 3: 'mon attestation', 4: 'mon casier judiciaire' };
+// Titre de l'écran (on s'adresse au candidat) ; le bouton garde « Corriger mon … ».
+const PIECE_A_CORRIGER = { 1: 'Votre pièce d’identité est à corriger', 2: 'Votre diplôme est à corriger', 3: 'Votre attestation de travail est à corriger', 4: 'Votre casier judiciaire est à corriger' };
 const PALIER_PAR_NIVEAU = { 1: 'Bronze', 2: 'Argent', 3: 'Or', 4: 'Diamant' };
 
 function lienPiece(d, piece) {
@@ -418,7 +421,7 @@ function prochaineEtape(d) {
   }
   const aCorriger = [1, 2, 3, 4].map((n) => niveaux.get(n)).find((n) => n && n.statut === 'suspendu');
   if (aCorriger) {
-    return { surtitre: `Certification ${PALIER_PAR_NIVEAU[aCorriger.niveau]} · à corriger`, titre: `Vérifiez ${PIECE_LIBELLE[aCorriger.niveau]}`,
+    return { surtitre: `Certification ${PALIER_PAR_NIVEAU[aCorriger.niveau]} · à corriger`, titre: PIECE_A_CORRIGER[aCorriger.niveau],
       texte: aCorriger.motif ?? 'Une incohérence a été trouvée.', action: [`Corriger ${PIECE_LIBELLE[aCorriger.niveau]}`, lienPiece(d, PIECE_PAR_NIVEAU[aCorriger.niveau])] };
   }
   if (niveaux.size === 0) {
@@ -464,14 +467,14 @@ function afficherAFaire(d) {
   const e = prochaineEtape(d);
   const zone = $('#a-faire');
   zone.hidden = false;
-  zone.replaceChildren(
+  zone.replaceChildren(...affichables(
     element('p', { classe: 'surtitre' }, e.surtitre),
     element('h2', { id: 'titre-a-faire' }, e.titre),
     element('p', {}, e.texte),
     e.contenu ?? null,
     e.action ? element('p', {}, element('a', { classe: 'action', href: e.action[1] }, e.action[0])) : null,
     element('p', { classe: 'detail' }, `Palier payé · ${libellePalier(d.candidat.palierPaye)} — Palier validé · ${libellePalier(d.candidat.palierValide)}`),
-  );
+  ));
 }
 
 function optionsOffres() {

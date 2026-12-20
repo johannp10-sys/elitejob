@@ -56,6 +56,11 @@ export async function lireEspaceRecruteur(recruteurId: string): Promise<Record<s
   return appeler<Record<string, unknown> | null>('fn_espace_recruteur', { p_recruteur: recruteurId });
 }
 
+/** DT-053 : la certification de l'entreprise a-t-elle été réglée (vérification ouverte) ? */
+export async function certificationEntreprisePayee(entrepriseId: string): Promise<boolean> {
+  return (await appeler<boolean | null>('fn_certification_entreprise_payee', { p_entreprise: entrepriseId })) === true;
+}
+
 export interface OffrePourCandidat {
   id: string;
   titre: string;

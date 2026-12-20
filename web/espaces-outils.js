@@ -37,6 +37,33 @@ export function libelleProduit(code) {
   return LIBELLES_PRODUITS[code] ?? code;
 }
 
+// Fil d'activité de la console (interface 01) : codes de la base traduits pour l'équipe.
+const LIBELLES_FIL = {
+  inscription: 'Inscription',
+  paiement: 'Paiement',
+  abonnement: 'Abonnement',
+  candidat_inscrit: 'Nouveau candidat',
+  recruteur_inscrit: 'Nouvelle entreprise',
+  commande_en_attente: 'Commande en attente de paiement',
+  commande_reussi: 'Paiement confirmé',
+  commande_echoue: 'Paiement échoué',
+  commande_expire: 'Paiement expiré',
+  abonnement_active: 'Abonnement activé',
+};
+
+export function libelleFil(code) {
+  if (code === null || code === undefined || code === '') return '—';
+  if (LIBELLES_FIL[code]) return LIBELLES_FIL[code];
+  const texte = String(code).replace(/_/g, ' ');
+  return texte.charAt(0).toUpperCase() + texte.slice(1);
+}
+
+/** « certif_entreprise, abonnement_or » → « Certification de l'entreprise, Abonnement Or ». */
+export function produitsFil(liste) {
+  if (!liste) return '—';
+  return String(liste).split(',').map((p) => libelleProduit(p.trim())).join(', ');
+}
+
 /** Forfait du recruteur : « abonnement_or » → « Or » (interface 02, audit du 19/12/2026). */
 export function libelleAbonnement(code) {
   if (!code) return 'Aucun';
@@ -188,6 +215,14 @@ export async function appeler(chemin, corps = {}, espace = null) {
 
 export function allerConnexion(espace) {
   window.location.href = `connexion.html?espace=${encodeURIComponent(espace)}`;
+}
+
+/**
+ * Enfants à afficher : retire null, undefined, false et le texte vide. replaceChildren() et
+ * append() écriraient sinon « null » à l'écran (constaté à la recette du 20/12/2026).
+ */
+export function affichables(...enfants) {
+  return enfants.flat().filter((e) => e !== null && e !== undefined && e !== false && e !== '');
 }
 
 /** Crée un élément avec son texte (jamais de HTML venant du serveur). */
