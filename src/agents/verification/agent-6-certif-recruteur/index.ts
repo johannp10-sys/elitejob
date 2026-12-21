@@ -5,6 +5,7 @@ import {
   obtenirResultatTacheIA,
   PROMPT_IFU,
   PROMPT_RCCM,
+  PROMPT_STRUCTURE,
   type DependancesRouteurIA,
 } from '../../transversal/agent-22-deepseek';
 import {
@@ -31,7 +32,10 @@ export {
 } from './ifu-en-ligne';
 export { formulaireDeVerification, formulairesDePage, champNumero, soumettreNumero, type Requeteur } from './formulaire';
 
-// Agent #6 — Certification des recruteurs (entreprises). À partir de deux documents photographiés
+// Agent #6 — Certification des recruteurs (entreprises).
+// Depuis le 21/12/2026 (DT-059), le chemin utilisé est `certifierStructure` (fin du fichier) : IFU
+// seul pour une entreprise, agrément et statuts pour une ONG ou une association. Le chemin ci-dessous
+// (RCCM + IFU) reste pour les anciennes demandes. À partir de deux documents photographiés
 // (extrait RCCM, attestation IFU) et de l'identité du recruteur lue sur sa pièce (#1a) :
 //  1. lecture IA de chaque document (tâches « analyse-rccm », « analyse-ifu ») ;
 //  2. contrôles par le code : numéro RCCM au format OHADA, pays du registre (qui fixe le palier
@@ -204,7 +208,7 @@ export function evaluerDossier(
 }
 
 function lire(
-  tache: 'analyse-rccm' | 'analyse-ifu',
+  tache: 'analyse-rccm' | 'analyse-ifu' | 'analyse-structure',
   url: string,
   deps: DependancesRouteurIA
 ): Promise<Record<string, unknown>> {
@@ -213,7 +217,7 @@ function lire(
       tache,
       agent: '#6',
       candidatId: null,
-      prompt: tache === 'analyse-rccm' ? PROMPT_RCCM : PROMPT_IFU,
+      prompt: tache === 'analyse-rccm' ? PROMPT_RCCM : tache === 'analyse-ifu' ? PROMPT_IFU : PROMPT_STRUCTURE,
       contenu: { imageUrl: url },
       suffisant: lisibiliteRenseignee,
     },
@@ -243,33 +247,7 @@ export async function certifierEntreprise(
 
   const decision = evaluerDossier(dossier, rccm, ifu);
   if (decision.statut !== 'en_attente' || !decision.pays || !decision.ifu) return decision;
-
-  const enLigne = await (deps.ifuEnLigne ?? creerVerificateurIfuOfficiel({ routeur })).verifier(decision.pays, decision.ifu, {
-    denomination: dossier.denominationDeclaree,
-    lienVerification: ifu?.lienVerification,
-  });
-  if (enLigne === 'desactive') {
-    return { ...decision, statut: 'a_corriger', ifuStatut: 'desactive', motifs: ["L'IFU est désactivé auprès de l'administration fiscale"] };
-  }
-  if (enLigne === 'non_confirme') {
-    return {
-      ...decision,
-      statut: 'a_corriger',
-      motifs: [
-        "Le numéro IFU n'a pas été confirmé sur le site officiel de l'administration fiscale pour cette entreprise : " +
-          "vérifiez le numéro, ou envoyez l'attestation délivrée en ligne avec sa référence de vérification",
-      ],
-    };
-  }
-  if (enLigne === 'actif') return { ...decision, statut: 'certifiee', ifuStatut: 'actif', motifs: [] };
-  if (enLigne === 'sans_service') {
-    return {
-      ...decision,
-      statut: 'certifiee',
-      motifs: ["IFU contrôlé sur document : aucune vérification officielle en ligne trouvée pour ce pays, nouvelle vérification chaque mois"],
-    };
-  }
-  return decision;
+  return appliquerIfuEnLigne(decision, dossier.denominationDeclaree, ifu?.lienVerification, deps, routeur);
 }
 
 export interface PersistanceCertificationEntreprise {
@@ -304,3 +282,194 @@ export async function certifierEtEnregistrerEntreprise(
   }
   return decision;
 }
+
+// ---------------------------------------------------------------------------------------------
+// Règles du fondateur du 21/12/2026 (DT-059) : le numéro IFU vérifié sur le site officiel suffit
+// à prouver qu'une entreprise existe, le RCCM n'est plus demandé ; une ONG ou une association,
+// qui n'a en principe pas d'IFU, fournit son agrément (ou procès-verbal d'ouverture) et ses
+// statuts. La personne qui ouvre le compte est vérifiée à part (pièce, WhatsApp, email), avant
+// toute demande : le contrôle « parmi les dirigeants du RCCM » disparaît de ce chemin.
+// ---------------------------------------------------------------------------------------------
+
+export type TypeOrganisation = 'entreprise' | 'association_ong';
+
+export interface DossierStructure {
+  entrepriseId: string;
+  denominationDeclaree: string;
+  /** Pays déclaré à l'inscription : pays tarifaire et pays où l'IFU est vérifié. */
+  paysDeclare: string;
+  type: TypeOrganisation;
+  ifuUrl?: string | null;
+  agrementUrl?: string | null;
+  statutsUrl?: string | null;
+}
+
+export interface LecturePapierStructure {
+  typeDocument?: 'agrement' | 'proces_verbal' | 'statuts' | 'autre';
+  denomination?: string;
+  numero?: string;
+  suspicionFalsification: boolean;
+  motif?: string;
+}
+
+export function interpreterPapierStructure(r: Record<string, unknown>): LecturePapierStructure | null {
+  if (r.lisible !== true) return null;
+  const types = ['agrement', 'proces_verbal', 'statuts', 'autre'] as const;
+  return {
+    typeDocument: types.find((t) => t === r.typeDocument),
+    denomination: texte(r.denomination),
+    numero: texte(r.numero, 60),
+    suspicionFalsification: r.suspicionFalsification === true,
+    motif: texte(r.motif),
+  };
+}
+
+export function evaluerIfuSeul(
+  dossier: Pick<DossierStructure, 'denominationDeclaree' | 'paysDeclare'>,
+  ifu: LectureIfu | null
+): DecisionCertificationEntreprise {
+  if (!ifu) return { statut: 'a_corriger', motifs: ['Attestation IFU illisible : reprenez la photo'] };
+  const pays = PAYS.find((p) => p === dossier.paysDeclare);
+  const motifs: string[] = [];
+  if (!pays) motifs.push("Pays de l'entreprise non couvert");
+  if (ifu.suspicionFalsification) motifs.push(`Attestation IFU douteuse${ifu.motif ? ` : ${ifu.motif}` : ''}`);
+  if (!ifu.numero) motifs.push("Numéro IFU absent de l'attestation");
+  if (ifu.radie) motifs.push("L'attestation indique un IFU radié ou suspendu");
+  if (!denominationsConcordent(ifu.denomination, dossier.denominationDeclaree)) {
+    motifs.push("La dénomination de l'attestation IFU n'est pas celle déclarée à l'inscription");
+  }
+  const base = { ifu: ifu.numero, pays };
+  if (motifs.length > 0) return { statut: 'a_corriger', motifs, ...base };
+  return { statut: 'en_attente', motifs: ["Vérification de l'IFU en ligne"], ...base };
+}
+
+// Le nom d'une organisation se compare sans les mots « association », « ONG », « organisation
+// non gouvernementale » (souvent omis à l'inscription), en plus de ce qu'ignore la comparaison
+// des dénominations d'entreprise.
+export function nomsOrganisationConcordent(a: string | undefined, b: string | undefined): boolean {
+  const sans = (t: string | undefined) =>
+    (t ?? '').replace(/\b(organisation non gouvernementale|association|ong)\b/giu, ' ');
+  return denominationsConcordent(a, b) || denominationsConcordent(sans(a), sans(b));
+}
+
+export function evaluerPapiersAssociation(
+  dossier: Pick<DossierStructure, 'denominationDeclaree' | 'paysDeclare'>,
+  agrement: LecturePapierStructure | null,
+  statuts: LecturePapierStructure | null
+): DecisionCertificationEntreprise {
+  if (!agrement) return { statut: 'a_corriger', motifs: ["Agrément ou procès-verbal illisible : reprenez la photo"] };
+  if (!statuts) return { statut: 'a_corriger', motifs: ['Statuts illisibles : reprenez la photo'] };
+  const pays = PAYS.find((p) => p === dossier.paysDeclare);
+  const motifs: string[] = [];
+  if (!pays) motifs.push("Pays de l'organisation non couvert");
+  if (agrement.suspicionFalsification) motifs.push(`Agrément douteux${agrement.motif ? ` : ${agrement.motif}` : ''}`);
+  if (statuts.suspicionFalsification) motifs.push(`Statuts douteux${statuts.motif ? ` : ${statuts.motif}` : ''}`);
+  if (agrement.typeDocument !== 'agrement' && agrement.typeDocument !== 'proces_verbal') {
+    motifs.push("Le premier document n'est ni un agrément ni un procès-verbal d'ouverture");
+  }
+  if (statuts.typeDocument !== 'statuts') motifs.push("Le second document n'est pas les statuts de l'organisation");
+  if (!nomsOrganisationConcordent(agrement.denomination, statuts.denomination)) {
+    motifs.push("Le nom de l'organisation n'est pas le même sur l'agrément et sur les statuts");
+  } else if (!nomsOrganisationConcordent(agrement.denomination, dossier.denominationDeclaree)) {
+    motifs.push("Le nom des documents n'est pas celui déclaré à l'inscription");
+  }
+  if (motifs.length > 0) return { statut: 'a_corriger', motifs, pays };
+  return { statut: 'certifiee', motifs: ['Organisation certifiée sur ses documents (agrément et statuts)'], pays };
+}
+
+export async function certifierStructure(
+  dossier: DossierStructure,
+  deps: DependancesCertificationEntreprise = {}
+): Promise<DecisionCertificationEntreprise> {
+  const routeur = deps.routeur ?? dependancesRouteurIAParDefaut();
+  if (dossier.type === 'association_ong') {
+    if (!dossier.agrementUrl || !dossier.statutsUrl) {
+      return { statut: 'a_corriger', motifs: ['Agrément et statuts obligatoires'] };
+    }
+    try {
+      const agrement = interpreterPapierStructure(await lire('analyse-structure', dossier.agrementUrl, routeur));
+      const statuts = interpreterPapierStructure(await lire('analyse-structure', dossier.statutsUrl, routeur));
+      return evaluerPapiersAssociation(dossier, agrement, statuts);
+    } catch (erreur) {
+      if (!estAnalyseIAEnAttente(erreur)) throw erreur;
+      return { statut: 'en_attente', motifs: ['Lecture des documents indisponible pour le moment, sans pénalité'] };
+    }
+  }
+
+  if (!dossier.ifuUrl) return { statut: 'a_corriger', motifs: ['Attestation IFU manquante'] };
+  let ifu: LectureIfu | null;
+  try {
+    ifu = interpreterIfu(await lire('analyse-ifu', dossier.ifuUrl, routeur));
+  } catch (erreur) {
+    if (!estAnalyseIAEnAttente(erreur)) throw erreur;
+    return { statut: 'en_attente', motifs: ['Lecture des documents indisponible pour le moment, sans pénalité'] };
+  }
+  const decision = evaluerIfuSeul(dossier, ifu);
+  if (decision.statut !== 'en_attente' || !decision.pays || !decision.ifu) return decision;
+  return appliquerIfuEnLigne(decision, dossier.denominationDeclaree, ifu?.lienVerification, deps, routeur);
+}
+
+async function appliquerIfuEnLigne(
+  decision: DecisionCertificationEntreprise,
+  denomination: string,
+  lienVerification: string | undefined,
+  deps: DependancesCertificationEntreprise,
+  routeur: DependancesRouteurIA
+): Promise<DecisionCertificationEntreprise> {
+  if (!decision.pays || !decision.ifu) return decision;
+  const enLigne = await (deps.ifuEnLigne ?? creerVerificateurIfuOfficiel({ routeur })).verifier(decision.pays, decision.ifu, {
+    denomination,
+    lienVerification,
+  });
+  if (enLigne === 'desactive') {
+    return { ...decision, statut: 'a_corriger', ifuStatut: 'desactive', motifs: ["L'IFU est désactivé auprès de l'administration fiscale"] };
+  }
+  if (enLigne === 'non_confirme') {
+    return {
+      ...decision,
+      statut: 'a_corriger',
+      motifs: [
+        "Le numéro IFU n'a pas été confirmé sur le site officiel de l'administration fiscale pour cette entreprise : " +
+          "vérifiez le numéro, ou envoyez l'attestation délivrée en ligne avec sa référence de vérification",
+      ],
+    };
+  }
+  if (enLigne === 'actif') return { ...decision, statut: 'certifiee', ifuStatut: 'actif', motifs: [] };
+  if (enLigne === 'sans_service') {
+    return {
+      ...decision,
+      statut: 'certifiee',
+      motifs: ["IFU contrôlé sur document : aucune vérification officielle en ligne trouvée pour ce pays, nouvelle vérification chaque mois"],
+    };
+  }
+  return decision;
+}
+
+// Certifie la structure puis enregistre le résultat sur sa fiche (le pays tarifaire est celui
+// déclaré à l'inscription, DT-053 ; écrit une seule fois si absent).
+export async function certifierEtEnregistrerStructure(
+  dossier: DossierStructure,
+  deps: DependancesCertificationEntreprise & { persistance?: PersistanceCertificationEntreprise } = {}
+): Promise<DecisionCertificationEntreprise> {
+  const decision = await certifierStructure(dossier, deps);
+  const persistance = deps.persistance ?? persistanceParDefaut;
+  await persistance.enregistrerVerification(dossier.entrepriseId, {
+    ifu: decision.ifu,
+    ifuStatut: decision.ifuStatut,
+    certifiee: decision.statut === 'certifiee',
+  });
+  if (decision.statut === 'certifiee' && decision.pays) {
+    await persistance.commiterTariffCountry(dossier.entrepriseId, decision.pays);
+  }
+  return decision;
+}
+
+export {
+  envoyerCodeTelephoneResponsable,
+  confirmerCodeTelephoneResponsable,
+  verifierEtEnregistrerPieceResponsable,
+  CodeResponsableInvalideError,
+  TAILLE_CODE_RESPONSABLE,
+  DUREE_CODE_RESPONSABLE_SECONDES,
+  type DependancesCodeResponsable,
+} from './responsable';

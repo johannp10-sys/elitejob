@@ -1,5 +1,5 @@
 // Inscription d'un recruteur et de son entreprise (DT-040) ; l'entreprise reste non certifiée
-// tant que l'Agent #6 n'a pas vérifié son RCCM et son IFU.
+// tant que l'Agent #6 n'a pas vérifié son IFU (ou l'agrément et les statuts d'une ONG), DT-059.
 import { afficherMessage, appeler, emailValide, signalerChamps, telephoneInternational } from './espaces-outils.js';
 import { apresInscription, preparerInscription } from './inscription-commune.js';
 

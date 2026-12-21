@@ -4,7 +4,9 @@ import { traiterRequeteEspaces, type BaseEspaces, type DependancesEspaces } from
 import { handler, versRequete } from './lambda';
 import { empreinteCode, signerJeton } from '../shared/jetons';
 import type { DependancesPaiement } from '../agents/transversal/agent-17-paiement';
-import type { AnalyseMultiCv, Facture } from '../agents/transversal/agent-21-supabase';
+import type { AnalyseMultiCv, Facture, StockagePieces } from '../agents/transversal/agent-21-supabase';
+import { CodeResponsableInvalideError } from '../agents/verification/agent-6-certif-recruteur';
+import { jpegDeTaille } from '../test-support/fichiers-de-test';
 
 // Espaces candidat et recruteur (DT-040) : routes de l'API, base et envois simulés.
 
@@ -604,38 +606,104 @@ test('C1 (DT-046) : code SMS demandé puis confirmé depuis l\'espace ; code fau
   assert.equal((await traiterRequeteEspaces(requete('/candidat/telephone-code', {}), deps)).status, 401, 'session exigée');
 });
 
-test('R1 (DT-047) : pièces de l\'entreprise envoyées puis lues par #6 ; chemins d\'une autre entreprise refusés', async () => {
-  const demandes: unknown[] = [];
+test('R1 (DT-047, DT-059) : IFU seul pour une entreprise, agrément et statuts pour une ONG ; chemins étrangers refusés', async () => {
+  const demandes: Record<string, unknown>[] = [];
   let certifiee = false;
   const { deps } = environnement({
     async lireEspaceRecruteur() {
-      return { recruteur: { prenoms: 'Issa', nom: 'Sawadogo' }, entreprise: { id: ENTREPRISE, nom: 'Bâtir SA', certifiee, paysTarif: 'BF' } };
+      return { recruteur: { prenoms: 'Issa', nom: 'Sawadogo' }, entreprise: { id: ENTREPRISE, nom: 'Bâtir SA', certifiee, paysTarif: 'SN' } };
     },
   });
   deps.services = {
     ...deps.services,
     async preparerDepotEntreprise(entrepriseId, type, format) {
-      return { chemin: `${entrepriseId}/${type}/99999999-9999-4999-8999-999999999999.${format === 'jpeg' ? 'jpeg' : format}`, type, format, urlDepot: 'https://stockage.example/depot', typeMime: 'image/jpeg' };
+      return { chemin: `${entrepriseId}/${type}/99999999-9999-4999-8999-999999999999.${format}`, type, format, urlDepot: 'https://stockage.example/depot', typeMime: 'image/jpeg' };
     },
     async certifierEntreprise(d) {
-      demandes.push(d);
-      return { statut: 'a_corriger', motifs: ['Le recruteur n\'apparaît pas parmi les dirigeants'] };
+      demandes.push(d as unknown as Record<string, unknown>);
+      return { statut: 'a_corriger', motifs: ["La dénomination de l'attestation IFU n'est pas celle déclarée à l'inscription"] };
     },
   };
   const auth = { Authorization: `Bearer ${signerJeton(RECRUTEUR, 'session-recruteur', new Date(Date.now() + 3600_000))}` };
-  assert.equal((await traiterRequeteEspaces(requete('/recruteur/certification-depot', { format: 'pdf' }, auth), deps)).status, 400);
-  const depot = await corpsDe(await traiterRequeteEspaces(requete('/recruteur/certification-depot', { format: 'jpeg' }, auth), deps));
-  const corps = { rccm: depot.rccm.chemin, ifu: depot.ifu.chemin };
-  const r = await traiterRequeteEspaces(requete('/recruteur/certification-soumettre', corps, auth), deps);
+  const appel = (route: string, corps: unknown) => traiterRequeteEspaces(requete(`/recruteur/${route}`, corps, auth), deps);
+  assert.equal((await appel('certification-depot', { type: 'entreprise', format: 'pdf' })).status, 400);
+  assert.equal((await appel('certification-depot', { format: 'jpeg' })).status, 400, 'type de structure exigé');
+  const depot = await corpsDe(await appel('certification-depot', { type: 'entreprise', format: 'jpeg' }));
+  assert.equal(depot.rccm, undefined, 'plus de RCCM');
+  const r = await appel('certification-soumettre', { type: 'entreprise', ifu: depot.ifu.chemin });
   assert.equal(r.status, 200);
   assert.equal((await corpsDe(r)).statut, 'a_corriger');
-  assert.equal((demandes[0] as { denomination: string }).denomination, 'Bâtir SA');
-  const etranger = { rccm: depot.rccm.chemin.replace(ENTREPRISE, CANDIDAT), ifu: depot.ifu.chemin };
-  assert.equal((await traiterRequeteEspaces(requete('/recruteur/certification-soumettre', etranger, auth), deps)).status, 400);
-  const inverse = { rccm: depot.ifu.chemin, ifu: depot.rccm.chemin };
-  assert.equal((await traiterRequeteEspaces(requete('/recruteur/certification-soumettre', inverse, auth), deps)).status, 400);
+  assert.deepEqual(demandes[0], {
+    entrepriseId: ENTREPRISE, recruteurId: RECRUTEUR, denomination: 'Bâtir SA', type: 'entreprise',
+    cheminIfu: depot.ifu.chemin, cheminAgrement: null, cheminStatuts: null, paysDeclare: 'SN',
+  });
+  assert.equal((await appel('certification-soumettre', { type: 'entreprise', ifu: depot.ifu.chemin.replace(ENTREPRISE, CANDIDAT) })).status, 400);
+
+  const ong = await corpsDe(await appel('certification-depot', { type: 'association_ong', format: 'jpeg' }));
+  assert.equal(ong.ifu, undefined);
+  const inverse = { type: 'association_ong', agrement: ong.statuts.chemin, statuts: ong.agrement.chemin };
+  assert.equal((await appel('certification-soumettre', inverse)).status, 400);
+  const r2 = await appel('certification-soumettre', { type: 'association_ong', agrement: ong.agrement.chemin, statuts: ong.statuts.chemin });
+  assert.equal(r2.status, 200);
+  assert.equal(demandes[1].cheminAgrement, ong.agrement.chemin);
+  assert.equal(demandes[1].cheminIfu, null);
   certifiee = true;
-  assert.equal((await traiterRequeteEspaces(requete('/recruteur/certification-soumettre', corps, auth), deps)).status, 409);
+  assert.equal((await appel('certification-soumettre', { type: 'entreprise', ifu: depot.ifu.chemin })).status, 409);
+});
+
+test('DT-059 : responsable du compte : code WhatsApp (5 chiffres) puis pièce d’identité relue et comparée au compte', async () => {
+  const fichiers = new Map<string, Uint8Array>();
+  const stockage: StockagePieces = {
+    async deposer(chemin, octets) { fichiers.set(chemin, octets); },
+    async lienTemporaire(chemin) { return `https://stockage.test/lire/${chemin}`; },
+    async telecharger(chemin) { const f = fichiers.get(chemin); if (!f) throw new Error('introuvable'); return f; },
+    async lienDepot(chemin) { return `https://stockage.test/envoyer/${chemin}`; },
+  };
+  const appels: unknown[] = [];
+  const { deps } = environnement({
+    async lireEspaceRecruteur() {
+      return { recruteur: { prenoms: 'Awa', nom: 'Diop' }, entreprise: { id: ENTREPRISE, nom: 'Bâtir SA', certifiee: false, paysTarif: 'SN' } };
+    },
+  });
+  deps.stockage = stockage;
+  deps.services = {
+    ...deps.services,
+    async envoyerCodeResponsable(r) { appels.push(['code', r]); },
+    async confirmerCodeResponsable(r, code) {
+      if (code !== '12345') throw new CodeResponsableInvalideError('Code faux ou expiré');
+      appels.push(['confirme', r]);
+    },
+    async preparerDepotResponsable(r, type, format) {
+      return { chemin: `${r}/${type}/99999999-9999-4999-8999-99999999999${type.length % 10}.${format}`, type, format, urlDepot: 'https://stockage.test/depot', typeMime: 'image/jpeg' };
+    },
+    async verifierPieceResponsable(p) {
+      appels.push(['piece', p.declare, p.dossier.typePiece, p.dossier.recto.sourceCapture]);
+      return { etat: 'conforme', motifs: [] };
+    },
+  };
+  const auth = { Authorization: `Bearer ${signerJeton(RECRUTEUR, 'session-recruteur', new Date(Date.now() + 3600_000))}` };
+  const appel = (route: string, corps: unknown) => traiterRequeteEspaces(requete(`/recruteur/${route}`, corps, auth), deps);
+  assert.equal((await appel('responsable-telephone-code', {})).status, 200);
+  assert.equal((await appel('responsable-telephone-confirmer', { code: '123456' })).status, 400);
+  assert.equal((await appel('responsable-telephone-confirmer', { code: '99999' })).status, 422);
+  assert.equal((await appel('responsable-telephone-confirmer', { code: '12345' })).status, 200);
+
+  assert.equal((await appel('responsable-identite-depot', { typePiece: 'permis', format: 'jpeg' })).status, 400);
+  const depot = await corpsDe(await appel('responsable-identite-depot', { typePiece: 'cni', format: 'jpeg' }));
+  fichiers.set(depot.recto.chemin, jpegDeTaille(1600, 1000));
+  fichiers.set(depot.verso.chemin, jpegDeTaille(1600, 1000, 7));
+  const etranger = { typePiece: 'cni', recto: { chemin: depot.recto.chemin.replace(RECRUTEUR, ENTREPRISE), source: 'camera_guidee' }, verso: { chemin: depot.verso.chemin, source: 'camera_guidee' } };
+  assert.equal((await appel('responsable-identite-soumettre', etranger)).status, 400);
+  const r = await appel('responsable-identite-soumettre', {
+    typePiece: 'cni', recto: { chemin: depot.recto.chemin, source: 'camera_guidee' }, verso: { chemin: depot.verso.chemin, source: 'camera_guidee' },
+  });
+  assert.equal(r.status, 200, JSON.stringify(await r.clone().json()));
+  assert.equal((await corpsDe(r)).etat, 'conforme');
+  assert.deepEqual(appels.at(-1), ['piece', { nom: 'Diop', prenoms: 'Awa' }, 'cni', 'camera_guidee']);
+  const nonGuidee = await appel('responsable-identite-soumettre', {
+    typePiece: 'cni', recto: { chemin: depot.recto.chemin, source: 'autre' }, verso: { chemin: depot.verso.chemin, source: 'camera_guidee' },
+  });
+  assert.equal(nonGuidee.status, 422, 'photo hors capture guidée : à reprendre, aucune lecture');
 });
 
 test('R2 (DT-047) : historique paginé avec recherche ; type et bornes contrôlés', async () => {

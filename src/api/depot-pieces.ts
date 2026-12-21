@@ -130,7 +130,8 @@ async function preparer(candidatId: string, corps: Record<string, unknown>, stoc
   return json(200, { pieces: resultat });
 }
 
-async function imageCapturee(
+/** Photo relue dans l'espace privé, mesurée par le serveur (servie aussi à la pièce du responsable recruteur, DT-059). */
+export async function imageCapturee(
   piece: PieceLue,
   source: unknown,
   stockage: StockagePieces

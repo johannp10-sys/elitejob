@@ -85,8 +85,10 @@ function fusionner(a: LectureVisuelle, b: LectureVisuelle): LectureVisuelle {
 // une lecture par face. Sans la clause d'analyse IA acceptée (CGU), aucune image ne part.
 // La confiance de lecture est jugée ici (reconstitution : nouvelle capture demandée si
 // elle est trop basse) ; le routeur exige seulement une réponse qui dit si la face est lisible.
+// `candidatId` null : pièce du responsable d'un compte recruteur (DT-059), couverte par les
+// CGU recruteur acceptées à l'inscription (comme la lecture du RCCM et de l'IFU par #6).
 export function creerLecteurPieceIdentiteIA(
-  candidatId: string,
+  candidatId: string | null,
   deps: DependancesRouteurIA = dependancesRouteurIAParDefaut()
 ): LecteurPieceIdentite {
   const lireFace = async (url: string) =>

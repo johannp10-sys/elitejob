@@ -155,8 +155,11 @@ async function recruteur(cle: string, nom: string, email: string, options: { cer
     const facture = exiger(await appelApi('/api/recruteur/commande', { produits: ['certif_entreprise'] }, s), 200, 'commande certif');
     await confirmerPaiement(facture.facture.commandeId);
     if (options.certifier === 'api') {
-      const depot = exiger(await appelApi('/api/recruteur/certification-depot', { format: 'jpeg' }, s), 200, 'dépôt');
-      exiger(await appelApi('/api/recruteur/certification-soumettre', { rccm: depot.rccm.chemin, ifu: depot.ifu.chemin }, s), 200, 'soumettre');
+      // Responsable vérifié (DT-059) : données fictives de recette, posées directement en base.
+      await db.query(`update comptes_recruteurs set telephone = '+22670000099' where email = $1`, [email]);
+      await db.query(`update comptes_recruteurs set email_verifie = true, telephone_verifie = true, identite_verifiee = true where email = $1`, [email]);
+      const depot = exiger(await appelApi('/api/recruteur/certification-depot', { type: 'entreprise', format: 'jpeg' }, s), 200, 'dépôt');
+      exiger(await appelApi('/api/recruteur/certification-soumettre', { type: 'entreprise', ifu: depot.ifu.chemin }, s), 200, 'soumettre');
     } else {
       await db.query(`update entreprises set certifiee = true where id = $1`, [entrepriseId]);
     }
@@ -189,14 +192,13 @@ async function preparer(): Promise<void> {
   await db.query(`insert into agregateurs (code, nom, mode, actif) values ('agg', 'Agrégateur de recette', 'reel', true)`);
   await db.query(`insert into agregateurs_pays (agregateur, pays) values ('agg', 'BF')`);
 
-  const RCCM = { lisible: true, numero: 'BF-OUA-2019-B-1234', denomination: 'BITS GENIUS SARL', formeJuridique: 'SARL', dirigeants: [{ nom: 'Ouédraogo', prenoms: 'Awa' }], suspicionFalsification: false, motif: null };
   const IFU = { lisible: true, numero: '00012345X', denomination: 'Bits Genius', radie: false, suspicionFalsification: false, motif: null };
   depsEspaces.services = {
     preparerDepotEntreprise: async (entrepriseId, type) => ({ chemin: `${entrepriseId}/${type}/${randomUUID()}.jpeg`, urlDepot: `http://localhost:${PORT}/recette/depot`, typeMime: 'image/jpeg' }) as never,
     certifierEntreprise: creerCertificationEntreprise({
       lirePiece: async () => undefined,
       documentPourLecture: async ({ chemin }) => ({ url: `http://localhost:${PORT}/recette/piece/${chemin}` }),
-      certification: { routeur: creerRouteurDeTest([RCCM, IFU]).deps, ifuEnLigne: { verifier: async () => 'actif' } },
+      certification: { routeur: creerRouteurDeTest([IFU]).deps, ifuEnLigne: { verifier: async () => 'actif' } },
     }),
   };
   depsEspaces.recommander = (offreId) => recommanderCandidats(offreId, {

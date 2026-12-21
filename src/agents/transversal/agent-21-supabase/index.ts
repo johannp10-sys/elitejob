@@ -41,8 +41,16 @@ export {
 export type { OrigineMessageInterne, IssueDepotMessage, MessageInterne, BoiteMessages, CurseurMessages } from './messages-internes';
 export { deposerMessageInterne, lireMessagesCandidat, marquerMessageLu } from './messages-internes';
 
-export type { TypeHistoriqueRecruteur, PageHistorique } from './certification-entreprise';
-export { ouvrirDemandeCertification, deciderDemandeCertification, lireHistoriqueRecruteur } from './certification-entreprise';
+export type { TypeHistoriqueRecruteur, PageHistorique, TypeOrganisation } from './certification-entreprise';
+export {
+  ouvrirDemandeCertification,
+  ouvrirDemandeCertificationStructure,
+  demanderCodeTelephoneRecruteur,
+  confirmerCodeTelephoneRecruteur,
+  enregistrerIdentiteRecruteur,
+  deciderDemandeCertification,
+  lireHistoriqueRecruteur,
+} from './certification-entreprise';
 
 export type { CanalVerification, VerificationContact } from './verifications-contact';
 export {

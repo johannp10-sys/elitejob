@@ -38,7 +38,10 @@ import {
   lireTexteCgu,
   lireTexteCguEnVigueur,
   lireHistoriqueRecruteur,
-  ouvrirDemandeCertification,
+  ouvrirDemandeCertificationStructure,
+  stockagePiecesSupabase,
+  type StockagePieces,
+  type TypeOrganisation,
   modifierProfilRecruteur,
   demanderChangementEmailRecruteur,
   confirmerChangementEmailRecruteur,
@@ -54,7 +57,20 @@ import {
   lireMessagesCandidat,
   marquerMessageLu,
 } from '../agents/transversal/agent-21-supabase';
-import { certifierEtEnregistrerEntreprise, type DecisionCertificationEntreprise } from '../agents/verification/agent-6-certif-recruteur';
+import {
+  certifierEtEnregistrerStructure,
+  CodeResponsableInvalideError,
+  confirmerCodeTelephoneResponsable,
+  envoyerCodeTelephoneResponsable,
+  verifierEtEnregistrerPieceResponsable,
+  type DecisionCertificationEntreprise,
+} from '../agents/verification/agent-6-certif-recruteur';
+import {
+  creerLecteurPieceIdentiteIA,
+  validerImages,
+  type DossierPieceIdentite,
+  type ResultatPieceIdentite,
+} from '../agents/certification/agent-1a-capture-identite';
 import {
   AgregateurNonConfigure,
   agregateursDuServeur,
@@ -102,7 +118,7 @@ import {
 import type { TypeReaction } from '../shared/types';
 import { urlPubliqueElitejob } from '../shared/configuration';
 import { empreinteCode, JetonInvalideError, signerJeton, verifierJeton } from '../shared/jetons';
-import { lienDepotPieces } from './depot-pieces';
+import { imageCapturee, lienDepotPieces } from './depot-pieces';
 import { avecCors, json } from './http';
 
 // Espaces candidat et recruteur (DT-040), appelés par web/connexion.html, web/inscription-*.html
@@ -227,8 +243,13 @@ export interface ServicesEspaces {
   changerContact: (candidatId: string, canal: CanalContact, valeur: string) => Promise<void>;
   confirmerContact: (candidatId: string, canal: 'telephone' | 'whatsapp', code: string) => Promise<void>;
   confirmerEmail: (jeton: string) => Promise<void>;
-  preparerDepotEntreprise: (entrepriseId: string, type: 'rccm' | 'ifu', format: FormatPiece) => ReturnType<typeof preparerDepotPiece>;
+  preparerDepotEntreprise: (entrepriseId: string, type: PieceStructure, format: FormatPiece) => ReturnType<typeof preparerDepotPiece>;
   certifierEntreprise: (input: DemandeCertificationEntreprise) => Promise<DecisionCertificationEntreprise>;
+  /** Responsable du compte recruteur (DT-059) : code WhatsApp, puis pièce d'identité. */
+  envoyerCodeResponsable: (recruteurId: string) => Promise<void>;
+  confirmerCodeResponsable: (recruteurId: string, code: string) => Promise<void>;
+  preparerDepotResponsable: (recruteurId: string, type: PieceResponsable, format: FormatPiece) => ReturnType<typeof preparerDepotPiece>;
+  verifierPieceResponsable: (input: PieceResponsableSoumise) => Promise<ResultatPieceIdentite>;
   historiqueRecruteur: typeof lireHistoriqueRecruteur;
   rediger: typeof redigerDocument;
   /** Messagerie interne du candidat (A5, contrôle des agents du 20/12/2026). */
@@ -236,62 +257,80 @@ export interface ServicesEspaces {
   marquerMessageLu: typeof marquerMessageLu;
 }
 
+type PieceStructure = 'ifu' | 'agrement' | 'statuts';
+type PieceResponsable = 'responsable_cni_recto' | 'responsable_cni_verso' | 'responsable_passeport';
+
+/** Demande de certification de la structure (DT-059) : IFU pour une entreprise, agrément et statuts pour une ONG. */
 export interface DemandeCertificationEntreprise {
   entrepriseId: string;
   recruteurId: string;
   denomination: string;
-  recruteur: { nom: string; prenoms: string };
-  cheminRccm: string;
-  cheminIfu: string;
-  /** Pays déclaré à l'inscription (DT-053). */
-  paysDeclare?: string | null;
+  type: TypeOrganisation;
+  cheminIfu: string | null;
+  cheminAgrement: string | null;
+  cheminStatuts: string | null;
+  /** Pays déclaré à l'inscription (DT-053) : pays tarifaire et pays où l'IFU est vérifié. */
+  paysDeclare: string;
 }
 
-/**
- * R1 (DT-047) : pièces de l'entreprise relues et contrôlées, demande gardée, décision de
- * l'Agent #6 enregistrée (certifiée, à corriger ou en attente) ; le pays de facturation
- * vient du registre vérifié. Une panne laisse la demande « en attente », sans pénalité.
- */
+export interface PieceResponsableSoumise {
+  recruteurId: string;
+  declare: { nom: string; prenoms: string };
+  dossier: DossierPieceIdentite;
+}
+
 /** Dépendances de la certification d'entreprise : stockage des pièces et lecture par l'Agent #6. */
 export interface DependancesCertificationEspace {
-  lirePiece?: (input: { candidatId: string; type: 'rccm' | 'ifu'; chemin: string }) => Promise<unknown>;
-  documentPourLecture?: (d: { chemin: string; type: 'rccm' | 'ifu' }) => Promise<{ url: string }>;
-  certification?: Parameters<typeof certifierEtEnregistrerEntreprise>[1];
+  lirePiece?: (input: { candidatId: string; type: PieceStructure; chemin: string }) => Promise<unknown>;
+  documentPourLecture?: (d: { chemin: string; type: PieceStructure }) => Promise<{ url: string }>;
+  certification?: Parameters<typeof certifierEtEnregistrerStructure>[1];
+  ouvrirDemande?: typeof ouvrirDemandeCertificationStructure;
+  deciderDemande?: typeof deciderDemandeCertification;
 }
 
 /**
- * Certification de l'entreprise depuis l'espace (R1, DT-047) : pièces relues dans l'espace privé,
- * demande ouverte, lecture par l'Agent #6, décision enregistrée. Les dépendances servent aux tests
- * (stockage et lecture IA simulés) ; par défaut, tout est réel.
+ * Certification de la structure depuis l'espace (R1, DT-047 ; pièces selon DT-059) : pièces relues
+ * dans l'espace privé, demande ouverte (la base exige le paiement et le responsable vérifié),
+ * lecture par l'Agent #6, décision enregistrée. Une panne laisse la demande « en attente », sans
+ * pénalité. Les dépendances servent aux tests ; par défaut, tout est réel.
  */
 export function creerCertificationEntreprise(
   deps: DependancesCertificationEspace = {}
 ): (d: DemandeCertificationEntreprise) => Promise<DecisionCertificationEntreprise> {
   const lirePiece = deps.lirePiece ?? lirePieceDeposee;
   const lirePourIa = deps.documentPourLecture ?? documentPourLecture;
+  const ouvrir = deps.ouvrirDemande ?? ouvrirDemandeCertificationStructure;
+  const decider = deps.deciderDemande ?? deciderDemandeCertification;
   return async function certifierEntrepriseDepuisEspace(d: DemandeCertificationEntreprise): Promise<DecisionCertificationEntreprise> {
-    await lirePiece({ candidatId: d.entrepriseId, type: 'rccm', chemin: d.cheminRccm });
-    await lirePiece({ candidatId: d.entrepriseId, type: 'ifu', chemin: d.cheminIfu });
-    const demande = await ouvrirDemandeCertification(d);
+    const pieces: [PieceStructure, string][] = d.type === 'entreprise'
+      ? [['ifu', d.cheminIfu ?? '']]
+      : [['agrement', d.cheminAgrement ?? ''], ['statuts', d.cheminStatuts ?? '']];
+    for (const [type, chemin] of pieces) await lirePiece({ candidatId: d.entrepriseId, type, chemin });
+    const demande = await ouvrir({
+      entrepriseId: d.entrepriseId,
+      recruteurId: d.recruteurId,
+      type: d.type,
+      cheminIfu: d.type === 'entreprise' ? d.cheminIfu : null,
+      cheminAgrement: d.type === 'association_ong' ? d.cheminAgrement : null,
+      cheminStatuts: d.type === 'association_ong' ? d.cheminStatuts : null,
+    });
     let decision: DecisionCertificationEntreprise;
     try {
-      const [rccm, ifu] = await Promise.all([
-        lirePourIa({ chemin: d.cheminRccm, type: 'rccm' }),
-        lirePourIa({ chemin: d.cheminIfu, type: 'ifu' }),
-      ]);
-      decision = await certifierEtEnregistrerEntreprise({
+      const urls = await Promise.all(pieces.map(([type, chemin]) => lirePourIa({ chemin, type })));
+      decision = await certifierEtEnregistrerStructure({
         entrepriseId: d.entrepriseId,
         denominationDeclaree: d.denomination,
-        rccmUrl: rccm.url,
-        ifuUrl: ifu.url,
-        recruteur: d.recruteur,
-        paysDeclare: d.paysDeclare ?? null,
+        paysDeclare: d.paysDeclare,
+        type: d.type,
+        ifuUrl: d.type === 'entreprise' ? urls[0].url : null,
+        agrementUrl: d.type === 'association_ong' ? urls[0].url : null,
+        statutsUrl: d.type === 'association_ong' ? urls[1].url : null,
       }, deps.certification);
     } catch (e) {
-      await deciderDemandeCertification(demande, 'en_attente', ['Vérification momentanément impossible : elle sera reprise sans nouvel envoi de votre part']);
+      await decider(demande, 'en_attente', ['Vérification momentanément impossible : elle sera reprise sans nouvel envoi de votre part']);
       throw e;
     }
-    await deciderDemandeCertification(demande, decision.statut, decision.motifs);
+    await decider(demande, decision.statut, decision.motifs);
     return decision;
   };
 }
@@ -322,6 +361,10 @@ const servicesParDefaut: ServicesEspaces = {
   confirmerEmail: (jeton) => confirmerLienEmail(jeton),
   preparerDepotEntreprise: (entrepriseId, type, format) => preparerDepotPiece({ candidatId: entrepriseId, type, format }),
   certifierEntreprise: creerCertificationEntreprise(),
+  envoyerCodeResponsable: (r) => envoyerCodeTelephoneResponsable(r),
+  confirmerCodeResponsable: (r, code) => confirmerCodeTelephoneResponsable(r, code),
+  preparerDepotResponsable: (r, type, format) => preparerDepotPiece({ candidatId: r, type, format }),
+  verifierPieceResponsable: (p) => verifierEtEnregistrerPieceResponsable(p.recruteurId, p.dossier, p.declare, creerLecteurPieceIdentiteIA(null)),
   historiqueRecruteur: lireHistoriqueRecruteur,
   rediger: (d, o) => redigerDocument(d, o),
   lireMessages: (c, l, avant) => lireMessagesCandidat(c, l, avant),
@@ -340,6 +383,8 @@ export interface DependancesEspaces {
   maintenant?: () => Date;
   /** Point 9 (20/12/2026) : prévient l'ancienne adresse d'un changement d'email du recruteur. */
   notifierChangementEmail?: (input: NotificationChangementEmail) => Promise<void>;
+  /** Stockage des pièces (photos de la pièce du responsable recruteur, DT-059) ; simulé en test. */
+  stockage?: StockagePieces;
 }
 
 class RequeteInvalideError extends Error {
@@ -450,6 +495,11 @@ const MESSAGES_BASE: [RegExp, string, number][] = [
   [/Un code vient d'être envoyé/i, 'Un code vient d’être envoyé : attendez une minute avant d’en demander un autre.', 429],
   [/Téléphone invalide/i, 'Téléphone invalide : format international attendu (ex. +22670000000).', 422],
   [/Nom du responsable|Prénoms du responsable|Fonction : 2 à 100|Email invalide|Champ non modifiable/i, 'Une information du profil est invalide : vérifiez-la.', 422],
+  [/Ajoutez d'abord votre numéro de téléphone/i, 'Ajoutez d’abord votre numéro de téléphone dans votre profil.', 409],
+  [/Numéro déjà confirmé/i, 'Votre numéro est déjà confirmé.', 409],
+  [/Trop de demandes aujourd'hui/i, 'Trop de demandes aujourd’hui : réessayez demain.', 429],
+  [/Vérifiez d'abord votre identité/i, 'Vérifiez d’abord votre pièce d’identité, votre numéro WhatsApp et votre email.', 409],
+  [/Attestation IFU manquante|Agrément et statuts obligatoires|Type de structure inconnu/i, 'Pièces de la structure incomplètes : envoyez-les à nouveau.', 422],
   [/Certification de l'entreprise non réglée/i, 'Réglez la certification de votre entreprise avant d’envoyer vos pièces.', 402],
   [/gratuit ou déjà réglé/i, 'Ce service est gratuit ou déjà réglé.', 409],
   [/Nombre de CV : 1 à 500/i, 'Nombre de CV : de 1 à 500 par analyse.', 422],
@@ -472,6 +522,7 @@ function reponseErreur(e: unknown): Response {
   if (e instanceof ContactInvalideError) return json(422, { erreur: e.message });
   if (e instanceof TelephoneOuEmailDejaUtiliseError) return json(409, { erreur: e.message });
   if (e instanceof TelephoneDejaVerifieError) return json(409, { erreur: 'Votre numéro est déjà confirmé.' });
+  if (e instanceof CodeResponsableInvalideError) return json(422, { erreur: 'Code faux ou expiré. Demandez un nouveau code.' });
   if (e instanceof AgregateurNonConfigure) {
     return json(503, { erreur: "Le paiement en ligne n'est pas encore ouvert. Votre commande est gardée." });
   }
@@ -962,6 +1013,20 @@ async function routeCandidat(
 // ----------------------------------------------------------------------------
 // Espace recruteur
 
+function typeOrganisation(v: unknown): TypeOrganisation {
+  if (v === 'entreprise' || v === 'association_ong') return v;
+  throw new RequeteInvalideError('Type de structure : entreprise, ou ONG / association');
+}
+
+function formatPhoto(v: unknown): 'jpeg' | 'png' | 'webp' {
+  if (v === 'jpeg' || v === 'png' || v === 'webp') return v;
+  throw new RequeteInvalideError('Les pièces sont des photos (JPEG, PNG ou WebP)');
+}
+
+function depotAffiche(d: { chemin: string; urlDepot: string; typeMime: string }): { chemin: string; urlDepot: string; typeMime: string } {
+  return { chemin: d.chemin, urlDepot: d.urlDepot, typeMime: d.typeMime };
+}
+
 async function entreprise(recruteur: string, base: BaseEspaces): Promise<string> {
   const id = await base.entrepriseDuRecruteur(recruteur);
   if (!id) throw new JetonInvalideError('Compte introuvable');
@@ -1065,47 +1130,108 @@ async function routeRecruteur(
       }));
       return json(200, await services.analyserLot(a, lot));
     }
-    // Certification de l'entreprise (R1, DT-047) : photos du RCCM et de l'IFU envoyées
-    // directement dans l'espace privé, puis lues par l'Agent #6.
+    // Responsable du compte (DT-059, 21/12/2026) : numéro WhatsApp confirmé par un code, puis
+    // pièce d'identité (même capture guidée que le candidat), avant la certification.
+    case 'responsable-telephone-code':
+      await services.envoyerCodeResponsable(recruteur);
+      return json(200, { ok: true, message: 'Un code de 5 chiffres vient de partir par WhatsApp sur votre numéro.' });
+    case 'responsable-telephone-confirmer': {
+      const code = exige(corps.code, 'Code', 5);
+      if (!/^[0-9]{5}$/.test(code)) throw new RequeteInvalideError('Le code a 5 chiffres');
+      await services.confirmerCodeResponsable(recruteur, code);
+      return json(200, { ok: true, message: 'Numéro WhatsApp confirmé.' });
+    }
+    case 'responsable-identite-depot': {
+      const typePiece = corps.typePiece;
+      if (typePiece !== 'cni' && typePiece !== 'passeport') throw new RequeteInvalideError('Pièce : CNI ou passeport');
+      const format = formatPhoto(corps.format);
+      if (typePiece === 'passeport') {
+        const recto = await services.preparerDepotResponsable(recruteur, 'responsable_passeport', format);
+        return json(200, { recto: depotAffiche(recto) });
+      }
+      const [recto, verso] = await Promise.all([
+        services.preparerDepotResponsable(recruteur, 'responsable_cni_recto', format),
+        services.preparerDepotResponsable(recruteur, 'responsable_cni_verso', format),
+      ]);
+      return json(200, { recto: depotAffiche(recto), verso: depotAffiche(verso) });
+    }
+    case 'responsable-identite-soumettre': {
+      const espaceRecruteur = (await base.lireEspaceRecruteur(recruteur)) as { recruteur?: { nom?: string; prenoms?: string } } | null;
+      const nom = espaceRecruteur?.recruteur?.nom;
+      const prenoms = espaceRecruteur?.recruteur?.prenoms;
+      if (!nom || !prenoms) throw new JetonInvalideError('Compte introuvable');
+      const typePiece = corps.typePiece;
+      if (typePiece !== 'cni' && typePiece !== 'passeport') throw new RequeteInvalideError('Pièce : CNI ou passeport');
+      const stockage = deps.stockage ?? stockagePiecesSupabase();
+      const lireFace = async (brut: unknown, type: PieceResponsable, libelle: string) => {
+        const face = (brut && typeof brut === 'object' ? brut : {}) as Record<string, unknown>;
+        const chemin = exige(face.chemin, libelle, 300);
+        if (!cheminPieceValide(chemin) || chemin.split('/')[0] !== recruteur || chemin.split('/')[1] !== type) {
+          throw new RequeteInvalideError('Photo introuvable : reprenez-la');
+        }
+        return imageCapturee(await lirePieceDeposee({ candidatId: recruteur, type, chemin }, stockage), face.source, stockage);
+      };
+      const dossier: DossierPieceIdentite = typePiece === 'passeport'
+        ? { typePiece, recto: await lireFace(corps.recto, 'responsable_passeport', 'Page du passeport') }
+        : {
+            typePiece,
+            recto: await lireFace(corps.recto, 'responsable_cni_recto', 'Recto'),
+            verso: await lireFace(corps.verso, 'responsable_cni_verso', 'Verso'),
+          };
+      const problemes = validerImages(dossier);
+      if (problemes.length > 0) return json(422, { erreur: 'Photos à reprendre', problemes });
+      const r = await services.verifierPieceResponsable({ recruteurId: recruteur, declare: { nom, prenoms }, dossier });
+      const message = r.etat === 'conforme'
+        ? "Pièce d'identité vérifiée."
+        : r.etat === 'recapture'
+          ? "La photo de votre pièce n'a pas pu être lue. Reprenez-la, bien à plat et sans reflet."
+          : "La pièce ne correspond pas au nom et aux prénoms de votre compte. Corrigez votre profil ou envoyez votre propre pièce.";
+      return json(200, { etat: r.etat, message });
+    }
+    // Certification de la structure (R1, DT-047 ; pièces selon DT-059) : photos envoyées directement
+    // dans l'espace privé, puis lues par l'Agent #6. Entreprise : attestation IFU ; ONG ou
+    // association : agrément (ou procès-verbal d'ouverture) et statuts. Plus de RCCM.
     case 'certification-depot': {
       const entrepriseId = await entreprise(recruteur, base);
-      const format = corps.format;
-      if (format !== 'jpeg' && format !== 'png' && format !== 'webp') {
-        throw new RequeteInvalideError('Les pièces de l’entreprise sont des photos (JPEG, PNG ou WebP)');
+      const type = typeOrganisation(corps.type);
+      const format = formatPhoto(corps.format);
+      if (type === 'entreprise') {
+        return json(200, { ifu: depotAffiche(await services.preparerDepotEntreprise(entrepriseId, 'ifu', format)) });
       }
-      const [rccm, ifu] = await Promise.all([
-        services.preparerDepotEntreprise(entrepriseId, 'rccm', format),
-        services.preparerDepotEntreprise(entrepriseId, 'ifu', format),
+      const [agrement, statuts] = await Promise.all([
+        services.preparerDepotEntreprise(entrepriseId, 'agrement', format),
+        services.preparerDepotEntreprise(entrepriseId, 'statuts', format),
       ]);
-      return json(200, {
-        rccm: { chemin: rccm.chemin, urlDepot: rccm.urlDepot, typeMime: rccm.typeMime },
-        ifu: { chemin: ifu.chemin, urlDepot: ifu.urlDepot, typeMime: ifu.typeMime },
-      });
+      return json(200, { agrement: depotAffiche(agrement), statuts: depotAffiche(statuts) });
     }
     case 'certification-soumettre': {
       const espaceRecruteur = (await base.lireEspaceRecruteur(recruteur)) as
-        | { entreprise?: { id?: string; nom?: string; certifiee?: boolean; paysTarif?: string | null }; recruteur?: { nom?: string; prenoms?: string } }
+        | { entreprise?: { id?: string; nom?: string; certifiee?: boolean; paysTarif?: string | null } }
         | null;
       const ent = espaceRecruteur?.entreprise;
       if (!ent?.id || !ent.nom) throw new JetonInvalideError('Compte introuvable');
-      if (ent.certifiee) return json(409, { erreur: 'Votre entreprise est déjà certifiée.' });
-      // DT-053 : on certifie ce qui est déclaré ; sans pays déclaré, rien à comparer au RCCM.
-      if (!ent.paysTarif) return json(409, { erreur: 'Pays de votre entreprise inconnu : contactez le support.' });
-      const cheminRccm = exige(corps.rccm, 'Extrait RCCM', 300);
-      const cheminIfu = exige(corps.ifu, 'Attestation IFU', 300);
-      for (const [chemin, type] of [[cheminRccm, 'rccm'], [cheminIfu, 'ifu']] as const) {
-        if (!cheminPieceValide(chemin) || chemin.split('/')[0] !== ent.id || chemin.split('/')[1] !== type) {
+      if (ent.certifiee) return json(409, { erreur: 'Votre structure est déjà certifiée.' });
+      // DT-053 : on certifie ce qui est déclaré ; sans pays déclaré, rien à vérifier.
+      if (!ent.paysTarif) return json(409, { erreur: 'Pays de votre structure inconnu : contactez le support.' });
+      const type = typeOrganisation(corps.type);
+      const pieces: [PieceStructure, string][] = type === 'entreprise'
+        ? [['ifu', exige(corps.ifu, 'Attestation IFU', 300)]]
+        : [['agrement', exige(corps.agrement, 'Agrément ou procès-verbal', 300)], ['statuts', exige(corps.statuts, 'Statuts', 300)]];
+      for (const [piece, chemin] of pieces) {
+        if (!cheminPieceValide(chemin) || chemin.split('/')[0] !== ent.id || chemin.split('/')[1] !== piece) {
           throw new RequeteInvalideError('Pièce introuvable : envoyez-la à nouveau');
         }
       }
+      const chemin = (p: PieceStructure) => pieces.find(([x]) => x === p)?.[1] ?? null;
       const decision = await services.certifierEntreprise({
         entrepriseId: ent.id,
         recruteurId: recruteur,
         denomination: ent.nom,
-        recruteur: { nom: espaceRecruteur?.recruteur?.nom ?? '', prenoms: espaceRecruteur?.recruteur?.prenoms ?? '' },
-        cheminRccm,
-        cheminIfu,
-        paysDeclare: ent.paysTarif ?? null,
+        type,
+        cheminIfu: chemin('ifu'),
+        cheminAgrement: chemin('agrement'),
+        cheminStatuts: chemin('statuts'),
+        paysDeclare: ent.paysTarif,
       });
       return json(200, { statut: decision.statut, motifs: decision.motifs });
     }

@@ -191,6 +191,21 @@ export const PROMPT_IFU: PromptVersionne = {
     '"lienVerification":string|null,"suspicionFalsification":bool,"motif":string|null}',
 };
 
+// Papiers d'une ONG ou d'une association (Agent #6, DT-059, 21/12/2026) : agrément, récépissé ou
+// procès-verbal d'ouverture, et statuts. Le code contrôle ensuite le type et la dénomination.
+export const PROMPT_STRUCTURE: PromptVersionne = {
+  id: 'analyse-structure',
+  version: 1,
+  systeme:
+    `Tu lis un document officiel d'une ONG ou d'une association. ${REGLES_COMMUNES} ` +
+    '"typeDocument" : "agrement" pour un agrément, un récépissé de déclaration ou une autorisation d\'exercer, ' +
+    '"proces_verbal" pour un procès-verbal d\'assemblée constitutive ou d\'ouverture, "statuts" pour des statuts, ' +
+    '"autre" sinon. "denomination" : le nom de l\'organisation tel qu\'imprimé. "numero" : le numéro de l\'agrément ' +
+    'ou du récépissé s\'il y en a un, sinon null. ' +
+    'Schéma : {"lisible":bool,"typeDocument":"agrement"|"proces_verbal"|"statuts"|"autre"|null,' +
+    '"denomination":string|null,"numero":string|null,"suspicionFalsification":bool,"motif":string|null}',
+};
+
 // Vérification de l'IFU sur le site officiel de l'administration fiscale (Agent #6, 17/12/2026).
 // La page lue est un texte public ; le code contrôle ensuite que le numéro y figure réellement.
 export const PROMPT_VERIFICATION_IFU: PromptVersionne = {

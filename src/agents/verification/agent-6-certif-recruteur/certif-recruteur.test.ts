@@ -5,6 +5,8 @@ import {
   analyserNumeroRccm,
   certifierEntreprise,
   certifierEtEnregistrerEntreprise,
+  certifierEtEnregistrerStructure,
+  certifierStructure,
   denominationsConcordent,
   dirigeantCorrespondant,
   evaluerDossier,
@@ -252,4 +254,84 @@ test('#6 (DT-053) : on certifie ce qui est déclaré : RCCM d’un autre pays qu
   assert.equal(d.statut, 'a_corriger');
   assert.ok(d.motifs.some((m) => /pays déclaré/.test(m)), JSON.stringify(d.motifs));
   assert.equal(evaluerDossier({ ...DOSSIER, paysDeclare: 'BF' }, interpreterRccm(RCCM), interpreterIfu(IFU)).statut, 'en_attente');
+});
+
+// DT-059 (21/12/2026) : IFU seul pour une entreprise, agrément et statuts pour une ONG.
+const STRUCTURE = {
+  entrepriseId: 'e2',
+  denominationDeclaree: 'Société Bits Genius',
+  paysDeclare: 'SN',
+  type: 'entreprise' as const,
+  ifuUrl: 'https://exemple.test/ifu.jpg',
+};
+
+test('#6 (DT-059) : entreprise certifiée sur son seul IFU vérifié en ligne, sans RCCM ni liste des dirigeants', async () => {
+  const r = creerRouteurDeTest([IFU]);
+  const verifies: { pays: string; ifu: string }[] = [];
+  const d = await certifierStructure(STRUCTURE, {
+    routeur: r.deps,
+    ifuEnLigne: { verifier: async (pays, ifu) => { verifies.push({ pays, ifu }); return 'actif'; } },
+  });
+  assert.equal(d.statut, 'certifiee');
+  assert.equal(d.pays, 'SN', 'pays déclaré à l’inscription');
+  assert.deepEqual(r.taches, ['analyse-ifu'], 'aucune lecture de RCCM');
+  assert.deepEqual(verifies, [{ pays: 'SN', ifu: '00012345X' }]);
+  assert.equal((await certifierStructure(STRUCTURE, { routeur: creerRouteurDeTest([IFU]).deps, ifuEnLigne: enLigne('non_confirme') })).statut, 'a_corriger');
+  assert.equal((await certifierStructure(STRUCTURE, { routeur: creerRouteurDeTest([IFU]).deps, ifuEnLigne: verificateurIfuNonBranche })).statut, 'en_attente');
+});
+
+test('#6 (DT-059) : IFU radié, douteux, d’un autre nom ou manquant -> à corriger ; panne IA -> en attente', async () => {
+  const essai = (ifu: unknown) => certifierStructure(STRUCTURE, { routeur: creerRouteurDeTest([ifu]).deps, ifuEnLigne: enLigne('actif') });
+  assert.equal((await essai({ ...IFU, radie: true })).statut, 'a_corriger');
+  assert.equal((await essai({ ...IFU, suspicionFalsification: true })).statut, 'a_corriger');
+  const autre = await essai({ ...IFU, denomination: 'Autre Société' });
+  assert.match(autre.motifs.join(' '), /déclarée à l'inscription/);
+  assert.equal((await essai({ lisible: false })).statut, 'a_corriger');
+  assert.equal((await certifierStructure({ ...STRUCTURE, ifuUrl: null }, { routeur: creerRouteurDeTest([]).deps })).statut, 'a_corriger');
+  assert.equal((await essai(new Error('panne'))).statut, 'en_attente');
+});
+
+const AGREMENT = { lisible: true, typeDocument: 'agrement', denomination: 'Association Santé Pour Tous', numero: 'A-12', suspicionFalsification: false, motif: null };
+const STATUTS = { lisible: true, typeDocument: 'statuts', denomination: 'ASSOCIATION SANTE POUR TOUS', numero: null, suspicionFalsification: false, motif: null };
+const ONG = {
+  entrepriseId: 'o1',
+  denominationDeclaree: 'Santé pour tous',
+  paysDeclare: 'CI',
+  type: 'association_ong' as const,
+  agrementUrl: 'https://exemple.test/agrement.jpg',
+  statutsUrl: 'https://exemple.test/statuts.jpg',
+};
+
+test('#6 (DT-059) : ONG certifiée sur agrément (ou procès-verbal) et statuts, sans IFU', async () => {
+  const r = creerRouteurDeTest([AGREMENT, STATUTS]);
+  const d = await certifierStructure(ONG, { routeur: r.deps });
+  assert.equal(d.statut, 'certifiee');
+  assert.equal(d.pays, 'CI');
+  assert.deepEqual(r.taches, ['analyse-structure', 'analyse-structure']);
+  const pv = await certifierStructure(ONG, { routeur: creerRouteurDeTest([{ ...AGREMENT, typeDocument: 'proces_verbal' }, STATUTS]).deps });
+  assert.equal(pv.statut, 'certifiee');
+});
+
+test('#6 (DT-059) : ONG : document du mauvais type, nom différent, douteux ou manquant -> à corriger', async () => {
+  const essai = (a: unknown, s: unknown) => certifierStructure(ONG, { routeur: creerRouteurDeTest([a, s]).deps });
+  assert.equal((await essai(STATUTS, STATUTS)).statut, 'a_corriger');
+  assert.equal((await essai(AGREMENT, { ...STATUTS, typeDocument: 'autre' })).statut, 'a_corriger');
+  assert.equal((await essai(AGREMENT, { ...STATUTS, denomination: 'Autre Association' })).statut, 'a_corriger');
+  assert.equal((await essai({ ...AGREMENT, suspicionFalsification: true }, STATUTS)).statut, 'a_corriger');
+  assert.equal((await certifierStructure({ ...ONG, statutsUrl: null }, { routeur: creerRouteurDeTest([]).deps })).statut, 'a_corriger');
+  assert.equal((await essai(new Error('panne'), new Error('panne'))).statut, 'en_attente');
+});
+
+test('#6 (DT-059) : enregistrement ; tarif écrit une fois certifiée seulement', async () => {
+  const ecrits: { certifiee: boolean; ifu?: string }[] = [];
+  const pays: string[] = [];
+  const persistance = {
+    enregistrerVerification: async (_id: string, v: { certifiee: boolean; ifu?: string }) => { ecrits.push(v); },
+    commiterTariffCountry: async (_id: string, p: string) => { pays.push(p); },
+  };
+  await certifierEtEnregistrerStructure(STRUCTURE, { routeur: creerRouteurDeTest([IFU]).deps, ifuEnLigne: verificateurIfuNonBranche, persistance });
+  assert.deepEqual(pays, []);
+  await certifierEtEnregistrerStructure(STRUCTURE, { routeur: creerRouteurDeTest([IFU]).deps, ifuEnLigne: enLigne('actif'), persistance });
+  assert.deepEqual(ecrits[1], { ifu: '00012345X', ifuStatut: 'actif', certifiee: true });
+  assert.deepEqual(pays, ['SN']);
 });

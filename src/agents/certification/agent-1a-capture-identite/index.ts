@@ -1,12 +1,12 @@
 import { validerImages } from './validation-images';
-import { civiliteACorriger, comparerAvecInscription, reconstituerIdentite } from './reconstitution';
+import { civiliteACorriger, comparerAvecInscription, comparerAvecResponsable, reconstituerIdentite } from './reconstitution';
 import { LecteurPieceIdentite, lecteurNonConfigure } from './lecteur';
 import type { DossierPieceIdentite, IdentiteInscrite, ResultatPieceIdentite } from './types';
 
 export * from './types';
 export { validerImages } from './validation-images';
 export { analyserMrz, chiffreControle } from './mrz';
-export { reconstituerIdentite, comparerAvecInscription, civiliteACorriger, SEUIL_CONFIANCE_OCR } from './reconstitution';
+export { reconstituerIdentite, comparerAvecInscription, comparerAvecResponsable, civiliteACorriger, SEUIL_CONFIANCE_OCR } from './reconstitution';
 export {
   creerLecteurPieceIdentiteIA,
   lecteurNonConfigure,
@@ -62,4 +62,41 @@ export async function verifierPieceIdentite(
 
   const correction = civiliteACorriger(identite, identiteInscrite);
   return { etat: 'conforme', motifs: [], identite, ...(correction ? { correctionCivilite: correction } : {}) };
+}
+
+/**
+ * Pièce d'identité du responsable d'un compte recruteur (DT-059, 21/12/2026) : même capture
+ * guidée et même lecture que pour un candidat ; comparée au nom et aux prénoms déclarés à
+ * l'inscription du recruteur. Ne décide de rien d'autre que cette conformité.
+ */
+export async function verifierPieceResponsable(
+  dossier: DossierPieceIdentite,
+  declare: { nom: string; prenoms: string },
+  lecteur: LecteurPieceIdentite = lecteurNonConfigure,
+  maintenant: Date = new Date()
+): Promise<ResultatPieceIdentite> {
+  const problemesImages = validerImages(dossier);
+  if (problemesImages.length > 0) {
+    return { etat: 'recapture', motifs: problemesImages };
+  }
+  const lecture = await lecteur.lire(dossier);
+  const { identite, anomalies } = reconstituerIdentite(lecture, maintenant);
+  const falsification = anomalies.find((a) => a.code === 'falsification');
+  if (falsification) {
+    return { etat: 'incoherente', motifs: [falsification.message] };
+  }
+  // Sans lieu de naissance ni nationalité à comparer, ces deux lectures ne bloquent pas.
+  const bloquantes = anomalies.filter((a) => a.code !== 'lieu_naissance_absent' && a.code !== 'nationalite_inconnue');
+  if (bloquantes.length > 0) {
+    return { etat: 'recapture', motifs: bloquantes.map((a) => a.message) };
+  }
+  const ecarts = comparerAvecResponsable(identite, declare);
+  if (ecarts.length > 0) {
+    return {
+      etat: 'incoherente',
+      motifs: [`Identité de la pièce différente de celle du compte (${ecarts.join(', ')})`],
+      identite,
+    };
+  }
+  return { etat: 'conforme', motifs: [], identite };
 }
