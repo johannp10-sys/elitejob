@@ -854,11 +854,12 @@ async function routeCandidat(
       const d = await services.preparerDepotCv(candidat, formatCv(corps.format));
       return json(200, { chemin: d.chemin, urlDepot: d.urlDepot, typeMime: d.typeMime });
     }
-    // Confirmation du numéro par SMS (C1, DT-046) : condition du niveau 1. L'email est
-    // confirmé par le code de connexion ; le téléphone, seulement par ce code SMS.
+    // Confirmation du numéro (C1, DT-046) : condition du niveau 1. L'email est confirmé par le
+    // code de connexion ; le téléphone, seulement par ce code, envoyé par WhatsApp depuis le
+    // 21/12/2026 (décision du fondateur ; le SMS reste une option non branchée).
     case 'telephone-code':
       await services.envoyerCodeTelephone(candidat);
-      return json(200, { ok: true, message: 'Un code à 5 chiffres vient de partir par SMS. Il est valable 2 minutes.' });
+      return json(200, { ok: true, message: 'Un code à 5 chiffres vient de partir par WhatsApp. Il est valable 2 minutes.' });
     case 'telephone-confirmer': {
       const code = exige(corps.code, 'Code', 5);
       if (!/^[0-9]{5}$/.test(code)) throw new RequeteInvalideError('Le code a 5 chiffres');
@@ -876,7 +877,7 @@ async function routeCandidat(
         ok: true,
         message: canal === 'email'
           ? 'Un lien de confirmation vient de partir vers votre nouvel email.'
-          : 'Un code à 5 chiffres vient de partir par SMS vers votre nouveau numéro.',
+          : 'Un code à 5 chiffres vient de partir par WhatsApp vers votre nouveau numéro.',
       });
     }
     case 'contact-confirmer': {

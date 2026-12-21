@@ -1,13 +1,19 @@
-import { envoyeurSmsParDefaut, envoyeurSmsSimule as simule } from '../../communication/agent-16-notification';
+import {
+  envoyeurCodeTelephoneParDefaut,
+  envoyeurSmsSimule as simule,
+} from '../../communication/agent-16-notification';
 
+// Envoyeur du code de vérification du téléphone (numéro, texte du message).
 export interface EnvoyeurSms {
   envoyer(telephone: string, message: string): Promise<void>;
 }
+export type EnvoyeurCodeTelephone = EnvoyeurSms;
 
-// Envoi réel par l'API SMS d'Orange (Agent #16, choisi le 17/12/2026) quand le serveur est
-// réglé (ORANGE_SMS_*) ; sinon simulé en développement, refusé en production.
 export const envoyeurSmsSimule: EnvoyeurSms = simule;
 
-export function envoyeurSmsNiveau1ParDefaut(): EnvoyeurSms {
-  return envoyeurSmsParDefaut();
+// Depuis le 21/12/2026 (décision du fondateur), le code part par WhatsApp (Agent #16,
+// Meta Cloud API, pas encore branché : simulé en développement, refusé en production).
+// Le SMS par Orange reste une option du code, non branchée par défaut.
+export function envoyeurCodeTelephoneNiveau1ParDefaut(): EnvoyeurCodeTelephone {
+  return envoyeurCodeTelephoneParDefaut();
 }

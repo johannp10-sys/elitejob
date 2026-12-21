@@ -4,6 +4,8 @@ import {
   creerEnvoyeurSmsOrange,
   creerEnvoyeurEmailBrevo,
   envoyeurEmailParDefaut,
+  envoyeurCodeTelephoneParDefaut,
+  envoyeurWhatsAppSimule,
   envoyeurSmsParDefaut,
   envoyeurSmsSimule,
   EnvoiEmailEchoueError,
@@ -188,6 +190,18 @@ test('Sans réglage : simulation en développement, refus net en production', ()
   process.env.NODE_ENV = 'production';
   assert.throws(() => envoyeurSmsParDefaut(), ConfigurationManquanteError);
   assert.throws(() => envoyeurEmailParDefaut(), ConfigurationManquanteError);
+});
+
+test('Code du téléphone : WhatsApp par défaut, jamais le SMS Orange, même réglé (21/12/2026)', () => {
+  viderEnvironnement();
+  process.env.ORANGE_SMS_CLIENT_ID = 'id';
+  process.env.ORANGE_SMS_CLIENT_SECRET = 'secret';
+  process.env.ORANGE_SMS_INDICATIFS = '221,225';
+  // Développement : WhatsApp simulé (aucun fournisseur Meta branché), pas le SMS réglé.
+  assert.equal(envoyeurCodeTelephoneParDefaut(), envoyeurWhatsAppSimule);
+  // Production : refus net tant que WhatsApp (Meta) n'est pas branché.
+  process.env.NODE_ENV = 'production';
+  assert.throws(() => envoyeurCodeTelephoneParDefaut(), ConfigurationManquanteError);
 });
 
 test('Avec réglage : les vrais fournisseurs sont utilisés', async () => {

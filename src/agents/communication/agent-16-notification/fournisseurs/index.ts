@@ -2,9 +2,11 @@ import { ConfigurationManquanteError, estEnProduction } from '../../../../shared
 import { envoyeurEmailSimule, type EnvoyeurEmail } from '../email';
 import { creerEnvoyeurEmailBrevo } from './brevo-email';
 import { creerEnvoyeurSmsOrange, type EnvoyeurSmsReel } from './orange-sms';
+import { envoyeurWhatsAppSimule, type EnvoyeurWhatsApp } from './whatsapp';
 
 export * from './orange-sms';
 export * from './brevo-email';
+export * from './whatsapp';
 
 // Choix du fournisseur à partir de l'environnement du serveur. Sans réglage : envoi simulé
 // (affiché dans la console) en développement, et refus net en production, pour ne jamais
@@ -37,6 +39,16 @@ export function envoyeurSmsParDefaut(fetchImpl: typeof fetch = fetch): EnvoyeurS
   }
   if (estEnProduction()) throw new ConfigurationManquanteError('Envoi de SMS non configuré (Orange)');
   return envoyeurSmsSimule;
+}
+
+// Code de vérification du téléphone (niveau 1 et changement de numéro) : WhatsApp, canal
+// principal depuis le 21/12/2026 (décision du fondateur). Aucun fournisseur WhatsApp n'est
+// encore branché (Meta Cloud API, compte à ouvrir) : simulé en développement, refusé en
+// production. Le SMS (Orange) n'est plus utilisé par défaut pour ce code ; il reste disponible
+// (envoyeurSmsParDefaut) pour une activation par pays depuis la console, à venir.
+export function envoyeurCodeTelephoneParDefaut(): EnvoyeurWhatsApp {
+  if (estEnProduction()) throw new ConfigurationManquanteError('Envoi du code par WhatsApp non configuré (Meta)');
+  return envoyeurWhatsAppSimule;
 }
 
 export function envoyeurEmailParDefaut(fetchImpl: typeof fetch = fetch): EnvoyeurEmail {
