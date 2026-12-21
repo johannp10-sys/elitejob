@@ -825,6 +825,18 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 - **Reste** : compte Meta (envoi réel du code WhatsApp), test des sites officiels depuis le serveur, nom du numéro fiscal au Sénégal (NINEA) et en Côte d'Ivoire (compte contribuable) à confirmer pour les textes affichés, permis biométrique (point 21).
 - **Ce qui ferait revenir sur cette décision** : IFU introuvables en ligne dans un pays de lancement, ONG qui ont un IFU (le type « entreprise » leur reste ouvert).
 
+## DT-060 — Sites de vérification des entreprises au Mali et au Niger (21/12/2026)
+
+- **Demande du fondateur (21/12/2026)** : « donc faut corriger ton code », après avoir montré le portail de vérification du NIF de la DGI du Mali et le portail RCCM de l'OHADA. Rappel : on travaille pour l'instant avec le Sénégal et la Côte d'Ivoire ; leur parcours ne change pas.
+- **Décision (codée)** :
+  1. **Mali** : page de vérification du NIF de la DGI (« Portail de vérification des contribuables actifs », gratuit, sans compte) : `https://www.dgi.gouv.ml/nif`. Le domaine noté le 17/12/2026 (`dgi.gov.ml`) était faux : la DGI du Mali est sur `dgi.gouv.ml` ; l'ancienne ligne est désactivée, pas supprimée.
+  2. **Niger** : aucune page fiscale publique connue ; le **portail RCCM de l'OHADA** (`rccm.ohada.org`, Fichier régional tenu par la CCJA, 17 États) sert de source : l'entreprise y est cherchée par son nom (sans compte). Nouveau type de site `registre_entreprises`. Le code contrôle ce que l'IA lit (tâche `verification-registre`) : même nom que l'inscription, numéro RCCM du pays (préfixe « NE- »), présents sur la page. Trouvée et immatriculée = certifiée (numéro fiscal contrôlé sur l'attestation seulement) ; introuvable sous ce nom = à corriger ; radiée = à corriger ; page illisible = en attente.
+  3. Le portail de l'OHADA, en `.org`, est **accepté explicitement** comme site officiel (`DOMAINES_OFFICIELS_REGIONAUX`), en plus des domaines `.gouv`/`.gov` du pays.
+  4. **Écarté** : le site « Valider le TIN », privé (non officiel).
+- **Non vérifié** : les deux sites n'ont pas été ouverts depuis notre serveur (accès réseau fermé ici) ; la page du Mali semble remplir sa liste par du JavaScript, que notre lecture sans navigateur ne fait pas tourner : dans ce cas la vérification reste « en attente ». À tester depuis le serveur avant d'ouvrir ces pays.
+- **Migration** : `20261221020000_sites_verification_mali_niger.sql` (**écrite, non appliquée**, après `20261221010000`).
+- **Ce qui ferait revenir sur cette décision** : une page fiscale officielle trouvée au Niger ; un compte exigé par le portail de l'OHADA.
+
 ## Modèle d'entrée pour les futures décisions
 
 ```

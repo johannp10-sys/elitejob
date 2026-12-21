@@ -2,7 +2,9 @@ import { getSupabaseClient } from './client';
 
 // Sites officiels de chaque pays (Agent #6, vérification de l'IFU en ligne, 17/12/2026).
 
-export type TypeServiceOfficiel = 'verification_ifu' | 'fiscal' | 'registre';
+// « registre_entreprises » (21/12/2026) : page publique de recherche d'une entreprise par son nom
+// au registre du commerce (portail RCCM de l'OHADA), pour un pays sans page de vérification fiscale.
+export type TypeServiceOfficiel = 'verification_ifu' | 'fiscal' | 'registre' | 'registre_entreprises';
 
 export interface ServiceOfficiel {
   type: TypeServiceOfficiel;

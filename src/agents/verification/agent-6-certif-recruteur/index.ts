@@ -435,6 +435,23 @@ async function appliquerIfuEnLigne(
     };
   }
   if (enLigne === 'actif') return { ...decision, statut: 'certifiee', ifuStatut: 'actif', motifs: [] };
+  if (enLigne === 'registre_actif') {
+    return {
+      ...decision,
+      statut: 'certifiee',
+      motifs: ["Entreprise trouvée et immatriculée au registre du commerce (portail RCCM de l'OHADA) ; numéro fiscal contrôlé sur l'attestation"],
+    };
+  }
+  if (enLigne === 'registre_introuvable') {
+    return {
+      ...decision,
+      statut: 'a_corriger',
+      motifs: [
+        "L'entreprise n'a pas été trouvée sous ce nom au registre du commerce (portail RCCM de l'OHADA). " +
+          "Si le nom déclaré n'est pas exactement celui du registre, contactez le support",
+      ],
+    };
+  }
   if (enLigne === 'sans_service') {
     return {
       ...decision,
