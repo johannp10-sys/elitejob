@@ -212,3 +212,5 @@
 - Emballage de l'application `web/app/` pour Android et iOS (Capacitor) : à faire au moment de publier sur les boutiques (comptes développeur Google et Apple au nom du fondateur).
 - Notifications sur le téléphone (offres recommandées) : possibles avec la PWA, à brancher après l'hébergement.
 - Filtre par ville : fait sur les offres affichées ; à passer côté base si le volume grossit.
+
+- **22/12/2026 (DT-061)** : coût estimé du journal IA au prix hors pointe de DeepSeek ; aux heures de pointe (1 h-4 h et 6 h-10 h UTC en semaine), le coût réel est double. À prendre en compte dans le plafond de dépense IA du jour (#20).

@@ -75,9 +75,14 @@ export async function appelerChatCompletion(
   const fetchImpl = options.fetchImpl ?? fetch;
   const attente = options.attenteAvantRetentative ?? attenteParDefaut;
 
+  // Mode « réflexion » désactivé (22/12/2026) : il est activé par défaut sur deepseek-flash
+  // (documentation DeepSeek, page « Thinking Mode »). Nos tâches attendent une réponse JSON courte,
+  // sous un plafond de jetons de sortie (route IA) : le raisonnement ajouté avant la réponse
+  // coûterait plus et pourrait la couper.
   const corps = JSON.stringify({
     model: parametres.model,
     messages: parametres.messages,
+    thinking: { type: 'disabled' },
     temperature: parametres.temperature ?? 0,
     ...(parametres.maxJetons ? { max_tokens: parametres.maxJetons } : {}),
     ...(parametres.jsonMode ? { response_format: { type: 'json_object' } } : {}),

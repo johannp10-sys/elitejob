@@ -837,6 +837,16 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 - **Migration** : `20261222062019_sites_verification_mali_niger.sql` (ex-`20261221020000`, **appliquée en base le 22/12/2026**).
 - **Ce qui ferait revenir sur cette décision** : une page fiscale officielle trouvée au Niger ; un compte exigé par le portail de l'OHADA.
 
+## DT-061 — Branchement de DeepSeek Flash (22/12/2026)
+
+- **Demande du fondateur (22/12/2026)** : « on va brancher deepseek flash », puis « remplis les informations ».
+- **Faits lus sur la documentation officielle** (api-docs.deepseek.com, pages « Models & Pricing », « Thinking Mode », « Vision ») : identifiant du modèle `deepseek-flash` (DeepSeek-V4.1-Flash ; l'ancien nom `deepseek-v4-flash` est encore accepté) ; adresse au format OpenAI `https://api.deepseek.com` ; contexte 1M jetons ; lit les images (JPEG, PNG, GIF, WebP ; lien https accepté, 8 192 caractères au plus, téléchargé en 60 s au plus) ; `deepseek-v4-pro` ne lit pas les images ; prix hors pointe 0,15 $ (entrée) et 0,60 $ (sortie) par million de jetons pour Flash, 0,66 $ et 1,98 $ pour Pro, doublés aux heures de pointe ; **mode « réflexion » activé par défaut** sur Flash.
+- **Constat dans le code** : il utilisait déjà ces valeurs : modèle `deepseek-flash` sur toutes les routes Flash (table `routes_ia`), `deepseek-v4-pro` en escalade, adresse `https://api.deepseek.com` (`agent-22-deepseek/client.ts`), prix hors pointe dans `modeles_ia`, Pro marqué « ne lit pas les images ». Clé lue dans la variable d'environnement `DEEPSEEK_API_KEY` du serveur (seul `client.ts` la lit).
+- **Décision (codée)** : chaque appel désactive le mode réflexion (`thinking: {type: "disabled"}`) : nos tâches attendent une réponse JSON courte sous un plafond de jetons ; le raisonnement ajouté coûterait plus et pourrait couper la réponse. Aucune migration.
+- **Clé** : à créer par le fondateur sur la plateforme DeepSeek, jamais dans le chat ni dans le dépôt ; à déclarer comme variable d'environnement `DEEPSEEK_API_KEY` du serveur qui exécute le code (fonction AWS Lambda ; serveur OCI de #24 ; poste local pour `npm run lois:importer`). Pas dans les secrets de Supabase : le code ne s'exécute pas dans Supabase.
+- **À voir plus tard** : le coût estimé du journal IA utilise le prix hors pointe ; aux heures de pointe (1 h-4 h et 6 h-10 h UTC en semaine, d'après la page lue le 22/12/2026), le coût réel est double.
+- **Ce qui ferait revenir sur cette décision** : une tâche qui gagnerait à raisonner (rédaction longue) : activer la réflexion pour sa seule route, avec un plafond de jetons relevé.
+
 ## Modèle d'entrée pour les futures décisions
 
 ```
