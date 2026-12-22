@@ -27,11 +27,30 @@ export {
   recalculerPalierValide,
 } from './candidats';
 
-export type { DiplomeDeclare, ExperienceDeclaree, DeclarationsCv } from './declarations-cv';
-export { enregistrerDeclarationsCv, lireDernieresDeclarationsCv } from './declarations-cv';
+export type { DiplomeDeclare, ExperienceDeclaree, DeclarationsCv, AnalyseCvPersistee, IssueEcritureAnalyse } from './declarations-cv';
+export { enregistrerDeclarationsCv, lireDernieresDeclarationsCv, enregistrerAnalyseCv } from './declarations-cv';
+export type { StatutCvCertification, CvCertification } from './cv-certification';
+export {
+  enregistrerCvCertification,
+  statutCvCertification,
+  lireCvCertificationCourant,
+  deposerCvCertification,
+  statutCvCertificationVersion,
+  versionCvCourante,
+} from './cv-certification';
+export type { OrigineMessageInterne, IssueDepotMessage, MessageInterne, BoiteMessages, CurseurMessages } from './messages-internes';
+export { deposerMessageInterne, lireMessagesCandidat, marquerMessageLu } from './messages-internes';
 
-export type { TypeHistoriqueRecruteur, PageHistorique } from './certification-entreprise';
-export { ouvrirDemandeCertification, deciderDemandeCertification, lireHistoriqueRecruteur } from './certification-entreprise';
+export type { TypeHistoriqueRecruteur, PageHistorique, TypeOrganisation } from './certification-entreprise';
+export {
+  ouvrirDemandeCertification,
+  ouvrirDemandeCertificationStructure,
+  demanderCodeTelephoneRecruteur,
+  confirmerCodeTelephoneRecruteur,
+  enregistrerIdentiteRecruteur,
+  deciderDemandeCertification,
+  lireHistoriqueRecruteur,
+} from './certification-entreprise';
 
 export type { CanalVerification, VerificationContact } from './verifications-contact';
 export {
@@ -245,6 +264,7 @@ export type {
   TypeDocumentJuridique,
 } from './juridique';
 export {
+  issueSollicitation,
   noterConsentementMarketing,
   creerCampagneActivation,
   lireCampagneActivation,
@@ -252,8 +272,18 @@ export {
   ciblesActivation,
   noterSollicitation,
   cloturerCampagneActivation,
+  ciblesCampagne,
+  etatCampagne,
+  cloturerCampagneBilan,
 } from './activation';
-export type { SegmentActivation, CanalActivation, CampagneActivation, CibleActivation } from './activation';
+export type {
+  SegmentActivation,
+  CanalActivation,
+  CampagneActivation,
+  CibleActivation,
+  ResultatCampagne,
+  EtatCampagne,
+} from './activation';
 
 export type { Espace, InscriptionRecruteur, OffrePourCandidat, OffreAPublier } from './espaces';
 export {
@@ -284,3 +314,16 @@ export {
   preparerTotpConsole,
   accepterTotpConsole,
 } from './console';
+export {
+  enregistrerPresenceEmployeur,
+  lirePresenceEmployeur,
+  offresARecommander,
+  noterRecommandationOffre,
+  campagnesAEnvoyer,
+  TENTATIVES_RECOMMANDATION_MAX,
+} from './declenchements';
+export type {
+  StatutPresenceEmployeur,
+  RaisonPresenceNonVerifiee,
+  PresenceEmployeurEnregistree,
+} from './declenchements';

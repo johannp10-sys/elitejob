@@ -186,11 +186,14 @@ const OFFRE: Offre = {
 };
 const CANDIDAT = { candidatId: 'candidat-identifiant-secret', competences: ['béton'], niveauSeniorite: 'senior', scoreProfil: 80 };
 
-test('scoreur IA : entier borné 0-100, et l\'identifiant du candidat n\'est jamais envoyé à l\'IA', async () => {
-  for (const [brut, attendu] of [[87.6, 88], [150, 100], [-5, 0]] as const) {
-    const { deps: d, appels } = deps({ score: brut });
-    assert.equal(await creerScoreurCompatibiliteIA(d).scorer(OFFRE, CANDIDAT), attendu);
-    assert.ok(!JSON.stringify(appels).includes('candidat-identifiant-secret'), 'profil anonyme envoyé à l\'IA');
+test('scoreur IA : entier arrondi, et l\'identifiant du candidat n\'est jamais envoyé à l\'IA', async () => {
+  const { deps: d, appels } = deps({ score: 87.6 });
+  assert.equal(await creerScoreurCompatibiliteIA(d).scorer(OFFRE, CANDIDAT), 88);
+  assert.ok(!JSON.stringify(appels).includes('candidat-identifiant-secret'), 'profil anonyme envoyé à l\'IA');
+  // A4 (contrôle des agents du 20/12/2026) : hors de 0 à 100, le score est refusé, plus ramené
+  // de force à 100 ou à 0 (cet ancien test attendait 150 → 100 et -5 → 0).
+  for (const brut of [150, -5]) {
+    await assert.rejects(() => creerScoreurCompatibiliteIA(deps({ score: brut }).deps).scorer(OFFRE, CANDIDAT), TacheIAEnAttenteError);
   }
 });
 

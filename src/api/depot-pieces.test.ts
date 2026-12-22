@@ -247,3 +247,22 @@ test('adaptateur Lambda : traduit la requête et la réponse', async () => {
   assert.equal(r.statusCode, 404);
   assert.match(r.headers['content-type'], /json/);
 });
+
+test('A6 (contrôle des agents du 20/12/2026) : CV seul → l’état du CV et l’action attendue sont renvoyés', async () => {
+  const etats = ['analyse', 'en_attente_analyse', 'illisible', 'en_attente_piece'] as const;
+  const corpsRecus: { cv?: { statut: string; message: string } }[] = [];
+  for (const statut of etats) {
+    const env = environnement();
+    env.dependances.traiterDossier = async () => ({ resultats: [], palierValideActuel: null, cv: { statut } });
+    const p = await preparer(env, [{ type: 'cv', format: 'pdf' }]);
+    env.fichiers.set(p.cv.chemin, pdfAvecTexte([['Awa Traore']]));
+    const r = await traiterRequeteDepot(post('soumettre', { cv: { chemin: p.cv.chemin } }), env.dependances);
+    assert.equal(r.status, 200);
+    corpsRecus.push((await r.json()) as { cv?: { statut: string; message: string } });
+  }
+  assert.deepEqual(corpsRecus.map((c) => c.cv?.statut), [...etats], 'lecture réussie et IA absente ne donnent plus la même réponse');
+  assert.match(corpsRecus[0].cv?.message ?? '', /CV analysé/);
+  assert.match(corpsRecus[1].cv?.message ?? '', /pas pu être analysé pour le moment/);
+  assert.match(corpsRecus[2].cv?.message ?? '', /PDF ou un Word avec du texte/);
+  assert.match(corpsRecus[3].cv?.message ?? '', /pièce d'identité sera validée/);
+});

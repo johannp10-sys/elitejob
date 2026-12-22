@@ -97,11 +97,23 @@ export function champNumero(f: Formulaire): string | null {
   return saisie.length === 1 ? saisie[0].nom : null;
 }
 
+const INDICE_DENOMINATION = /denomination|raison|nom|name|libelle/i;
+
+/** Le champ où saisir le nom d'une entreprise (registre du commerce) : celui dont le nom l'évoque. */
+export function champDenomination(f: Formulaire): string | null {
+  const saisie = f.champs.filter((c) => TEXTE.includes(c.type));
+  return saisie.find((c) => INDICE_DENOMINATION.test(c.indice) && !/commercial|sigle/i.test(c.indice))?.nom ?? null;
+}
+
 /** Formulaire de la page qui prend un numéro, ou null (aucun, ou test anti-robot). */
-export function formulaireDeVerification(html: string, base: string): { formulaire: Formulaire; champ: string } | null {
+export function formulaireDeVerification(
+  html: string,
+  base: string,
+  choisirChamp: (f: Formulaire) => string | null = champNumero
+): { formulaire: Formulaire; champ: string } | null {
   if (contientTestAntiRobot(html)) return null;
   for (const f of formulairesDePage(html, base)) {
-    const champ = champNumero(f);
+    const champ = choisirChamp(f);
     if (champ) return { formulaire: f, champ };
   }
   return null;
@@ -115,11 +127,12 @@ export async function soumettreNumero(
   urlPage: string,
   numero: string,
   domainePermis: (url: string) => boolean,
-  requeteur: Requeteur
+  requeteur: Requeteur,
+  choisirChamp: (f: Formulaire) => string | null = champNumero
 ): Promise<string | null> {
   const page = await requeteur(urlPage);
   if (page.status >= 400 || !domainePermis(page.url)) return null;
-  const trouve = formulaireDeVerification(page.texte, page.url);
+  const trouve = formulaireDeVerification(page.texte, page.url, choisirChamp);
   if (!trouve || !domainePermis(trouve.formulaire.action)) return null;
   const params = new URLSearchParams();
   for (const c of trouve.formulaire.champs) params.set(c.nom, c.nom === trouve.champ ? numero : c.valeur);

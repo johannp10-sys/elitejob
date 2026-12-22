@@ -10,6 +10,7 @@ import {
   type PieceLue,
   type StockagePieces,
   type TypePiece,
+  type StatutCvCertification,
 } from '../agents/transversal/agent-21-supabase';
 import { validerImages, type DossierPieceIdentite, type ImageCapturee } from '../agents/certification/agent-1a-capture-identite';
 import { documentPourLecture } from '../agents/certification/documents';
@@ -129,7 +130,8 @@ async function preparer(candidatId: string, corps: Record<string, unknown>, stoc
   return json(200, { pieces: resultat });
 }
 
-async function imageCapturee(
+/** Photo relue dans l'espace privé, mesurée par le serveur (servie aussi à la pièce du responsable recruteur, DT-059). */
+export async function imageCapturee(
   piece: PieceLue,
   source: unknown,
   stockage: StockagePieces
@@ -165,6 +167,15 @@ function messagePourCandidat(r: ResultatVerificationNiveau): string {
       return r.motifBlocage ?? 'Ce niveau ne peut pas être validé.';
   }
 }
+
+// A6 (contrôle des agents du 20/12/2026) : état du CV traité par l'envoi, avec l'action attendue.
+const MESSAGES_CV: Record<StatutCvCertification, string> = {
+  recu: 'CV reçu.',
+  en_attente_piece: "CV reçu. Il sera lu dès que votre pièce d'identité sera validée : envoyez-la, ou reprenez sa photo si elle est demandée.",
+  en_attente_analyse: "CV reçu, mais il n'a pas pu être analysé pour le moment. Renvoyez-le un peu plus tard depuis cette page.",
+  analyse: 'CV analysé.',
+  illisible: "CV illisible : envoyez un PDF ou un Word avec du texte, pas une photo scannée.",
+};
 
 async function soumettre(
   candidatId: string,
@@ -217,6 +228,7 @@ async function soumettre(
   return json(200, {
     niveaux: resultat.resultats.map((r) => ({ niveau: r.niveau, statut: r.statut, message: messagePourCandidat(r) })),
     palierValideActuel: resultat.palierValideActuel,
+    ...(resultat.cv ? { cv: { statut: resultat.cv.statut, message: MESSAGES_CV[resultat.cv.statut] } } : {}),
   });
 }
 

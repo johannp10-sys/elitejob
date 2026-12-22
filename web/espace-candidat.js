@@ -4,6 +4,7 @@
 // et assistant d'aide (#13).
 import { blocAvisPublies, blocMonAvis } from './avis.js';
 import { installerChat } from './chat-aide.js';
+import { creerBoiteMessages } from './boite-messages.js';
 import {
   LIBELLES_STATUTS_COMMANDE,
   LIBELLES_STATUTS_NIVEAU,
@@ -371,7 +372,7 @@ function blocTelephone() {
     id: 'code-sms', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: '5', pattern: '[0-9]{5}',
     'aria-describedby': 'aide-code-sms',
   });
-  const envoyer = element('button', { type: 'button', classe: 'action' }, 'Recevoir le code par SMS');
+  const envoyer = element('button', { type: 'button', classe: 'action' }, 'Recevoir le code par WhatsApp');
   const confirmer = element('button', { type: 'submit', classe: 'action secondaire' }, 'Confirmer');
   envoyer.addEventListener('click', async () => {
     envoyer.disabled = true;
@@ -385,7 +386,7 @@ function blocTelephone() {
     { novalidate: true },
     element('div', { classe: 'actions' }, envoyer),
     element('label', { for: 'code-sms' }, 'Code reçu (5 chiffres)'),
-    element('p', { id: 'aide-code-sms', classe: 'aide' }, 'Valable 2 minutes. Le SMS part au numéro donné à l’inscription.'),
+    element('p', { id: 'aide-code-sms', classe: 'aide' }, 'Valable 2 minutes. Le code part par WhatsApp au numéro donné à l’inscription.'),
     element('div', { classe: 'ligne-code' }, code, confirmer),
     zone,
   );
@@ -417,7 +418,7 @@ function prochaineEtape(d) {
   const niveaux = new Map((d.niveaux ?? []).map((n) => [n.niveau, n]));
   if (!c.telephoneVerifie) {
     return { surtitre: 'Niveau 1 · Bronze · à faire', titre: 'Confirmez votre numéro de téléphone',
-      texte: 'Votre certification commence par ce code SMS. Votre email est confirmé par votre code de connexion.', contenu: blocTelephone() };
+      texte: 'Votre certification commence par ce code reçu sur WhatsApp. Votre email est confirmé par votre code de connexion.', contenu: blocTelephone() };
   }
   const aCorriger = [1, 2, 3, 4].map((n) => niveaux.get(n)).find((n) => n && n.statut === 'suspendu');
   if (aCorriger) {
@@ -688,7 +689,21 @@ $('#confirmer-contact').addEventListener('click', async () => {
   charger();
 });
 
+// --- Mes messages (A5, contrôle des agents du 20/12/2026) : messagerie interne du candidat.
+
+let boiteMessages = null;
+function chargerMessages() {
+  boiteMessages ??= creerBoiteMessages({
+    liste: $('#liste-messages'),
+    badge: $('#messages-non-lus'),
+    plus: $('#messages-precedents'),
+    appeler: (chemin, corps) => appeler(chemin, corps, 'candidat'),
+  });
+  return boiteMessages.charger();
+}
+
 async function charger() {
+  chargerMessages();
   const r = await appeler('candidat/espace', {}, 'candidat');
   if (r.ok) {
     afficher(r.corps);

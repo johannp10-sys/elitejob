@@ -9,12 +9,13 @@ import {
   estAnalyseIAEnAttente,
   obtenirResultatTacheIA,
   PROMPT_VERIFICATION_IFU,
+  PROMPT_VERIFICATION_REGISTRE,
   type DependancesRouteurIA,
 } from '../../transversal/agent-22-deepseek';
 import { domaineDe, rechercheWebParDefaut, surDomaine, type SourceRechercheWeb } from '../../transversal/recherche-web';
 import { normaliserTexte } from '../../../shared/normalisation';
 import type { PaysCode } from '../../../shared/types';
-import { formulaireDeVerification, requeteurParDefaut, soumettreNumero, type Requeteur } from './formulaire';
+import { champDenomination, formulaireDeVerification, requeteurParDefaut, soumettreNumero, type Requeteur } from './formulaire';
 import { texteBrut } from '../../sourcing/agent-24-sourcing/flux';
 
 // Vérification de l'IFU en ligne, par pays (Agent #6 ; décision du fondateur du 17/12/2026 : la
@@ -25,11 +26,22 @@ import { texteBrut } from '../../sourcing/agent-24-sourcing/flux';
 //     est saisi et la fiche affichée est lue ;
 //  3. pays sans page connue : l'orchestrateur la cherche (recherche web), en n'acceptant qu'un
 //     domaine gouvernemental du pays ou un site officiel déjà connu, qui a bien un formulaire.
+//  4. pays sans page de vérification fiscale mais avec une page publique du registre du commerce
+//     (portail RCCM de l'OHADA, 21/12/2026, demande du fondateur) : l'entreprise y est cherchée par
+//     son nom ; trouvée et immatriculée dans le pays = « registre_actif » (le numéro fiscal reste
+//     contrôlé sur l'attestation seulement).
 // L'IA lit la page de résultat ; le code vérifie que le numéro y figure réellement et que la
 // dénomination est celle de l'entreprise. Seul le numéro fiscal de l'entreprise part : jamais
 // une donnée de candidat.
 
-export type StatutIfuEnLigne = 'actif' | 'desactive' | 'non_confirme' | 'sans_service' | 'non_disponible';
+export type StatutIfuEnLigne =
+  | 'actif'
+  | 'desactive'
+  | 'non_confirme'
+  | 'sans_service'
+  | 'non_disponible'
+  | 'registre_actif'
+  | 'registre_introuvable';
 
 export interface ContexteIfu {
   /** Dénomination déclarée par l'entreprise. */
@@ -61,10 +73,52 @@ export function denominationsConcordent(a: string | undefined, b: string | undef
 
 const alnum = (t: string) => t.toUpperCase().replace(/[^A-Z0-9]/g, '');
 
-/** Domaine gouvernemental du pays (ex. « dgi.gouv.ci », « dgi.gov.ml »). */
+/**
+ * Sites officiels communs à plusieurs pays, acceptés bien qu'ils ne soient pas en .gouv ou .gov :
+ * le portail RCCM de l'OHADA (Fichier régional tenu par la CCJA, 17 États membres).
+ */
+export const DOMAINES_OFFICIELS_REGIONAUX = ['rccm.ohada.org'];
+
+/** Domaine gouvernemental du pays (ex. « dgi.gouv.ci », « dgi.gouv.ml »), ou site officiel régional. */
 export function domaineGouvernemental(domaine: string, pays: string): boolean {
   const cc = pays.toLowerCase();
-  return domaine.endsWith(`.gouv.${cc}`) || domaine.endsWith(`.gov.${cc}`);
+  return domaine.endsWith(`.gouv.${cc}`) || domaine.endsWith(`.gov.${cc}`) || DOMAINES_OFFICIELS_REGIONAUX.includes(domaine);
+}
+
+type JugementRegistre = 'registre_actif' | 'registre_introuvable' | 'desactive' | null;
+
+async function jugerRegistre(
+  page: string,
+  pays: string,
+  denomination: string,
+  routeur: DependancesRouteurIA
+): Promise<JugementRegistre> {
+  const texte = texteBrut(page).slice(0, 15_000);
+  let r: Record<string, unknown>;
+  try {
+    r = await obtenirResultatTacheIA(
+      {
+        tache: 'verification-registre',
+        agent: '#6',
+        candidatId: null,
+        prompt: PROMPT_VERIFICATION_REGISTRE,
+        contenu: { texte: `DÉNOMINATION RECHERCHÉE : ${denomination}\nPAYS : ${pays}\n\nPAGE DU REGISTRE\n${texte}` },
+        suffisant: (x) => x.trouve === true || x.trouve === false || x.trouve === null,
+      },
+      routeur
+    );
+  } catch (erreur) {
+    if (estAnalyseIAEnAttente(erreur)) return null;
+    throw erreur;
+  }
+  if (r.trouve === false) return 'registre_introuvable';
+  if (r.trouve !== true || typeof r.denomination !== 'string' || typeof r.numeroRccm !== 'string') return null;
+  // Le code contrôle ce que l'IA rapporte : même nom, numéro RCCM du pays, tous deux sur la page.
+  if (!denominationsConcordent(r.denomination, denomination)) return 'registre_introuvable';
+  const numero = alnum(r.numeroRccm);
+  if (!numero.startsWith(pays.toUpperCase()) || numero.length < 8 || !alnum(texte).includes(numero)) return null;
+  if (!alnum(texte).includes(alnum(r.denomination))) return null;
+  return r.actif === false ? 'desactive' : 'registre_actif';
 }
 
 export interface DependancesIfuEnLigne {
@@ -141,8 +195,24 @@ export function creerVerificateurIfuOfficiel(deps: DependancesIfuEnLigne = {}): 
         }
       }
 
-      // 2. Page de vérification du pays (ou 3. trouvée par recherche).
+      // 2. Page de vérification du pays (ou 3. trouvée par recherche, ou 4. registre du commerce).
       let pages = services.filter((s) => s.type === 'verification_ifu' && s.urlVerification).map((s) => s.urlVerification as string);
+      const registres = services
+        .filter((s) => s.type === 'registre_entreprises' && s.urlVerification)
+        .map((s) => s.urlVerification as string);
+      if (pages.length === 0 && registres.length > 0 && contexte.denomination) {
+        for (const url of registres) {
+          try {
+            const reponse = await soumettreNumero(url, contexte.denomination, officiel, requeteur, champDenomination);
+            if (reponse === null) continue;
+            const j = await jugerRegistre(reponse, pays, contexte.denomination, routeur);
+            if (j) return j;
+          } catch {
+            continue;
+          }
+        }
+        return 'non_disponible';
+      }
       if (pages.length === 0) {
         const recherche = deps.recherche === undefined ? rechercheWebParDefaut() : deps.recherche;
         if (!recherche) return 'sans_service';

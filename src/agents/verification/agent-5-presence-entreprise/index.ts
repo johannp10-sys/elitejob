@@ -1,4 +1,4 @@
-import { entrepriseCertifieeNommee } from '../../transversal/agent-21-supabase';
+import { entrepriseCertifieeNommee, enregistrerPresenceEmployeur, getCandidat } from '../../transversal/agent-21-supabase';
 import {
   dependancesRouteurIAParDefaut,
   estAnalyseIAEnAttente,
@@ -29,7 +29,7 @@ export type PresenceEntreprise =
   | { statut: 'certifiee_elitejob' }
   | { statut: 'trouvee'; sources: string[] }
   | { statut: 'introuvable' }
-  | { statut: 'non_verifiee'; raison: 'aucune_source' | 'recherche_indisponible' | 'ia_en_attente' | 'nom_absent' };
+  | { statut: 'non_verifiee'; raison: 'aucune_source' | 'recherche_indisponible' | 'ia_en_attente' | 'nom_absent' | 'nom_personnel' };
 
 export interface DependancesPresence {
   estCertifiee?: (nom: string, pays: string | null) => Promise<boolean>;
@@ -111,4 +111,56 @@ export async function verifierPresenceEntreprise(
     : [];
   if (r.existe === true && sources.length > 0) return { statut: 'trouvee', sources };
   return { statut: 'introuvable' };
+}
+
+// ---------------------------------------------------------------------------
+// Déclenchement automatique (contrôle des agents du 20/12/2026) : l'Agent #23 appelle cette
+// fonction juste après un niveau 3 validé. Le résultat est gardé en base pour le recruteur.
+// Il ne change jamais le niveau 3 : une erreur ici est sans effet sur la certification.
+// ---------------------------------------------------------------------------
+
+export interface DependancesPresenceNotee extends DependancesPresence {
+  enregistrer?: typeof enregistrerPresenceEmployeur;
+  /** Nom du candidat (par défaut : nom, prénoms, nom complet et nom d'épouse de l'inscription). */
+  identite?: (candidatId: string) => Promise<(string | null)[]>;
+}
+
+function motsDe(t: string): string[] {
+  return t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((m) => m.length >= 3);
+}
+
+// Une entreprise qui porte le nom du candidat (« Ets Koné Moussa », ou une erreur de lecture
+// qui a pris le nom du salarié) ne part pas en recherche web : seule la base est consultée.
+async function porteLeNomDuCandidat(candidatId: string, employeur: string, deps: DependancesPresenceNotee): Promise<boolean> {
+  const noms = await (deps.identite ?? (async (id: string) => {
+    const c = await getCandidat(id);
+    return [c.nom, c.prenoms, c.nomComplet, c.nomEpoux];
+  }))(candidatId);
+  const motsNom = new Set(noms.flatMap((n) => motsDe(n ?? '')));
+  return motsDe(employeur).some((m) => motsNom.has(m));
+}
+
+export async function verifierEtNoterPresenceEmployeur(
+  candidatId: string,
+  cheminAttestation: string | null,
+  employeur: { nom: string; pays: string | null },
+  deps: DependancesPresenceNotee = {}
+): Promise<PresenceEntreprise> {
+  const nomPersonnel = await porteLeNomDuCandidat(candidatId, employeur.nom, deps);
+  const presence = await verifierPresenceEntreprise(employeur.nom, employeur.pays, nomPersonnel ? { ...deps, recherche: null } : deps);
+  const issue: PresenceEntreprise =
+    nomPersonnel && presence.statut === 'non_verifiee' && presence.raison === 'aucune_source'
+      ? { statut: 'non_verifiee', raison: 'nom_personnel' }
+      : presence;
+  if (issue.statut === 'non_verifiee' && issue.raison === 'nom_absent') return issue;
+  await (deps.enregistrer ?? enregistrerPresenceEmployeur)({
+    candidatId,
+    cheminAttestation,
+    employeur: employeur.nom.replace(/\s+/g, ' ').trim().slice(0, 200),
+    pays: employeur.pays,
+    statut: issue.statut,
+    raison: issue.statut === 'non_verifiee' ? issue.raison : null,
+    sources: issue.statut === 'trouvee' ? issue.sources : [],
+  });
+  return issue;
 }

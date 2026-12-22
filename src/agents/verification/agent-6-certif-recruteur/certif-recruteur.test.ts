@@ -5,12 +5,15 @@ import {
   analyserNumeroRccm,
   certifierEntreprise,
   certifierEtEnregistrerEntreprise,
+  certifierEtEnregistrerStructure,
+  certifierStructure,
   denominationsConcordent,
   dirigeantCorrespondant,
   evaluerDossier,
   interpreterIfu,
   interpreterRccm,
   creerVerificateurIfuOfficiel,
+  domaineGouvernemental,
   formulaireDeVerification,
   verificateurIfuNonBranche,
   type Requeteur,
@@ -236,7 +239,15 @@ test('#6 (base) : sites officiels par pays, page de vérification obligatoire po
   try {
     const r = await db.query<{ pays: string; url_verification: string }>(
       `select pays, url_verification from services_officiels where type = 'verification_ifu' order by pays`);
-    assert.deepEqual(r.rows.map((x) => x.pays), ['BF', 'CI', 'SN']);
+    assert.deepEqual(r.rows.map((x) => x.pays), ['BF', 'CI', 'ML', 'SN']);
+    assert.equal(r.rows[2].url_verification, 'https://www.dgi.gouv.ml/nif', 'Mali : portail NIF de la DGI (21/12/2026)');
+    const registre = await db.query<{ pays: string; domaine: string }>(
+      `select pays, domaine from services_officiels where type = 'registre_entreprises' and actif`);
+    assert.deepEqual(registre.rows, [{ pays: 'NE', domaine: 'rccm.ohada.org' }]);
+    const ancien = await db.query<{ actif: boolean }>(`select actif from services_officiels where domaine = 'dgi.gov.ml'`);
+    assert.equal(ancien.rows[0].actif, false, 'mauvais domaine du Mali désactivé, pas supprimé');
+    await assert.rejects(() => db.query(`insert into services_officiels (pays, type, domaine) values ('ML', 'registre_entreprises', 'rccm.ohada.org')`), /chk_service_verification_url/);
+    assert.equal((await db.query(`select 1 from routes_ia where tache = 'verification-registre'`)).rows.length, 1);
     assert.equal(r.rows[0].url_verification, 'https://dgi.bf/verification/verification-ifu');
     await assert.rejects(() => db.query(`insert into services_officiels (pays, type, domaine) values ('NE', 'verification_ifu', 'dgi.gouv.ne')`), /chk_service_verification_url/);
     await assert.rejects(() => db.query(`insert into services_officiels (pays, type, domaine, url_verification) values ('NE', 'verification_ifu', 'dgi.gouv.ne', 'http://dgi.gouv.ne')`), /check/);
@@ -252,4 +263,133 @@ test('#6 (DT-053) : on certifie ce qui est déclaré : RCCM d’un autre pays qu
   assert.equal(d.statut, 'a_corriger');
   assert.ok(d.motifs.some((m) => /pays déclaré/.test(m)), JSON.stringify(d.motifs));
   assert.equal(evaluerDossier({ ...DOSSIER, paysDeclare: 'BF' }, interpreterRccm(RCCM), interpreterIfu(IFU)).statut, 'en_attente');
+});
+
+// DT-059 (21/12/2026) : IFU seul pour une entreprise, agrément et statuts pour une ONG.
+const STRUCTURE = {
+  entrepriseId: 'e2',
+  denominationDeclaree: 'Société Bits Genius',
+  paysDeclare: 'SN',
+  type: 'entreprise' as const,
+  ifuUrl: 'https://exemple.test/ifu.jpg',
+};
+
+test('#6 (DT-059) : entreprise certifiée sur son seul IFU vérifié en ligne, sans RCCM ni liste des dirigeants', async () => {
+  const r = creerRouteurDeTest([IFU]);
+  const verifies: { pays: string; ifu: string }[] = [];
+  const d = await certifierStructure(STRUCTURE, {
+    routeur: r.deps,
+    ifuEnLigne: { verifier: async (pays, ifu) => { verifies.push({ pays, ifu }); return 'actif'; } },
+  });
+  assert.equal(d.statut, 'certifiee');
+  assert.equal(d.pays, 'SN', 'pays déclaré à l’inscription');
+  assert.deepEqual(r.taches, ['analyse-ifu'], 'aucune lecture de RCCM');
+  assert.deepEqual(verifies, [{ pays: 'SN', ifu: '00012345X' }]);
+  assert.equal((await certifierStructure(STRUCTURE, { routeur: creerRouteurDeTest([IFU]).deps, ifuEnLigne: enLigne('non_confirme') })).statut, 'a_corriger');
+  assert.equal((await certifierStructure(STRUCTURE, { routeur: creerRouteurDeTest([IFU]).deps, ifuEnLigne: verificateurIfuNonBranche })).statut, 'en_attente');
+});
+
+test('#6 (DT-059) : IFU radié, douteux, d’un autre nom ou manquant -> à corriger ; panne IA -> en attente', async () => {
+  const essai = (ifu: unknown) => certifierStructure(STRUCTURE, { routeur: creerRouteurDeTest([ifu]).deps, ifuEnLigne: enLigne('actif') });
+  assert.equal((await essai({ ...IFU, radie: true })).statut, 'a_corriger');
+  assert.equal((await essai({ ...IFU, suspicionFalsification: true })).statut, 'a_corriger');
+  const autre = await essai({ ...IFU, denomination: 'Autre Société' });
+  assert.match(autre.motifs.join(' '), /déclarée à l'inscription/);
+  assert.equal((await essai({ lisible: false })).statut, 'a_corriger');
+  assert.equal((await certifierStructure({ ...STRUCTURE, ifuUrl: null }, { routeur: creerRouteurDeTest([]).deps })).statut, 'a_corriger');
+  assert.equal((await essai(new Error('panne'))).statut, 'en_attente');
+});
+
+const AGREMENT = { lisible: true, typeDocument: 'agrement', denomination: 'Association Santé Pour Tous', numero: 'A-12', suspicionFalsification: false, motif: null };
+const STATUTS = { lisible: true, typeDocument: 'statuts', denomination: 'ASSOCIATION SANTE POUR TOUS', numero: null, suspicionFalsification: false, motif: null };
+const ONG = {
+  entrepriseId: 'o1',
+  denominationDeclaree: 'Santé pour tous',
+  paysDeclare: 'CI',
+  type: 'association_ong' as const,
+  agrementUrl: 'https://exemple.test/agrement.jpg',
+  statutsUrl: 'https://exemple.test/statuts.jpg',
+};
+
+test('#6 (DT-059) : ONG certifiée sur agrément (ou procès-verbal) et statuts, sans IFU', async () => {
+  const r = creerRouteurDeTest([AGREMENT, STATUTS]);
+  const d = await certifierStructure(ONG, { routeur: r.deps });
+  assert.equal(d.statut, 'certifiee');
+  assert.equal(d.pays, 'CI');
+  assert.deepEqual(r.taches, ['analyse-structure', 'analyse-structure']);
+  const pv = await certifierStructure(ONG, { routeur: creerRouteurDeTest([{ ...AGREMENT, typeDocument: 'proces_verbal' }, STATUTS]).deps });
+  assert.equal(pv.statut, 'certifiee');
+});
+
+test('#6 (DT-059) : ONG : document du mauvais type, nom différent, douteux ou manquant -> à corriger', async () => {
+  const essai = (a: unknown, s: unknown) => certifierStructure(ONG, { routeur: creerRouteurDeTest([a, s]).deps });
+  assert.equal((await essai(STATUTS, STATUTS)).statut, 'a_corriger');
+  assert.equal((await essai(AGREMENT, { ...STATUTS, typeDocument: 'autre' })).statut, 'a_corriger');
+  assert.equal((await essai(AGREMENT, { ...STATUTS, denomination: 'Autre Association' })).statut, 'a_corriger');
+  assert.equal((await essai({ ...AGREMENT, suspicionFalsification: true }, STATUTS)).statut, 'a_corriger');
+  assert.equal((await certifierStructure({ ...ONG, statutsUrl: null }, { routeur: creerRouteurDeTest([]).deps })).statut, 'a_corriger');
+  assert.equal((await essai(new Error('panne'), new Error('panne'))).statut, 'en_attente');
+});
+
+test('#6 (DT-059) : enregistrement ; tarif écrit une fois certifiée seulement', async () => {
+  const ecrits: { certifiee: boolean; ifu?: string }[] = [];
+  const pays: string[] = [];
+  const persistance = {
+    enregistrerVerification: async (_id: string, v: { certifiee: boolean; ifu?: string }) => { ecrits.push(v); },
+    commiterTariffCountry: async (_id: string, p: string) => { pays.push(p); },
+  };
+  await certifierEtEnregistrerStructure(STRUCTURE, { routeur: creerRouteurDeTest([IFU]).deps, ifuEnLigne: verificateurIfuNonBranche, persistance });
+  assert.deepEqual(pays, []);
+  await certifierEtEnregistrerStructure(STRUCTURE, { routeur: creerRouteurDeTest([IFU]).deps, ifuEnLigne: enLigne('actif'), persistance });
+  assert.deepEqual(ecrits[1], { ifu: '00012345X', ifuStatut: 'actif', certifiee: true });
+  assert.deepEqual(pays, ['SN']);
+});
+
+// 21/12/2026 : Niger, entreprise cherchée par son nom au portail RCCM de l'OHADA (site .org accepté).
+const PAGE_RCCM = `<form method="get" action="/prsCompany/index"><input type="hidden" name="typePrs" value="M">
+  <input type="text" name="nomCommercial" placeholder="Nom commercial"><input type="text" name="denomination" placeholder="Dénomination">
+  <input type="text" name="numRccm" placeholder="N° RCCM du siège"></form>`;
+const SERVICES_NE = async () => [{ type: 'registre_entreprises' as const, domaine: 'rccm.ohada.org', urlVerification: 'https://rccm.ohada.org/prsCompany/index?typePrs=M' }];
+
+function registreOhada(resultat: string, envois: string[]): Requeteur {
+  return async (url) => {
+    envois.push(url);
+    if (url === 'https://rccm.ohada.org/prsCompany/index?typePrs=M') return { status: 200, url, texte: PAGE_RCCM, cookies: [] };
+    if (url.startsWith('https://rccm.ohada.org/prsCompany/index?')) return { status: 200, url, texte: resultat, cookies: [] };
+    return { status: 404, url, texte: '', cookies: [] };
+  };
+}
+
+test('#6 : Niger : entreprise trouvée par son nom au registre RCCM de l’OHADA, nom et pays contrôlés par le code', async () => {
+  const envois: string[] = [];
+  const ia = creerRouteurDeTest([{ trouve: true, denomination: 'SAHEL MINING SARL', numeroRccm: 'NE-NIM-01-2021-B12-01617', actif: true }]);
+  const v = creerVerificateurIfuOfficiel({
+    services: SERVICES_NE,
+    requeteur: registreOhada('<td>SAHEL MINING SARL</td><td>NE-NIM-01-2021-B12-01617</td><td>Immatriculée</td>', envois),
+    routeur: ia.deps,
+    recherche: null,
+  });
+  assert.equal(await v.verifier('NE', '123456789', { denomination: 'Sahel Mining' }), 'registre_actif');
+  assert.match(envois[1], /denomination=Sahel\+Mining/, 'le nom est saisi dans le champ Dénomination');
+  assert.deepEqual(ia.taches, ['verification-registre']);
+
+  // Numéro RCCM d'un autre pays, ou absent de la page : l'IA n'est pas crue.
+  const autrePays = creerRouteurDeTest([{ trouve: true, denomination: 'SAHEL MINING SARL', numeroRccm: 'TG-LFW-01-2010-B12-01504', actif: true }]);
+  const v2 = creerVerificateurIfuOfficiel({ services: SERVICES_NE, requeteur: registreOhada('SAHEL MINING SARL TG-LFW-01-2010-B12-01504', []), routeur: autrePays.deps, recherche: null });
+  assert.equal(await v2.verifier('NE', '123456789', { denomination: 'Sahel Mining' }), 'non_disponible');
+  const aucun = creerRouteurDeTest([{ trouve: false, denomination: null, numeroRccm: null, actif: null }]);
+  const v3 = creerVerificateurIfuOfficiel({ services: SERVICES_NE, requeteur: registreOhada('Aucun résultat', []), routeur: aucun.deps, recherche: null });
+  assert.equal(await v3.verifier('NE', '123456789', { denomination: 'Sahel Mining' }), 'registre_introuvable');
+  assert.ok(domaineGouvernemental('rccm.ohada.org', 'NE'), 'portail OHADA accepté bien qu’en .org');
+  assert.ok(!domaineGouvernemental('validertin.test', 'NE'));
+});
+
+test('#6 : registre trouvé -> certifiée ; introuvable -> à corriger (Niger)', async () => {
+  const structure = { entrepriseId: 'n1', denominationDeclaree: 'Sahel Mining', paysDeclare: 'NE', type: 'entreprise' as const, ifuUrl: 'https://exemple.test/ifu.jpg' };
+  const ifu = { ...IFU, denomination: 'SAHEL MINING SARL' };
+  const ok = await certifierStructure(structure, { routeur: creerRouteurDeTest([ifu]).deps, ifuEnLigne: enLigne('registre_actif') });
+  assert.equal(ok.statut, 'certifiee');
+  assert.match(ok.motifs[0], /registre du commerce/);
+  const ko = await certifierStructure(structure, { routeur: creerRouteurDeTest([ifu]).deps, ifuEnLigne: enLigne('registre_introuvable') });
+  assert.equal(ko.statut, 'a_corriger');
 });

@@ -10,6 +10,7 @@ import {
   reconstituerIdentite,
   validerImages,
   verifierPieceIdentite,
+  verifierPieceResponsable,
   type DossierPieceIdentite,
   type IdentiteInscrite,
   type ImageCapturee,
@@ -276,4 +277,33 @@ test('lecteur IA : confiance absente ou hors bornes ramenée dans [0, 1]', async
   assert.equal((await creerLecteurPieceIdentiteIA('c', deps).lire(PASSEPORT)).confiance, 1);
   const sans = depsIA([{ ...RECTO_IA, confiance: undefined }]);
   assert.equal((await creerLecteurPieceIdentiteIA('c', sans.deps).lire(PASSEPORT)).confiance, 0);
+});
+
+// DT-059 (21/12/2026) : pièce du responsable d'un compte recruteur, comparée au nom et aux
+// prénoms déclarés à son inscription. Même capture et même lecture que pour un candidat.
+const lecteurDe = (l: LectureVisuelle): LecteurPieceIdentite => ({ lire: async () => l });
+
+test('#1a responsable : pièce conforme au nom et aux prénoms déclarés (ordre et accents ignorés)', async () => {
+  const r = await verifierPieceResponsable(PASSEPORT, { nom: 'Ouédraogo', prenoms: 'SAFIATOU' }, lecteurDe(lecture()), MAINTENANT);
+  assert.equal(r.etat, 'conforme');
+});
+
+test('#1a responsable : autre nom = incohérente ; image non guidée = nouvelle capture ; falsification = incohérente', async () => {
+  const autre = await verifierPieceResponsable(PASSEPORT, { nom: 'Traoré', prenoms: 'Safiatou' }, lecteurDe(lecture()), MAINTENANT);
+  assert.equal(autre.etat, 'incoherente');
+  assert.match(autre.motifs[0], /nom/);
+  const prenoms = await verifierPieceResponsable(PASSEPORT, { nom: 'Ouedraogo', prenoms: 'Awa' }, lecteurDe(lecture()), MAINTENANT);
+  assert.equal(prenoms.etat, 'incoherente');
+  const nonGuidee: DossierPieceIdentite = { typePiece: 'passeport', recto: image({ sourceCapture: 'autre' }) };
+  assert.equal((await verifierPieceResponsable(nonGuidee, { nom: 'Ouedraogo', prenoms: 'Safiatou' }, lecteurDe(lecture()), MAINTENANT)).etat, 'recapture');
+  const fausse = await verifierPieceResponsable(PASSEPORT, { nom: 'Ouedraogo', prenoms: 'Safiatou' }, lecteurDe(lecture({ suspicionFalsification: true })), MAINTENANT);
+  assert.equal(fausse.etat, 'incoherente');
+});
+
+test('#1a responsable : lecture par l’IA sans consentement candidat (CGU recruteur)', async () => {
+  const r = creerRouteurDeTest([{ ...lecture(), dateNaissance: '1990-04-12' }]);
+  const lecteur = creerLecteurPieceIdentiteIA(null, r.deps);
+  const res = await verifierPieceResponsable(PASSEPORT, { nom: 'Ouedraogo', prenoms: 'Safiatou' }, lecteur, MAINTENANT);
+  assert.equal(res.etat, 'conforme');
+  assert.deepEqual(r.consentementsLus, []);
 });

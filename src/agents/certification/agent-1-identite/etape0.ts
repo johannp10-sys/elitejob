@@ -16,7 +16,7 @@ import {
   appliquerChangementContact,
   type VerificationContact,
 } from '../../transversal/agent-21-supabase';
-import { EnvoyeurSms, envoyeurSmsNiveau1ParDefaut } from './sms';
+import { EnvoyeurSms, envoyeurCodeTelephoneNiveau1ParDefaut } from './sms';
 import { EnvoyeurEmail, envoyeurEmailNiveau1ParDefaut } from './email';
 import { urlPubliqueElitejob } from '../../../shared/configuration';
 
@@ -73,8 +73,8 @@ function genererCodeSms(): string {
 
 // Envoie un code à 5 chiffres au numéro donné (téléphone ou WhatsApp). Le code est
 // lié à ce numéro précis (`cible`).
-// Le canal WhatsApp reçoit pour l'instant son code par SMS sur ce même numéro (aucun
-// fournisseur WhatsApp choisi).
+// Depuis le 21/12/2026 (décision du fondateur), le code part par WhatsApp (Meta Cloud API,
+// pas encore branché) ; le SMS reste une option, non branchée par défaut.
 async function demarrerVerificationNumero(
   candidatId: string,
   canal: 'telephone' | 'whatsapp',
@@ -96,16 +96,16 @@ async function demarrerVerificationNumero(
 export function demarrerVerificationTelephone(
   candidatId: string,
   telephone: string,
-  envoyeur: EnvoyeurSms = envoyeurSmsNiveau1ParDefaut()
+  envoyeur: EnvoyeurSms = envoyeurCodeTelephoneNiveau1ParDefaut()
 ): Promise<void> {
   return demarrerVerificationNumero(candidatId, 'telephone', telephone, envoyeur);
 }
 
-// Espace candidat (C1, audit du 19/12/2026, DT-046) : envoie le code SMS au numéro de
+// Espace candidat (C1, audit du 19/12/2026, DT-046) : envoie le code (WhatsApp) au numéro de
 // l'inscription. Refusé si le numéro est déjà confirmé ou si un code vient de partir.
 export async function envoyerCodeTelephoneInscrit(
   candidatId: string,
-  envoyeur: EnvoyeurSms = envoyeurSmsNiveau1ParDefaut(),
+  envoyeur: EnvoyeurSms = envoyeurCodeTelephoneNiveau1ParDefaut(),
   maintenant: Date = new Date()
 ): Promise<void> {
   const candidat = await getCandidat(candidatId);
@@ -123,7 +123,7 @@ export async function envoyerCodeTelephoneInscrit(
 export function demarrerVerificationWhatsapp(
   candidatId: string,
   numeroWhatsapp: string,
-  envoyeur: EnvoyeurSms = envoyeurSmsNiveau1ParDefaut()
+  envoyeur: EnvoyeurSms = envoyeurCodeTelephoneNiveau1ParDefaut()
 ): Promise<void> {
   return demarrerVerificationNumero(candidatId, 'whatsapp', numeroWhatsapp, envoyeur);
 }

@@ -9,6 +9,7 @@ async function appeler<T>(fonction: string, params: Record<string, unknown>): Pr
   return data as T;
 }
 
+/** Ancien envoi RCCM + IFU (avant le 21/12/2026), gardé pour les anciennes demandes. */
 export function ouvrirDemandeCertification(input: {
   entrepriseId: string;
   recruteurId: string;
@@ -21,6 +22,48 @@ export function ouvrirDemandeCertification(input: {
     p_chemin_rccm: input.cheminRccm,
     p_chemin_ifu: input.cheminIfu,
   });
+}
+
+export type TypeOrganisation = 'entreprise' | 'association_ong';
+
+/**
+ * Demande de certification selon le type de structure (DT-059, 21/12/2026) : IFU seul pour une
+ * entreprise, agrément et statuts pour une ONG ou une association. La base refuse tant que le
+ * responsable du compte n'a pas fait vérifier sa pièce, son numéro WhatsApp et son email.
+ */
+export function ouvrirDemandeCertificationStructure(input: {
+  entrepriseId: string;
+  recruteurId: string;
+  type: TypeOrganisation;
+  cheminIfu: string | null;
+  cheminAgrement: string | null;
+  cheminStatuts: string | null;
+}): Promise<string> {
+  return appeler<string>('fn_ouvrir_demande_certification_structure', {
+    p_entreprise: input.entrepriseId,
+    p_recruteur: input.recruteurId,
+    p_type: input.type,
+    p_chemin_ifu: input.cheminIfu,
+    p_chemin_agrement: input.cheminAgrement,
+    p_chemin_statuts: input.cheminStatuts,
+  });
+}
+
+/** Numéro auquel envoyer le code WhatsApp (empreinte seule en base). Lève une erreur lisible sinon. */
+export function demanderCodeTelephoneRecruteur(recruteurId: string, empreinte: string, dureeSecondes: number): Promise<string> {
+  return appeler<string>('fn_demander_code_telephone_recruteur', {
+    p_recruteur: recruteurId, p_empreinte: empreinte, p_duree_secondes: dureeSecondes,
+  });
+}
+
+/** Vrai si le code est bon et le numéro toujours celui du compte (5 essais par code). */
+export function confirmerCodeTelephoneRecruteur(recruteurId: string, empreinte: string): Promise<boolean> {
+  return appeler<boolean>('fn_confirmer_code_telephone_recruteur', { p_recruteur: recruteurId, p_empreinte: empreinte });
+}
+
+/** Résultat de la lecture de la pièce d'identité du responsable (Agent #1a). */
+export async function enregistrerIdentiteRecruteur(recruteurId: string, conforme: boolean): Promise<void> {
+  await appeler<null>('fn_enregistrer_identite_recruteur', { p_recruteur: recruteurId, p_conforme: conforme });
 }
 
 export async function deciderDemandeCertification(

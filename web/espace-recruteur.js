@@ -3,6 +3,7 @@
 // analyse multi-CV (DT-041), avis (DT-042) et assistant d'aide (#14).
 import { blocAvisPublies, blocMonAvis } from './avis.js';
 import { installerChat } from './chat-aide.js';
+import { capturerPiece } from './capture-guidee.js';
 import {
   associerFichiersAuxNumeros,
   LIBELLES_STATUTS_COMMANDE,
@@ -473,7 +474,11 @@ function afficherTete(d) {
   );
 }
 
-/** R1 : photos du RCCM et de l'IFU, envoyées dans l'espace privé, puis lues par l'Agent #6. */
+/**
+ * Certification (R1, DT-053, DT-059) : 1) régler la certification ; 2) vérifier le responsable du
+ * compte (email, numéro WhatsApp, pièce d'identité) ; 3) pièces de la structure : attestation IFU
+ * pour une entreprise, agrément (ou procès-verbal) et statuts pour une ONG ou une association.
+ */
 function blocCertification(d) {
   const c = d.certification;
   // DT-053 : la vérification se règle avant l'envoi des pièces, au tarif du pays déclaré.
@@ -483,43 +488,188 @@ function blocCertification(d) {
     regler.addEventListener('click', () => commander('certif_entreprise', regler));
     return [
       element('p', { classe: 'surtitre' }, 'Étape 1 sur 3 · régler la certification'),
-      element('h2', { id: 'titre-tete' }, 'Certifiez votre entreprise pour publier vos offres'),
+      element('h2', { id: 'titre-tete' }, 'Certifiez votre structure pour publier vos offres'),
       element('p', {}, tarif
-        ? `La vérification de votre RCCM et de votre IFU coûte ${formatMontant(tarif.prix, tarif.devise)}, au tarif du pays déclaré. Elle se règle avant l’envoi des pièces et n’est pas remboursée ; une pièce à corriger se renvoie sans nouveau paiement.`
-        : 'La vérification de votre RCCM et de votre IFU se règle avant l’envoi des pièces. Elle n’est pas remboursée ; une pièce à corriger se renvoie sans nouveau paiement.'),
+        ? `La vérification coûte ${formatMontant(tarif.prix, tarif.devise)}, au tarif du pays déclaré. Elle se règle avant l’envoi des pièces et n’est pas remboursée ; une pièce à corriger se renvoie sans nouveau paiement.`
+        : 'La vérification se règle avant l’envoi des pièces. Elle n’est pas remboursée ; une pièce à corriger se renvoie sans nouveau paiement.'),
       element('div', { classe: 'actions' }, regler),
-      element('p', { classe: 'detail' }, 'Ensuite : photos de l’extrait RCCM et de l’attestation IFU. Le recruteur doit figurer parmi les dirigeants.'),
+      element('p', { classe: 'detail' }, 'Ensuite : vérification de votre identité (pièce, numéro WhatsApp, email), puis l’attestation IFU de l’entreprise, ou l’agrément et les statuts d’une ONG ou d’une association.'),
     ];
   }
-  const entrees = ['rccm', 'ifu'].map((type) => element('input', { id: `piece-${type}`, type: 'file', accept: 'image/jpeg,image/png,image/webp', capture: 'environment' }));
+  const v = d.verification ?? {};
+  if (!(v.emailVerifie && v.telephoneVerifie && v.identiteVerifiee)) return blocResponsable(d, v);
+  return blocPiecesStructure(d, c);
+}
+
+/** Étape 2 (DT-059) : la personne qui ouvre le compte est vérifiée ; c'est la condition non négociable. */
+function blocResponsable(d, v) {
+  const etat = (ok) => (ok ? 'vérifié' : 'à faire');
+  const parties = [
+    element('p', { classe: 'surtitre' }, 'Étape 2 sur 3 · vérifier votre identité'),
+    element('h2', { id: 'titre-tete' }, 'Nous vérifions la personne qui ouvre le compte'),
+    listePuces([
+      `Email : ${etat(v.emailVerifie)}`,
+      `Numéro WhatsApp : ${etat(v.telephoneVerifie)}`,
+      `Pièce d’identité (CNI ou passeport) : ${etat(v.identiteVerifiee)}`,
+    ]),
+  ];
+  if (!v.emailVerifie) {
+    parties.push(element('p', { classe: 'detail' }, 'Votre email sera vérifié à votre prochaine connexion par code.'));
+  }
+  if (!v.telephoneVerifie) parties.push(blocTelephoneResponsable(d));
+  else if (!v.identiteVerifiee) parties.push(blocPieceResponsable());
+  return parties;
+}
+
+function blocTelephoneResponsable(d) {
   const zone = element('div', { classe: 'resultat', 'aria-live': 'polite' });
-  const envoyer = element('button', { type: 'submit', classe: 'action' }, c?.statut === 'a_corriger' ? 'Renvoyer mes pièces' : 'Envoyer mes pièces');
+  if (!d.recruteur?.telephone) {
+    return element('p', {}, 'Ajoutez d’abord votre numéro WhatsApp dans « Mon profil » (format international, ex. +221770000000).');
+  }
+  const demander = element('button', { type: 'button', classe: 'action secondaire' }, 'Recevoir le code par WhatsApp');
+  const saisie = element('input', { id: 'code-responsable', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: '5', pattern: '[0-9]{5}' });
+  const confirmer = element('button', { type: 'submit', classe: 'action' }, 'Confirmer mon numéro');
+  demander.addEventListener('click', async () => {
+    demander.disabled = true;
+    const r = await appeler('recruteur/responsable-telephone-code', {}, 'recruteur');
+    afficherMessage(zone, r.ok ? r.corps.message : r.corps.erreur ?? 'Envoi impossible pour le moment.', r.ok ? 'succes' : 'erreur');
+    demander.disabled = false;
+  });
   const formulaire = element('form', { novalidate: true },
-    element('label', { for: 'piece-rccm' }, 'Extrait du RCCM (photo nette de la page entière)'), entrees[0],
-    element('label', { for: 'piece-ifu' }, 'Attestation IFU (photo nette)'), entrees[1],
-    element('div', { classe: 'actions' }, envoyer), zone);
+    element('p', {}, `Un code de 5 chiffres part par WhatsApp au ${d.recruteur.telephone}.`),
+    element('div', { classe: 'actions' }, demander),
+    element('label', { for: 'code-responsable' }, 'Code reçu (5 chiffres)'), saisie,
+    element('div', { classe: 'actions' }, confirmer), zone);
   formulaire.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const fichiers = entrees.map((x) => x.files?.[0]);
-    const manquant = entrees.find((x, i) => !fichiers[i]);
+    if (!/^[0-9]{5}$/.test(saisie.value.trim())) {
+      afficherMessage(zone, 'Le code a 5 chiffres.');
+      return saisie.focus();
+    }
+    confirmer.disabled = true;
+    const r = await appeler('recruteur/responsable-telephone-confirmer', { code: saisie.value.trim() }, 'recruteur');
+    if (r.ok) return charger();
+    afficherMessage(zone, r.corps.erreur ?? 'Vérification impossible pour le moment.');
+    confirmer.disabled = false;
+  });
+  return formulaire;
+}
+
+/** Pièce du responsable : même appareil photo guidé que le candidat (caméra arrière, cadre). */
+function blocPieceResponsable() {
+  const photos = new Map();
+  const zone = element('div', { classe: 'resultat', 'aria-live': 'polite' });
+  const choix = (valeur, libelle, coche) => element('label', { classe: 'choix' },
+    element('input', { type: 'radio', name: 'piece-responsable', value: valeur, checked: coche }), ` ${libelle}`);
+  const boutons = {
+    cni_recto: element('button', { type: 'button', classe: 'action secondaire' }, 'Photographier le recto'),
+    cni_verso: element('button', { type: 'button', classe: 'action secondaire' }, 'Photographier le verso'),
+    passeport: element('button', { type: 'button', classe: 'action secondaire', hidden: true }, 'Photographier la page avec votre photo'),
+  };
+  const envoyer = element('button', { type: 'submit', classe: 'action' }, 'Envoyer ma pièce');
+  const typePiece = () => (formulaire.querySelector('input[name="piece-responsable"]:checked')?.value === 'passeport' ? 'passeport' : 'cni');
+  const formulaire = element('form', { novalidate: true },
+    element('p', {}, 'Votre pièce doit porter le nom et les prénoms de votre compte. Prenez-la à plat, sans reflet, dans le cadre.'),
+    element('fieldset', {}, element('legend', {}, 'Pièce'), choix('cni', 'Carte nationale d’identité', true), choix('passeport', 'Passeport', false)),
+    element('div', { classe: 'actions' }, boutons.cni_recto, boutons.cni_verso, boutons.passeport),
+    element('div', { classe: 'actions' }, envoyer), zone);
+  formulaire.addEventListener('change', () => {
+    const passeport = typePiece() === 'passeport';
+    boutons.cni_recto.hidden = passeport;
+    boutons.cni_verso.hidden = passeport;
+    boutons.passeport.hidden = !passeport;
+  });
+  for (const [type, bouton] of Object.entries(boutons)) {
+    bouton.addEventListener('click', async () => {
+      const r = await capturerPiece(type);
+      if (!r) return;
+      if (r.erreur) return afficherMessage(zone, r.erreur);
+      photos.set(type, r.blob);
+      bouton.textContent = `${bouton.textContent.replace(/ ✓$/, '')} ✓`;
+      afficherMessage(zone, '');
+    });
+  }
+  formulaire.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const type = typePiece();
+    const faces = type === 'passeport' ? ['passeport'] : ['cni_recto', 'cni_verso'];
+    if (faces.some((f) => !photos.has(f))) {
+      return afficherMessage(zone, type === 'passeport' ? 'Photographiez la page avec votre photo.' : 'Photographiez le recto et le verso de la carte.');
+    }
+    envoyer.disabled = true;
+    afficherMessage(zone, 'Envoi des photos…', 'succes');
+    try {
+      const depot = await appeler('recruteur/responsable-identite-depot', { typePiece: type, format: 'jpeg' }, 'recruteur');
+      if (!depot.ok) throw new Error(depot.corps.erreur ?? 'Envoi impossible pour le moment.');
+      await envoyerFichier(depot.corps.recto.urlDepot, depot.corps.recto.typeMime, photos.get(faces[0]));
+      if (depot.corps.verso) await envoyerFichier(depot.corps.verso.urlDepot, depot.corps.verso.typeMime, photos.get(faces[1]));
+      afficherMessage(zone, 'Lecture de votre pièce… cela peut prendre une minute.', 'succes');
+      const corps = { typePiece: type, recto: { chemin: depot.corps.recto.chemin, source: 'camera_guidee' } };
+      if (depot.corps.verso) corps.verso = { chemin: depot.corps.verso.chemin, source: 'camera_guidee' };
+      const r = await appeler('recruteur/responsable-identite-soumettre', corps, 'recruteur');
+      if (!r.ok) throw new Error(r.corps.erreur ?? 'Vérification impossible pour le moment.');
+      if (r.corps.etat === 'conforme') return charger();
+      afficherMessage(zone, r.corps.message);
+      envoyer.disabled = false;
+    } catch (err) {
+      afficherMessage(zone, err instanceof Error ? err.message : 'Envoi impossible pour le moment.');
+      envoyer.disabled = false;
+    }
+  });
+  return formulaire;
+}
+
+/** Étape 3 (DT-059) : IFU pour une entreprise (plus de RCCM) ; agrément et statuts pour une ONG. */
+function blocPiecesStructure(d, c) {
+  const zone = element('div', { classe: 'resultat', 'aria-live': 'polite' });
+  const choix = (valeur, libelle, coche) => element('label', { classe: 'choix' },
+    element('input', { type: 'radio', name: 'type-structure', value: valeur, checked: coche }), ` ${libelle}`);
+  const ong = d.verification?.typeOrganisation === 'association_ong';
+  const entree = (id) => element('input', { id, type: 'file', accept: 'image/jpeg,image/png,image/webp', capture: 'environment' });
+  const entrees = { ifu: entree('piece-ifu'), agrement: entree('piece-agrement'), statuts: entree('piece-statuts') };
+  const champsEntreprise = element('div', {}, element('label', { for: 'piece-ifu' }, 'Attestation IFU (photo nette)'), entrees.ifu);
+  const champsOng = element('div', { hidden: !ong },
+    element('label', { for: 'piece-agrement' }, 'Agrément, récépissé ou procès-verbal d’ouverture (photo nette)'), entrees.agrement,
+    element('label', { for: 'piece-statuts' }, 'Statuts (photo nette de la première page)'), entrees.statuts);
+  champsEntreprise.hidden = ong;
+  const envoyer = element('button', { type: 'submit', classe: 'action' }, c?.statut === 'a_corriger' ? 'Renvoyer mes pièces' : 'Envoyer mes pièces');
+  const formulaire = element('form', { novalidate: true },
+    element('fieldset', {}, element('legend', {}, 'Votre structure'), choix('entreprise', 'Entreprise', !ong), choix('association_ong', 'ONG ou association', ong)),
+    champsEntreprise, champsOng,
+    element('div', { classe: 'actions' }, envoyer), zone);
+  const typeStructure = () => (formulaire.querySelector('input[name="type-structure"]:checked')?.value === 'association_ong' ? 'association_ong' : 'entreprise');
+  formulaire.addEventListener('change', (e) => {
+    if (e.target?.name !== 'type-structure') return;
+    champsEntreprise.hidden = typeStructure() !== 'entreprise';
+    champsOng.hidden = typeStructure() !== 'association_ong';
+  });
+  formulaire.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const type = typeStructure();
+    const noms = type === 'entreprise' ? ['ifu'] : ['agrement', 'statuts'];
+    const fichiers = noms.map((n) => entrees[n].files?.[0]);
+    const manquant = noms.find((n, i) => !fichiers[i]);
     if (manquant) {
-      afficherMessage(zone, 'Ajoutez la photo du RCCM et celle de l’IFU.');
-      return manquant.focus();
+      afficherMessage(zone, type === 'entreprise' ? 'Ajoutez la photo de l’attestation IFU.' : 'Ajoutez la photo de l’agrément et celle des statuts.');
+      return entrees[manquant].focus();
     }
     const formats = fichiers.map((f) => ({ 'image/jpeg': 'jpeg', 'image/png': 'png', 'image/webp': 'webp' })[f.type]);
-    if (formats.some((f) => !f) || formats[0] !== formats[1]) {
-      return afficherMessage(zone, 'Les deux pièces doivent être des photos du même format (JPEG, PNG ou WebP).');
+    if (formats.some((f) => !f) || formats.some((f) => f !== formats[0])) {
+      return afficherMessage(zone, 'Les pièces doivent être des photos du même format (JPEG, PNG ou WebP).');
     }
     if (fichiers.some((f) => f.size > TAILLE_MAX_CV)) return afficherMessage(zone, 'Chaque photo doit faire 10 Mo au plus.');
     envoyer.disabled = true;
     afficherMessage(zone, 'Envoi des photos…', 'succes');
     try {
-      const depot = await appeler('recruteur/certification-depot', { format: formats[0] }, 'recruteur');
+      const depot = await appeler('recruteur/certification-depot', { type, format: formats[0] }, 'recruteur');
       if (!depot.ok) throw new Error(depot.corps.erreur ?? 'Envoi impossible pour le moment.');
-      await envoyerFichier(depot.corps.rccm.urlDepot, depot.corps.rccm.typeMime, fichiers[0]);
-      await envoyerFichier(depot.corps.ifu.urlDepot, depot.corps.ifu.typeMime, fichiers[1]);
-      afficherMessage(zone, 'Lecture du registre et vérification de l’IFU… cela peut prendre une minute.', 'succes');
-      const r = await appeler('recruteur/certification-soumettre', { rccm: depot.corps.rccm.chemin, ifu: depot.corps.ifu.chemin }, 'recruteur');
+      const corps = { type };
+      for (const [i, n] of noms.entries()) {
+        await envoyerFichier(depot.corps[n].urlDepot, depot.corps[n].typeMime, fichiers[i]);
+        corps[n] = depot.corps[n].chemin;
+      }
+      afficherMessage(zone, type === 'entreprise' ? 'Vérification de l’IFU sur le site officiel… cela peut prendre une minute.' : 'Lecture de vos documents… cela peut prendre une minute.', 'succes');
+      const r = await appeler('recruteur/certification-soumettre', corps, 'recruteur');
       if (!r.ok) throw new Error(r.corps.erreur ?? 'Vérification impossible pour le moment.');
       await charger();
     } catch (err) {
@@ -528,9 +678,9 @@ function blocCertification(d) {
     }
   });
   return [
-    element('p', { classe: 'surtitre' }, c ? LIBELLES_CERTIF[c.statut] ?? c.statut : 'Étape 2 sur 3 · pièces de l’entreprise'),
-    element('h2', { id: 'titre-tete' }, c?.statut === 'en_cours' ? 'Vos pièces sont en cours de vérification' : 'Certifiez votre entreprise pour publier vos offres'),
-    element('p', {}, 'Le pays de facturation et le droit de publier viennent du registre vérifié : extrait RCCM et attestation IFU de l’entreprise. Le recruteur doit figurer parmi les dirigeants.'),
+    element('p', { classe: 'surtitre' }, c ? LIBELLES_CERTIF[c.statut] ?? c.statut : 'Étape 3 sur 3 · pièces de la structure'),
+    element('h2', { id: 'titre-tete' }, c?.statut === 'en_cours' ? 'Vos pièces sont en cours de vérification' : 'Certifiez votre structure pour publier vos offres'),
+    element('p', {}, 'Entreprise : le numéro IFU, vérifié sur le site officiel de l’administration fiscale, suffit. ONG ou association : agrément (ou procès-verbal d’ouverture) et statuts. Le nom doit être celui déclaré à l’inscription.'),
     c?.motifs?.length ? listePuces(c.motifs) : null,
     c ? element('p', { classe: 'detail' }, `Responsable : ${c.responsable} · demande du ${formatDate(c.le)}${c.decideLe ? ` · décision du ${formatDate(c.decideLe)}` : ''}`) : null,
     c?.statut === 'en_cours' ? null : formulaire,

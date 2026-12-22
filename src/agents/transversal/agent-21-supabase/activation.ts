@@ -76,7 +76,65 @@ export async function noterSollicitation(campagneId: string, candidatId: string,
   return data === true;
 }
 
-export async function cloturerCampagneActivation(id: string, envoyes: number, echecs: number): Promise<void> {
-  const { error } = await getSupabaseClient().rpc('fn_cloturer_campagne', { p_campagne: id, p_envoyes: envoyes, p_echecs: echecs });
+export async function cloturerCampagneActivation(id: string, envoyes: number, echecs: number, simulations = 0): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('fn_cloturer_campagne', {
+    p_campagne: id, p_envoyes: envoyes, p_echecs: echecs, p_simulations: simulations,
+  });
   if (error) throw error;
+}
+
+/**
+ * Issue d'une sollicitation après l'envoi (A5, contrôle des agents du 20/12/2026) : seule une
+ * sollicitation livrée écarte le candidat des relances pendant 14 jours.
+ */
+export async function issueSollicitation(campagneId: string, candidatId: string, issue: 'livree' | 'simulee' | 'echec'): Promise<void> {
+  const { error } = await getSupabaseClient()
+    .rpc('fn_issue_sollicitation', { p_campagne: campagneId, p_candidat: candidatId, p_issue: issue });
+  if (error) throw error;
+}
+
+// ---------------------------------------------------------------------------
+// Contre-audit de la PR n° 10 : reprise des destinataires en échec (3 essais au plus) et
+// résultat de la campagne (réussie, partielle, échec, simulée, sans cible).
+// ---------------------------------------------------------------------------
+
+export type ResultatCampagne = 'reussie' | 'partielle' | 'echec' | 'simulee' | 'aucune_cible';
+
+export interface EtatCampagne {
+  destinataires: number;
+  livrees: number;
+  echecs: number;
+  simulations: number;
+  enCours: number;
+  /** Envois commencés depuis moins d'une heure sans issue notée (un autre passage envoie peut-être). */
+  enCoursRecents: number;
+  aReprendre: number;
+}
+
+/** Cibles de la campagne : nouveaux destinataires du segment et destinataires à reprendre. */
+export async function ciblesCampagne(campagneId: string, delaiJours: number, limite: number): Promise<CibleActivation[]> {
+  const { data, error } = await getSupabaseClient().rpc('fn_cibles_campagne', {
+    p_campagne: campagneId, p_delai_jours: delaiJours, p_limite: limite,
+  });
+  if (error) throw error;
+  return ((data as { candidat_id: string; email: string; telephone: string }[] | null) ?? [])
+    .map((r) => ({ candidatId: r.candidat_id, email: r.email, telephone: r.telephone }));
+}
+
+export async function etatCampagne(campagneId: string): Promise<EtatCampagne> {
+  const { data, error } = await getSupabaseClient().rpc('fn_bilan_campagne', { p_campagne: campagneId });
+  if (error) throw error;
+  const b = (data ?? {}) as Record<string, unknown>;
+  const n = (k: string) => Number(b[k] ?? 0);
+  return {
+    destinataires: n('destinataires'), livrees: n('livrees'), echecs: n('echecs'),
+    simulations: n('simulations'), enCours: n('enCours'), enCoursRecents: n('enCoursRecents'), aReprendre: n('aReprendre'),
+  };
+}
+
+/** Clôt la campagne ; compteurs recalculés en base ; rend son résultat. */
+export async function cloturerCampagneBilan(campagneId: string): Promise<ResultatCampagne> {
+  const { data, error } = await getSupabaseClient().rpc('fn_cloturer_campagne_bilan', { p_campagne: campagneId });
+  if (error) throw error;
+  return data as ResultatCampagne;
 }

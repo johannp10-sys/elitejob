@@ -22,7 +22,14 @@ export type TypePiece =
   | 'casier_judiciaire'
   // Pièces de l'entreprise (R1, audit du 19/12/2026) : rangées sous l'identifiant de l'entreprise.
   | 'rccm'
-  | 'ifu';
+  | 'ifu'
+  // DT-059 (21/12/2026) : papiers d'une ONG ou d'une association, et pièce d'identité du
+  // responsable du compte recruteur (rangée sous l'identifiant de son compte).
+  | 'agrement'
+  | 'statuts'
+  | 'responsable_cni_recto'
+  | 'responsable_cni_verso'
+  | 'responsable_passeport';
 
 export type FormatPiece = 'jpeg' | 'png' | 'webp' | 'pdf' | 'docx';
 
@@ -48,6 +55,11 @@ export const FORMATS_ACCEPTES: Record<TypePiece, FormatPiece[]> = {
   casier_judiciaire: IMAGES,
   rccm: IMAGES,
   ifu: IMAGES,
+  agrement: IMAGES,
+  statuts: IMAGES,
+  responsable_cni_recto: IMAGES,
+  responsable_cni_verso: IMAGES,
+  responsable_passeport: IMAGES,
 };
 
 export class PieceRefuseeError extends Error {}

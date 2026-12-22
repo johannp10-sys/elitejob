@@ -46,3 +46,53 @@ export async function lireDernieresDeclarationsCv(candidatId: string): Promise<D
   if (error) throw new Error(`fn_dernieres_declarations_cv : ${error.message}`);
   return (data as DeclarationsCv | null) ?? null;
 }
+
+export interface AnalyseCvPersistee {
+  secteurs: string[];
+  competences: string[];
+  typesContrat: string[];
+  localisations: string[];
+  paysCibles: string[];
+  scoreProfil: number;
+  niveauSeniorite?: string;
+  cheminCv?: string;
+  diplomes: DiplomeDeclare[];
+  experiences: ExperienceDeclaree[];
+}
+
+export type IssueEcritureAnalyse = 'enregistree' | 'depassee';
+
+/**
+ * A3 (contrôle des agents du 20/12/2026) : profil, score, séniorité et déclarations du CV écrits
+ * en une seule transaction ; si une écriture échoue, rien ne change.
+ * Contre-audit de la PR n° 10 : avec la version du dépôt, rien n'est écrit si un CV plus récent a
+ * été déposé entre-temps (« depassee »).
+ */
+export async function enregistrerAnalyseCv(
+  candidatId: string,
+  a: AnalyseCvPersistee,
+  versionCv?: number
+): Promise<IssueEcritureAnalyse> {
+  const params = {
+    p_candidat: candidatId,
+    p_secteurs: a.secteurs,
+    p_competences: a.competences,
+    p_types_contrat: a.typesContrat,
+    p_localisations: a.localisations,
+    p_pays_cibles: a.paysCibles,
+    p_score_profil: a.scoreProfil,
+    p_niveau_seniorite: a.niveauSeniorite ?? null,
+    p_chemin_cv: a.cheminCv ?? null,
+    p_diplomes: a.diplomes,
+    p_experiences: a.experiences,
+  };
+  if (versionCv === undefined) {
+    const { error } = await getSupabaseClient().rpc('fn_enregistrer_analyse_cv', params);
+    if (error) throw new Error(`fn_enregistrer_analyse_cv : ${error.message}`);
+    return 'enregistree';
+  }
+  const { data, error } = await getSupabaseClient().rpc('fn_enregistrer_analyse_cv_version', { ...params, p_version: versionCv });
+  if (error) throw new Error(`fn_enregistrer_analyse_cv_version : ${error.message}`);
+  if (data !== 'enregistree' && data !== 'depassee') throw new Error('fn_enregistrer_analyse_cv_version : issue illisible');
+  return data;
+}

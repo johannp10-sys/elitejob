@@ -1,15 +1,16 @@
 import type { EnvoyeurEmail } from './email';
 import { envoyeurEmailParDefaut } from './fournisseurs';
-import { EnvoyeurMessageInterne, envoyeurMessageInterneSimule } from './messagerie';
+import { EnvoyeurMessageInterne, envoyeurMessageInterneParDefaut, type IssueMessageInterne } from './messagerie';
 
 export type { EnvoyeurEmail } from './email';
 export { envoyeurEmailSimule } from './email';
 export * from './fournisseurs';
-export type { EnvoyeurMessageInterne } from './messagerie';
-export { envoyeurMessageInterneSimule } from './messagerie';
+export type { EnvoyeurMessageInterne, IssueMessageInterne, ContexteMessageInterne } from './messagerie';
+export { envoyeurMessageInterneSimule, envoyeurMessageInterneParDefaut } from './messagerie';
 
 export interface NotificationRecommandationOffre {
   candidatId: string;
+  offreId: string; // une recommandation par candidat et par offre (A5)
   titre: string;
   secteur: string;
   localisation: string | null;
@@ -20,24 +21,26 @@ export interface NotificationRecommandationOffre {
   lienExterne: string | null;
 }
 
-// Agent #11 : pousse une offre recommandée en messagerie interne (gratuit,
-// tous paliers). La date limite de soumission est toujours visible.
+// Agent #11 : dépose une offre recommandée dans la messagerie interne du candidat (gratuit,
+// tous paliers). La date limite de soumission est toujours visible. Une même offre n'est
+// déposée qu'une fois par candidat (A5) : la seconde fois, 'deja_depose'.
 export async function notifierRecommandationOffre(
   input: NotificationRecommandationOffre,
-  envoyeur: EnvoyeurMessageInterne = envoyeurMessageInterneSimule
-): Promise<void> {
+  envoyeur: EnvoyeurMessageInterne = envoyeurMessageInterneParDefaut
+): Promise<IssueMessageInterne> {
   const dateLimite = input.dateLimiteSoumission
     ? `Date limite de soumission : ${input.dateLimiteSoumission.toISOString().slice(0, 10)}`
     : "Date limite de soumission : non précisée par l'offre";
   const lieu = input.localisation ? `${input.localisation} (${input.pays})` : input.pays;
 
-  await envoyeur.envoyer(
+  return envoyeur.envoyer(
     input.candidatId,
     `Offre recommandée : ${input.titre}`,
     `Une offre correspond à votre profil (compatibilité ${input.scoreCompatibilite}/100).\n\n` +
       `${input.titre} — ${input.secteur} — ${lieu}\n` +
       `${dateLimite}` +
-      (input.lienExterne ? `\nLien : ${input.lienExterne}` : '')
+      (input.lienExterne ? `\nLien : ${input.lienExterne}` : ''),
+    { origine: 'recommandation_offre', offreId: input.offreId }
   );
 }
 

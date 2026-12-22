@@ -170,6 +170,21 @@ export function comparerAvecInscription(
   return ecarts;
 }
 
+// Responsable d'un compte recruteur (DT-059, 21/12/2026) : il ne déclare que son nom et ses
+// prénoms. Le nom déclaré doit être le nom de naissance ou le nom d'époux lu sur la pièce ; les
+// prénoms, les mêmes (ordre et accents ignorés).
+export function comparerAvecResponsable(
+  identite: IdentiteReconstituee,
+  declare: { nom: string; prenoms: string }
+): string[] {
+  const ecarts: string[] = [];
+  const nom = texteNormalise(declare.nom);
+  const nomsPiece = [identite.nom, identite.nomEpoux].filter((n): n is string => !!n).map((n) => texteNormalise(n));
+  if (!nom || !nomsPiece.includes(nom)) ecarts.push('nom');
+  if (!identite.prenoms || jetons(identite.prenoms) !== jetons(declare.prenoms)) ecarts.push('prénoms');
+  return ecarts;
+}
+
 // Correction à appliquer à l'inscription d'après la pièce, ou null si elle est déjà alignée :
 // civilité déduite (Mme si « epse » sur la pièce, sinon Mlle pour une femme) et, pour une
 // « Mme », nom de l'époux lu sur la pièce. Le statut matrimonial n'est jamais concerné.

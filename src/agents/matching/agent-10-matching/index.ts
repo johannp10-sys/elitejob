@@ -7,7 +7,7 @@ import {
 } from '../../transversal/agent-21-supabase';
 import { ScoreurCompatibilite, scoreurCompatibiliteSimule } from './scoreur-ia';
 import { creerScoreurCompatibiliteIA } from './scoreur-deepseek';
-import { ConsentementAnalyseIAAbsentError, estAnalyseIAEnAttente } from '../../transversal/agent-22-deepseek';
+import { ConsentementAnalyseIAAbsentError, TacheIAEnAttenteError, estAnalyseIAEnAttente } from '../../transversal/agent-22-deepseek';
 
 export type { ScoreurCompatibilite } from './scoreur-ia';
 export { scoreurCompatibiliteSimule } from './scoreur-ia';
@@ -96,7 +96,11 @@ export async function matcherOffre(
         candidat,
         scoreCompatibilite: await scoreurCompatibiliteSimule.scorer(offre, candidat),
         moteur: 'formule',
-        repli: erreur instanceof ConsentementAnalyseIAAbsentError ? 'analyse IA non autorisée pour ce profil' : 'IA indisponible',
+        repli: erreur instanceof ConsentementAnalyseIAAbsentError
+          ? 'analyse IA non autorisée pour ce profil'
+          : erreur instanceof TacheIAEnAttenteError && erreur.raison === 'reponse_insuffisante'
+            ? 'réponse IA invalide (score absent ou hors de 0 à 100)'
+            : 'IA indisponible',
       });
     }
   }

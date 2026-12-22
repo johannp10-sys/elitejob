@@ -63,11 +63,15 @@ export async function verifierExperience(
   }
 
   const donnees = resultat.donnees ?? {};
+  const employeur = donnees.nomEntreprise?.trim()
+    ? { employeurAttestation: { nom: donnees.nomEntreprise.trim(), pays: donnees.paysEmployeur ?? null } }
+    : {};
 
   if (donneesCv.declarations) {
     const comparaison = comparerExperience(donnees, donneesCv.declarations);
-    if (comparaison.statut !== 'valide' || !donnees.paysEmployeur) return comparaison;
-    return { ...comparaison, propositionTariffCountry: { pays: donnees.paysEmployeur, source: 'attestation' } };
+    if (comparaison.statut !== 'valide') return comparaison;
+    if (!donnees.paysEmployeur) return { ...comparaison, ...employeur };
+    return { ...comparaison, ...employeur, propositionTariffCountry: { pays: donnees.paysEmployeur, source: 'attestation' } };
   }
 
   if (
@@ -126,9 +130,10 @@ export async function verifierExperience(
     return {
       niveau: 3,
       statut: 'valide',
+      ...employeur,
       propositionTariffCountry: { pays: donnees.paysEmployeur, source: 'attestation' },
     };
   }
 
-  return { niveau: 3, statut: 'valide' };
+  return { niveau: 3, statut: 'valide', ...employeur };
 }

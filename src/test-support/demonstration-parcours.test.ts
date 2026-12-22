@@ -9,6 +9,9 @@ import { traiterRequeteEspaces, creerCertificationEntreprise, type DependancesEs
 import { recommanderCandidats } from '../agents/matching/agent-12-recommandation-candidats';
 import { matcherOffre, scoreurCompatibiliteSimule } from '../agents/matching/agent-10-matching';
 import { creerRouteurDeTest } from '../agents/transversal/agent-22-deepseek/routeur-de-test';
+import { envoyerCodeTelephoneResponsable, verifierEtEnregistrerPieceResponsable } from '../agents/verification/agent-6-certif-recruteur';
+import type { StockagePieces } from '../agents/transversal/agent-21-supabase';
+import { jpegDeTaille } from './fichiers-de-test';
 
 // Démonstration de bout en bout demandée par l'audit du 19/12/2026 (plan de correction,
 // « Première démonstration attendue ») : deux comptes neufs ; l'entreprise fait vérifier ses pièces,
@@ -19,7 +22,7 @@ import { creerRouteurDeTest } from '../agents/transversal/agent-22-deepseek/rout
 // (36 migrations rejouées), les contrôles de l'Agent #6, le pré-filtre SQL du Matching, la facture,
 // la confirmation de paiement et le recalcul du palier par la base.
 // Simulé (interventions à remplacer en recette, voir COMPTE_RENDU_CORRECTIONS.md) : l'email du code
-// (intercepté), le stockage des photos RCCM/IFU, la lecture IA des pièces, le site officiel de l'IFU,
+// (intercepté), le stockage des photos (IFU, pièce du responsable), la lecture IA des pièces, le site officiel de l'IFU,
 // la notification de l'agrégateur (rejouée par la vraie fonction de confirmation), le score IA du
 // Matching (scoreur simulé) et le dépôt des pièces du candidat (niveaux validés écrits en base).
 
@@ -28,11 +31,16 @@ let db: PGlite;
 let deps: DependancesEspaces;
 const codes: { email: string; code: string }[] = [];
 let prochainCode = 100000;
-
-const RCCM = {
-  lisible: true, numero: 'BF-OUA-2019-B-1234', denomination: 'BITS GENIUS SARL', formeJuridique: 'SARL',
-  dirigeants: [{ nom: 'Ouédraogo', prenoms: 'Awa Mariam' }], suspicionFalsification: false, motif: null,
+const messagesWhatsApp: { numero: string; texte: string }[] = [];
+const photos = new Map<string, Uint8Array>();
+// Stockage des pièces en mémoire (aucun accès réseau).
+const stockage: StockagePieces = {
+  async deposer(chemin, octets) { photos.set(chemin, octets); },
+  async lienTemporaire(chemin) { return `https://stockage.elitejob.test/${chemin}`; },
+  async telecharger(chemin) { const f = photos.get(chemin); if (!f) throw new Error('introuvable'); return f; },
+  async lienDepot(chemin) { return `https://stockage.elitejob.test/depot/${chemin}`; },
 };
+
 const IFU = { lisible: true, numero: '00012345X', denomination: 'Bits Genius', radie: false, suspicionFalsification: false, motif: null };
 const EMAIL = 'awa.ouedraogo@bitsgenius.bf';
 
@@ -91,7 +99,17 @@ before(async () => {
   deps = {
     genererCode: () => String(prochainCode++),
     envoyerCode: async (n) => { codes.push({ email: n.email, code: n.code }); },
+    stockage,
     services: {
+      // Responsable (DT-059) : code WhatsApp capturé ici, pièce lue par un lecteur fictif.
+      envoyerCodeResponsable: (r) => envoyerCodeTelephoneResponsable(r, {
+        envoyeur: { envoyer: async (numero, texte) => { messagesWhatsApp.push({ numero, texte }); } },
+        genererCode: () => '24680',
+      }),
+      verifierPieceResponsable: (p) => verifierEtEnregistrerPieceResponsable(p.recruteurId, p.dossier, p.declare, {
+        lire: async () => ({ lisible: true, confiance: 0.97, nom: 'OUEDRAOGO', prenoms: 'Awa', lieuNaissance: 'Ouagadougou', sexe: 'F', suspicionFalsification: false }),
+      }),
+      preparerDepotResponsable: async (r, type) => ({ chemin: `${r}/${type}/${randomUUID()}.jpeg`, urlDepot: 'https://stockage.elitejob.test/depot', typeMime: 'image/jpeg' }) as never,
       preparerDepotEntreprise: async (entrepriseId, type) => ({
         chemin: `${entrepriseId}/${type}/${randomUUID()}.jpeg`,
         urlDepot: 'https://stockage.elitejob.test/depot',
@@ -100,7 +118,7 @@ before(async () => {
       certifierEntreprise: creerCertificationEntreprise({
         lirePiece: async () => undefined,
         documentPourLecture: async ({ chemin }) => ({ url: `https://stockage.elitejob.test/${chemin}` }),
-        certification: { routeur: creerRouteurDeTest([RCCM, IFU]).deps, ifuEnLigne: { verifier: async () => 'actif' } },
+        certification: { routeur: creerRouteurDeTest([IFU]).deps, ifuEnLigne: { verifier: async () => 'actif' } },
       }),
     },
     recommander: (offreId) => recommanderCandidats(offreId, {
@@ -149,28 +167,48 @@ test('démonstration : inscription, certification, offre, profil anonyme, révé
   }, session);
   assert.notEqual(offreAvant.statut, 201, 'aucune offre avant la certification');
 
-  // 4. Certification payée avant la vérification (DT-053), au tarif du pays déclaré ; puis dépôt
-  //    RCCM + IFU depuis l'espace, lecture par l'Agent #6, décision enregistrée.
-  const depot = await appel('/api/recruteur/certification-depot', { format: 'jpeg' }, session);
+  // 4. Responsable du compte (DT-059) : email confirmé par le code de connexion ; numéro WhatsApp
+  //    confirmé par un code ; pièce d'identité photographiée, relue et comparée au compte.
+  const profil = await appel('/api/recruteur/profil', { telephone: '+22670000001' }, session);
+  assert.equal(profil.statut, 200, JSON.stringify(profil.corps));
+  assert.equal((await appel('/api/recruteur/responsable-telephone-code', {}, session)).statut, 200);
+  assert.equal(messagesWhatsApp.at(-1)?.numero, '+22670000001');
+  assert.equal((await appel('/api/recruteur/responsable-telephone-confirmer', { code: '24680' }, session)).statut, 200);
+  const photosCni = await appel('/api/recruteur/responsable-identite-depot', { typePiece: 'cni', format: 'jpeg' }, session);
+  assert.equal(photosCni.statut, 200, JSON.stringify(photosCni.corps));
+  photos.set(photosCni.corps.recto.chemin, jpegDeTaille(1600, 1000, 1));
+  photos.set(photosCni.corps.verso.chemin, jpegDeTaille(1600, 1000, 2));
+  const piece = await appel('/api/recruteur/responsable-identite-soumettre', {
+    typePiece: 'cni',
+    recto: { chemin: photosCni.corps.recto.chemin, source: 'camera_guidee' },
+    verso: { chemin: photosCni.corps.verso.chemin, source: 'camera_guidee' },
+  }, session);
+  assert.equal(piece.corps.etat, 'conforme', JSON.stringify(piece.corps));
+  const verification = (await appel('/api/recruteur/espace', {}, session)).corps.verification;
+  assert.deepEqual(verification, { emailVerifie: true, telephoneVerifie: true, identiteVerifiee: true, typeOrganisation: null });
+
+  // 5. Certification payée avant la vérification (DT-053), au tarif du pays déclaré ; puis dépôt
+  //    de l'attestation IFU (plus de RCCM, DT-059), lecture par l'Agent #6, décision enregistrée.
+  const depot = await appel('/api/recruteur/certification-depot', { type: 'entreprise', format: 'jpeg' }, session);
   assert.equal(depot.statut, 200, JSON.stringify(depot.corps));
-  const nonPayee = await appel('/api/recruteur/certification-soumettre', { rccm: depot.corps.rccm.chemin, ifu: depot.corps.ifu.chemin }, session);
+  const nonPayee = await appel('/api/recruteur/certification-soumettre', { type: 'entreprise', ifu: depot.corps.ifu.chemin }, session);
   assert.equal(nonPayee.statut, 402, 'vérification refusée tant que la certification n’est pas payée');
   const certification = await appel('/api/recruteur/commande', { produits: ['certif_entreprise'] }, session);
   assert.equal(certification.statut, 200, JSON.stringify(certification.corps));
   await confirmerPaiement(certification.corps.facture.commandeId);
-  const soumis = await appel('/api/recruteur/certification-soumettre', { rccm: depot.corps.rccm.chemin, ifu: depot.corps.ifu.chemin }, session);
+  const soumis = await appel('/api/recruteur/certification-soumettre', { type: 'entreprise', ifu: depot.corps.ifu.chemin }, session);
   assert.equal(soumis.statut, 200, JSON.stringify(soumis.corps));
   assert.equal(soumis.corps.statut, 'certifiee', JSON.stringify(soumis.corps));
   let espace = (await appel('/api/recruteur/espace', {}, session)).corps;
   assert.equal(espace.entreprise.certifiee, true);
   assert.equal(espace.certification.statut, 'certifiee');
 
-  // 5. Abonnement : facture calculée par la base, paiement confirmé par l'agrégateur (rejoué).
+  // 6. Abonnement : facture calculée par la base, paiement confirmé par l'agrégateur (rejoué).
   const commande = await appel('/api/recruteur/commande', { produits: ['abonnement_bronze'] }, session);
   assert.equal(commande.statut, 200, JSON.stringify(commande.corps));
   await confirmerPaiement(commande.corps.facture.commandeId);
 
-  // 6. Offre publiée, puis recherche : le profil remonte, anonyme.
+  // 7. Offre publiée, puis recherche : le profil remonte, anonyme.
   const offre = await appel('/api/recruteur/offre', {
     titre: 'Conducteur de travaux', secteur: 'BTP et génie civil', typeContrat: 'CDI', pays: 'BF',
     localisation: 'Ouagadougou', description: 'Chantier de 18 mois, équipe de 40 personnes.',
@@ -185,7 +223,7 @@ test('démonstration : inscription, certification, offre, profil anonyme, révé
     assert.ok(!visible.includes(secret), `identité masquée avant révélation (${secret})`);
   }
 
-  // 7. Révélation, décomptée du quota de l'abonnement.
+  // 8. Révélation, décomptée du quota de l'abonnement.
   const revele = await appel('/api/recruteur/reveler', { candidatId: candidat }, session);
   assert.equal(revele.statut, 200, JSON.stringify(revele.corps));
   assert.equal(revele.corps.revele, true, JSON.stringify(revele.corps));
@@ -194,7 +232,7 @@ test('démonstration : inscription, certification, offre, profil anonyme, révé
       where r.candidat_id = $1 and e.nom = 'Société Bits Genius'`, [candidat]).then(Number);
   assert.equal(await debits(), 1);
 
-  // 8. Reconnexion (nouveau code, nouvelle session) : coordonnées retrouvées, aucun second débit.
+  // 9. Reconnexion (nouveau code, nouvelle session) : coordonnées retrouvées, aucun second débit.
   const session2 = await seConnecter();
   // Nouveau code email vérifié (la session signée peut être identique si elle expire à la même seconde).
   assert.notEqual(codes[codes.length - 1].code, codes[codes.length - 2].code);

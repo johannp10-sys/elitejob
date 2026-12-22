@@ -64,7 +64,7 @@ async function confirmerCv(
   contexte: ContexteNiveau1,
   cv?: ConfirmationCv
 ): Promise<ResultatVerificationNiveau> {
-  const commun = { niveau: 1 as const, correctionCivilite: base.correctionCivilite };
+  const commun = { niveau: 1 as const, correctionCivilite: base.correctionCivilite, pieceConforme: true };
 
   if (!cv) {
     return { ...commun, statut: 'en_attente', motifBlocage: 'CV requis : le niveau 1 confirme aussi le CV' };
@@ -123,5 +123,5 @@ async function confirmerCv(
 
   // CV cohérent : niveau 1 validé. Les fautes ne bloquent jamais (règle A4) ; elles sont
   // signalées dans le rapport.
-  return { ...base, ...(rapportCv.fautes.length > 0 ? { rapportCv } : {}) };
+  return { ...base, pieceConforme: true, ...(rapportCv.fautes.length > 0 ? { rapportCv } : {}) };
 }

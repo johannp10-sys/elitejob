@@ -34,7 +34,7 @@ const PARAMS: ParametresAppel = {
   jsonMode: true,
 };
 
-test('client : requête correcte (URL, Bearer, modèle, JSON mode, image)', async () => {
+test('client : requête correcte (URL, Bearer, modèle, JSON mode, sans réflexion, image)', async () => {
   const appels: Array<{ url: string; init: RequestInit }> = [];
   const fetchImpl = (async (url: string, init: RequestInit) => {
     appels.push({ url, init });
@@ -66,6 +66,7 @@ test('client : requête correcte (URL, Bearer, modèle, JSON mode, image)', asyn
   assert.equal(corps.model, 'deepseek-flash');
   assert.deepEqual(corps.response_format, { type: 'json_object' });
   assert.equal(corps.temperature, 0);
+  assert.deepEqual(corps.thinking, { type: 'disabled' }, 'mode réflexion désactivé (activé par défaut sur deepseek-flash)');
   assert.equal(corps.messages[0].content[1].type, 'image_url');
   assert.deepEqual(r, { contenu: '{"ok":true}', usage: { promptTokens: 12, completionTokens: 3 } });
 });

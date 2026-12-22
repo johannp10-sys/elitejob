@@ -26,7 +26,7 @@ test('seuil par défaut : seuls les candidats >= 70 sont notifiés, tous paliers
   const dependances: DependancesRecommandationOffres = {
     chargerOffre: async () => offre(new Date('2026-10-15T00:00:00Z')),
     matcher: async () => [resultat('a', 90), resultat('b', 70), resultat('c', 69)],
-    notifier: async (n) => { notifications.push(n); },
+    notifier: async (n) => { notifications.push(n); return 'depose'; },
   };
 
   const notifies = await recommanderOffre('o1', {}, dependances);
@@ -42,7 +42,7 @@ test('offre introuvable : aucune notification', async () => {
   const notifies = await recommanderOffre('x', {}, {
     chargerOffre: async () => null,
     matcher: async () => { appels++; return []; },
-    notifier: async () => { appels++; },
+    notifier: async () => { appels++; return 'depose'; },
   });
   assert.deepEqual(notifies, []);
   assert.equal(appels, 0);
@@ -50,9 +50,9 @@ test('offre introuvable : aucune notification', async () => {
 
 test('le message affiche la date limite, ou indique qu\'elle n\'est pas précisée', async () => {
   const messages: string[] = [];
-  const envoyeur = { envoyer: async (_id: string, _s: string, m: string) => { messages.push(m); } };
+  const envoyeur = { envoyer: async (_id: string, _s: string, m: string) => { messages.push(m); return 'depose' as const; } };
   const base = {
-    candidatId: 'a', titre: 'T', secteur: 'S', localisation: null, pays: 'CI',
+    candidatId: 'a', offreId: 'o1', titre: 'T', secteur: 'S', localisation: null, pays: 'CI',
     scoreCompatibilite: 80, lienExterne: null,
   };
 
