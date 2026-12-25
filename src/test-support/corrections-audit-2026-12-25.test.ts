@@ -481,6 +481,7 @@ test('Avoir déplacé : dans un panier, seule la ligne que l’avoir payait n’
        from transactions t where commande_id = $1`, [panier])).rows;
   for (const l of lignes) assert.equal(l.livre, Number(l.avoir) === 0);
   assert.equal(lignes.filter((l) => l.livre).length, 1);
+  assert.equal((await appel('candidat', c, 'paiement-verifier', { commandeId: panier })).corps.renduEnAvoir !== undefined, true, 'le client est prévenu, même sans argent à rendre');
   const rendu = lignes.filter((l) => !l.livre).reduce((s, l) => s + Number(l.du) - Number(l.avoir), 0);
   assert.equal(await nombre(`select sum(montant) as v from avoirs where candidat_id = $1 and origine = 'avoir_deja_utilise'`, [c]), rendu);
 });
@@ -793,6 +794,20 @@ async function demande(r: { recruteurId: string; entrepriseId: string }, pendant
     cheminIfu: 'x', cheminAgrement: null, cheminStatuts: null, paysDeclare: 'SN', rccm,
   });
 }
+
+test('Un IFU ou un RCCM non confirmé, puis une certification sur papiers (ONG), ne bloque pas le vrai titulaire', async () => {
+  const [x, y] = [await pretACertifier('squat-x@batir.sn'), await pretACertifier('squat-y@batir.sn')];
+  const numero = 'NE-NIM-01-2023-B12-00077';
+  const verifier = async (r: { entrepriseId: string; recruteurId: string }, type: string, v: Record<string, unknown>) => {
+    const d = await un<string>(`select fn_ouvrir_demande_certification_structure($1, $2, $3, 'x', 'x', 'x') as v`, [r.entrepriseId, r.recruteurId, type]);
+    return un<boolean>(`select fn_enregistrer_verification_demande($1, 'Bâtir SA', 'SN', $2::jsonb) as v`, [d, JSON.stringify(v)]);
+  };
+  await verifier(x, 'entreprise', { certifiee: false, ifu: 'SQUAT777', rccm: numero });
+  await verifier(x, 'association_ong', { certifiee: true });
+  assert.equal(await estCertifiee(x.entrepriseId), true);
+  assert.equal(await verifier(y, 'entreprise', { certifiee: true, ifu: 'SQUAT777', rccm: numero, ifuStatut: 'actif' }), true);
+  assert.equal(await estCertifiee(y.entrepriseId), true);
+});
 
 test('Numéro RCCM confirmé : gardé sur la fiche par la vraie demande, et réservé à ce compte', async () => {
   const [a, b] = [await pretACertifier('rccm-c@batir.sn'), await pretACertifier('rccm-d@batir.sn')];

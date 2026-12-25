@@ -11,6 +11,7 @@ import {
   dirigeantCorrespondant,
   evaluerDossier,
   interpreterIfu,
+  numeroRccmSaisi,
   interpreterRccm,
   creerVerificateurIfuOfficiel,
   domaineGouvernemental,
@@ -212,6 +213,26 @@ test('#6 : lien imprimé : seulement sous une page de vérification connue, jama
   assert.equal((await essayer('https://dgi.bf/verification/verification-ifu?ifu=00012345X')).statut, 'actif');
   assert.equal((await essayer('https://www.dgi.bf/verification/verification-ifu/00012345X')).statut, 'actif');
   assert.equal((await essayer('https://dgi.bf/verification/verification-ifu?ifu=1', 'https://dgi.bf/?s=x')).statut, 'non_disponible', 'redirection ailleurs');
+});
+
+test('#6 : lien imprimé : quand la page connue est l’accueil du site (Sénégal), seul l’accueil sans paramètre est accepté', async () => {
+  const services = async () => [{ type: 'verification_ifu' as const, domaine: 'e-ninea.ansd.sn', urlVerification: 'https://e-ninea.ansd.sn/' }];
+  for (const lien of ['https://e-ninea.ansd.sn/actualites/recherche?q=1234567+MA+SOCIETE+actif', 'https://e-ninea.ansd.sn/?q=1234567', 'https://e-ninea.ansd.sn/%2e%2e%2frecherche']) {
+    const vus: string[] = [];
+    const v = creerVerificateurIfuOfficiel({
+      services, recherche: null, routeur: creerRouteurDeTest([{ trouve: true, numeroAffiche: '1234567', denomination: 'MA SOCIETE', actif: true }]).deps,
+      requeteur: async (url) => { vus.push(url); throw new Error('panne'); },
+    });
+    assert.equal(await v.verifier('SN', '1234567', { denomination: 'Ma Société', lienVerification: lien }), 'non_disponible');
+    assert.ok(!vus.includes(lien), lien);
+  }
+});
+
+test('#6 : numéro RCCM saisi : écritures courantes acceptées, autre pays refusé', () => {
+  for (const [saisie, attendu] of [
+    [' rccm-ne-nim-01-2021-b12-01617', 'NE-NIM-01-2021-B12-01617'], ['RCCM : NE NIM 01 2021 B12 01617', 'NE-NIM-01-2021-B12-01617'],
+    ['NI-NIA-2003-B-0586', 'NI-NIA-2003-B-0586'], ['RCCM -NI-NIM-2003-B1013', 'NI-NIM-2003-B1013'], ['BF-OUA-2019-B-1234', null], ['NE', null], ['x'.repeat(61), null], [null, null],
+  ] as const) assert.equal(numeroRccmSaisi(saisie, 'NE'), attendu, String(saisie));
 });
 
 test('#6 : page de vérification d\'un pays trouvée par recherche (domaine gouvernemental seulement)', async () => {
@@ -428,6 +449,8 @@ test('#6 : Niger : numéro non confirmé par l’OHADA, ou d’une autre entrepr
     ['numéro inventé par l’IA', FICHE_NE, LIGNE_NE.replace(NUMERO_NE, autreNumero), 'non_disponible'],
     ['numéro d’une autre entreprise', { ...FICHE_NE, denomination: 'AUTRE SARL' }, LIGNE_NE.replace('SAHEL MINING', 'AUTRE'), 'registre_introuvable'],
     ['aucun résultat', { trouve: false, denomination: null, numeroRccm: null, actif: null }, 'Aucun résultat', 'registre_introuvable'],
+    ['numéro plus long affiché', FICHE_NE, LIGNE_NE.replace(NUMERO_NE, `${NUMERO_NE}0`), 'non_disponible'],
+    ['nom lu sur une autre ligne', FICHE_NE, `<td>AUTRE SARL</td><td>${NUMERO_NE}</td><td>Immatriculée</td>${'<td>divers mots</td>'.repeat(60)}<td>SAHEL MINING SARL</td>`, 'non_disponible'],
     ['état non dit', { ...FICHE_NE, actif: null }, LIGNE_NE, 'non_disponible'],
   ] as const) assert.equal((await verifierNiger(dossier, reponse, page)).statut, attendu, cas);
   const etranger = 'TG-LFW-01-2010-B12-01504';

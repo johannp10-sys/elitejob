@@ -130,6 +130,9 @@ test('F2 : message au retour de paiement selon le statut relu chez l’agrégate
   assert.match(rendu.texte, /avoir/);
   assert.match(rendu.texte, /21.900/);
   assert.doesNotMatch(rendu.texte, /votre service est actif/);
+  const rienVerse = messagePaiementVerifie('reussi', 0);
+  assert.match(rienVerse.texte, /pas activé/);
+  assert.doesNotMatch(rienVerse.texte, /ajoutés/);
   assert.match(messagePaiementVerifie('en_attente').texte, /inutile de payer une seconde fois/);
   assert.equal(messagePaiementVerifie(null), null);
 });
