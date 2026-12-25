@@ -45,6 +45,20 @@ Deux choses distinctes : les **logs techniques** (pannes, pour le dépannage, da
   - L'adresse IP ne fixe jamais le tarif (règle existante, CLAUDE.md §2).
 - **Limites avec les agents voisins** : #18 fait les statistiques commerciales, #20 surveille la santé et le coût de l'IA ; ils liront le journal de #28 sans le recopier.
 
+### Filigrane et code QR sur les profils (idée de Patrick du 25/12/2026)
+
+> « Mettre des filigranes sur les profils des candidats ou des codes QR : si le recruteur l'envoie à quelqu'un d'autre, on va voir l'origine. »
+
+- **Filigrane visible**, répété en travers de la fiche, à l'écran et dans le PDF : entreprise, date et heure, numéro d'exemplaire. Présent aussi sur les profils anonymes.
+- **Code QR** propre à chaque exemplaire : adresse Elite Job avec un jeton aléatoire, sans aucune donnée du candidat dedans. La page ouverte dit à quelle entreprise l'exemplaire a été remis, à quelle date, et si la certification est toujours valable ; jamais le nom ni les contacts du candidat.
+- **Chaque lecture du code QR est notée par #28** (date, heure, adresse IP, pays estimé) ; alerte si l'exemplaire est lu depuis plusieurs endroits.
+- **Numéro d'exemplaire** écrit aussi en petit dans la fiche et dans les propriétés du PDF, pour retrouver l'origine si le code QR est coupé. Recherche par numéro dans la console.
+- Marque posée par le serveur, jamais par la page : le PDF livré ne contient pas de version sans marque.
+- Limite : le dispositif dissuade et permet de remonter à l'origine ; il n'empêche pas de recopier les informations à la main ni de rogner l'image.
+- À donner à l'Agent #19 : interdiction de transmettre un profil, à écrire dans les CGU des recruteurs.
+
+Contrôle : deux recruteurs, même candidat = deux exemplaires différents, chacun rattaché au bon recruteur ; PDF imprimé puis photographié, code encore lisible ; page du code QR relue champ par champ (aucune identité) ; jeton inventé refusé ; fiche lisible sur téléphone malgré le filigrane.
+
 Contrôle : parcours complet joué de bout en bout, puis frise comparée action par action ; nombre de connectés vérifié avec 200 sessions simultanées ; candidat sans aucune action, candidat supprimé ; changement d'adresse pendant une session = une seule ligne avec l'ancienne et la nouvelle, même adresse = aucune ligne, adresse annoncée par le navigateur ignorée ; un test par action listée (une action = une ligne exacte) ; une action refusée est notée aussi ; tentative de modifier ou d'effacer une ligne refusée ; aucune donnée interdite dans le journal ; un visiteur non connecté est compté, jamais nommé.
 
 ## Lot 5 : audit de sécurité
