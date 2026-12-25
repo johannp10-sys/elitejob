@@ -61,6 +61,26 @@ Contrôle : deux recruteurs, même candidat = deux exemplaires différents, chac
 
 Contrôle : parcours complet joué de bout en bout, puis frise comparée action par action ; nombre de connectés vérifié avec 200 sessions simultanées ; candidat sans aucune action, candidat supprimé ; changement d'adresse pendant une session = une seule ligne avec l'ancienne et la nouvelle, même adresse = aucune ligne, adresse annoncée par le navigateur ignorée ; un test par action listée (une action = une ligne exacte) ; une action refusée est notée aussi ; tentative de modifier ou d'effacer une ligne refusée ; aucune donnée interdite dans le journal ; un visiteur non connecté est compté, jamais nommé.
 
+## Décisions du chef de projet (25/12/2026)
+
+Choix techniques pris sans attendre une question ; Patrick peut en retirer un d'un mot.
+
+| N° | Décision | Lot |
+|---|---|---|
+| 1 | Recherche trop précise : âge exact jamais affiché ; une recherche qui ne laisse qu'un ou deux profils le signale et masque les critères les plus identifiants | 2 |
+| 2 | Aspiration de la CVthèque : plafond de recherches et de profils vus par jour et par compte (réglable en console), alerte #28 | 2 |
+| 3 | Arrêt d'urgence en console, séparément pour paiements, IA, inscriptions et révélations ; chaque usage noté au journal | 1 |
+| 4 | Alerte au titulaire du compte par email : connexion depuis un nouvel appareil ou un nouveau pays | 1 |
+| 5 | Perte de l'adresse email : procédure de récupération du compte par la pièce d'identité, contrôlée par l'équipe et notée au journal | 3 |
+| 6 | Faux document découvert après coup : retrait de la certification, recruteurs ayant révélé le profil prévenus, page du code QR passée à « non valable » | 3 |
+| 7 | Demande d'accès ou de suppression des données par un candidat : export et effacement depuis la console, preuve gardée | 3 |
+| 8 | Réclamations : un canal unique, un numéro de dossier et un délai de réponse suivis en console | 3 |
+| 9 | Sauvegarde : restauration réellement essayée avant l'ouverture, pas seulement configurée | 6 |
+
+Les points 4 à 8 sont d'abord vérifiés dans le code : ce qui existe déjà est réutilisé.
+
+**Revue de début de lot** : avant de coder, chaque lot est relu du point de vue du candidat, du recruteur, de l'équipe et du fraudeur ; les manques trouvés sont apportés avec leur solution, dans le rapport.
+
 ## Lot 5 : audit de sécurité
 
 Placé après le dernier lot de code, pour auditer ce qui sera vraiment mis en ligne, et avant la mise en ligne.
