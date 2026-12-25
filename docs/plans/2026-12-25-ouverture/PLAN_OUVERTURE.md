@@ -1,0 +1,62 @@
+# Plan d'exécution jusqu'à l'ouverture (Sénégal et Côte d'Ivoire)
+
+> Rédigé le 25/12/2026. Statut : **proposé, en attente de l'OK de Patrick**. Audit de sécurité ajouté à sa demande le 25/12/2026.
+> Détail des lots 2 à 4 : `docs/plans/2026-12-25-agents-tables-matching/`.
+
+## Lots
+
+| Lot | Contenu | Skills |
+|---|---|---|
+| 1. Socle | Logs structurés (numéro de suivi, route, code d'erreur, données personnelles masquées) ; carte `ARCHITECTURE.md` à jour et test qui échoue si une table ou une migration y manque ; tests automatiques sur GitHub ; limites par adresse IP et pour l'IA gratuite ; suppression des pièces après 2 ans ; lancement de l'expiration des avoirs | superpowers (TDD), engineering:documentation |
+| 2. CVthèque | T2 (CV en données) puis T2b (recherche à filtres) | supabase-postgres-best-practices, superpowers, design:design-critique |
+| 3. Certification | Les 27 corrections (Plan 1, A3) ; CGU soumises à Patrick | superpowers |
+| 4. Offres et matching | T3 et T4 | engineering:system-design, supabase-postgres-best-practices |
+| 5. Audit de sécurité | Voir ci-dessous | claude-security, finecomb, supabase |
+| 6. Mise en ligne | Préproduction AWS, second passage de sécurité, alarmes, sauvegardes, retour arrière, ouverture | engineering:deploy-checklist |
+
+## Lot 5 : audit de sécurité
+
+Placé après le dernier lot de code, pour auditer ce qui sera vraiment mis en ligne, et avant la mise en ligne.
+Reprend aussi les points déjà notés dans `SECURITE_A_TRAITER_EN_FIN_DE_PROJET.md`.
+
+**Passage A, sur le code et la base (lecture seule)**
+1. Connexion : codes par email, sessions, application d'authentification, blocage d'un compte par un tiers.
+2. Droits : un candidat, un recruteur ou un membre de l'équipe ne peut ni lire ni modifier ce qui n'est pas à lui.
+3. Anonymat : aucune donnée d'identité dans les réponses de l'API avant révélation, recherche à filtres comprise.
+4. Paiement : fausse notification, montant modifié, rejeu, service sans paiement.
+5. Pièces d'identité et casier : espace privé, liens temporaires, suppression.
+6. IA : CV piégé contenant des instructions, données envoyées au fournisseur, dépense provoquée.
+7. Base : RLS, droits des fonctions, clé du serveur.
+8. Secrets et dépendances : dépôt et son historique, paquets vulnérables.
+
+**Passage B, sur la préproduction (lot 6)** : droits AWS, coffre de secrets, en-têtes, limites d'appels, contenu des logs, essais d'intrusion sur notre seule préproduction, avec des données fictives.
+
+**Livrables** : rapport PDF ici et sur GitHub, défauts classés par gravité et preuve pour chacun ; corrections avec un test chacune ; nouveau contrôle après correction.
+
+**Condition pour ouvrir** : aucun défaut critique ou important restant.
+
+## Contrôle de chaque lot
+
+1. Test écrit avant le code, puis suite complète, types et lint.
+2. Casses volontaires et rejeu sur un vrai PostgreSQL.
+3. Relecture par un second regard.
+4. Fiche de suivi à jour, rapport d'exécution, puis lot suivant seulement si tout est vert.
+
+Accord de Patrick demandé pour : une règle métier, une dépense, un envoi dans Supabase, la mise en ligne.
+
+## Risques suivis
+
+| Risque | Action |
+|---|---|
+| Comptes Meta, Brevo et PayDunya au nom de Patrick, délais externes | À ouvrir pendant les lots 1 à 4 |
+| Aucune CGU publiée : aucune inscription possible | Textes soumis pendant le lot 3 |
+| Supabase gratuit : mise en pause, pas de sauvegarde automatique | Offre payante avant le premier client |
+
+## Suivi
+
+| Étape | État |
+|---|---|
+| Corrections de l'audit du 25/12 | Fait, migration à envoyer |
+| T1 : métiers et diplômes | Fait, liste à relire |
+| Lot 1 : socle | Prêt à démarrer |
+| Lots 2 à 6 | À faire |
