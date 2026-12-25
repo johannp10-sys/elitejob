@@ -45,7 +45,7 @@
 
 **Décisions**
 
-- [ ] 25. Migrations 45, 46 et 47 : accord d'envoi — Patrick
+- [ ] 25. Migrations 45, 46 et 47 : accord d'envoi — Patrick (**envoi suspendu** : 45 et 46 à corriger d'abord, points 34, 36 et 37)
 - [ ] 26. Liste des métiers et diplômes à relire — Patrick
 - [ ] 27. Recours humain sur un rejet définitif — Patrick
 - [ ] 28. Devis Verifdiploma et Smile ID — Patrick
@@ -58,7 +58,26 @@
 - [ ] 32. Activer sa 2FA et son empreinte sur `/admin` — Patrick
 - [ ] 33. Relier `elitejob.online` à la nouvelle plateforme — Claude
 
+**Contre-audit ChatGPT Astra (25/12/2026)**
+
+- [ ] 34. Bloquant : double paiement de la certification d'entreprise — Claude
+- [ ] 35. Bloquant : entreprise certifiée sans preuve de l'IFU — Claude
+- [ ] 36. Identité du recruteur validée après un changement de nom — Claude
+- [ ] 37. Diplômes abandonnés ou en cours comptés comme obtenus — Claude
+
 # Détail des règles
+
+## Contre-audit ChatGPT Astra : constats rejoués (corrections en attente de l'accord de Patrick)
+
+Source : `docs/audits/2026-12-25-05596de4/` sur la branche `codex/controle-agents-2026-12-20` (commit `6fe0fab`), version auditée `05596de4`. Rejoué le 25/12/2026 sur `6ead703`, dans une copie séparée.
+
+| N° | Rejeu | Correction prévue |
+|---|---|---|
+| 34 | Confirmé, dans les deux ordres : 2 paiements, 49 800 F, 0 anomalie, 0 avoir. Le palier candidat, lui, donne bien un avoir. Le rapport d'exécution DT-062 (limite 2) était faux pour la certification d'entreprise | `fn_confirmer_paiement` : décision sérialisée par entreprise ; second encaissement = une anomalie et un avoir ; ouverture refusée si une autre commande de certification a déjà une page ouverte. Vérifier aussi abonnement et révélation |
+| 35 | Confirmé : « trouvé » sans nom ni activité donne « actif ». Le numéro doit déjà figurer sur la page ; nom différent et activité fausse sont bien refusés | Numéro et dénomination lus et concordants exigés, tous deux présents sur la page ; activité inconnue = en attente, sauf site connu pour ne jamais l'afficher (réglage par service officiel) |
+| 36 | Confirmé en base : nom changé, puis réponse tardive de l'ancien nom, identité vérifiée | La décision porte la version du nom et du dépôt examinés ; dépassée = nouvelle lecture |
+| 37 | Confirmé, 5 cas faux sur 7. Aucune fonction de l'application ne s'en sert encore | Statut par diplôme : obtenu, en cours, prévu, interrompu, incertain ; seul « obtenu » compte |
+
 
 ## Connexion des comptes et accès du super-administrateur (lot 1)
 
