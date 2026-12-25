@@ -12,5 +12,5 @@ Mise à jour à chaque étape terminée, avant de commencer la suivante.
 | 6 | Lot 2 : 5 essais à la console | Fait le 25/12/2026 : C8 passé, y compris 50 essais simultanés | même fichier de tests |
 | 7 | Lot 3 : révélation aux entreprises certifiées | Fait le 25/12/2026 : C9 et C10 passés. Données fictives de 5 tests et du script de démonstration mises en règle | même fichier de tests |
 | 8 | Lot 4 : un IFU = un compte | Fait le 25/12/2026 : C11 passé, y compris trois demandes simultanées. 642 tests verts | même fichier de tests |
-| 9 | Lot 5 : clôture et rapport d'exécution | À faire | C12 à C14 |
+| 9 | Lot 5 : clôture, contrôle et rapport d'exécution | Fait le 25/12/2026 : C12 à C14 passés, 643 tests verts, 8 protections sabotées toutes détectées, simultanéité vérifiée sur PostgreSQL 16 | `EliteJob_Rapport_Execution_Corrections.pdf`, DT-062 |
 | 10 | Envoi de la migration dans Supabase | À faire, accord du fondateur requis | |

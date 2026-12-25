@@ -847,6 +847,21 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 - **À voir plus tard** : le coût estimé du journal IA utilise le prix hors pointe ; aux heures de pointe (1 h-4 h et 6 h-10 h UTC en semaine, d'après la page lue le 22/12/2026), le coût réel est double.
 - **Ce qui ferait revenir sur cette décision** : une tâche qui gagnerait à raisonner (rédaction longue) : activer la réflexion pour sa seule route, avec un plafond de jetons relevé.
 
+## DT-062 — Corrections de l'audit du 25/12/2026 : paiement, console, révélation, IFU
+
+- **Décisions du fondateur (25/12/2026)** : « un même numéro [IFU] ne peut pas servir plusieurs comptes » ; « un second paiement de la même commande devrait être refusé, par exemple un candidat gold ne doit pas être capable de payer la certification bronze ou argent ou même gold » ; Mali, Burkina Faso et Niger : ne rien changer.
+- **Constat** : audit du 25/12/2026 (`docs/audits/2026-12-25-ea29f173/`), points 1 à 4.
+- **Décision (codée)** :
+  1. **Paiement** : avant toute page, la base refuse une commande dont le service est déjà payé ou obtenu, ou dont le montant date d'avant un autre paiement (`fn_refus_paiement_commande`). Une seule page par commande : la page en attente est reprise, y compris pour deux clics simultanés. Agrégateur injoignable : aucune seconde page.
+  2. **Second encaissement malgré le refus** (page déjà ouverte chez l'agrégateur) : l'argent est déjà pris ; anomalie `double_paiement` et avoir automatique (DT-021), une seule fois.
+  3. **Console** : 5 essais au plus du code de l'application, comptés avant la vérification ; seule une nouvelle connexion par email débloque.
+  4. **Révélation** : entreprise certifiée et IFU non désactivé, par abonnement comme à l'unité ; revérifié à la confirmation du paiement (anomalie `entreprise_non_certifiee`, avoir). Les profils déjà révélés restent visibles.
+  5. **IFU** : pays + numéro normalisé, unique parmi les comptes certifiés (`entreprises.ifu_certifie`), gardé si la certification est retirée. Un numéro envoyé mais non certifié ne bloque personne.
+- **Défaut trouvé en chemin et corrigé** : `paiements.ts` et `cgu-ia.ts` relançaient l'objet d'erreur brut de Supabase ; les motifs de refus devenaient « service indisponible », et la révélation payante hors quota échouait.
+- **Migration** : `20261225010000_corrections_audit_20261225.sql` (45e), **à relire par le fondateur, non envoyée en base**.
+- **Tests** : `src/test-support/corrections-audit-2026-12-25.test.ts` ; contrôle de simultanéité sur un vrai PostgreSQL 16.
+- **Ce qui ferait revenir sur cette décision** : agrégateur dont le statut d'une page en attente ne se lit pas ; plusieurs recruteurs voulus pour une même entreprise (il faudrait alors plusieurs utilisateurs sur un compte, pas plusieurs comptes).
+
 ## Modèle d'entrée pour les futures décisions
 
 ```

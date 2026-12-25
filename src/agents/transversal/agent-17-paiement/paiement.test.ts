@@ -149,3 +149,14 @@ test('avoir qui couvre tout : facture réglée, aucune page de paiement ouverte'
   assert.equal(cv.lignes[0].montantAvoir, cv.lignes[0].montant);
   await assert.rejects(() => ouvrirPaiement(deps, cv), /réglée par avoir/);
 });
+
+test('DT-062 : page ouverte mais réservation non libérée (base en panne) : le client reçoit quand même sa page', async () => {
+  const f = await factureCv();
+  const depot: DepotPaiements = {
+    ...deps.depot,
+    reserverOuverture: async () => true,
+    libererOuverture: async () => { throw new Error('base en panne'); },
+  };
+  const { urlPaiement } = await ouvrirPaiement({ ...deps, depot }, f);
+  assert.match(urlPaiement, /^https:\/\//);
+});

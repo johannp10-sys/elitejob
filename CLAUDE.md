@@ -32,11 +32,13 @@ Le fondateur consulte un conseiller (Claude Cowork) qui lit ce dossier. Pour év
 
 - **DeepSeek Flash branché (DT-061, 22/12/2026)** : modèle `deepseek-flash`, adresse `https://api.deepseek.com` (déjà en place), mode réflexion désactivé à chaque appel ; clé à définir par le fondateur dans la variable d'environnement `DEEPSEEK_API_KEY` du serveur (Lambda, OCI), pas dans Supabase.
 
+- **Corrections de l'audit du 25/12/2026 (DT-062)**, branche `claude/corrections-audit-2026-12-25` : service déjà payé non repayable et une seule page de paiement par commande, 5 essais à la console, révélation réservée aux entreprises certifiées, un IFU = un compte. **Migration `20261225010000_corrections_audit_20261225.sql` (45e) à relire par le fondateur, NON envoyée en base** : le code de cette branche en a besoin, ne pas le mettre en ligne avant elle. Suivi : `docs/plans/2026-12-25-corrections-audit/`.
+
 - **Dossier de travail : `C:\dev\elitejob-claude`.** Le dossier OneDrive (`Documents\elite job\claude`) ne contient
   que des documents de référence et un `CLAUDE.md` de redirection ; les shells n'y écrivent pas de façon fiable.
 - **Base Supabase** (projet `gksmswmadsuxcznapwbh`, eu-west-1, DT-004, plan gratuit) : **44 migrations en base le 22/12/2026, aucune en attente** (les 3 de la PR #10 appliquées le 22/12/2026 et enregistrées par Supabase sous `20261222061224`, `20261222062011`, `20261222062019` ; les fichiers du dépôt ont été renommés à ces versions ; avant : 38 migrations poussées, les 9 du 19 et 20/12/2026, audit lots 1 à 5 puis DT-051 à DT-054, envoyées le 20/12/2026 sur accord du fondateur par le connecteur Supabase, empreinte de chaque fichier vérifiée ; la 29e, `20261218010000_espaces_connexion.sql`, espaces, multi-CV, avis et console, envoyée par le fondateur le 18/12/2026 ; les 9 du 17/12/2026 soir, envoyées par le fondateur : `20261217090000_verification_ifu.sql`, services officiels de vérification de l'IFU par pays + route `verification-ifu`, DT-037, proposition de schéma ; `20261217010000_routes_ia_cv_commentaires.sql`, quatre lignes de route IA : analyse de CV, filtre des commentaires, lecture RCCM et IFU ; `20261217020000_redactions.sql`, table des rédactions payantes + route du mail, proposition de schéma ; `20261217030000_faq_chatbots.sql`, fiches d'aide et questions ouvertes, proposition de schéma ; `20261217040000_pack_rh.sql`, simulations d'entretien + route des conseils, proposition de schéma ; `20261217050000_statistiques.sql`, historique IFU, fonctions de statistiques, de santé IA et de présence des employeurs + route `presence-entreprise`, proposition de schéma ; `20261217060000_sourcing.sql`, sources et référentiel des offres, sessions et purge + route `tri-offre`, proposition de schéma (les deux tables des rédactions et des simulations y gardent leur contenu quand une offre est purgée : `on delete set null`) ; `20261217070000_juridique.sql`, base juridique de #19 dans un schéma séparé + deux routes IA, proposition de schéma ; `20261217080000_activation.sql`, accords, campagnes et sollicitations de #25 + route `message-activation`, proposition de schéma ; toutes neuf envoyées en base par le fondateur le 17/12/2026)
   (les 11 premières le 06/11/2026, les 8 suivantes — lot 2 Finance, avoirs, étape 1 CGU/routeur IA — le 17/12/2026). Base sans
-  données clients (`grille_tarifaire` vide). `supabase db diff` est inutilisable (exige Docker, non installé) : vérifier
+  données clients (vérifié le 25/12/2026 ; `grille_tarifaire` et `grille_analyse_multi_cv` remplies, conformes à `GRILLE_TARIFAIRE_A_VALIDER.md`). `supabase db diff` est inutilisable (exige Docker, non installé) : vérifier
   l'alignement par `npx supabase migration list --remote` + `npx supabase db push --remote --dry-run`.
   ⚠️ Le plan gratuit met le projet en pause après quelques jours sans activité : le relancer par « Resume project » (gratuit) dans le tableau de bord avant tout envoi.
 - **Agents codés** : #21 (accès base), #19 (consentement non-remboursement seulement), #1 à #4 + #23 (certification),
@@ -110,7 +112,7 @@ AES ~23,9M). EliteJob ne garantit pas l'embauche ; le recruteur reste seul déci
 Valeurs initiales confirmées par le fondateur le 26/09/2026 (source : `CLAUDE_8.md`), reprises dans les migrations de prix ; l'Agent #17 peut être codé.
 
 ### Candidats — 4 paliers : Bronze (N1) < Argent (N2) < Or (N3) < Diamant (N4)
-- Prix par **palier pays** : `palier_1` = CI + SN ; `palier_2` = ML + BF + NE. Stockés dans `grille_tarifaire` (vide pour l'instant).
+- Prix par **palier pays** : `palier_1` = CI + SN ; `palier_2` = ML + BF + NE. Stockés dans `grille_tarifaire` (remplie, vérifiée le 25/12/2026).
   - Palier 1 (CI, SN) : Bronze 4 900 F · Argent 9 900 F · Or 16 900 F · Diamant 19 900 F.
   - Palier 2 (ML, BF, NE) : Bronze 2 900 F · Argent 5 900 F · Or 10 900 F · Diamant 13 900 F.
 - Lien grille ↔ visibilité : **non codé** (aucun code ne lit `grille_tarifaire` ni n'écrit `palier_paye`) ; ce sera le rôle de l'Agent #17.
@@ -179,7 +181,7 @@ sensibles (pièce d'identité, casier) autorisant l'analyse IA. **Non modélisé
 
 ## 7. Points ouverts
 
-1. **Montants Bronze/Argent/Or/Diamant** et abonnements recruteurs (grille vide) — à fournir par le fondateur.
+1. ~~Montants Bronze/Argent/Or/Diamant et abonnements recruteurs~~ : en base (vérifié le 25/12/2026).
 2. Prix « mail recruteur » (2 900 vs 3 900 F) ; devenir de lettre/pack complet.
 3. Seuil de compatibilité des recommandations (70 % proposé, non bloquant), cooldown marketing (2 semaines), signataires multiples.
 4. ~~Agrégateur de paiement~~ (PayDunya, DT-044) ; valeurs de `transactions.statut` / `moyen_paiement`.

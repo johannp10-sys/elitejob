@@ -133,7 +133,8 @@ export async function ouvrirPaiement(
     await deps.depot.enregistrerOuverture?.(facture.commandeId, ouvert.jeton ?? null, ouvert.urlPaiement);
     return { urlPaiement: ouvert.urlPaiement };
   } finally {
-    await deps.depot.libererOuverture?.(facture.commandeId);
+    // Sans effet sur le client si elle échoue : la réservation tombe d'elle-même après 60 secondes.
+    await deps.depot.libererOuverture?.(facture.commandeId).catch(() => undefined);
   }
 }
 

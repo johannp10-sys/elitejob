@@ -1,6 +1,6 @@
 # Corrections de l'audit du 25/12/2026 : plan d'exécution et plan de contrôle
 
-> État : **proposé, en attente du go du fondateur.** Aucun code écrit, rien envoyé dans Supabase.
+> État : **exécuté le 25/12/2026** (go du fondateur). Migration non envoyée dans Supabase. Rapport : `EliteJob_Rapport_Execution_Corrections.pdf`.
 > Source : `docs/audits/2026-12-25-ea29f173/` (rapport principal, points 1 à 4, et annexe Supabase).
 > Branche de travail prévue : `claude/corrections-audit-2026-12-25`, partie de `claude/project-thread-sn3aa8`.
 
