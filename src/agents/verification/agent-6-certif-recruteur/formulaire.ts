@@ -16,6 +16,9 @@ export type Requeteur = (
   init?: { methode?: 'GET' | 'POST'; corps?: string; cookies?: string[] }
 ) => Promise<ReponseHttp>;
 
+/** Place du numéro dans l'adresse d'un service public sans formulaire. */
+export const MARQUE_NUMERO = '{numero}';
+
 const DELAI_MS = 20_000;
 const TAILLE_MAX = 2 * 1024 * 1024;
 
@@ -45,7 +48,7 @@ export interface ChampFormulaire {
   valeur: string;
   type: string;
   indice: string;
-  /** Texte du <label for> du champ, s'il y en a un. */
+  /** Texte du <label for> du champ, sinon du <label> sans « for » placé juste avant lui. */
   libelle: string;
 }
 
@@ -53,6 +56,8 @@ export interface Formulaire {
   action: string;
   methode: 'GET' | 'POST';
   champs: ChampFormulaire[];
+  /** Bouton d'envoi nommé : un navigateur l'envoie avec le reste (exigé par l'annuaire IDU). */
+  bouton: { nom: string; valeur: string } | null;
 }
 
 function attribut(balise: string, nom: string): string | null {
@@ -80,15 +85,28 @@ export function formulairesDePage(html: string, base: string): Formulaire[] {
       if (pour) libelles.set(pour, l[2].replace(/<[^>]*>/g, ' ').trim());
     }
     const champs: ChampFormulaire[] = [];
-    for (const c of m[2].matchAll(/<input\b[^>]*>/gi)) {
+    let bouton: Formulaire['bouton'] = null;
+    let libelleAvant = '';
+    for (const c of m[2].matchAll(/<label\b([^>]*)>([\s\S]*?)<\/label>|<(?:input|button)\b[^>]*>/gi)) {
+      if (c[2] !== undefined) {
+        libelleAvant = attribut(c[1], 'for') ? '' : c[2].replace(/<[^>]*>/g, ' ').trim();
+        continue;
+      }
+      const estBouton = /^<button/i.test(c[0]);
+      if (estBouton || /^submit$/i.test(attribut(c[0], 'type') ?? '')) {
+        const nomBouton = attribut(c[0], 'name');
+        if (!bouton && nomBouton && /^submit$/i.test(attribut(c[0], 'type') ?? 'submit')) bouton = { nom: nomBouton, valeur: attribut(c[0], 'value') ?? '' };
+        continue;
+      }
       const nom = attribut(c[0], 'name');
       if (!nom) continue;
       const type = (attribut(c[0], 'type') ?? 'text').toLowerCase();
       if (['submit', 'button', 'image', 'reset', 'file', 'checkbox', 'radio'].includes(type)) continue;
       const indice = [nom, attribut(c[0], 'id'), attribut(c[0], 'placeholder'), attribut(c[0], 'aria-label')].filter(Boolean).join(' ');
-      champs.push({ nom, valeur: attribut(c[0], 'value') ?? '', type, indice, libelle: libelles.get(attribut(c[0], 'id') ?? '') ?? '' });
+      champs.push({ nom, valeur: attribut(c[0], 'value') ?? '', type, indice, libelle: libelles.get(attribut(c[0], 'id') ?? '') ?? (type === 'hidden' ? '' : libelleAvant) });
+      if (type !== 'hidden') libelleAvant = '';
     }
-    formulaires.push({ action, methode, champs });
+    formulaires.push({ action, methode, champs, bouton });
   }
   return formulaires;
 }
@@ -109,6 +127,11 @@ export function champRccm(f: Formulaire): string | null {
   return f.champs.find((c) => TEXTE.includes(c.type) && /rccm/i.test(`${c.indice} ${c.libelle}`))?.nom ?? null;
 }
 
+/** Le champ où saisir un numéro IDU (annuaire des entreprises de Côte d'Ivoire). */
+export function champIdu(f: Formulaire): string | null {
+  return f.champs.find((c) => TEXTE.includes(c.type) && /\bidu\b/i.test(`${c.indice} ${c.libelle}`))?.nom ?? null;
+}
+
 /** Formulaire de la page qui prend un numéro, ou null (aucun, ou test anti-robot). */
 export function formulaireDeVerification(
   html: string,
@@ -126,6 +149,7 @@ export function formulaireDeVerification(
 /**
  * Ouvre la page, remplit le numéro et soumet. Rend le texte de la réponse, ou null si la page
  * n'a pas de formulaire utilisable. L'adresse finale doit rester sur un domaine permis.
+ * Une adresse qui contient « {numero} » (service public sans formulaire) est lue directement.
  */
 export async function soumettreNumero(
   urlPage: string,
@@ -134,13 +158,18 @@ export async function soumettreNumero(
   requeteur: Requeteur,
   choisirChamp: (f: Formulaire) => string | null = champNumero
 ): Promise<string | null> {
+  if (urlPage.includes(MARQUE_NUMERO)) {
+    const directe = await requeteur(urlPage.replace(MARQUE_NUMERO, encodeURIComponent(numero)));
+    return directe.status >= 400 || !domainePermis(directe.url) || contientTestAntiRobot(directe.texte) ? null : directe.texte;
+  }
   const page = await requeteur(urlPage);
   if (page.status >= 400 || !domainePermis(page.url)) return null;
   const trouve = formulaireDeVerification(page.texte, page.url, choisirChamp);
   if (!trouve || !domainePermis(trouve.formulaire.action)) return null;
   const params = new URLSearchParams();
   for (const c of trouve.formulaire.champs) params.set(c.nom, c.nom === trouve.champ ? numero : c.valeur);
-  const { action, methode } = trouve.formulaire;
+  const { action, methode, bouton } = trouve.formulaire;
+  if (bouton) params.set(bouton.nom, bouton.valeur);
   const cible = methode === 'GET' ? `${action.split('?')[0]}?${params.toString()}` : action;
   const reponse = await requeteur(cible, { methode, corps: params.toString(), cookies: page.cookies });
   if (reponse.status >= 400 || !domainePermis(reponse.url)) return null;

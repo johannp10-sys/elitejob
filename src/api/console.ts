@@ -476,6 +476,10 @@ async function action(
       });
       return json(200, { ok: true });
 
+    // DT-066 : statut des entreprises tel qu'affiché par les sites officiels.
+    case 'entreprises-statuts':
+      return json(200, await appel('fn_admin_statuts_entreprises', { p_limite: 100 }));
+
     case 'avis':
       return json(200, await appel('fn_admin_lister_avis', { p_limite: 200 }));
     case 'avis-publier':

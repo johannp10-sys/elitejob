@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { creerRouteurDeTest } from '../../transversal/agent-22-deepseek/routeur-de-test';
+import { classerStatut } from './statut-affiche';
 import {
   analyserNumeroRccm,
   certifierEntreprise,
@@ -12,6 +13,7 @@ import {
   evaluerDossier,
   interpreterIfu,
   numeroRccmSaisi,
+  numeroRegistreSaisi,
   interpreterRccm,
   creerVerificateurIfuOfficiel,
   domaineGouvernemental,
@@ -31,7 +33,7 @@ const RCCM = {
   suspicionFalsification: false,
   motif: null,
 };
-const IFU = { lisible: true, numero: '00012345X', denomination: 'Bits Genius', radie: false, suspicionFalsification: false, motif: null };
+const IFU = { lisible: true, numero: '00012345X', denomination: 'Bits Genius', statut: null, suspicionFalsification: false, motif: null };
 const DOSSIER = {
   entrepriseId: 'e1',
   denominationDeclaree: 'Société Bits Genius',
@@ -39,7 +41,7 @@ const DOSSIER = {
   ifuUrl: 'https://exemple.test/ifu.jpg',
   recruteur: { nom: 'OUEDRAOGO', prenoms: 'Awa' },
 };
-const enLigne = (statut: StatutIfuEnLigne): VerificateurIfuEnLigne => ({ verifier: async () => statut });
+const enLigne = (statut: StatutIfuEnLigne): VerificateurIfuEnLigne => ({ verifier: async () => ({ statut }) });
 
 test('#6 : numéro RCCM OHADA lu avec son pays et sa lettre de forme', () => {
   assert.deepEqual(analyserNumeroRccm('BF-OUA-2019-B-1234'), { pays: 'BF', lettre: 'B' });
@@ -76,12 +78,12 @@ test('#6 : écarts -> à corriger, avec tous les motifs', () => {
   const d = evaluerDossier(
     { ...DOSSIER, recruteur: { nom: 'Kabore', prenoms: 'Paul' } },
     interpreterRccm({ ...RCCM, suspicionFalsification: true, motif: 'cachet flou' }),
-    interpreterIfu({ ...IFU, denomination: 'Autre Société', radie: true })
+    interpreterIfu({ ...IFU, denomination: 'Autre Société', statut: 'Radié' })
   );
   assert.equal(d.statut, 'a_corriger');
   assert.deepEqual(d.motifs, [
     'Extrait RCCM douteux : cachet flou',
-    "L'attestation indique un IFU radié ou suspendu",
+    "L'attestation indique une fin d'activité (radiation, dissolution, liquidation, fermeture ou cessation)",
     "La dénomination n'est pas la même sur le RCCM et sur l'attestation IFU",
     'Le recruteur ne figure pas parmi les dirigeants inscrits au RCCM',
   ]);
@@ -110,7 +112,7 @@ test('#6 : certifiée seulement si l\'IFU est actif en ligne ; désactivé -> à
   assert.equal((await certifierEntreprise(DOSSIER, { routeur: lire().deps, ifuEnLigne: enLigne('desactive') })).statut, 'a_corriger');
   assert.equal((await certifierEntreprise(DOSSIER, { routeur: lire().deps, ifuEnLigne: verificateurIfuNonBranche })).statut, 'en_attente');
   const nc = await certifierEntreprise(DOSSIER, { routeur: lire().deps, ifuEnLigne: enLigne('non_confirme') });
-  assert.equal(nc.statut, 'a_corriger');
+  assert.equal(nc.statut, 'en_attente', 'numéro non trouvé : en attente (DT-066)');
   assert.match(nc.motifs[0], /site officiel/);
   const ss = await certifierEntreprise(DOSSIER, { routeur: lire().deps, ifuEnLigne: enLigne('sans_service') });
   // Point 35 (DT-064) : sans confirmation officielle en ligne, l'entreprise attend.
@@ -122,7 +124,7 @@ test('#6 : certifiée seulement si l\'IFU est actif en ligne ; désactivé -> à
 
 test('#6 : lien de vérification lu sur l\'attestation (https seulement) et transmis', async () => {
   let contexte: unknown = null;
-  const verif: VerificateurIfuEnLigne = { verifier: async (_p, _i, c) => { contexte = c; return 'actif'; } };
+  const verif: VerificateurIfuEnLigne = { verifier: async (_p, _i, c) => { contexte = c; return { statut: 'actif' }; } };
   await certifierEntreprise(DOSSIER, {
     routeur: creerRouteurDeTest([RCCM, { ...IFU, lienVerification: 'https://dgi.bf/verification/verification-ifu?ifu=00012345X' }]).deps,
     ifuEnLigne: verif,
@@ -149,45 +151,45 @@ const SERVICES_BF = async () => [{ type: 'verification_ifu' as const, domaine: '
 
 test('#6 : vérification sur le site officiel du pays (formulaire rempli, fiche lue, numéro contrôlé)', async () => {
   const envois: { url: string; corps?: string; cookies?: string[] }[] = [];
-  const ia = creerRouteurDeTest([{ trouve: true, numeroAffiche: '00012345 X', denomination: 'BITS GENIUS SARL', actif: true }]);
+  const ia = creerRouteurDeTest([{ trouve: true, numeroAffiche: '00012345 X', denomination: 'BITS GENIUS SARL', statut: 'Actif' }]);
   const v = creerVerificateurIfuOfficiel({ services: SERVICES_BF, requeteur: siteOfficiel('<p>IFU : 00012345 X — BITS GENIUS SARL — Actif</p>', envois), routeur: ia.deps, recherche: null });
-  assert.equal(await v.verifier('BF', '00012345X', { denomination: 'Bits Genius' }), 'actif');
+  assert.equal((await v.verifier('BF', '00012345X', { denomination: 'Bits Genius' })).statut, 'actif');
   assert.equal(envois[1].corps, '_token=abc&numero_ifu=00012345X');
   assert.deepEqual(envois[1].cookies, ['session=s1']);
   assert.deepEqual(ia.consentementsLus, [], 'aucune donnée de candidat');
 
   // La page ne montre pas le numéro : l'IA n'est pas crue.
-  const menteuse = creerRouteurDeTest([{ trouve: true, numeroAffiche: '00012345X', denomination: 'Bits Genius', actif: true }]);
+  const menteuse = creerRouteurDeTest([{ trouve: true, numeroAffiche: '00012345X', denomination: 'Bits Genius', statut: 'Actif' }]);
   const v2 = creerVerificateurIfuOfficiel({ services: SERVICES_BF, requeteur: siteOfficiel('<p>Bienvenue</p>', []), routeur: menteuse.deps, recherche: null });
-  assert.equal(await v2.verifier('BF', '00012345X', {}), 'non_disponible');
+  assert.equal((await v2.verifier('BF', '00012345X', {})).statut, 'non_disponible');
 
   // Autre entreprise sous ce numéro, ou aucun contribuable : non confirmé.
-  const autre = creerRouteurDeTest([{ trouve: true, numeroAffiche: '00012345X', denomination: 'Autre Société', actif: true }]);
+  const autre = creerRouteurDeTest([{ trouve: true, numeroAffiche: '00012345X', denomination: 'Autre Société', statut: 'Actif' }]);
   const v3 = creerVerificateurIfuOfficiel({ services: SERVICES_BF, requeteur: siteOfficiel('<p>00012345X Autre Société</p>', []), routeur: autre.deps, recherche: null });
-  assert.equal(await v3.verifier('BF', '00012345X', { denomination: 'Bits Genius' }), 'non_confirme');
-  const aucun = creerRouteurDeTest([{ trouve: false, numeroAffiche: null, denomination: null, actif: null }]);
+  assert.equal((await v3.verifier('BF', '00012345X', { denomination: 'Bits Genius' })).statut, 'non_confirme');
+  const aucun = creerRouteurDeTest([{ trouve: false, numeroAffiche: null, denomination: null, statut: null }]);
   const v4 = creerVerificateurIfuOfficiel({ services: SERVICES_BF, requeteur: siteOfficiel('<p>Aucun contribuable</p>', []), routeur: aucun.deps, recherche: null });
-  assert.equal(await v4.verifier('BF', '00012345X', {}), 'non_confirme');
+  assert.equal((await v4.verifier('BF', '00012345X', {})).statut, 'non_confirme');
 
   // Radié : désactivé.
-  const radie = creerRouteurDeTest([{ trouve: true, numeroAffiche: '00012345X', denomination: 'Bits Genius', actif: false }]);
+  const radie = creerRouteurDeTest([{ trouve: true, numeroAffiche: '00012345X', denomination: 'Bits Genius', statut: 'Radié' }]);
   const v5 = creerVerificateurIfuOfficiel({ services: SERVICES_BF, requeteur: siteOfficiel('<p>00012345X Bits Genius Radié</p>', []), routeur: radie.deps, recherche: null });
-  assert.equal(await v5.verifier('BF', '00012345X', {}), 'desactive');
+  assert.equal((await v5.verifier('BF', '00012345X', { denomination: 'Bits Genius' })).statut, 'desactive');
 });
 
 test('#6 : lien imprimé hors des sites officiels ignoré ; pays sans page ni recherche = sans service', async () => {
   const envois: { url: string }[] = [];
-  const ia = creerRouteurDeTest([{ trouve: true, numeroAffiche: '00012345X', denomination: 'Bits Genius', actif: true }]);
+  const ia = creerRouteurDeTest([{ trouve: true, numeroAffiche: '00012345X', denomination: 'Bits Genius', statut: 'Actif' }]);
   const v = creerVerificateurIfuOfficiel({ services: SERVICES_BF, requeteur: siteOfficiel('<p>00012345X Bits Genius</p>', envois), routeur: ia.deps, recherche: null });
-  assert.equal(await v.verifier('BF', '00012345X', { denomination: 'Bits Genius', lienVerification: 'https://pirate.test/ifu' }), 'actif');
+  assert.equal((await v.verifier('BF', '00012345X', { denomination: 'Bits Genius', lienVerification: 'https://pirate.test/ifu' })).statut, 'actif');
   assert.ok(!envois.some((e) => e.url.startsWith('https://pirate.test')));
 
   const vide = creerVerificateurIfuOfficiel({ services: async () => [], requeteur: siteOfficiel('', []), routeur: ia.deps, recherche: null });
-  assert.equal(await vide.verifier('NE', '123456', {}), 'sans_service');
+  assert.equal((await vide.verifier('NE', '123456', {})).statut, 'sans_service');
 });
 
 test('#6 : lien imprimé : seulement sous une page de vérification connue, jamais une autre page gouvernementale', async () => {
-  const fiche = { trouve: true, numeroAffiche: '00012345X', denomination: 'Bits Genius', actif: true };
+  const fiche = { trouve: true, numeroAffiche: '00012345X', denomination: 'Bits Genius', statut: 'Actif' };
   const services = async () => [
     { type: 'verification_ifu', domaine: 'dgi.bf', urlVerification: 'https://dgi.bf/verification/verification-ifu' },
     { type: 'fiscal', domaine: 'esintax.bf', urlVerification: null },
@@ -203,7 +205,7 @@ test('#6 : lien imprimé : seulement sous une page de vérification connue, jama
         return { status: 200, url: redirection ?? url, texte: '<p>00012345X Bits Genius actif</p>', cookies: [] };
       },
     });
-    return { statut: await v.verifier('BF', '00012345X', { denomination: 'Bits Genius', lienVerification: lien }), lu: vus.includes(lien) };
+    return { statut: (await v.verifier('BF', '00012345X', { denomination: 'Bits Genius', lienVerification: lien })).statut, lu: vus.includes(lien) };
   };
   for (const lien of [
     'https://mairie.gouv.bf/recherche?q=00012345X+Bits+Genius+actif', 'https://dgi.bf/?s=00012345X+Bits+Genius+actif',
@@ -220,10 +222,10 @@ test('#6 : lien imprimé : quand la page connue est l’accueil du site (Sénég
   for (const lien of ['https://e-ninea.ansd.sn/actualites/recherche?q=1234567+MA+SOCIETE+actif', 'https://e-ninea.ansd.sn/?q=1234567', 'https://e-ninea.ansd.sn/%2e%2e%2frecherche']) {
     const vus: string[] = [];
     const v = creerVerificateurIfuOfficiel({
-      services, recherche: null, routeur: creerRouteurDeTest([{ trouve: true, numeroAffiche: '1234567', denomination: 'MA SOCIETE', actif: true }]).deps,
+      services, recherche: null, routeur: creerRouteurDeTest([{ trouve: true, numeroAffiche: '1234567', denomination: 'MA SOCIETE', statut: 'Actif' }]).deps,
       requeteur: async (url) => { vus.push(url); throw new Error('panne'); },
     });
-    assert.equal(await v.verifier('SN', '1234567', { denomination: 'Ma Société', lienVerification: lien }), 'non_disponible');
+    assert.equal((await v.verifier('SN', '1234567', { denomination: 'Ma Société', lienVerification: lien })).statut, 'non_disponible');
     assert.ok(!vus.includes(lien), lien);
   }
 });
@@ -266,9 +268,9 @@ test('#6 : page de vérification d\'un pays trouvée par recherche (domaine gouv
       { titre: 'Vérification du NIF', url: 'https://dgi.gouv.ne/verifier', extrait: 'Vérifier un contribuable' },
     ] },
     requeteur,
-    routeur: creerRouteurDeTest([{ trouve: null, numeroAffiche: null, denomination: null, actif: null }]).deps,
+    routeur: creerRouteurDeTest([{ trouve: null, numeroAffiche: null, denomination: null, statut: null }]).deps,
   });
-  assert.equal(await v.verifier('NE', '123456', {}), 'non_disponible');
+  assert.equal((await v.verifier('NE', '123456', {})).statut, 'non_disponible');
   assert.deepEqual(ajoutes, ['dgi.gouv.ne https://dgi.gouv.ne/verifier']);
 });
 
@@ -309,11 +311,13 @@ test('#6 (base) : sites officiels par pays, page de vérification obligatoire po
   try {
     const r = await db.query<{ pays: string; url_verification: string }>(
       `select pays, url_verification from services_officiels where type = 'verification_ifu' order by pays`);
-    assert.deepEqual(r.rows.map((x) => x.pays), ['BF', 'CI', 'ML', 'SN']);
+    assert.deepEqual(r.rows.map((x) => x.pays), ['BF', 'CI', 'ML', 'NE', 'SN']);
     assert.equal(r.rows[2].url_verification, 'https://www.dgi.gouv.ml/nif', 'Mali : portail NIF de la DGI (21/12/2026)');
     const registre = await db.query<{ pays: string; domaine: string }>(
-      `select pays, domaine from services_officiels where type = 'registre_entreprises' and actif`);
-    assert.deepEqual(registre.rows, [{ pays: 'NE', domaine: 'rccm.ohada.org' }]);
+      `select pays, domaine from services_officiels where type = 'registre_entreprises' and actif order by pays`);
+    assert.deepEqual(registre.rows, [{ pays: 'BF', domaine: 'fichiernationalrccm.bf' }, { pays: 'CI', domaine: 'idu.ci' }, { pays: 'NE', domaine: 'rccm.ohada.org' }]);
+    assert.equal(r.rows[4].url_verification, 'https://e-ninea.ansd.sn/searchannuaire');
+    assert.equal(r.rows[3].url_verification, 'https://www.impots.ne/api-excel/contribuables/nif/{numero}');
     const ancien = await db.query<{ actif: boolean }>(`select actif from services_officiels where domaine = 'dgi.gov.ml'`);
     assert.equal(ancien.rows[0].actif, false, 'mauvais domaine du Mali désactivé, pas supprimé');
     await assert.rejects(() => db.query(`insert into services_officiels (pays, type, domaine) values ('ML', 'registre_entreprises', 'rccm.ohada.org')`), /chk_service_verification_url/);
@@ -349,19 +353,19 @@ test('#6 (DT-059) : entreprise certifiée sur son seul IFU vérifié en ligne, s
   const verifies: { pays: string; ifu: string }[] = [];
   const d = await certifierStructure(STRUCTURE, {
     routeur: r.deps,
-    ifuEnLigne: { verifier: async (pays, ifu) => { verifies.push({ pays, ifu }); return 'actif'; } },
+    ifuEnLigne: { verifier: async (pays, ifu) => { verifies.push({ pays, ifu }); return { statut: 'actif' }; } },
   });
   assert.equal(d.statut, 'certifiee');
   assert.equal(d.pays, 'SN', 'pays déclaré à l’inscription');
   assert.deepEqual(r.taches, ['analyse-ifu'], 'aucune lecture de RCCM');
   assert.deepEqual(verifies, [{ pays: 'SN', ifu: '00012345X' }]);
-  assert.equal((await certifierStructure(STRUCTURE, { routeur: creerRouteurDeTest([IFU]).deps, ifuEnLigne: enLigne('non_confirme') })).statut, 'a_corriger');
+  assert.equal((await certifierStructure(STRUCTURE, { routeur: creerRouteurDeTest([IFU]).deps, ifuEnLigne: enLigne('non_confirme') })).statut, 'en_attente');
   assert.equal((await certifierStructure(STRUCTURE, { routeur: creerRouteurDeTest([IFU]).deps, ifuEnLigne: verificateurIfuNonBranche })).statut, 'en_attente');
 });
 
 test('#6 (DT-059) : IFU radié, douteux, d’un autre nom ou manquant -> à corriger ; panne IA -> en attente', async () => {
   const essai = (ifu: unknown) => certifierStructure(STRUCTURE, { routeur: creerRouteurDeTest([ifu]).deps, ifuEnLigne: enLigne('actif') });
-  assert.equal((await essai({ ...IFU, radie: true })).statut, 'a_corriger');
+  assert.equal((await essai({ ...IFU, statut: 'Radié' })).statut, 'a_corriger');
   assert.equal((await essai({ ...IFU, suspicionFalsification: true })).statut, 'a_corriger');
   const autre = await essai({ ...IFU, denomination: 'Autre Société' });
   assert.match(autre.motifs.join(' '), /déclarée à l'inscription/);
@@ -435,13 +439,13 @@ function registreOhada(resultat: string, envois: string[]): Requeteur {
 
 const NUMERO_NE = 'NE-NIM-01-2021-B12-01617';
 const LIGNE_NE = `<td>SAHEL MINING SARL</td><td>${NUMERO_NE}</td><td>Immatriculée</td>`;
-const FICHE_NE = { trouve: true, denomination: 'SAHEL MINING SARL', numeroRccm: NUMERO_NE, actif: true };
+const FICHE_NE = { trouve: true, denomination: 'SAHEL MINING SARL', numeroRccm: NUMERO_NE, statut: 'Immatriculée' };
 
 async function verifierNiger(contexte: { denomination?: string; rccm?: string }, reponse: Record<string, unknown> = FICHE_NE, page = LIGNE_NE) {
   const envois: string[] = [];
   const ia = creerRouteurDeTest([reponse]);
   const v = creerVerificateurIfuOfficiel({ services: SERVICES_NE, requeteur: registreOhada(page, envois), routeur: ia.deps, recherche: null });
-  return { statut: await v.verifier('NE', '123456789', contexte), envois, taches: ia.taches };
+  return { statut: (await v.verifier('NE', '123456789', contexte)).statut, envois, taches: ia.taches };
 }
 
 test('#6 : Niger : le numéro RCCM est cherché et confirmé sur le portail de l’OHADA', async () => {
@@ -458,17 +462,17 @@ test('#6 : Niger : le nom seul ne suffit jamais, et rien n’est cherché sans n
   assert.deepEqual(r.envois, []);
 });
 
-test('#6 : Niger : numéro non confirmé par l’OHADA, ou d’une autre entreprise : jamais certifiée', async () => {
+test('#6 : Niger : numéro non confirmé par l’OHADA, ou d’une autre entreprise : jamais certifiée ; statut non affiché : accepté', async () => {
   const dossier = { denomination: 'Sahel Mining', rccm: NUMERO_NE };
   const autreNumero = 'NE-NIM-01-2021-B12-09999';
   for (const [cas, reponse, page, attendu] of [
     ['même nom, autre numéro', { ...FICHE_NE, numeroRccm: autreNumero }, LIGNE_NE.replace(NUMERO_NE, autreNumero), 'non_disponible'],
     ['numéro inventé par l’IA', FICHE_NE, LIGNE_NE.replace(NUMERO_NE, autreNumero), 'non_disponible'],
     ['numéro d’une autre entreprise', { ...FICHE_NE, denomination: 'AUTRE SARL' }, LIGNE_NE.replace('SAHEL MINING', 'AUTRE'), 'registre_introuvable'],
-    ['aucun résultat', { trouve: false, denomination: null, numeroRccm: null, actif: null }, 'Aucun résultat', 'registre_introuvable'],
+    ['aucun résultat', { trouve: false, denomination: null, numeroRccm: null, statut: null }, 'Aucun résultat', 'registre_introuvable'],
     ['numéro plus long affiché', FICHE_NE, LIGNE_NE.replace(NUMERO_NE, `${NUMERO_NE}0`), 'non_disponible'],
     ['nom lu sur une autre ligne', FICHE_NE, `<td>AUTRE SARL</td><td>${NUMERO_NE}</td><td>Immatriculée</td>${'<td>divers mots</td>'.repeat(60)}<td>SAHEL MINING SARL</td>`, 'non_disponible'],
-    ['état non dit', { ...FICHE_NE, actif: null }, LIGNE_NE, 'non_disponible'],
+    ['état non dit', { ...FICHE_NE, statut: null }, LIGNE_NE, 'registre_actif'],
   ] as const) assert.equal((await verifierNiger(dossier, reponse, page)).statut, attendu, cas);
   const etranger = 'TG-LFW-01-2010-B12-01504';
   assert.equal((await verifierNiger({ ...dossier, rccm: etranger }, { ...FICHE_NE, numeroRccm: etranger }, LIGNE_NE.replace(NUMERO_NE, etranger))).statut, 'non_disponible', 'autre pays');
@@ -484,7 +488,7 @@ test('#6 : Niger : numéro confirmé -> certifiée et RCCM gardé ; sinon -> en 
   const ok = await certifier('registre_actif');
   assert.equal(ok.statut, 'certifiee');
   assert.equal(ok.rccm, NUMERO_NE);
-  assert.match(ok.motifs[0], /Numéro RCCM confirmé/);
+  assert.match(ok.motifs[0], /registre officiel des entreprises/);
   for (const statut of ['registre_introuvable', 'rccm_manquant', 'non_disponible'] as const) {
     assert.equal((await certifier(statut)).statut, 'en_attente', statut);
   }
@@ -493,7 +497,7 @@ test('#6 : Niger : numéro confirmé -> certifiée et RCCM gardé ; sinon -> en 
 
 // ------------------------------------------------- Point 35 (DT-064) : aucune certification sans preuve suffisante
 
-const FICHE = { trouve: true, numeroAffiche: '00012345X', denomination: 'Bits Genius', actif: true };
+const FICHE = { trouve: true, numeroAffiche: '00012345X', denomination: 'Bits Genius', statut: 'Actif' };
 const PAGE_FICHE = '<p>00012345X Bits Genius Actif</p>';
 const verifierBf = (reponse: Record<string, unknown>, page = PAGE_FICHE, denomination: string | undefined = 'Bits Genius') =>
   creerVerificateurIfuOfficiel({
@@ -503,43 +507,29 @@ const verifierBf = (reponse: Record<string, unknown>, page = PAGE_FICHE, denomin
 for (const [cas, reponse, page] of [
   ['35.1 : dénomination absente', { ...FICHE, denomination: null }, PAGE_FICHE],
   ['35.1 : dénomination vide', { ...FICHE, denomination: '  ' }, PAGE_FICHE],
-  ['35.2 : activité inconnue', { ...FICHE, actif: null }, PAGE_FICHE],
-  ['35.2 : activité non booléenne', { ...FICHE, actif: 'oui' }, PAGE_FICHE],
   ['35.3 : numéro non affiché sur la fiche', { ...FICHE, numeroAffiche: null }, PAGE_FICHE],
   ['35.3 : numéro absent de la page', FICHE, '<p>Bits Genius Actif</p>'],
   ['35.3 : dénomination absente de la page', FICHE, '<p>00012345X Actif</p>'],
 ] as [string, Record<string, unknown>, string][]) {
   test(`${cas} : en attente, jamais certifiée`, async () => {
-    assert.equal(await verifierBf(reponse, page), 'non_disponible');
+    assert.equal((await verifierBf(reponse, page)).statut, 'non_disponible');
   });
 }
 
 test('35.4 : numéro, nom et activité concordants : actif ; accents et casse sans effet', async () => {
-  assert.equal(await verifierBf(FICHE), 'actif');
-  assert.equal(await verifierBf({ ...FICHE, denomination: 'Société Bâtir' }, '<p>00012345X SOCIETE BATIR en règle</p>', 'Bâtir'), 'actif');
+  assert.equal((await verifierBf(FICHE)).statut, 'actif');
+  assert.equal((await verifierBf({ ...FICHE, denomination: 'Société Bâtir' }, '<p>00012345X SOCIETE BATIR en règle</p>', 'Bâtir')).statut, 'actif');
 });
 
 test('35.4 : nom de l’entreprise non transmis : rien à comparer, donc en attente', async () => {
   const v = creerVerificateurIfuOfficiel({
     services: SERVICES_BF, requeteur: siteOfficiel(PAGE_FICHE, []), routeur: creerRouteurDeTest([FICHE]).deps, recherche: null,
   });
-  assert.equal(await v.verifier('BF', '00012345X', {}), 'non_disponible');
+  assert.equal((await v.verifier('BF', '00012345X', {})).statut, 'non_disponible');
 });
 
-test('35.5 : radiée ou introuvable : à corriger', async () => {
-  assert.equal(await verifierBf({ ...FICHE, actif: false }), 'desactive');
-  assert.equal(await verifierBf({ trouve: false, numeroAffiche: null, denomination: null, actif: null }), 'non_confirme');
-});
-
-test('35.6, 35.7 : Niger, registre OHADA : certifiée seulement si l’immatriculation est dite en cours', async () => {
-  const LIGNE = { trouve: true, denomination: 'SAHEL MINING SARL', numeroRccm: 'NE-NIM-01-2021-B12-01617' };
-  const verifierNe = (actif: unknown) => creerVerificateurIfuOfficiel({
-    services: SERVICES_NE, requeteur: registreOhada('SAHEL MINING SARL NE-NIM-01-2021-B12-01617', []),
-    routeur: creerRouteurDeTest([{ ...LIGNE, actif }]).deps, recherche: null,
-  }).verifier('NE', '123456789', { denomination: 'Sahel Mining', rccm: NUMERO_NE });
-  assert.equal(await verifierNe(null), 'non_disponible');
-  assert.equal(await verifierNe(true), 'registre_actif');
-  assert.equal(await verifierNe(false), 'desactive');
+test('35.5 : introuvable : non confirmé', async () => {
+  assert.equal((await verifierBf({ trouve: false, numeroAffiche: null, denomination: null, statut: null })).statut, 'non_confirme');
 });
 
 test('Point 35 : le niveau de preuve distingue confirmation officielle et contrôle des documents', async () => {
@@ -550,9 +540,147 @@ test('Point 35 : le niveau de preuve distingue confirmation officielle et contr�
   assert.match(fisc.motifs[0], /confirmé par l'administration fiscale/i);
   const registre = await certifier('registre_actif');
   assert.equal(registre.niveauPreuve, 'registre_commerce');
-  assert.match(registre.motifs[0], /numéro RCCM confirmé au registre/i);
+  assert.match(registre.motifs[0], /registre officiel des entreprises/i);
   const injoignable = await certifier('non_disponible'); // 35.10
   assert.equal(injoignable.statut, 'en_attente');
   assert.equal(injoignable.niveauPreuve, 'documents');
   assert.match(injoignable.motifs[0], /confirmation officielle en attente/i);
+});
+
+// ------------------------------------------------- DT-066 (25/12/2026) : numéro + nom sur un site officiel suffisent
+
+test('DT-066 : le mot affiché décide : fin d’activité bloque, « inactif » jamais, inconnu signalé', () => {
+  for (const t of ['Radiée', 'RADIÉ', 'Dissoute', 'En liquidation judiciaire', 'Fermé', 'Cessation d’activité', 'Radiée le 12/03/2024', 'Non active, radiée', 'Inactif (cessation)', 'Clôturée']) {
+    assert.equal(classerStatut(t), 'fin_activite', t);
+  }
+  for (const t of ['Actif', 'INACTIF', 'Inactive', 'Immatriculée', 'En règle', 'Non radiée', 'N’est pas en liquidation', 'Radiée : non', 'Date de cessation : néant', 'Jamais dissoute']) {
+    assert.equal(classerStatut(t), 'sans_effet', t);
+  }
+  for (const t of ['Suspendu', 'Désactivé', 'Régime R', 'En sommeil', '']) assert.equal(classerStatut(t), 'inconnu', t);
+});
+
+test('DT-066 : impôts : inactif ou statut absent : confirmé ; radiée : non ; inconnu : confirmé et signalé', async () => {
+  const page = (mot: string) => `<p>00012345X Bits Genius ${mot}</p>`;
+  assert.deepEqual(await verifierBf({ ...FICHE, statut: 'Inactif' }, page('Inactif')), { statut: 'actif', statutSite: { texte: 'Inactif', aVerifier: false, domaine: 'dgi.bf' } });
+  assert.deepEqual(await verifierBf({ ...FICHE, statut: null }, page('')), { statut: 'actif' });
+  assert.equal((await verifierBf({ ...FICHE, statut: 'Radié' }, page('Radié'))).statut, 'desactive');
+  assert.deepEqual((await verifierBf({ ...FICHE, statut: 'En sommeil' }, page('En sommeil'))), { statut: 'actif', statutSite: { texte: 'En sommeil', aVerifier: true, domaine: 'dgi.bf' } });
+  // L'IA se contredit avec la page : ni certifiée ni refusée.
+  assert.equal((await verifierBf({ ...FICHE, statut: 'Radié' }, page('Actif'))).statut, 'non_disponible', 'radiation absente de la page');
+  assert.equal((await verifierBf({ ...FICHE, statut: null }, page('Radié'))).statut, 'non_disponible', 'radiation oubliée par l’IA');
+  assert.equal((await verifierBf({ ...FICHE, denomination: 'Ferme du Sahel', statut: null }, '<p>00012345X Ferme du Sahel</p>', 'Ferme du Sahel')).statut, 'actif', 'le nom n’est pas un statut');
+});
+
+test('DT-066 : registre : radiée bloque, inactif et inconnu non', async () => {
+  const dossier = { denomination: 'Sahel Mining', rccm: NUMERO_NE };
+  const cas = async (statut: string) => (await verifierNiger(dossier, { ...FICHE_NE, statut }, LIGNE_NE.replace('Immatriculée', statut))).statut;
+  assert.equal(await cas('Radiée'), 'desactive');
+  assert.equal(await cas('En liquidation'), 'desactive');
+  assert.equal(await cas('Inactif'), 'registre_actif');
+  assert.equal(await cas('En sommeil'), 'registre_actif');
+});
+
+test('DT-066 : la décision garde le statut affiché pour l’administrateur, jamais dans les motifs', async () => {
+  const statutSite = { texte: 'Inactif', aVerifier: false, domaine: 'dgi.bf' };
+  const d = await certifierStructure(STRUCTURE, { routeur: creerRouteurDeTest([IFU]).deps, ifuEnLigne: { verifier: async () => ({ statut: 'actif', statutSite }) } });
+  assert.equal(d.statut, 'certifiee');
+  assert.deepEqual(d.statutSite, statutSite);
+  assert.ok(!d.motifs.some((m) => /inactif/i.test(m)));
+  assert.equal((await certifierStructure(STRUCTURE, { routeur: creerRouteurDeTest([{ ...IFU, statut: 'Suspendu' }]).deps, ifuEnLigne: enLigne('actif') })).statut, 'certifiee');
+  assert.equal((await certifierStructure(STRUCTURE, { routeur: creerRouteurDeTest([{ ...IFU, statut: 'Radié' }]).deps, ifuEnLigne: enLigne('actif') })).statut, 'a_corriger');
+});
+
+// Côte d'Ivoire : e-impots a un test anti-robot ; l'annuaire IDU cherche par numéro IDU. Formulaire relevé
+// sur la vraie page : libellé sans « for », bouton nommé à envoyer avec le reste.
+const IDU = 'CI-2002-0000094 T';
+const PAGE_IDU = `<form id="autre" method="post" action="/annuaire-entreprise.xhtml"><input type="hidden" name="autre" value="autre"></form>
+<form id="formRecherche" name="formRecherche" method="post" action="/annuaire-entreprise.xhtml"><input type="hidden" name="formRecherche" value="formRecherche" />
+<label id="formRecherche:j_idt19" class="ui-outputlabel">Numéro IDU :</label><input id="formRecherche:j_idt20" name="formRecherche:j_idt20" type="text" value="" />
+<label>Dénomination sociale :</label><input id="formRecherche:j_idt23" name="formRecherche:j_idt23" type="text" value="" />
+<button id="formRecherche:j_idt29" name="formRecherche:j_idt29" type="submit"><span>Rechercher</span></button>
+<input type="hidden" name="javax.faces.ViewState" value="v1:2" /></form>`;
+const SERVICES_CI = async () => [
+  { type: 'verification_ifu' as const, domaine: 'e-impots.gouv.ci', urlVerification: 'https://www.e-impots.gouv.ci/index/verifier-ncc' },
+  { type: 'registre_entreprises' as const, domaine: 'idu.ci', urlVerification: 'https://www.idu.ci/annuaire-entreprise.xhtml' },
+];
+
+test('DT-066 : Côte d’Ivoire : test anti-robot aux impôts, puis annuaire IDU par numéro', async () => {
+  const envois: { url: string; corps?: string }[] = [];
+  const requeteur: Requeteur = async (url, init = {}) => {
+    envois.push({ url, corps: init.corps });
+    if (url.includes('e-impots')) return { status: 200, url, texte: `<div class="g-recaptcha"></div>${PAGE_FORMULAIRE}`, cookies: [] };
+    return { status: 200, url, texte: init.methode === 'POST' ? `<table><tr><td>IDU:</td><td>${IDU}</td></tr><tr><td>Denomination sociale:</td><td>ORANGE COTE D'IVOIRE SA</td></tr></table>` : PAGE_IDU, cookies: ['JSESSIONID=1'] };
+  };
+  const ia = creerRouteurDeTest([{ trouve: true, denomination: "ORANGE COTE D'IVOIRE SA", numeroRccm: IDU, statut: null }]);
+  const v = creerVerificateurIfuOfficiel({ services: SERVICES_CI, requeteur, routeur: ia.deps, recherche: null });
+  assert.deepEqual(await v.verifier('CI', '9606123E', { denomination: 'Orange Côte d’Ivoire', rccm: IDU }), { statut: 'registre_actif' });
+  assert.equal(envois.filter((e) => e.url.includes('e-impots')).length, 1, 'anti-robot jamais contourné');
+  const corps = new URLSearchParams(envois[2].corps);
+  assert.equal(corps.get('formRecherche:j_idt20'), IDU);
+  assert.equal(corps.get('formRecherche:j_idt23'), '');
+  assert.equal(corps.get('javax.faces.ViewState'), 'v1:2');
+  assert.ok(corps.has('formRecherche:j_idt29'), 'bouton envoyé');
+  assert.equal((await v.verifier('CI', '9606123E', { denomination: 'Orange Côte d’Ivoire' })).statut, 'rccm_manquant');
+});
+
+test('DT-066 : le site des impôts dit que le numéro n’est pas à cette entreprise : le registre n’est pas interrogé', async () => {
+  const vus: string[] = [];
+  const v = creerVerificateurIfuOfficiel({
+    services: async () => [...await SERVICES_BF(), { type: 'registre_entreprises' as const, domaine: 'fichiernationalrccm.bf', urlVerification: 'https://fichiernationalrccm.bf/' }],
+    requeteur: async (url, init) => { vus.push(url); return siteOfficiel('<p>Aucun contribuable</p>', [])(url, init); },
+    routeur: creerRouteurDeTest([{ trouve: false }]).deps, recherche: null,
+  });
+  assert.equal((await v.verifier('BF', '00012345X', { denomination: 'Bits Genius', rccm: 'BF-OUA-2016-M-0794' })).statut, 'non_confirme');
+  assert.ok(!vus.some((u) => u.includes('fichiernational')));
+});
+
+test('DT-066 : Burkina Faso : impôts en panne, fichier national RCCM par numéro sans tirets', async () => {
+  const corps: string[] = [];
+  const v = creerVerificateurIfuOfficiel({
+    services: async () => [...await SERVICES_BF(), { type: 'registre_entreprises' as const, domaine: 'fichiernationalrccm.bf', urlVerification: 'https://fichiernationalrccm.bf/' }],
+    requeteur: async (url, init = {}) => {
+      if (url.includes('dgi.bf')) throw new Error('panne');
+      if (init.methode === 'POST') corps.push(init.corps ?? '');
+      return { status: 200, url, cookies: [], texte: init.methode === 'POST' ? '<h3>BITS GENIUS</h3><p>Numéro RCCM : BFOUA2016M0794</p>'
+        : '<form method="post" action="/registres/search/reset/1"><input type="text" placeholder="aide"><input type="text" name="searchQ" placeholder="Saisissez un numéro RCCM, un nom commercial"><input type="hidden" name="csrf_token" value="j"></form>' };
+    },
+    routeur: creerRouteurDeTest([{ trouve: true, denomination: 'BITS GENIUS', numeroRccm: 'BFOUA2016M0794', statut: null }]).deps, recherche: null,
+  });
+  assert.equal((await v.verifier('BF', '00012345X', { denomination: 'Bits Genius', rccm: 'BF-OUA-2016-M-0794' })).statut, 'registre_actif');
+  assert.deepEqual(corps, ['searchQ=BFOUA2016M0794&csrf_token=j']);
+});
+
+test('DT-066 : Niger : NIF court lu à l’adresse directe des impôts (« 94/R » → 94)', async () => {
+  const services = async () => [{ type: 'verification_ifu' as const, domaine: 'impots.ne', urlVerification: 'https://www.impots.ne/api-excel/contribuables/nif/{numero}' }];
+  const fiche = (nif: string, nom = 'CFAO MOBILITY NIGER') => JSON.stringify({ NIF: nif, REGIME: 'R', RAISON_SOCIALE: nom, STATUT_ACTUEL: 'INACTIF' });
+  const essai = async (texte: string, ia: Record<string, unknown>, status = 200) => {
+    const vus: string[] = [];
+    const v = creerVerificateurIfuOfficiel({ services, recherche: null, routeur: creerRouteurDeTest([ia]).deps, requeteur: async (url) => { vus.push(url); return { status, url, texte, cookies: [] }; } });
+    return { ...(await v.verifier('NE', '94/R', { denomination: 'CFAO Mobility Niger' })), vus };
+  };
+  const lue = { trouve: true, numeroAffiche: '94', denomination: 'CFAO MOBILITY NIGER', statut: 'INACTIF' };
+  const ok = await essai(fiche('94'), lue);
+  assert.equal(ok.statut, 'actif');
+  assert.deepEqual(ok.vus, ['https://www.impots.ne/api-excel/contribuables/nif/94']);
+  assert.equal((await essai(fiche('1940'), lue)).statut, 'non_disponible', 'numéro plus long');
+  assert.equal((await essai(fiche('94', 'AUTRE SA'), { ...lue, denomination: 'AUTRE SA' })).statut, 'non_confirme');
+  assert.equal((await essai('', lue, 404)).statut, 'non_disponible');
+});
+
+test('DT-066 : lien imprimé qui contient déjà le nom de l’entreprise : jamais lu', async () => {
+  const vus: string[] = [];
+  const v = creerVerificateurIfuOfficiel({
+    services: async () => [{ type: 'verification_ifu' as const, domaine: 'e-ninea.ansd.sn', urlVerification: 'https://e-ninea.ansd.sn/searchannuaire' }],
+    recherche: null, routeur: creerRouteurDeTest([]).deps, requeteur: async (url) => { vus.push(url); throw new Error('panne'); },
+  });
+  const lien = 'https://e-ninea.ansd.sn/searchannuaire?recherche=1234567+Ma+Soci%C3%A9t%C3%A9+actif';
+  assert.equal((await v.verifier('SN', '1234567', { denomination: 'Ma Société', lienVerification: lien })).statut, 'non_disponible');
+  assert.deepEqual(vus, ['https://e-ninea.ansd.sn/searchannuaire']);
+});
+
+test('DT-066 : numéro saisi : IDU en Côte d’Ivoire, RCCM au Burkina et au Niger', () => {
+  for (const s of ['CI-2002-0000094 T', 'ci 2002 0000094 t', 'IDU : CI-2002-0000094-T', 'CI20020000094T']) assert.equal(numeroRegistreSaisi(s, 'CI'), IDU, s);
+  assert.equal(numeroRegistreSaisi('CI-ABJ-01-1996-B14-196491', 'CI'), null, 'l’annuaire ne cherche pas par RCCM');
+  assert.equal(numeroRegistreSaisi('RCCM BF OUA 2016 M 0794', 'BF'), 'BF-OUA-2016-M-0794');
+  assert.equal(numeroRegistreSaisi(NUMERO_NE, 'NE'), NUMERO_NE);
 });

@@ -9,7 +9,7 @@ import { creerCompteCandidat } from '../agents/transversal/agent-21-supabase';
 import { AgregateurPayDunya, recevoirNotification, type DependancesPaiement } from '../agents/transversal/agent-17-paiement';
 import { depotPaiementsServeur } from '../agents/transversal/agent-17-paiement/depot-serveur';
 import { creerRouteurDeTest } from '../agents/transversal/agent-22-deepseek/routeur-de-test';
-import { certifierEtEnregistrerStructure, verifierEtEnregistrerPieceResponsable } from '../agents/verification/agent-6-certif-recruteur';
+import { certifierEtEnregistrerStructure, verifierEtEnregistrerPieceResponsable, type StatutSite } from '../agents/verification/agent-6-certif-recruteur';
 import { creerCertificationEntreprise } from '../api/espaces';
 import { traiterRequeteEspaces } from '../api/espaces';
 import { traiterRequeteConsole } from '../api/console';
@@ -666,10 +666,10 @@ test('Révélation hors quota : une entreprise certifiée sans abonnement reçoi
 
 /** Vraie certification (#6 et base) ; seuls la lecture IA et le site officiel sont fictifs. */
 function demanderCertification(entrepriseId: string, numero: string, options: { pays?: string; enLigne?: 'actif' | 'non_disponible' } = {}) {
-  const lecture = { lisible: true, numero, denomination: 'Bâtir SA', radie: false, suspicionFalsification: false, motif: null };
+  const lecture = { lisible: true, numero, denomination: 'Bâtir SA', statut: null, suspicionFalsification: false, motif: null };
   return certifierEtEnregistrerStructure({
     entrepriseId, denominationDeclaree: 'Bâtir SA', paysDeclare: options.pays ?? 'SN', type: 'entreprise', ifuUrl: 'https://stockage.test/ifu.jpg',
-  }, { routeur: creerRouteurDeTest([lecture]).deps, ifuEnLigne: { verifier: async () => options.enLigne ?? 'actif' } });
+  }, { routeur: creerRouteurDeTest([lecture]).deps, ifuEnLigne: { verifier: async () => ({ statut: options.enLigne ?? 'actif' }) } });
 }
 const estCertifiee = (id: string) => un<boolean>('select certifiee as v from entreprises where id = $1', [id]);
 
@@ -687,8 +687,8 @@ test('C11 : un numéro RCCM confirmé ne sert pas à deux comptes (Niger)', asyn
   const demander = (entrepriseId: string, nif: string, rccm: string) => certifierEtEnregistrerStructure({
     entrepriseId, denominationDeclaree: 'Bâtir SA', paysDeclare: 'NE', type: 'entreprise', ifuUrl: 'https://stockage.test/ifu.jpg', rccm,
   }, {
-    routeur: creerRouteurDeTest([{ lisible: true, numero: nif, denomination: 'Bâtir SA', radie: false, suspicionFalsification: false, motif: null }]).deps,
-    ifuEnLigne: { verifier: async () => 'registre_actif' },
+    routeur: creerRouteurDeTest([{ lisible: true, numero: nif, denomination: 'Bâtir SA', statut: null, suspicionFalsification: false, motif: null }]).deps,
+    ifuEnLigne: { verifier: async () => ({ statut: 'registre_actif' as const }) },
   });
   const [a, b] = [await recruteur('rccm-a@batir.sn'), await recruteur('rccm-b@batir.sn')];
   assert.equal((await demander(a.entrepriseId, '11111', 'NE-NIM-01-2021-B12-01617')).statut, 'certifiee');
@@ -809,12 +809,12 @@ async function pretACertifier(email: string): Promise<{ recruteurId: string; ent
 }
 let ifuP36 = 9000;
 /** Demande complète (base, #6, décision) ; `pendant` se joue pendant la vérification en ligne. */
-async function demande(r: { recruteurId: string; entrepriseId: string }, pendant: () => Promise<unknown> = async () => undefined, enLigne: 'actif' | 'desactive' | 'registre_actif' = 'actif', rccm: string | null = null) {
-  const lecture = { lisible: true, numero: `P36X${ifuP36++}`, denomination: 'Bâtir SA', radie: false, suspicionFalsification: false, motif: null };
+async function demande(r: { recruteurId: string; entrepriseId: string }, pendant: () => Promise<unknown> = async () => undefined, enLigne: 'actif' | 'desactive' | 'registre_actif' = 'actif', rccm: string | null = null, statutSite?: StatutSite) {
+  const lecture = { lisible: true, numero: `P36X${ifuP36++}`, denomination: 'Bâtir SA', statut: null, suspicionFalsification: false, motif: null };
   return creerCertificationEntreprise({
     lirePiece: async () => undefined,
     documentPourLecture: async () => ({ url: 'https://stockage.test/ifu.jpg' }),
-    certification: { routeur: creerRouteurDeTest([lecture]).deps, ifuEnLigne: { verifier: async () => { await pendant(); return enLigne; } } },
+    certification: { routeur: creerRouteurDeTest([lecture]).deps, ifuEnLigne: { verifier: async () => { await pendant(); return { statut: enLigne, ...(statutSite ? { statutSite } : {}) }; } } },
   })({
     entrepriseId: r.entrepriseId, recruteurId: r.recruteurId, denomination: 'Bâtir SA', type: 'entreprise',
     cheminIfu: 'x', cheminAgrement: null, cheminStatuts: null, paysDeclare: 'SN', rccm,
@@ -843,6 +843,39 @@ test('Numéro RCCM confirmé : gardé sur la fiche par la vraie demande, et rés
   assert.equal((await demande(b, undefined, 'registre_actif', numero)).statut, 'a_corriger');
   assert.equal(await estCertifiee(b.entrepriseId), false);
 });
+test('DT-066 : statut affiché par le site : vu dans la console seulement ; « inactif » n’empêche ni certification ni révélation', async () => {
+  const [a, b] = [await pretACertifier('statut-a@batir.sn'), await pretACertifier('statut-b@batir.sn')];
+  await demande(a, undefined, 'desactive', null, { texte: 'Radiée', aVerifier: false, domaine: 'rccm.ohada.org' });
+  assert.equal(await estCertifiee(a.entrepriseId), false);
+  // Même entreprise, confirmée ensuite au registre : la fin d'activité notée avant est effacée.
+  await demande(a, undefined, 'registre_actif', 'NE-NIM-01-2022-B12-00066', { texte: 'Inactif', aVerifier: false, domaine: 'dgi.bf' });
+  assert.equal(await un('select fn_entreprise_certifiee_active($1) as v', [a.entrepriseId]), true);
+  await demande(b, undefined, 'actif', null, { texte: 'En sommeil', aVerifier: true, domaine: 'dgi.bf' });
+
+  const admin = await un<string>(`insert into utilisateurs_plateforme (email, nom) values ('statuts@elitejob.test', 'Statuts') returning id as v`);
+  await db.query(`insert into utilisateurs_droits (utilisateur_id, droit_code, accorde_par) values ($1, 'console.lire', $1)`, [admin]);
+  const liste = await un<Record<string, unknown>[]>('select fn_admin_statuts_entreprises($1, 100) as v', [admin]);
+  assert.deepEqual(liste.map((x) => [x.statutSite, x.aVerifier, x.decision]), [['En sommeil', true, 'certifiee'], ['Inactif', false, 'certifiee'], ['Radiée', false, 'a_corriger']]);
+  const membre = await un<string>(`insert into utilisateurs_plateforme (email, nom) values ('sans-droit@elitejob.test', 'Sans droit') returning id as v`);
+  await assert.rejects(db.query('select fn_admin_statuts_entreprises($1, 100)', [membre]), /requis/);
+  for (const r of [a, b]) {
+    const vu = JSON.stringify(await un('select fn_espace_recruteur($1) as v', [r.recruteurId]));
+    assert.ok(!/sommeil|Inactif|statutSite/i.test(vu), 'jamais montré au recruteur');
+  }
+});
+
+test('DT-066 : statut non enregistré (panne) : la décision est quand même prise', async () => {
+  const lecture = { lisible: true, numero: 'P66PANNE1', denomination: 'Bâtir SA', statut: null, suspicionFalsification: false, motif: null };
+  const r = await pretACertifier('statut-c@batir.sn');
+  const d = await creerCertificationEntreprise({
+    lirePiece: async () => undefined, documentPourLecture: async () => ({ url: 'https://stockage.test/ifu.jpg' }),
+    noterStatutSite: async () => { throw new Error('panne'); },
+    certification: { routeur: creerRouteurDeTest([lecture]).deps, ifuEnLigne: { verifier: async () => ({ statut: 'actif', statutSite: { texte: 'Actif', aVerifier: false, domaine: 'dgi.bf' } }) } },
+  })({ entrepriseId: r.entrepriseId, recruteurId: r.recruteurId, denomination: 'Bâtir SA', type: 'entreprise', cheminIfu: 'x', cheminAgrement: null, cheminStatuts: null, paysDeclare: 'SN', rccm: null });
+  assert.equal(d.statut, 'certifiee');
+  assert.equal(await estCertifiee(r.entrepriseId), true);
+});
+
 const statutsDemandes = async (entrepriseId: string) => (await db.query<{ statut: string }>(
   'select statut from demandes_certification_entreprise where entreprise_id = $1 order by rang', [entrepriseId])).rows.map((x) => x.statut);
 

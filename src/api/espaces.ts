@@ -44,6 +44,7 @@ import {
   demanderChangementEmailRecruteur,
   confirmerChangementEmailRecruteur,
   deciderDemandeCertification,
+  noterStatutSiteDemande,
   commiterTariffCountryEntrepriseSiAbsent,
   DemandeDepasseeError,
   enregistrerVerificationDemande,
@@ -58,8 +59,8 @@ import {
 } from '../agents/transversal/agent-21-supabase';
 import {
   certifierEtEnregistrerStructure,
-  numeroRccmSaisi,
-  PAYS_AVEC_RCCM,
+  numeroRegistreSaisi,
+  NUMERO_REGISTRE,
   CodeResponsableInvalideError,
   confirmerCodeTelephoneResponsable,
   envoyerCodeTelephoneResponsable,
@@ -296,6 +297,7 @@ export interface DependancesCertificationEspace {
   certification?: Parameters<typeof certifierEtEnregistrerStructure>[1];
   ouvrirDemande?: typeof ouvrirDemandeCertificationStructure;
   deciderDemande?: typeof deciderDemandeCertification;
+  noterStatutSite?: typeof noterStatutSiteDemande;
 }
 
 /**
@@ -311,6 +313,7 @@ export function creerCertificationEntreprise(
   const lirePourIa = deps.documentPourLecture ?? documentPourLecture;
   const ouvrir = deps.ouvrirDemande ?? ouvrirDemandeCertificationStructure;
   const decider = deps.deciderDemande ?? deciderDemandeCertification;
+  const noterStatut = deps.noterStatutSite ?? noterStatutSiteDemande;
   return async function certifierEntrepriseDepuisEspace(d: DemandeCertificationEntreprise): Promise<DecisionCertificationEntreprise> {
     const pieces: [PieceStructure, string][] = d.type === 'entreprise'
       ? [['ifu', d.cheminIfu ?? '']]
@@ -353,6 +356,14 @@ export function creerCertificationEntreprise(
       }
       await decider(demande, 'en_attente', ['Vérification momentanément impossible : elle sera reprise sans nouvel envoi de votre part']);
       throw e;
+    }
+    if (decision.statutSite) {
+      try {
+        await noterStatut(demande, decision.statutSite);
+      } catch {
+        // Information pour l'administrateur seulement : la décision ne doit pas en dépendre.
+        console.error('[espaces] statut affiché par le site officiel non enregistré');
+      }
     }
     await decider(demande, decision.statut, decision.motifs);
     return decision;
@@ -1264,9 +1275,11 @@ async function routeRecruteur(
       if (!ent.paysTarif) return json(409, { erreur: 'Pays de votre structure inconnu : contactez le support.' });
       const type = typeOrganisation(corps.type);
       let rccm: string | null = null;
-      if (type === 'entreprise' && PAYS_AVEC_RCCM.includes(ent.paysTarif)) {
-        rccm = numeroRccmSaisi(corps.rccm, ent.paysTarif);
-        if (!rccm) throw new RequeteInvalideError('Numéro RCCM invalide : recopiez-le comme sur votre extrait, par exemple NE-NIM-01-2021-B12-01234');
+      const registre = type === 'entreprise' ? NUMERO_REGISTRE[ent.paysTarif] : undefined;
+      const saisi = corps.rccm !== undefined && corps.rccm !== null && corps.rccm !== '';
+      if (registre && (registre.obligatoire || saisi)) {
+        rccm = numeroRegistreSaisi(corps.rccm, ent.paysTarif);
+        if (!rccm) throw new RequeteInvalideError(registre.erreur);
       }
       const pieces: [PieceStructure, string][] = type === 'entreprise'
         ? [['ifu', exige(corps.ifu, 'Attestation IFU', 300)]]

@@ -19,8 +19,12 @@ import {
   codesRccm,
   creerVerificateurIfuOfficiel,
   denominationsConcordent,
+  estNumeroIdu,
+  type StatutIfuEnLigne,
+  type StatutSite,
   type VerificateurIfuEnLigne,
 } from './ifu-en-ligne';
+import { classerStatut } from './statut-affiche';
 
 export {
   creerVerificateurIfuOfficiel,
@@ -29,7 +33,9 @@ export {
   domaineGouvernemental,
   verificateurIfuNonBranche,
   type ContexteIfu,
+  type ResultatEnLigne,
   type StatutIfuEnLigne,
+  type StatutSite,
   type VerificateurIfuEnLigne,
 } from './ifu-en-ligne';
 export { formulaireDeVerification, formulairesDePage, champNumero, soumettreNumero, type Requeteur } from './formulaire';
@@ -100,6 +106,8 @@ export interface DecisionCertificationEntreprise {
   signataire?: string;
   ifuStatut?: 'actif' | 'desactive';
   niveauPreuve?: NiveauPreuve;
+  /** Statut affiché par le site officiel : pour l'administrateur, jamais montré au recruteur ni aux candidats. */
+  statutSite?: StatutSite;
 }
 
 function texte(v: unknown, max = 200): string | undefined {
@@ -129,7 +137,8 @@ export function interpreterIfu(r: Record<string, unknown>): LectureIfu | null {
   return {
     numero: texte(r.numero, 40),
     denomination: texte(r.denomination),
-    radie: r.radie === true,
+    // Même règle que sur les sites officiels (DT-066) : « inactif » ou « suspendu » ne bloque pas.
+    radie: typeof r.statut === 'string' && classerStatut(r.statut.slice(0, 200)) === 'fin_activite',
     lienVerification: typeof r.lienVerification === 'string' && /^https:\/\/[^\s]+$/i.test(r.lienVerification.trim())
       ? r.lienVerification.trim().slice(0, 500)
       : undefined,
@@ -150,10 +159,23 @@ export function analyserNumeroRccm(numero: string | undefined): { pays: PaysCode
 }
 
 /**
- * Pays sans vérification fiscale en ligne, où l'entreprise donne son numéro RCCM en plus de
- * l'attestation : le portail de l'OHADA doit confirmer ce numéro (décision du fondateur, 25/12/2026).
+ * Pays où l'entreprise donne aussi son numéro au registre officiel des entreprises : exigé là où le
+ * site fiscal ne suffit pas (Côte d'Ivoire : test anti-robot ; Niger : décision du fondateur du
+ * 25/12/2026, DT-065), facultatif au Burkina Faso (secours si le site des impôts est en panne).
  */
-export const PAYS_AVEC_RCCM: readonly string[] = ['NE'];
+export const NUMERO_REGISTRE: Readonly<Record<string, { obligatoire: boolean; erreur: string }>> = {
+  CI: { obligatoire: true, erreur: 'Numéro IDU invalide : recopiez-le comme sur votre document, par exemple CI-2020-0001234 A' },
+  NE: { obligatoire: true, erreur: 'Numéro RCCM invalide : recopiez-le comme sur votre extrait, par exemple NE-NIM-01-2021-B12-01234' },
+  BF: { obligatoire: false, erreur: 'Numéro RCCM invalide : recopiez-le comme sur votre extrait, par exemple BF-OUA-2019-B-1234, ou laissez vide' },
+};
+
+/** Numéro du registre saisi, remis en forme : IDU en Côte d'Ivoire, RCCM ailleurs ; null s'il est faux. */
+export function numeroRegistreSaisi(saisie: unknown, pays: string): string | null {
+  if (pays !== 'CI') return numeroRccmSaisi(saisie, pays);
+  if (typeof saisie !== 'string' || saisie.length > 60) return null;
+  const m = /^(?:IDU)?CI(\d{4})(\d{7})([A-Z])$/.exec(saisie.toUpperCase().replace(/[^A-Z0-9]/g, ''));
+  return m ? `CI-${m[1]}-${m[2]} ${m[3]}` : null;
+}
 
 /** Numéro RCCM saisi, remis en forme (« NE-NIM-01-2021-B12-01617 »), ou null s'il n'est pas du pays. */
 export function numeroRccmSaisi(saisie: unknown, pays: string): string | null {
@@ -207,7 +229,7 @@ export function evaluerDossier(
     motifs.push(`Le RCCM est enregistré dans un autre pays (${numero.pays}) que le pays déclaré à l'inscription (${dossier.paysDeclare})`);
   }
   if (!ifu.numero) motifs.push("Numéro IFU absent de l'attestation");
-  if (ifu.radie) motifs.push("L'attestation indique un IFU radié ou suspendu");
+  if (ifu.radie) motifs.push("L'attestation indique une fin d'activité (radiation, dissolution, liquidation, fermeture ou cessation)");
   if (!denominationsConcordent(rccm.denomination, ifu.denomination)) {
     motifs.push("La dénomination n'est pas la même sur le RCCM et sur l'attestation IFU");
   } else if (!denominationsConcordent(rccm.denomination, dossier.denominationDeclaree)) {
@@ -342,7 +364,7 @@ export interface DossierStructure {
   paysDeclare: string;
   type: TypeOrganisation;
   ifuUrl?: string | null;
-  /** Numéro RCCM, demandé dans les pays vérifiés au registre du commerce (PAYS_AVEC_RCCM). */
+  /** Numéro au registre officiel des entreprises (NUMERO_REGISTRE) : RCCM, ou IDU en Côte d'Ivoire. */
   rccm?: string | null;
   agrementUrl?: string | null;
   statutsUrl?: string | null;
@@ -378,7 +400,7 @@ export function evaluerIfuSeul(
   if (!pays) motifs.push("Pays de l'entreprise non couvert");
   if (ifu.suspicionFalsification) motifs.push(`Attestation IFU douteuse${ifu.motif ? ` : ${ifu.motif}` : ''}`);
   if (!ifu.numero) motifs.push("Numéro IFU absent de l'attestation");
-  if (ifu.radie) motifs.push("L'attestation indique un IFU radié ou suspendu");
+  if (ifu.radie) motifs.push("L'attestation indique une fin d'activité (radiation, dissolution, liquidation, fermeture ou cessation)");
   if (!denominationsConcordent(ifu.denomination, dossier.denominationDeclaree)) {
     motifs.push("La dénomination de l'attestation IFU n'est pas celle déclarée à l'inscription");
   }
@@ -459,6 +481,9 @@ export async function certifierStructure(
   return appliquerIfuEnLigne(avecRccm, dossier.denominationDeclaree, ifu?.lienVerification, deps, routeur);
 }
 
+const numeroNomme = (d: DecisionCertificationEntreprise) =>
+  (d.rccm ? estNumeroIdu(d.rccm) : d.pays === 'CI') ? 'IDU' : 'RCCM';
+
 async function appliquerIfuEnLigne(
   decision: DecisionCertificationEntreprise,
   denomination: string,
@@ -467,21 +492,31 @@ async function appliquerIfuEnLigne(
   routeur: DependancesRouteurIA
 ): Promise<DecisionCertificationEntreprise> {
   if (!decision.pays || !decision.ifu) return decision;
-  const enLigne = await (deps.ifuEnLigne ?? creerVerificateurIfuOfficiel({ routeur })).verifier(decision.pays, decision.ifu, {
+  const { statut: enLigne, statutSite } = await (deps.ifuEnLigne ?? creerVerificateurIfuOfficiel({ routeur })).verifier(decision.pays, decision.ifu, {
     denomination,
     lienVerification,
     rccm: decision.rccm,
   });
+  return { ...deciderDepuisSite(decision, enLigne), ...(statutSite ? { statutSite } : {}) };
+}
+
+function deciderDepuisSite(decision: DecisionCertificationEntreprise, enLigne: StatutIfuEnLigne): DecisionCertificationEntreprise {
   if (enLigne === 'desactive') {
-    return { ...decision, statut: 'a_corriger', ifuStatut: 'desactive', motifs: ["L'IFU est désactivé auprès de l'administration fiscale"] };
+    return {
+      ...decision,
+      statut: 'a_corriger',
+      ifuStatut: 'desactive',
+      motifs: ["Le site officiel indique que l'entreprise a cessé d'exister ou d'exercer (radiation, dissolution, liquidation, fermeture ou cessation)"],
+    };
   }
   if (enLigne === 'non_confirme') {
     return {
       ...decision,
-      statut: 'a_corriger',
+      statut: 'en_attente',
+      niveauPreuve: 'documents',
       motifs: [
         "Le numéro IFU n'a pas été confirmé sur le site officiel de l'administration fiscale pour cette entreprise : " +
-          "vérifiez le numéro, ou envoyez l'attestation délivrée en ligne avec sa référence de vérification",
+          'vérifiez le numéro et le nom déclaré, puis renvoyez votre demande',
       ],
     };
   }
@@ -498,8 +533,10 @@ async function appliquerIfuEnLigne(
     return {
       ...decision,
       statut: 'certifiee',
+      // Efface une fin d'activité notée par une demande précédente : la révélation l'exige.
+      ifuStatut: 'actif',
       niveauPreuve: 'registre_commerce',
-      motifs: ["Numéro RCCM confirmé au registre du commerce (portail RCCM de l'OHADA) ; numéro fiscal contrôlé sur l'attestation"],
+      motifs: [`Numéro ${numeroNomme(decision)} confirmé par le registre officiel des entreprises ; numéro fiscal contrôlé sur l'attestation`],
     };
   }
   if (enLigne === 'registre_introuvable' || enLigne === 'rccm_manquant') {
@@ -509,8 +546,8 @@ async function appliquerIfuEnLigne(
       niveauPreuve: 'documents',
       motifs: [
         enLigne === 'rccm_manquant'
-          ? "Donnez votre numéro RCCM : il doit être confirmé par le registre du commerce (portail RCCM de l'OHADA)"
-          : "Le portail RCCM de l'OHADA ne confirme pas ce numéro RCCM pour votre entreprise. Vérifiez le numéro et le nom déclaré, puis renvoyez votre demande",
+          ? `Donnez votre numéro ${numeroNomme(decision)} : il doit être confirmé par le registre officiel des entreprises`
+          : `Le registre officiel des entreprises ne confirme pas ce numéro ${numeroNomme(decision)} pour votre entreprise. Vérifiez le numéro et le nom déclaré, puis renvoyez votre demande`,
       ],
     };
   }

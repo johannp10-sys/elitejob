@@ -109,6 +109,7 @@ const ONGLETS = [
   { id: 'finance', titre: 'Finance', droit: 'finance.lire', afficher: ongletFinance },
   { id: 'anomalies', titre: 'Anomalies et avoirs', droit: 'console.lire', afficher: ongletAnomalies },
   { id: 'equipe', titre: 'Équipe', droit: null, afficher: ongletEquipe },
+  { id: 'entreprises', titre: 'Entreprises', droit: 'console.lire', afficher: ongletEntreprises },
   { id: 'referentiels', titre: 'Métiers et listes', droit: 'referentiels.lire', afficher: ongletReferentiels },
   { id: 'pays', titre: 'Pays et paiement', droit: 'pays.lire', afficher: ongletPays },
   { id: 'ia', titre: 'IA', droit: 'ia.journal.lire', afficher: ongletIa },
@@ -734,6 +735,29 @@ async function ongletIa() {
         { titre: 'Actif', rendu: ouiNon('actif') },
       ],
       r.corps.modeles,
+    ),
+  );
+}
+
+/** DT-066 : statut affiché par les sites officiels. Une information : rien n'est à décider ici. */
+async function ongletEntreprises() {
+  const r = await appelerConsole('entreprises-statuts');
+  if (!r.ok) return contenu.replaceChildren(element('h2', {}, 'Statut des entreprises'), erreurLecture(r));
+  const decisions = { certifiee: 'Certifiée', a_corriger: 'Non certifiée', en_attente: 'En attente', en_cours: 'En cours' };
+  contenu.replaceChildren(
+    element('h2', {}, 'Statut des entreprises'),
+    element('p', { classe: 'aide' }, 'Statut affiché par les impôts ou le registre au moment de la vérification, visible ici seulement. « Inactif » ne bloque pas la certification ; radiée, dissoute, en liquidation, fermée ou en cessation la bloque. « À regarder » : terme inconnu, qui n’a pas bloqué.'),
+    tableau(
+      [
+        { titre: 'Entreprise', cle: 'entreprise' },
+        { titre: 'Pays', rendu: (l) => l.pays ?? '—' },
+        { titre: 'Statut affiché', rendu: (l) => (l.aVerifier ? element('span', {}, `${l.statutSite} `, element('span', { classe: 'badge attente' }, 'À regarder')) : l.statutSite) },
+        { titre: 'Site', cle: 'site' },
+        { titre: 'Décision', rendu: (l) => decisions[l.decision] ?? l.decision },
+        { titre: 'Date', rendu: (l) => formatDate(l.le) },
+      ],
+      r.corps,
+      'Aucun statut relevé pour le moment.',
     ),
   );
 }

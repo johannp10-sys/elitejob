@@ -192,13 +192,13 @@ async function preparer(): Promise<void> {
   await db.query(`insert into agregateurs (code, nom, mode, actif) values ('agg', 'Agrégateur de recette', 'reel', true)`);
   await db.query(`insert into agregateurs_pays (agregateur, pays) values ('agg', 'BF')`);
 
-  const IFU = { lisible: true, numero: '00012345X', denomination: 'Bits Genius', radie: false, suspicionFalsification: false, motif: null };
+  const IFU = { lisible: true, numero: '00012345X', denomination: 'Bits Genius', statut: null, suspicionFalsification: false, motif: null };
   depsEspaces.services = {
     preparerDepotEntreprise: async (entrepriseId, type) => ({ chemin: `${entrepriseId}/${type}/${randomUUID()}.jpeg`, urlDepot: `http://localhost:${PORT}/recette/depot`, typeMime: 'image/jpeg' }) as never,
     certifierEntreprise: creerCertificationEntreprise({
       lirePiece: async () => undefined,
       documentPourLecture: async ({ chemin }) => ({ url: `http://localhost:${PORT}/recette/piece/${chemin}` }),
-      certification: { routeur: creerRouteurDeTest([IFU]).deps, ifuEnLigne: { verifier: async () => 'actif' } },
+      certification: { routeur: creerRouteurDeTest([IFU]).deps, ifuEnLigne: { verifier: async () => ({ statut: 'actif' }) } },
     }),
   };
   depsEspaces.recommander = (offreId) => recommanderCandidats(offreId, {
