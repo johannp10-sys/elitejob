@@ -187,6 +187,85 @@ end;
 $$;
 
 -- ----------------------------------------------------------------------------
+-- Lot 2. Console : 5 essais au plus pour le code de l'application d'authentification
+-- ----------------------------------------------------------------------------
+
+alter table utilisateurs_plateforme add column totp_essais integer not null default 0;
+
+-- Compte l'essai AVANT la vérification du code : des essais simultanés ne passent pas à côté.
+-- Faux au-delà de 5 : seule une nouvelle connexion par le code reçu par email débloque.
+create or replace function fn_console_totp_essai(p_acteur uuid)
+returns boolean
+language plpgsql
+set search_path = public, pg_temp as $$
+begin
+  update utilisateurs_plateforme set totp_essais = totp_essais + 1
+   where id = p_acteur and actif and totp_essais < 5;
+  return found;
+end;
+$$;
+
+create or replace function fn_console_totp_accepter(p_acteur uuid, p_pas bigint, p_activer boolean)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SET search_path TO 'public', 'pg_temp'
+AS $$
+declare u utilisateurs_plateforme%rowtype;
+begin
+  select * into u from utilisateurs_plateforme where id = p_acteur and actif for update;
+  if not found or u.totp_secret_chiffre is null then return false; end if;
+  if u.totp_dernier_pas is not null and p_pas <= u.totp_dernier_pas then return false; end if;
+  if not u.totp_active and not p_activer then return false; end if;
+  update utilisateurs_plateforme
+     set totp_dernier_pas = p_pas, totp_active = true, totp_essais = 0
+   where id = p_acteur;
+  insert into journal_admin (acteur_id, action, cible_id)
+  values (p_acteur, case when u.totp_active then 'connexion_console' else 'authentification_activee' end, p_acteur);
+  return true;
+end;
+$$;
+
+create or replace function fn_verifier_code_connexion(p_espace text, p_email text, p_empreinte text)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SET search_path TO 'public', 'pg_temp'
+AS $$
+declare
+  v_compte uuid := fn_compte_par_email(p_espace, p_email);
+  c codes_connexion%rowtype;
+begin
+  if v_compte is null then
+    return null;
+  end if;
+  select * into c from codes_connexion
+   where espace = p_espace and compte_id = v_compte and not consomme
+     and expire_le > now() and tentatives < 5
+   order by created_at desc limit 1
+   for update;
+  if not found then
+    return null;
+  end if;
+  if c.empreinte = p_empreinte then
+    update codes_connexion set consomme = true where id = c.id;
+    -- Le code n'a été envoyé qu'à cette adresse : elle est donc confirmée (jamais le téléphone).
+    if p_espace = 'candidat' then
+      update candidats set email_verifie = true where id = v_compte and not email_verifie;
+    elsif p_espace = 'recruteur' then
+      update comptes_recruteurs set email_verifie = true where id = v_compte and not email_verifie;
+    elsif p_espace = 'console' then
+      -- Nouvelle connexion depuis le début : les essais du code de l'application repartent à zéro.
+      update utilisateurs_plateforme set totp_essais = 0 where id = v_compte;
+    end if;
+    return v_compte;
+  end if;
+  update codes_connexion
+     set tentatives = tentatives + 1, consomme = (tentatives + 1 >= 5)
+   where id = c.id;
+  return null;
+end;
+$$;
+
+-- ----------------------------------------------------------------------------
 -- Droits : serveur seulement
 -- ----------------------------------------------------------------------------
 
@@ -199,7 +278,8 @@ begin
      where n.nspname = 'public' and p.prokind = 'f'
        and p.proname in ('fn_refus_paiement_commande', 'fn_preparer_reprise_paiement', 'fn_reserver_ouverture_paiement',
                          'fn_liberer_ouverture_paiement', 'fn_derniere_ouverture_paiement', 'fn_confirmer_paiement',
-                         'fn_avoir_sur_anomalie')
+                         'fn_avoir_sur_anomalie', 'fn_console_totp_essai', 'fn_console_totp_accepter',
+                         'fn_verifier_code_connexion')
   loop
     execute format('revoke execute on function %s from public', r.sig);
     if exists (select 1 from pg_roles where rolname = 'anon') then

@@ -9,7 +9,7 @@ Mise à jour à chaque étape terminée, avant de commencer la suivante.
 | 3 | Règles du fondateur notées (IFU, second paiement, pays) | Fait le 25/12/2026 | `PLAN_ET_CONTROLE.md` §1 |
 | 4 | Plan d'exécution et plan de contrôle | Fait, go du fondateur le 25/12/2026 | `PLAN_ET_CONTROLE.md` |
 | 5 | Lot 1 : paiement déjà réglé refusé | Fait le 25/12/2026 : C1 à C7 passés, 629 tests verts. En plus : les refus venus de la base gardent leur motif (ils devenaient « service indisponible ») | `src/test-support/corrections-audit-2026-12-25.test.ts` |
-| 6 | Lot 2 : 5 essais à la console | À faire | C8 |
+| 6 | Lot 2 : 5 essais à la console | Fait le 25/12/2026 : C8 passé, y compris 50 essais simultanés | même fichier de tests |
 | 7 | Lot 3 : révélation aux entreprises certifiées | À faire | C9, C10 |
 | 8 | Lot 4 : un IFU = un compte | À faire | C11 |
 | 9 | Lot 5 : clôture et rapport d'exécution | À faire | C12 à C14 |

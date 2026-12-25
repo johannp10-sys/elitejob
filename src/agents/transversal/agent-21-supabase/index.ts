@@ -316,6 +316,7 @@ export {
   lireTotpConsole,
   preparerTotpConsole,
   accepterTotpConsole,
+  compterEssaiTotpConsole,
 } from './console';
 export {
   enregistrerPresenceEmployeur,

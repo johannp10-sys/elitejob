@@ -9,7 +9,9 @@ import { creerCompteCandidat } from '../agents/transversal/agent-21-supabase';
 import { AgregateurPayDunya, recevoirNotification, type DependancesPaiement } from '../agents/transversal/agent-17-paiement';
 import { depotPaiementsServeur } from '../agents/transversal/agent-17-paiement/depot-serveur';
 import { traiterRequeteEspaces } from '../api/espaces';
+import { traiterRequeteConsole } from '../api/console';
 import { signerJeton } from '../shared/jetons';
+import { codeTotp, pasCourant } from '../shared/totp';
 
 // Corrections de l'audit du 25/12/2026 (DT-062), règles du fondateur :
 //  1. un second paiement de la même commande est refusé ; un candidat Or ne paie ni Bronze, ni
@@ -253,4 +255,52 @@ test('Lot 1 : un refus de la base garde son motif (inscription d’un candidat),
     } as Parameters<typeof creerCompteCandidat>[0]),
     (e: unknown) => e instanceof Error && /accepter la version des CGU en vigueur/.test(e.message)
   );
+});
+
+// ----------------------------------------------------------------------------- Lot 2 : console
+
+async function appelConsole(action: string, corps: Json, jeton?: string, code = '123456'): Promise<{ statut: number; corps: Json }> {
+  const r = await traiterRequeteConsole(new Request(`https://api.elitejob.test/api/console/${action}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', ...(jeton ? { authorization: `Bearer ${jeton}` } : {}) },
+    body: JSON.stringify(corps),
+  }), { envoyerCode: async () => undefined, genererCode: () => code });
+  return { statut: r.status, corps: (await r.json()) as Json };
+}
+
+/** Code reçu par email, puis étape de l'application d'authentification. */
+async function etapeConsole(code: string): Promise<Json> {
+  assert.equal((await appelConsole('code', { email: 'f@t.local' }, undefined, code)).statut, 200);
+  const r = await appelConsole('verifier', { email: 'f@t.local', code });
+  assert.equal(r.statut, 200, JSON.stringify(r.corps));
+  return r.corps;
+}
+
+const mauvaisCode = (cle: string, i: number) => {
+  const bons = [-2, -1, 0, 1, 2].map((d) => codeTotp(cle, pasCourant(new Date()) + d));
+  let n = 100000 + i;
+  while (bons.includes(String(n))) n += 1000;
+  return String(n);
+};
+
+test('C8 : console : après 5 codes faux, même le bon code est refusé ; une nouvelle connexion débloque', async () => {
+  const premiere = await etapeConsole('111111');
+  const cle = premiere.cle as string;
+  for (let i = 0; i < 5; i++) {
+    assert.equal((await appelConsole('authentifier', { code: mauvaisCode(cle, i) }, premiere.etape)).statut, 401);
+  }
+  const bloque = await appelConsole('authentifier', { code: codeTotp(cle, pasCourant(new Date())) }, premiere.etape);
+  assert.equal(bloque.statut, 429);
+  assert.match(bloque.corps.erreur, /depuis le début/);
+  const seconde = await etapeConsole('222222');
+  const cle2 = (seconde.cle ?? cle) as string;
+  assert.equal((await appelConsole('authentifier', { code: codeTotp(cle2, pasCourant(new Date())) }, seconde.etape)).statut, 200);
+});
+
+test('C8 : console : 50 essais simultanés, 5 au plus sont examinés', async () => {
+  await db.query('update utilisateurs_plateforme set totp_dernier_pas = null');
+  const { etape } = await etapeConsole('333333');
+  const r = await Promise.all(Array.from({ length: 50 }, (_, i) => appelConsole('authentifier', { code: String(500000 + i) }, etape)));
+  assert.equal(r.filter((x) => x.statut === 401).length, 5);
+  assert.equal(r.filter((x) => x.statut === 429).length, 45);
 });

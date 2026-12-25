@@ -43,6 +43,7 @@ function environnement() {
     preparerTotpConsole: async (_id, s) => {
       etat.secret = s;
     },
+    compterEssaiTotpConsole: async () => true,
     accepterTotpConsole: async (_id, pas, activer) => {
       if (pas <= etat.dernierPas || (!etat.active && !activer)) return false;
       etat.dernierPas = pas;

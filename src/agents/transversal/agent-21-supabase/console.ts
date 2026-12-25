@@ -88,6 +88,11 @@ export async function preparerTotpConsole(acteurId: string, secretChiffre: strin
 }
 
 /** true si le code (son pas) n'a encore jamais servi ; p_activer = première confirmation. */
+/** Compte un essai du code de l'application ; faux après 5 essais (DT-062). */
+export async function compterEssaiTotpConsole(acteurId: string): Promise<boolean> {
+  return (await appeler<boolean | null>('fn_console_totp_essai', { p_acteur: acteurId })) === true;
+}
+
 export async function accepterTotpConsole(acteurId: string, pas: number, activer: boolean): Promise<boolean> {
   return appeler<boolean>('fn_console_totp_accepter', { p_acteur: acteurId, p_pas: pas, p_activer: activer });
 }

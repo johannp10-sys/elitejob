@@ -2,6 +2,7 @@ import { randomInt } from 'node:crypto';
 import {
   accepterTotpConsole,
   appelerFonctionConsole,
+  compterEssaiTotpConsole,
   demanderCodeConnexion,
   lireProfilConsole,
   lireTotpConsole,
@@ -41,6 +42,7 @@ export interface BaseConsole {
   lireProfilConsole: typeof lireProfilConsole;
   lireTotpConsole: typeof lireTotpConsole;
   preparerTotpConsole: typeof preparerTotpConsole;
+  compterEssaiTotpConsole: typeof compterEssaiTotpConsole;
   accepterTotpConsole: typeof accepterTotpConsole;
   appeler: typeof appelerFonctionConsole;
 }
@@ -51,6 +53,7 @@ const baseParDefaut: BaseConsole = {
   lireProfilConsole,
   lireTotpConsole,
   preparerTotpConsole,
+  compterEssaiTotpConsole,
   accepterTotpConsole,
   appeler: appelerFonctionConsole,
 };
@@ -241,6 +244,10 @@ async function authentifier(
   const c = texte(corps.code, 'Code', 6);
   const totp = await base.lireTotpConsole(membre);
   if (!totp?.secretChiffre) return json(401, { erreur: 'Reconnectez-vous depuis le début.' });
+  // DT-062 : l'essai est compté avant la vérification ; 5 au plus par connexion.
+  if (!(await base.compterEssaiTotpConsole(membre))) {
+    return json(429, { erreur: 'Trop d’essais : reprenez la connexion depuis le début, avec un nouveau code reçu par email.' });
+  }
   const pas = verifierCodeTotp(dechiffrerCleTotp(totp.secretChiffre), c, maintenant);
   if (pas === null || !(await base.accepterTotpConsole(membre, pas, !totp.active))) {
     return json(401, { erreur: "Code de l'application faux ou déjà utilisé. Attendez le suivant." });
