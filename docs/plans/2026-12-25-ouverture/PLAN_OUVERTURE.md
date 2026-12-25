@@ -7,12 +7,28 @@
 
 | Lot | Contenu | Skills |
 |---|---|---|
-| 1. Socle | Logs structurés (numéro de suivi, route, code d'erreur, données personnelles masquées) ; carte `ARCHITECTURE.md` à jour et test qui échoue si une table ou une migration y manque ; tests automatiques sur GitHub ; limites par adresse IP et pour l'IA gratuite ; suppression des pièces après 2 ans ; lancement de l'expiration des avoirs | superpowers (TDD), engineering:documentation |
+| 1. Socle | **Journal d'activité** (qui, quand, quoi : voir ci-dessous) ; logs structurés (numéro de suivi, route, code d'erreur, données personnelles masquées) ; carte `ARCHITECTURE.md` à jour et test qui échoue si une table ou une migration y manque ; tests automatiques sur GitHub ; limites par adresse IP et pour l'IA gratuite ; suppression des pièces après 2 ans ; lancement de l'expiration des avoirs | superpowers (TDD), engineering:documentation |
 | 2. CVthèque | T2 (CV en données) puis T2b (recherche à filtres) | supabase-postgres-best-practices, superpowers, design:design-critique |
 | 3. Certification | Les 27 corrections (Plan 1, A3) ; CGU soumises à Patrick | superpowers |
 | 4. Offres et matching | T3 et T4 | engineering:system-design, supabase-postgres-best-practices |
 | 5. Audit de sécurité | Voir ci-dessous | claude-security, finecomb, supabase |
 | 6. Mise en ligne | Préproduction AWS, second passage de sécurité, alarmes, sauvegardes, retour arrière, ouverture | engineering:deploy-checklist |
+
+## Lot 1 : journal d'activité
+
+> Exigence de Patrick du 25/12/2026 : « je dois savoir qui rentre dans la plateforme, à quelle heure et pour faire quoi ».
+
+Deux choses distinctes : les **logs techniques** (pannes, pour le dépannage, dans CloudWatch) et le **journal d'activité** (personnes et actions, en base, lu par Patrick dans la console).
+
+1. **Qui** : candidat, recruteur ou membre de l'équipe, avec son nom et son entreprise.
+2. **Quand** : date et heure du serveur, entrée et sortie, adresse IP, type d'appareil.
+3. **Quoi** : connexion réussie ou refusée, dépôt et consultation d'une pièce, recherche de profils, profil vu, révélation, offre publiée, commande et paiement, profil modifié, toute action et toute consultation de l'équipe.
+4. **Règles** : ajout seul, ni modifiable ni effaçable ; jamais de code, de jeton, de contenu de CV ou de pièce dans le journal ; un numéro de suivi commun avec les logs techniques.
+5. **Écran** : onglet « Activité » de la console, filtres par personne, date, type et action, fiche « tout ce qu'a fait cette personne », export. Droit séparé ; chaque consultation du journal est elle-même notée.
+6. **Alertes** : connexions refusées en série, révélations en masse, consultation inhabituelle de pièces.
+7. **Conservation** : 12 mois par défaut (hypothèse, réglable), puis suppression automatique. L'existence du journal est un fait à donner à l'Agent #19 pour les CGU de chaque pays.
+
+Contrôle : un test par action listée (une action = une ligne exacte) ; une action refusée est notée aussi ; tentative de modifier ou d'effacer une ligne refusée ; aucune donnée interdite dans le journal ; un visiteur non connecté est compté, jamais nommé.
 
 ## Lot 5 : audit de sécurité
 
