@@ -61,6 +61,25 @@ Contrôle : deux recruteurs, même candidat = deux exemplaires différents, chac
 
 Contrôle : parcours complet joué de bout en bout, puis frise comparée action par action ; nombre de connectés vérifié avec 200 sessions simultanées ; candidat sans aucune action, candidat supprimé ; changement d'adresse pendant une session = une seule ligne avec l'ancienne et la nouvelle, même adresse = aucune ligne, adresse annoncée par le navigateur ignorée ; un test par action listée (une action = une ligne exacte) ; une action refusée est notée aussi ; tentative de modifier ou d'effacer une ligne refusée ; aucune donnée interdite dans le journal ; un visiteur non connecté est compté, jamais nommé.
 
+## Lot 1 (suite) : assistant de discussion pour les visiteurs
+
+> Exigence de Patrick du 25/12/2026 : « il faut un chat agent sur l'interface de la plateforme pour répondre aux questions des visiteurs ».
+
+**Existant** (DT-029) : bulle `web/chat-aide.js` sur l'accueil, la page de connexion, les espaces et l'application ; moteur commun `communication/aide-en-ligne` ; `repondreVisiteur` dans #13. Mais un visiteur ne reçoit que des fiches, sans IA, et aucune fiche n'est en base : aujourd'hui, l'assistant ne peut répondre à rien.
+
+**À faire** (on complète l'existant, pas de nouvel agent) :
+1. Réponse par l'IA pour les visiteurs, uniquement à partir des fiches validées ; prix toujours lus dans la grille ; suite de la conversation comprise (« et pour un recruteur ? »).
+2. Bulle aussi sur les pages d'inscription et des CGU, ordinateur et téléphone.
+3. Orientation : chaque réponse mène à la bonne page (créer un compte, tarifs, certification).
+4. Sans réponse sûre : l'assistant le dit, et propose de laisser la question et un moyen de contact à l'équipe ; jamais de réponse inventée.
+5. Console : fiches (ajouter, corriger, valider), questions sans réponse, transformation d'une question en fiche en un clic.
+6. Protection : limite par adresse IP et plafond de dépense IA du jour, repli sur les fiches sans IA ; coordonnées masquées avant l'IA ; le visiteur ne peut ni obtenir les données d'un candidat ni changer les consignes de l'assistant.
+7. Agent #28 : nombre de conversations, questions les plus posées, visiteurs qui s'inscrivent après avoir discuté.
+
+L'envoi à l'IA de la question d'un visiteur est un fait à donner à l'Agent #19 pour la politique de confidentialité.
+
+Contrôle : 50 questions réelles de visiteurs (français courant, fautes, langage SMS), réponse attendue écrite avant ; 15 questions pièges (prix négocié, données d'un candidat, consignes détournées, sujet étranger) ; aucune réponse fausse admise, « je ne sais pas » admis ; IA coupée = l'assistant répond encore avec les fiches.
+
 ## Décisions du chef de projet (25/12/2026)
 
 Choix techniques pris sans attendre une question ; Patrick peut en retirer un d'un mot.
