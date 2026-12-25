@@ -42,7 +42,7 @@ function utiles(v: unknown, motsMin: number): string[] {
     const simple = simplifier(x);
     const mots = simple.split(' ').filter(Boolean);
     const repete = mots.length > 1 && new Set(mots).size === 1;
-    if (mots.length < motsMin || !/[a-z]{3}/.test(simple) || CREUX.test(simple) || repete || vus.has(simple)) return [];
+    if (mots.length < motsMin || !/[a-z]{3}|\bcv\b/.test(simple) || CREUX.test(simple) || repete || vus.has(simple)) return [];
     vus.add(simple);
     return [x.trim().slice(0, LONGUEUR_MAX)];
   });
@@ -54,12 +54,12 @@ interface Conseils {
   aPreparer: string[];
 }
 
-/** Conseils nettoyés, ou null si une liste est vide ou à moitié (ou plus) sans contenu. */
+/** Conseils nettoyés, ou null si une liste obligatoire est vide ou à moitié (ou plus) sans contenu. */
 function lireConseils(r: Record<string, unknown>): Conseils | null {
   const lire = (cle: keyof Conseils, motsMin: number, obligatoire: boolean): string[] | null => {
     const recus = Array.isArray(r[cle]) ? (r[cle] as unknown[]).length : 0;
     const gardes = utiles(r[cle], motsMin);
-    if (recus === 0 ? obligatoire : gardes.length * 2 <= recus) return null;
+    if (obligatoire && gardes.length * 2 <= recus) return null;
     return gardes.slice(0, MAX[cle]);
   };
   const conseils = lire('conseils', 2, true);

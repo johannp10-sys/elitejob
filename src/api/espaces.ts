@@ -73,6 +73,7 @@ import {
   AgregateurNonConfigure,
   CommandeDejaReglee,
   OuvertureEnCours,
+  PageOuverteAutreMontant,
   StatutIndisponible,
   agregateursDuServeur,
   ouvrirPaiement,
@@ -548,6 +549,12 @@ function reponseErreur(e: unknown): Response {
   }
   if (e instanceof CommandeDejaReglee) return json(409, { erreur: 'Cette commande est déjà réglée : vous n’avez rien à repayer.' });
   if (e instanceof OuvertureEnCours) return json(409, { erreur: 'Votre page de paiement s’ouvre déjà : réessayez dans quelques secondes.' });
+  if (e instanceof PageOuverteAutreMontant) {
+    const f = (n: number) => `${n.toLocaleString('fr-FR')} F`;
+    return json(409, {
+      erreur: `Une page de paiement de ${f(e.montantOuvert)} est déjà ouverte pour ce service. Annulez-la, ou attendez qu’elle expire, puis réessayez pour payer ${f(e.montantDemande)}.`,
+    });
+  }
   if (e instanceof StatutIndisponible) return json(503, { erreur: 'Le service de paiement ne répond pas : réessayez dans quelques minutes.' });
   const message = e instanceof Error ? e.message : '';
   for (const [motif, texteErreur, statut] of MESSAGES_BASE) {

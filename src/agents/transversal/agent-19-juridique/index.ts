@@ -290,7 +290,7 @@ const EXIGENCES: Record<TypeDocumentJuridique, string[]> = {
     ...EXIGENCES_COMMUNES,
     "Le recruteur s'engage à n'utiliser les données des candidats révélés que pour le recrutement visé, à ne pas les céder, à les garder en sécurité et à les supprimer à la fin du recrutement.",
     "Le recruteur ne contourne pas l'anonymat et ne publie aucune coordonnée dans ses commentaires, filtrés avant livraison.",
-    "L'entreprise est certifiée sur pièces (registre du commerce, identifiant fiscal) et revérifiée régulièrement.",
+    "L'entreprise est certifiée après confirmation de son identifiant fiscal ou de son registre du commerce sur le site officiel de son pays, et revérifiée régulièrement ; sans cette confirmation, sa demande reste en attente. Une ONG ou une association est certifiée sur son agrément (ou procès-verbal) et ses statuts.",
   ],
   confidentialite: [
     ...EXIGENCES_COMMUNES,

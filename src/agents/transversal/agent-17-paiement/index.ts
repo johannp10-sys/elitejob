@@ -83,6 +83,20 @@ export class OuvertureEnCours extends Error {
   }
 }
 
+/**
+ * Une page est déjà ouverte pour le même service, mais à un montant plus élevé que celui montré au
+ * client, ou avec un avoir qui n'est plus disponible : ni renvoi silencieux, ni seconde page.
+ */
+export class PageOuverteAutreMontant extends Error {
+  constructor(
+    readonly montantOuvert: number,
+    readonly montantDemande: number
+  ) {
+    super('Une page de paiement est déjà ouverte pour ce service, à un autre montant');
+    this.name = 'PageOuverteAutreMontant';
+  }
+}
+
 function adaptateur(deps: DependancesPaiement, code: string): Agregateur {
   const a = deps.agregateurs[code];
   if (!a) {
@@ -179,9 +193,11 @@ async function reprendrePageConcurrente(
   for (const id of (await deps.depot.pagesConcurrentes?.(facture.commandeId)) ?? []) {
     const autre = await deps.depot.lireCommande(id);
     const url = await reprendrePage(deps, adaptateur(deps, autre.agregateur), autre);
-    if (url && (await deps.depot.basculerAvoirs?.(facture.commandeId, id)) !== false) {
-      return { urlPaiement: url, commandeId: id };
+    if (!url) continue;
+    if (autre.montantTotal > facture.montantTotal || (await deps.depot.basculerAvoirs?.(facture.commandeId, id)) === false) {
+      throw new PageOuverteAutreMontant(autre.montantTotal, facture.montantTotal);
     }
+    return { urlPaiement: url, commandeId: id };
   }
   return null;
 }
