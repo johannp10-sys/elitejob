@@ -681,6 +681,10 @@ begin
 end;
 $$;
 
+-- Agent #26a (DT-064) : des conseils vides ou répétés sont relus une fois par le modèle fort.
+update routes_ia set modele_escalade = 'deepseek-v4-pro'
+ where tache = 'conseils-entretien' and modele_escalade is null and modele_principal <> 'deepseek-v4-pro';
+
 -- ----------------------------------------------------------------------------
 -- Droits : serveur seulement
 -- ----------------------------------------------------------------------------
