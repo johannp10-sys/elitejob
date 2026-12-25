@@ -304,3 +304,78 @@ test('C8 : console : 50 essais simultanés, 5 au plus sont examinés', async () 
   assert.equal(r.filter((x) => x.statut === 401).length, 5);
   assert.equal(r.filter((x) => x.statut === 429).length, 45);
 });
+
+// ------------------------------------------------------------------------- Lot 3 : révélation
+
+async function candidatVisible(): Promise<string> {
+  const id = await candidat();
+  await db.query(`update candidats set palier_paye = 'or' where id = $1`, [id]);
+  await db.query(`insert into certifications_niveaux (candidat_id, niveau, statut) values ($1, 1, 'valide'), ($1, 2, 'valide'), ($1, 3, 'valide')`, [id]);
+  assert.equal(await un('select visible_recruteur as v from candidats where id = $1', [id]), true);
+  return id;
+}
+let numeroIfu = 1000;
+const certifier = (entrepriseId: string) =>
+  db.query(`update entreprises set certifiee = true, ifu = $2, ifu_statut = 'actif' where id = $1`, [entrepriseId, `IFU${numeroIfu++}`]);
+async function abonner(e: { recruteurId: string; entrepriseId: string }): Promise<void> {
+  const commandeId = await commanderEntreprise(e.entrepriseId, { produit: 'abonnement_bronze' });
+  await encaisser(jetonDe((await appel('recruteur', e.recruteurId, 'payer', { commandeId })).corps.urlPaiement));
+}
+const revelations = async (recruteurId: string): Promise<Json[]> =>
+  (await un('select fn_espace_recruteur($1) as v', [recruteurId])).revelations;
+
+test('C9 : entreprise jamais certifiée : aucune révélation, ni par abonnement ni à l’unité', async () => {
+  const e = await recruteur('c9a@batir.sn');
+  const c = await candidatVisible();
+  await abonner(e);
+  const r = await appel('recruteur', e.recruteurId, 'reveler', { candidatId: c });
+  assert.equal(r.statut, 403, JSON.stringify(r.corps));
+  assert.match(r.corps.erreur, /certifiée/);
+  await assert.rejects(() => commanderEntreprise(e.entrepriseId, { produit: 'revelation_profil', cible_candidat_id: c }), /certifiée/);
+  assert.deepEqual(await revelations(e.recruteurId), []);
+});
+
+for (const [cas, maj] of [
+  ['certification retirée', 'certifiee = false'],
+  ['IFU désactivé', `ifu_statut = 'desactive'`],
+] as const) {
+  test(`C9 : ${cas} après coup : plus de révélation, les profils déjà révélés restent`, async () => {
+    const e = await recruteur(`c9-${cas.length}@batir.sn`);
+    const [dejaVu, vise] = [await candidatVisible(), await candidatVisible()];
+    await certifier(e.entrepriseId);
+    await abonner(e);
+    assert.equal((await appel('recruteur', e.recruteurId, 'reveler', { candidatId: dejaVu })).statut, 200);
+    const aLUnite = await commanderEntreprise(e.entrepriseId, { produit: 'revelation_profil', cible_candidat_id: vise });
+    const page = jetonDe((await appel('recruteur', e.recruteurId, 'payer', { commandeId: aLUnite })).corps.urlPaiement);
+    await db.query(`update entreprises set ${maj} where id = $1`, [e.entrepriseId]);
+    assert.equal((await appel('recruteur', e.recruteurId, 'reveler', { candidatId: vise })).statut, 403);
+    assert.equal((await appel('recruteur', e.recruteurId, 'payer', { commandeId: aLUnite })).statut, 403);
+    // Page déjà ouverte et réglée malgré tout : aucune identité, le montant devient un avoir.
+    await encaisser(page);
+    assert.deepEqual((await revelations(e.recruteurId)).map((x) => x.reference), [dejaVu]);
+    assert.deepEqual((await db.query('select nature from anomalies_paiement where commande_id = $1', [aLUnite])).rows, [{ nature: 'entreprise_non_certifiee' }]);
+    assert.equal(await nombre('select sum(montant) as v from avoirs where entreprise_id = $1', [e.entrepriseId]), 5000);
+  });
+}
+
+test('C10 : entreprise certifiée et ONG certifiée (sans IFU) : la révélation marche toujours', async () => {
+  for (const [email, ong] of [['c10a@batir.sn', false], ['c10b@ong.sn', true]] as const) {
+    const e = await recruteur(email);
+    if (ong) await db.query(`update entreprises set certifiee = true, type_organisation = 'association_ong' where id = $1`, [e.entrepriseId]);
+    else await certifier(e.entrepriseId);
+    await abonner(e);
+    const [a, b] = [await candidatVisible(), await candidatVisible()];
+    assert.equal((await appel('recruteur', e.recruteurId, 'reveler', { candidatId: a })).statut, 200, email);
+    const commandeId = await commanderEntreprise(e.entrepriseId, { produit: 'revelation_profil', cible_candidat_id: b });
+    await encaisser(jetonDe((await appel('recruteur', e.recruteurId, 'payer', { commandeId })).corps.urlPaiement));
+    assert.equal((await revelations(e.recruteurId)).length, 2, email);
+  }
+});
+
+test('Révélation hors quota : une entreprise certifiée sans abonnement reçoit la facture, pas une erreur', async () => {
+  const e = await recruteur('horsquota@batir.sn');
+  await certifier(e.entrepriseId);
+  const r = await appel('recruteur', e.recruteurId, 'reveler', { candidatId: await candidatVisible() });
+  assert.equal(r.statut, 200, JSON.stringify(r.corps));
+  assert.equal(r.corps.facture.montantTotal, 5000);
+});

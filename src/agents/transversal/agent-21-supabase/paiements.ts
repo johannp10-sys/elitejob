@@ -102,7 +102,7 @@ export interface EvenementActivite {
 /** Paiement confirmé dont l'activation n'avait plus de sens (relecture SQL du 10/12/2026). */
 export type NatureAnomaliePaiement =
   | 'palier_deja_depasse' | 'delta_perime' | 'revelation_deja_faite' | 'profil_non_visible' | 'quota_introuvable'
-  | 'analyse_deja_reglee' | 'avoir_deja_utilise' | 'double_paiement';
+  | 'analyse_deja_reglee' | 'avoir_deja_utilise' | 'double_paiement' | 'entreprise_non_certifiee';
 
 export interface AnomaliePaiement {
   horodatage: string;

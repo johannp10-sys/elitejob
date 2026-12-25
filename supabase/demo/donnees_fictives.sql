@@ -175,11 +175,14 @@ begin
     end loop;
   end loop;
 
-  -- Révélations payées (hors quota) par les deux entreprises sans abonnement confirmé.
-  for v_i in 9 .. 10 loop
+  -- Révélations payées (hors quota) par deux entreprises certifiées (DT-062 : une entreprise non
+  -- certifiée ne révèle personne), sur un profil qu'elles n'ont pas encore révélé.
+  for v_i in 7 .. 8 loop
     v_cmd := fn_creer_commande(null, v_entreprises[v_i],
-               jsonb_build_array(jsonb_build_object('produit', 'revelation_profil',
-                                                    'cible_candidat_id', v_visibles[v_i - 8])),
+               jsonb_build_array(jsonb_build_object('produit', 'revelation_profil', 'cible_candidat_id',
+                 (select x from unnest(v_visibles) x
+                   where not exists (select 1 from revelations_profil r
+                                      where r.entreprise_id = v_entreprises[v_i] and r.candidat_id = x) limit 1))),
                'orange_money');
     perform fn_confirmer_paiement('demo', c.reference_paiement, 'reussi', c.montant_total, c.devise, 'orange_money')
        from commandes c where c.id = v_cmd;

@@ -39,7 +39,7 @@ async function candidat(options: { pays?: string; palierPaye?: string; palierVal
 
 async function entreprise(pays = 'CI'): Promise<string> {
   const r = await db.query<{ id: string }>(
-    `insert into entreprises (nom, tariff_country, consentement_non_remboursement) values ('Entreprise test', $1, true) returning id`,
+    `insert into entreprises (nom, tariff_country, consentement_non_remboursement, certifiee) values ('Entreprise test', $1, true, true) returning id`,
     [pays]);
   return r.rows[0].id;
 }

@@ -65,6 +65,7 @@ test('R1 : demande de certification ouverte, décidée une fois, montrée dans l
 
 test('R2 : 150 révélations Or, 101 utilisées : total exact, pages de 50, recherche, premier profil rouvert sans débit', async () => {
   const { recruteurId, entrepriseId } = await recruteur('r2@batir.bf');
+  await db.query(`update entreprises set certifiee = true where id = $1`, [entrepriseId]);
   await db.query(`insert into abonnements_recruteurs (entreprise_id, pays, niveau, debut, fin, quota_cv, quota_illimite, transaction_id)
                   select $1, 'BF', 'abonnement_or', now() - interval '1 day', now() + interval '29 days', 150, false, null`, [entrepriseId])
     .catch(async () => {

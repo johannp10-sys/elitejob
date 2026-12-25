@@ -32,7 +32,7 @@ async function candidat(options: { palierPaye?: string; palierValide?: string } 
 
 async function entreprise(): Promise<string> {
   return (await db.query<{ id: string }>(
-    `insert into entreprises (nom, tariff_country, consentement_non_remboursement) values ('E', 'CI', true) returning id`)).rows[0].id;
+    `insert into entreprises (nom, tariff_country, consentement_non_remboursement, certifiee) values ('E', 'CI', true, true) returning id`)).rows[0].id;
 }
 
 async function commander(client: { candidat?: string; entreprise?: string }, lignes: object[]): Promise<string> {

@@ -72,6 +72,7 @@ async function candidatVisible(paysResidence: string): Promise<string> {
 
 test('R3 : l’abonnement d’un pays ne révèle que les candidats qui y résident ; hors pays = révélation payante', async () => {
   const e = await recruteur('r3@batir.bf', 'BF');
+  await db.query(`update entreprises set certifiee = true where id = $1`, [e.entrepriseId]);
   await payer(e.entrepriseId, 'abonnement_platinium');
   const auBurkina = await candidatVisible('BF');
   const enCoteDIvoire = await candidatVisible('CI');

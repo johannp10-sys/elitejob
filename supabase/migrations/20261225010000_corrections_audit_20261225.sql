@@ -17,11 +17,20 @@ alter table ouvertures_paiement add column regle_le timestamptz;
 alter table anomalies_paiement drop constraint anomalies_paiement_nature_check;
 alter table anomalies_paiement add constraint anomalies_paiement_nature_check check (nature in
   ('palier_deja_depasse', 'delta_perime', 'revelation_deja_faite', 'profil_non_visible', 'quota_introuvable',
-   'analyse_deja_reglee', 'avoir_deja_utilise', 'double_paiement'));
+   'analyse_deja_reglee', 'avoir_deja_utilise', 'double_paiement', 'entreprise_non_certifiee'));
 alter table avoirs drop constraint avoirs_origine_check;
 alter table avoirs add constraint avoirs_origine_check check (origine in
   ('palier_deja_depasse', 'delta_perime', 'revelation_deja_faite', 'profil_non_visible', 'quota_introuvable',
-   'geste_commercial', 'double_paiement'));
+   'geste_commercial', 'double_paiement', 'entreprise_non_certifiee'));
+
+-- Entreprise certifiée et IFU non désactivé : la condition déjà exigée pour publier une offre.
+-- Une ONG certifiée sur ses papiers la remplit aussi (son statut IFU reste « actif » par défaut).
+create or replace function fn_entreprise_certifiee_active(p_entreprise uuid)
+returns boolean
+language sql stable
+set search_path = public, pg_temp as $$
+  select coalesce((select certifiee and ifu_statut = 'actif' from entreprises where id = p_entreprise), false);
+$$;
 
 -- Raison de refuser le paiement d'une commande, ou null si elle est payable. Une commande créée
 -- avant un autre paiement peut viser un service obtenu depuis : elle ne doit plus se payer.
@@ -51,6 +60,9 @@ begin
       if exists (select 1 from revelations_profil
                   where entreprise_id = t.entreprise_id and candidat_id = t.cible_candidat_id) then
         return 'Ce profil est déjà révélé à cette entreprise';
+      end if;
+      if not fn_entreprise_certifiee_active(t.entreprise_id) then
+        return 'Seule une entreprise certifiée peut révéler un profil';
       end if;
       if not fn_candidat_visible(t.cible_candidat_id) then
         return 'Ce profil n''est pas visible des recruteurs';
@@ -157,7 +169,7 @@ declare
   v_montant numeric := 0; v_palier_pays text; v_prix_produit numeric; v_prix_actuel numeric;
 begin
   select * into t from transactions where id = new.transaction_id;
-  if new.nature in ('palier_deja_depasse', 'revelation_deja_faite', 'profil_non_visible') then
+  if new.nature in ('palier_deja_depasse', 'revelation_deja_faite', 'profil_non_visible', 'entreprise_non_certifiee') then
     v_montant := t.montant_du;
   elsif new.nature = 'double_paiement' then
     v_montant := coalesce((new.detail ->> 'montant')::numeric, 0);  -- encaissé une seconde fois
@@ -266,6 +278,165 @@ end;
 $$;
 
 -- ----------------------------------------------------------------------------
+-- Lot 3. Révélation réservée aux entreprises certifiées (les profils déjà révélés restent visibles)
+-- ----------------------------------------------------------------------------
+
+create or replace function fn_reveler_profil_quota(p_entreprise uuid, p_candidat uuid)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SET search_path TO 'public', 'pg_temp'
+AS $$
+declare v_id uuid; a abonnements_recruteurs%rowtype; v_pays_candidat text;
+begin
+  select id into v_id from revelations_profil where entreprise_id = p_entreprise and candidat_id = p_candidat;
+  if v_id is not null then
+    return v_id;
+  end if;
+  if not fn_entreprise_certifiee_active(p_entreprise) then
+    raise exception 'Seule une entreprise certifiée peut révéler un profil';
+  end if;
+  select pays_residence_declare into v_pays_candidat from candidats where id = p_candidat and visible_recruteur;
+  if not found then
+    raise exception 'Ce profil n''est pas visible des recruteurs';
+  end if;
+  for a in
+    select * from abonnements_recruteurs
+     where entreprise_id = p_entreprise and debut <= now() and fin > now()
+       -- R3 (DT-053) : un abonnement ne couvre que les candidats qui résident dans son pays.
+       and pays = v_pays_candidat
+     order by quota_illimite, fin
+     for update
+  loop
+    if a.quota_illimite
+       or (select count(*) from revelations_profil r where r.abonnement_id = a.id) < a.quota_cv then
+      insert into revelations_profil (entreprise_id, candidat_id, abonnement_id)
+      values (p_entreprise, p_candidat, a.id)
+      on conflict (entreprise_id, candidat_id) do nothing
+      returning id into v_id;
+      if v_id is null then  -- appel simultané : la révélation existe déjà
+        select id into v_id from revelations_profil where entreprise_id = p_entreprise and candidat_id = p_candidat;
+      end if;
+      return v_id;
+    end if;
+  end loop;
+  raise exception 'Quota épuisé, aucun abonnement actif ou candidat hors du pays de l''abonnement : la révélation est payante';
+end;
+$$;
+
+create or replace function fn_creer_commande(p_candidat uuid, p_entreprise uuid, p_lignes jsonb, p_moyen text DEFAULT NULL::text)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SET search_path TO 'public', 'pg_temp'
+AS $$
+declare v_c uuid;
+begin
+  -- S1 : pas de vente sans parcours de restitution (la correction de CV par la plateforme n'est
+  -- pas encore livrable) ; la correction gratuite par le candidat reste ouverte.
+  if exists (select 1 from jsonb_array_elements(coalesce(p_lignes, '[]'::jsonb)) l where l ->> 'produit' = 'correction_cv') then
+    raise exception 'Ce service n''est pas encore disponible';
+  end if;
+  if exists (select 1 from jsonb_array_elements(coalesce(p_lignes, '[]'::jsonb)) l where l ->> 'produit' = 'revelation_profil')
+     and p_entreprise is not null and not fn_entreprise_certifiee_active(p_entreprise) then
+    raise exception 'Seule une entreprise certifiée peut révéler un profil';
+  end if;
+  -- F3 : le nouveau panier remplace l'ancien pour la réservation des avoirs.
+  for v_c in select id from commandes
+              where statut = 'en_attente'
+                and candidat_id is not distinct from p_candidat and entreprise_id is not distinct from p_entreprise
+              for update loop
+    perform fn_liberer_avoirs_commande(v_c, 'nouvelle_commande');
+  end loop;
+  return fn_creer_commande_base(p_candidat, p_entreprise, p_lignes, p_moyen);
+end;
+$$;
+
+create or replace function fn_activer_ligne(p_transaction uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SET search_path TO 'public', 'pg_temp'
+AS $$
+declare
+  t transactions%rowtype;
+  v_palier_pays text; v_quota integer; v_illimite boolean; v_palier_actuel text;
+  v_livre boolean := true;  -- faux si ce paiement ne rend pas le service : pas de fourniture
+begin
+  select * into t from transactions where id = p_transaction;
+
+  if fn_palier_rank(t.produit) is not null then
+    -- Le delta a été calculé à la commande depuis palier_avant. Si le palier payé a changé
+    -- entre-temps (autre commande confirmée avant), le paiement est pris mais signalé.
+    select palier_paye into v_palier_actuel from candidats where id = t.candidat_id for update;
+    if v_palier_actuel is distinct from t.palier_avant then
+      -- Palier déjà atteint ou dépassé : rien n'est rendu. Sinon la montée est appliquée mais
+      -- le delta payé a été calculé sur un palier périmé (trop-perçu).
+      if v_palier_actuel is not null and fn_palier_rank(v_palier_actuel) >= fn_palier_rank(t.produit) then
+        v_livre := false;
+      end if;
+      insert into anomalies_paiement (commande_id, transaction_id, nature, detail)
+      values (t.commande_id, t.id, case when v_livre then 'delta_perime' else 'palier_deja_depasse' end,
+              jsonb_build_object('palier_commande', t.produit, 'palier_avant_commande', t.palier_avant,
+                                 'palier_a_la_confirmation', v_palier_actuel));
+    end if;
+    -- Palier payé : on ne redescend jamais (le plus haut palier payé fait foi).
+    update candidats set palier_paye = t.produit
+     where id = t.candidat_id
+       and (palier_paye is null or fn_palier_rank(palier_paye) < fn_palier_rank(t.produit));
+  elsif t.produit like 'abonnement\_%' then
+    select p.palier_pays into v_palier_pays from pays p where p.code = t.pays;
+    select g.quota_cv_30j, g.quota_illimite into v_quota, v_illimite
+      from grille_tarifaire g where g.produit = t.produit and g.palier_pays = v_palier_pays and g.devise = t.devise;
+    if not found then
+      -- Ligne de grille disparue depuis la commande (palier du pays modifié) : on reprend le
+      -- quota du même abonnement dans un autre palier, et on le signale. Sans aucun quota connu,
+      -- l'abonnement n'est pas créé : l'anomalie attend la décision de l'administrateur.
+      select g.quota_cv_30j, g.quota_illimite into v_quota, v_illimite
+        from grille_tarifaire g where g.produit = t.produit and g.devise = t.devise order by g.palier_pays limit 1;
+      insert into anomalies_paiement (commande_id, transaction_id, nature, detail)
+      values (t.commande_id, t.id, 'quota_introuvable',
+              jsonb_build_object('produit', t.produit, 'palier_pays', v_palier_pays, 'devise', t.devise,
+                                 'quota_repris', v_quota, 'illimite_repris', v_illimite));
+      if v_quota is null and not coalesce(v_illimite, false) then
+        v_livre := false;
+      end if;
+    end if;
+    if v_livre then
+      insert into abonnements_recruteurs (entreprise_id, pays, niveau, transaction_id, debut, fin, quota_cv, quota_illimite)
+      values (t.entreprise_id, t.pays, t.produit, t.id, now(), now() + interval '30 days',
+              case when coalesce(v_illimite, false) then null else v_quota end, coalesce(v_illimite, false));
+    end if;
+  elsif t.produit = 'revelation_profil' then
+    -- Certification retirée depuis la commande : aucune identité livrée, le montant devient un avoir.
+    if not fn_entreprise_certifiee_active(t.entreprise_id) then
+      v_livre := false;
+      insert into anomalies_paiement (commande_id, transaction_id, nature, detail)
+      values (t.commande_id, t.id, 'entreprise_non_certifiee', jsonb_build_object('candidat_id', t.cible_candidat_id));
+    -- Anonymat : la visibilité est revérifiée à la confirmation (le profil a pu être rétrogradé).
+    elsif not exists (select 1 from candidats where id = t.cible_candidat_id and visible_recruteur) then
+      v_livre := false;
+      insert into anomalies_paiement (commande_id, transaction_id, nature, detail)
+      values (t.commande_id, t.id, 'profil_non_visible', jsonb_build_object('candidat_id', t.cible_candidat_id));
+    else
+      insert into revelations_profil (entreprise_id, candidat_id, transaction_id)
+      values (t.entreprise_id, t.cible_candidat_id, t.id)
+      on conflict (entreprise_id, candidat_id) do nothing;
+      if not found then
+        v_livre := false;
+        insert into anomalies_paiement (commande_id, transaction_id, nature, detail)
+        values (t.commande_id, t.id, 'revelation_deja_faite', jsonb_build_object('candidat_id', t.cible_candidat_id));
+      end if;
+    end if;
+  end if;
+
+  -- Fourniture : seulement si ce paiement a réellement rendu le service ; sinon le paiement
+  -- apparaît aussi dans les contrôles « paiement sans service » en plus de l'anomalie.
+  if v_livre then
+    insert into fournitures_service (produit, candidat_id, entreprise_id, transaction_id)
+    values (t.produit, t.candidat_id, t.entreprise_id, t.id);
+  end if;
+end;
+$$;
+
+-- ----------------------------------------------------------------------------
 -- Droits : serveur seulement
 -- ----------------------------------------------------------------------------
 
@@ -279,7 +450,8 @@ begin
        and p.proname in ('fn_refus_paiement_commande', 'fn_preparer_reprise_paiement', 'fn_reserver_ouverture_paiement',
                          'fn_liberer_ouverture_paiement', 'fn_derniere_ouverture_paiement', 'fn_confirmer_paiement',
                          'fn_avoir_sur_anomalie', 'fn_console_totp_essai', 'fn_console_totp_accepter',
-                         'fn_verifier_code_connexion')
+                         'fn_verifier_code_connexion', 'fn_entreprise_certifiee_active', 'fn_reveler_profil_quota',
+                         'fn_creer_commande', 'fn_activer_ligne')
   loop
     execute format('revoke execute on function %s from public', r.sig);
     if exists (select 1 from pg_roles where rolname = 'anon') then

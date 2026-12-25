@@ -474,6 +474,7 @@ const MESSAGES_BASE: [RegExp, string, number][] = [
   [/Pays de l'entreprise inconnu|Pays inconnu/i, 'Pays inconnu.', 422],
   [/Nom de l'entreprise obligatoire/i, "Nom de l'entreprise obligatoire (200 caractères au plus).", 422],
   [/Seule une entreprise certifiée peut publier/i, "Votre entreprise doit d'abord être certifiée pour publier une offre.", 403],
+  [/Seule une entreprise certifiée peut révéler/i, 'Votre entreprise doit être certifiée pour révéler un profil.', 403],
   [/Titre de l'offre/i, "Titre de l'offre : 3 à 200 caractères.", 422],
   [/Description de l'offre/i, "Description de l'offre : 20 à 8 000 caractères.", 422],
   [/Secteur inconnu/i, 'Secteur inconnu : choisissez-le dans la liste.', 422],
