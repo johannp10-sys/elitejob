@@ -28,6 +28,6 @@ Go du fondateur le 25/12/2026 à 20 h 12 UTC. Branche `claude/project-thread-dzl
 | 15 | Point 37 : seuls les diplômes obtenus comptent | Fait le 25/12/2026 | `src/test-support/referentiels.test.ts` |
 | 16 | Agent #26a : conseils vides, creux ou répétés refusés | Fait le 25/12/2026 | `src/agents/pack-rh/pack-rh.test.ts` |
 | 17 | Relectures et contrôles | Fait le 25/12/2026 : relectures SQL, TypeScript et du code, remarques corrigées (une écartée : seconde commande d'une même analyse multi-CV, déjà refusée). 720 tests verts, 97 % des lignes TypeScript modifiées couvertes. L'agent de sécurité ECC n'a pas pu démarrer : relecture de sécurité limitée aux lignes modifiées ; la revue complète reste prévue en fin de projet | DT-064 |
-| 18 | Pull request vers `claude/corrections-audit-2026-12-25` | En cours, fusion par décision du fondateur | |
+| 18 | Pull request vers `claude/corrections-audit-2026-12-25` | Ouverte le 25/12/2026, fusion par décision du fondateur | [PR 11](https://github.com/johannp10-sys/elitejob/pull/11) |
 | 19 | Essai réel des sites officiels des cinq pays depuis le serveur | À faire : jamais essayés. Un site qui n'affiche pas l'activité laisserait ses entreprises en attente | `A_VOIR_PLUS_TARD.md` |
 | 20 | Menu de la console pour les sites officiels de vérification | À faire juste après ces corrections (choix du fondateur), plan à valider avant de coder | `A_VOIR_PLUS_TARD.md` |
