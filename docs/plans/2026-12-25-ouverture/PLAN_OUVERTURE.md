@@ -142,6 +142,30 @@ Déjà codé : 5 essais par code, 5 codes par heure et par compte, 5 essais sur 
 - Titulaire prévenu par email au premier blocage du jour ; blocage noté au journal (#28) ; série sur la console : alerte immédiate au super-administrateur.
 - Déblocage depuis la console, avec motif noté. Seuils réglables en console par le super-administrateur, jamais désactivables.
 
+**Secrets jamais en clair, toujours vérifiés par le serveur** (exigence de Patrick du 25/12/2026)
+
+La règle vaut pour tout ce qui ouvre un accès : codes, liens, clés, jetons de session, codes de secours, et un mot de passe s'il y en avait un jour.
+
+| Élément | État au 25/12/2026 |
+|---|---|
+| Codes de connexion (candidat, recruteur, console) | Conforme : empreinte HMAC en base, vérifiée par le serveur |
+| Code du téléphone et nouvel email du recruteur | Conforme : empreinte seule |
+| Clé de l'application d'authentification | Conforme : chiffrée (AES-256-GCM) |
+| Sessions | Conforme : jeton signé, contrôlé à chaque appel |
+| **Code du téléphone et du WhatsApp du candidat** | **Défaut : en clair dans `verifications_contact.valeur`** |
+| **Lien de confirmation de l'email du candidat** | **Défaut : jeton en clair dans la même colonne** |
+| **Compteur d'essais du code du candidat** (`incrementerTentativesVerification`) | **Défaut : lecture puis écriture séparées ; des essais simultanés peuvent dépasser 5** |
+| Envois simulés (développement) | À corriger : le code est écrit dans les logs ; interdit hors tests, même si `NODE_ENV` est mal réglé |
+
+**Deuxième correctif du lot 1** (après la protection contre les documents piégés) : empreinte HMAC à la place du code et du lien, essai compté par une seule fonction de la base avant la vérification, comparaison à temps constant, code de 6 chiffres au lieu de 5. Migration à soumettre ; la table est vide, aucune reprise de données.
+
+- Le navigateur ne vérifie jamais un secret ; il contrôle seulement la forme (6 chiffres) et envoie au serveur.
+- HTTPS obligatoire, HSTS ; aucun code ni jeton dans une adresse enregistrée par les logs.
+- Codes de secours : empreinte seule, montrés une fois.
+- Si un mot de passe était ajouté un jour : Argon2id avec un sel par compte, jamais lisible ni renvoyé, même par l'équipe.
+
+Contrôle : après chaque parcours, un test cherche dans toute la base et dans les logs les codes et liens envoyés, et ne doit en trouver aucun ; 200 essais simultanés, 5 examinés au plus.
+
 Contrôle : `/admin` ouvre la console et `/console.html` répond « introuvable » ; un candidat, un recruteur ou un visiteur n'y obtient rien ; chaque seuil du tableau est atteint puis dépassé, y compris par 200 essais simultanés ; le client sur son appareil mémorisé entre pendant qu'un tiers est bloqué ; un appareil déconnecté à distance perd l'accès aussitôt ; un code de secours ne sert qu'une fois. Empreinte : appareil inconnu, défi rejoué, autre domaine et appareil retiré sont refusés ; aucune donnée biométrique en base ; essai réel sur un téléphone Android et un ordinateur.
 
 **À trancher par Patrick** : recours humain sur un rejet définitif (aujourd'hui 100 % IA sans réexamen, DT-053) ; budget des vérifications à la source, sur devis.
