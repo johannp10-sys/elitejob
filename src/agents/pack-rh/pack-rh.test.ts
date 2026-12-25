@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { creerRouteurDeTest } from '../transversal/agent-22-deepseek/routeur-de-test';
+import { creerRouteurDeTest, routeDeTest } from '../transversal/agent-22-deepseek/routeur-de-test';
 import { creerBaseDeTest, insererCandidat } from '../../test-support/base-de-test';
 import type { Offre, Simulation } from '../transversal/agent-21-supabase';
 import { conseillerEntretien } from './agent-26a-conseils';
@@ -118,6 +118,42 @@ test('#26a : conseils gratuits à partir du profil, sans CV ni identité ; panne
   assert.equal((await conseillerEntretien(CANDIDAT, { titre: ' ' }, { routeur: panne.deps })).statut, 'refuse');
 });
 
+// Renforcement demandé le 25/12/2026 (DT-064) : une réponse vide, répétée ou sans contenu est refusée.
+const BONS = { conseils: ['Arrivez dix minutes avant', 'Citez un chantier livré'], questionsProbables: ['Parlez de vous', 'Pourquoi ce poste ?'], aPreparer: ['Diplômes'] };
+const avecEscalade = (tache: string) => ({ ...routeDeTest(tache), modele_escalade: 'modele-fort', escalade_lit_images: true });
+async function conseils(...reponses: unknown[]) {
+  const routeur = creerRouteurDeTest(reponses, { route: avecEscalade });
+  const r = await conseillerEntretien(CANDIDAT, { titre: 'Comptable' }, { routeur: routeur.deps, lireProfil: async () => null });
+  return { r, appels: routeur.appels.length };
+}
+
+for (const [cas, mauvais] of [
+  ['26a.1 : vide, espaces, points', ['', '   ', '...']],
+  ['26a.2 : formules creuses', ['N/A', 'Néant', 'À compléter']],
+  ['26a.2 : textes de remplissage', ['Conseil 1', 'string', 'Lorem ipsum dolor']],
+  ['26a.3 : même conseil répété', ['Préparez vos chiffres', 'préparez vos chiffres.', 'PREPAREZ VOS CHIFFRES !']],
+  ['26a.3 : même mot répété', ['conseil conseil conseil', 'bien bien']],
+  ['26a.4 : moitié de la liste sans contenu', ['Arrivez dix minutes avant', 'N/A']],
+] as [string, string[]][]) {
+  test(`${cas} : une seconde lecture, puis en attente si elle ne vaut pas mieux`, async () => {
+    assert.deepEqual(await conseils({ ...BONS, conseils: mauvais }, BONS), { r: { statut: 'ok', ...BONS }, appels: 2 });
+    assert.deepEqual(await conseils({ ...BONS, conseils: mauvais }, { ...BONS, conseils: mauvais }), { r: { statut: 'en_attente' }, appels: 2 });
+    assert.equal((await conseils({ ...BONS, questionsProbables: mauvais }, BONS)).appels, 2, 'les questions aussi');
+  });
+}
+
+test('26a.5 : conseils courts mais utiles acceptés ; un seul élément creux est simplement retiré', async () => {
+  assert.deepEqual(await conseils(BONS), { r: { statut: 'ok', ...BONS }, appels: 1 });
+  const r = await conseils({ ...BONS, conseils: [...BONS.conseils, 'N/A', 'Citez un chantier livré.', 'Chiffrez vos résultats', 'Apportez votre CV'] });
+  assert.equal(r.appels, 1);
+  assert.deepEqual(r.r, { statut: 'ok', ...BONS, conseils: [...BONS.conseils, 'Chiffrez vos résultats', 'Apportez votre CV'] });
+});
+
+test('26a.6 : liste facultative « à préparer » : « CV » est utile, le creux est retiré sans tout refuser', async () => {
+  assert.deepEqual(await conseils({ ...BONS, aPreparer: ['CV', 'Diplômes'] }), { r: { statut: 'ok', ...BONS, aPreparer: ['CV', 'Diplômes'] }, appels: 1 });
+  assert.deepEqual(await conseils({ ...BONS, aPreparer: ['N/A', '...'] }), { r: { statut: 'ok', ...BONS, aPreparer: [] }, appels: 1 });
+});
+
 test('#26b (base) : une session par paiement, réponses ajoutées une à une, session terminée figée', async () => {
   const db = await creerBaseDeTest();
   try {
@@ -158,6 +194,8 @@ test('#26b (base) : une session par paiement, réponses ajoutées une à une, se
 
     const route = await db.query<{ modele_principal: string }>(`select modele_principal from routes_ia where tache = 'conseils-entretien'`);
     assert.equal(route.rows[0]?.modele_principal, 'deepseek-flash');
+    const escalade = await db.query<{ v: string }>(`select modele_escalade as v from routes_ia where tache = 'conseils-entretien'`);
+    assert.equal(escalade.rows[0]?.v, 'deepseek-v4-pro', 'seconde lecture par le modèle fort');
   } finally {
     await db.close();
   }

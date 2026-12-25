@@ -587,7 +587,7 @@ async function commander(produit, bouton) {
 async function payer(commandeId, bouton) {
   bouton.disabled = true;
   const r = await appeler('candidat/payer', { commandeId }, 'candidat');
-  if (r.ok && r.corps.urlPaiement) return allerPayer('candidat', commandeId, r.corps.urlPaiement);
+  if (r.ok && r.corps.urlPaiement) return allerPayer('candidat', r.corps.commandeId ?? commandeId, r.corps.urlPaiement);
   afficherMessage(message, r.ok ? r.corps.message : r.corps.erreur ?? 'Le paiement n’a pas pu être ouvert.', r.ok ? 'succes' : 'erreur');
   bouton.disabled = false;
 }

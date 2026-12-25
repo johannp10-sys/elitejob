@@ -37,6 +37,10 @@ export interface DepotPaiements {
   /** DT-062 : vrai si l'appelant est seul à ouvrir une page pour cette commande. */
   reserverOuverture?(commandeId: string): Promise<boolean>;
   libererOuverture?(commandeId: string): Promise<void>;
+  /** Point 34 : autres commandes payables du même service qui ont déjà une page. */
+  pagesConcurrentes?(commandeId: string): Promise<string[]>;
+  /** Point 34 : l'avoir réservé suit le client vers l'autre commande ; faux s'il n'est plus libre. */
+  basculerAvoirs?(deCommandeId: string, versCommandeId: string): Promise<boolean>;
 }
 
 export interface DependancesPaiement {
@@ -79,6 +83,20 @@ export class OuvertureEnCours extends Error {
   }
 }
 
+/**
+ * Une page est déjà ouverte pour le même service, mais à un montant plus élevé que celui montré au
+ * client, ou avec un avoir qui n'est plus disponible : ni renvoi silencieux, ni seconde page.
+ */
+export class PageOuverteAutreMontant extends Error {
+  constructor(
+    readonly montantOuvert: number,
+    readonly montantDemande: number
+  ) {
+    super('Une page de paiement est déjà ouverte pour ce service, à un autre montant');
+    this.name = 'PageOuverteAutreMontant';
+  }
+}
+
 function adaptateur(deps: DependancesPaiement, code: string): Agregateur {
   const a = deps.agregateurs[code];
   if (!a) {
@@ -99,13 +117,16 @@ export async function preparerFacture(
   return deps.depot.lireCommande(id);
 }
 
-/** Étape 2 : le client valide son panier ; l'agrégateur ouvre sa page de paiement. */
+/**
+ * Étape 2 : le client valide son panier ; l'agrégateur ouvre sa page de paiement. `commandeId` est
+ * la commande que cette page règle : une autre si elle paie déjà le même service (point 34).
+ */
 export async function ouvrirPaiement(
   deps: DependancesPaiement,
   facture: Facture,
   moyenPaiement?: string,
   espace?: 'candidat' | 'recruteur'
-): Promise<{ urlPaiement: string }> {
+): Promise<{ urlPaiement: string; commandeId: string }> {
   if (facture.montantTotal === 0) {
     throw new Error(`La commande ${facture.referencePaiement} est entièrement réglée par avoir : rien à payer`);
   }
@@ -119,7 +140,9 @@ export async function ouvrirPaiement(
   }
   try {
     const ouverte = await reprendrePage(deps, agregateur, facture);
-    if (ouverte) return { urlPaiement: ouverte };
+    if (ouverte) return { urlPaiement: ouverte, commandeId: facture.commandeId };
+    const autre = await reprendrePageConcurrente(deps, facture);
+    if (autre) return autre;
     const ouvert = await agregateur.ouvrirPaiement({
       reference: facture.referencePaiement,
       montant: facture.montantTotal,
@@ -131,7 +154,7 @@ export async function ouvrirPaiement(
     // F2 : le jeton est gardé avant de renvoyer le client chez l'agrégateur ; si l'écriture échoue,
     // le client n'est pas envoyé payer une commande qu'on ne saurait plus relire.
     await deps.depot.enregistrerOuverture?.(facture.commandeId, ouvert.jeton ?? null, ouvert.urlPaiement);
-    return { urlPaiement: ouvert.urlPaiement };
+    return { urlPaiement: ouvert.urlPaiement, commandeId: facture.commandeId };
   } finally {
     // Sans effet sur le client si elle échoue : la réservation tombe d'elle-même après 60 secondes.
     await deps.depot.libererOuverture?.(facture.commandeId).catch(() => undefined);
@@ -160,6 +183,27 @@ async function reprendrePage(deps: DependancesPaiement, agregateur: Agregateur, 
     throw new CommandeDejaReglee(facture.referencePaiement);
   }
   return lu.statut === 'en_attente' ? page.urlPaiement : null;
+}
+
+/** Même règle que `reprendrePage`, pour les autres commandes du client qui paient le même service. */
+async function reprendrePageConcurrente(
+  deps: DependancesPaiement,
+  facture: Facture
+): Promise<{ urlPaiement: string; commandeId: string } | null> {
+  for (const id of (await deps.depot.pagesConcurrentes?.(facture.commandeId)) ?? []) {
+    const autre = await deps.depot.lireCommande(id);
+    // Agrégateur retiré depuis : son ancienne page ne bloque pas les nouvelles commandes. Encaissée
+    // malgré tout, elle serait tracée comme double paiement (avoir).
+    const agregateur = deps.agregateurs[autre.agregateur];
+    if (!agregateur) continue;
+    const url = await reprendrePage(deps, agregateur, autre);
+    if (!url) continue;
+    if (autre.montantTotal > facture.montantTotal || (await deps.depot.basculerAvoirs?.(facture.commandeId, id)) === false) {
+      throw new PageOuverteAutreMontant(autre.montantTotal, facture.montantTotal);
+    }
+    return { urlPaiement: url, commandeId: id };
+  }
+  return null;
 }
 
 function confirmer(deps: DependancesPaiement, agregateur: string, n: NotificationPaiement, jeton?: string): Promise<StatutCommande> {

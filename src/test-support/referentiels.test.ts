@@ -113,6 +113,61 @@ test('diplômes : jamais de niveau deviné', async () => {
   assert.equal(await un(`select fn_rang_diplome(null) as v`), null);
 });
 
+// Point 37 (DT-064) : seuls les diplômes obtenus comptent.
+test('37 : diplôme abandonné, interrompu, en cours, prévu ou non obtenu : jamais compté', async () => {
+  const r = async (n: string | null) => (n ? un<number>(`select rang as v from referentiel_niveaux_diplome where code = $1`, [n]) : null);
+  const futur = new Date().getFullYear() + 2;
+  const cas: [string, string | null][] = [
+    ['Master 2 abandonné', null], ['Master 2 interrompu en 2024', null], ['Master 2 non obtenu', null],
+    ['Titulaire du BTS, préparation du Master 2', 'bac2'], [`Licence en informatique, Master 2 prévu en ${futur}`, 'bac3'],
+    ['Licence obtenue en 2024 - Master en cours', 'bac3'], ['Licence obtenue en 2024 ; Master 2 en cours', 'bac3'],
+    ['Licence obtenue en 2024 – Master 2 en cours', 'bac3'], ['Licence obtenue en 2024. Master 2 en cours', 'bac3'],
+    ['Licence obtenue\nMaster 2 en cours', 'bac3'], ['Licence puis Master 2 abandonné', 'bac3'], ['Licence et Master 2 en cours', 'bac3'],
+    ['Master 2', 'bac5'], ['Master 2 obtenu en 2020', 'bac5'], ['Master 2 (2018 - 2020)', 'bac5'],
+    ['Niveau Master', null], ['Niveau Master 2', null], ['Niveau licence', null], ['Niveau BAC', 'bac'], ['Niveau terminale', 'bac'],
+    [`Master 2, ${futur}`, null], [`Master 2 (2024 - ${futur})`, null],
+    ['MASTER 2 ABANDONNE', null], ['Master 2 : abandonné', null], ['Master 2 (abandonné)', null], ['Master 2, finance, abandonné', null],
+    ['Master 2 commencé mais non terminé', null], ['Master 2 mais pas encore validé', null], ['Master 2 sans soutenance', null],
+    ['Master 2, mémoire non soutenu', null], ['Inscrit en Master 2', null], ['Étudiant en Master 2', null], ['Licence et inscrite en Master 2', 'bac3'],
+    ['Je prépare un Master 2', null], ['Master 2 (2025 - aujourd\'hui)', null], ['Admis en Master 2', null], ['Élève ingénieur de conception', null],
+    ['Master 2 (in progress)', null], ['Master 2 dropped out', null], ['Master 2, not completed', null], ['Master 2 expected', null], ['Master 2 ongoing', null],
+    ['Licence en droit, stage en cours', 'bac3'], ['BTS, permis de conduire en cours', 'bac2'], ['Licence, Master, en cours', 'bac3'],
+    ['Licence avec projet de fin d\'études', 'bac3'], ['Master 2 en droit, inscrit au barreau', 'bac5'], ['Inscrit au barreau, Master 2 en droit', 'bac5'],
+    ['Licence, actuellement comptable', 'bac3'], ['Doctorat (PhD)', 'doctorat'], ['Master 2 validé, mémoire soutenu', 'bac5'], ['Bachelor (Licence) - 2015', 'bac3'],
+    ['BTS comptabilité (2010-2012), Licence (2012-2013), Master 2 (en cours)', 'bac3'], ['BTS / Licence en cours', 'bac2'], ['Licence, interrompue', null],
+    // Relecture SQL : un emploi en cours ne touche pas le diplôme voisin.
+    ['2012 - 2015 : Licence en économie ; 2016 - présent : chef de projet', 'bac3'], ['BTS obtenu en 2014, aujourd\'hui chef d\'équipe', 'bac2'],
+    ['Master en gestion, 2019, en poste à ce jour', 'bac5'], ['BTS 2019, en cours de recherche d\'emploi', 'bac2'],
+    ['Licence de droit obtenue, préparation du concours de la magistrature', 'bac3'], ['Master, mention Bien, sans interruption', 'bac5'],
+    ['Expérience : 2018 - présent, comptable. Formation : Licence en droit', 'bac3'], ['Titulaire d\'un Master depuis 2015', 'bac5'],
+    ['BTS, comptable, depuis 2015', 'bac2'],
+    ['Préparation au BTS', null], ['Depuis 2025 : Master 2 Finance', null], ['BTS en alternance depuis 2025', null], ['Candidat au doctorat', null],
+    ['Formation Master 2 suivie sans diplôme', null], ['Master 2, sans diplôme', null], ['Master 2 Finance, depuis 2025', null],
+    ['Master 2 (2025 - présent)', null], ['Master 2, en cours de rédaction', null], ['Master 2, interrompu faute de moyens', null],
+    ['Licence, Master 2, en cours depuis 2025', 'bac3'],
+    // Relecture du code : élision, point final, « diplôme non obtenu » écrit à part.
+    ['Master 2 Finance, en cours d\'obtention', null], ['Master 2 (en cours d’obtention)', null], ['Licence, Master 2, en cours.', 'bac3'],
+    ['Master 2, prévu.', null], ['Master 2 Finance, diplôme non obtenu', null], ['Master 2 (diplôme en cours)', null],
+    ['Master 2 non diplômé', null], ['Master 2, non diplômé', null], ['Licence, diplôme obtenu.', 'bac3'], ['Master 2.', 'bac5'],
+    ['Licence en droit et économie en cours', null], ['Master 2 en cours, BTS obtenu', 'bac2'], ['En cours : Master 2', null],
+  ];
+  const faux: string[] = [];
+  for (const [t, n] of cas) { const v = await rang(t); if (v !== (await r(n))) faux.push(`${t} : ${v}, attendu ${n}`); }
+  assert.deepEqual(faux, []);
+});
+
+test('37 : chaque diplôme lu garde son statut, pour le faire préciser au candidat', async () => {
+  const lus = async (t: string) => (await db.query<{ diplome: string; statut: string }>(`select diplome, statut from fn_diplomes_lus($1)`, [t])).rows
+    .map((x) => `${x.diplome} ${x.statut}`);
+  assert.deepEqual(await lus('BTS, Master 2 abandonné'), ['bts obtenu', 'master_2 abandonne']);
+  assert.deepEqual(await lus('Master 2 interrompu en 2024'), ['master_2 interrompu']);
+  assert.deepEqual(await lus('Master 2, en cours'), ['master_2 en_cours']);
+  assert.deepEqual(await lus('Master 2 prévu'), ['master_2 prevu']);
+  assert.deepEqual(await lus('Master 2 non obtenu'), ['master_2 non_obtenu']);
+  assert.deepEqual(await lus('Niveau Master 2'), ['master_2 incertain']);
+  assert.deepEqual(await lus('Permis B'), []);
+});
+
 test('diplômes : « BAC+2 minimum » accepte BTS, DUT, DTS ; « niveau BAC » accepte un BEP', async () => {
   const accepte = async (diplome: string, minimum: string) => (await rang(diplome))! >= (await rang(minimum))!;
   for (const d of ['BTS', 'DUT', 'DTS', 'Licence']) assert.equal(await accepte(d, 'BAC+2'), true, d);
@@ -327,6 +382,7 @@ test('accès : tables fermées, fonctions réservées au serveur', async () => {
   assert.deepEqual(ouvertes.rows, []);
   const publiques = await db.query(`
     select p.proname from pg_proc p where p.proname in ('fn_normaliser_terme', 'fn_terme_reconnu', 'fn_rang_diplome', 'fn_diplome_reconnu', 'fn_texte_diplome',
+      'fn_nettoyer_diplome', 'fn_diplome_dans', 'fn_segments_diplome', 'fn_diplomes_lus',
       'fn_admin_lire_referentiels', 'fn_admin_enregistrer_terme', 'fn_termes_nom_officiel', 'fn_ajouter_nom_terme')
       and has_function_privilege('public', p.oid, 'execute')`);
   assert.deepEqual(publiques.rows, []);

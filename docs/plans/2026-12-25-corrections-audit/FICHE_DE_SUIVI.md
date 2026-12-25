@@ -14,4 +14,20 @@ Mise à jour à chaque étape terminée, avant de commencer la suivante.
 | 8 | Lot 4 : un IFU = un compte | Fait le 25/12/2026 : C11 passé, y compris trois demandes simultanées. 642 tests verts | même fichier de tests |
 | 9 | Lot 5 : clôture, contrôle et rapport d'exécution | Fait le 25/12/2026 : C12 à C14 passés, 643 tests verts, 8 protections sabotées toutes détectées, simultanéité vérifiée sur PostgreSQL 16 | `EliteJob_Rapport_Execution_Corrections.pdf`, DT-062 |
 | 10 | Règle précisée : entreprise non certifiée = abonnement permis, aucune révélation, profils anonymes seulement | Notée le 25/12/2026. Abonnement et révélation : déjà conformes (C9). Profils anonymes par recherche à filtres : à coder, lot T2b du Plan 2 du 25/12 | `DECISIONS_TECHNIQUES.md` DT-062 |
-| 11 | Envoi de la migration dans Supabase | À faire, accord du fondateur requis | |
+| 11 | Envoi des migrations 45, 46 et 47 dans Supabase | **À faire, accord du fondateur requis.** Relues, essayées sur une copie, retour arrière essayé. À envoyer en même temps que la mise en ligne du code | `docs/outils-controle/retour-arriere-45-47.sql` |
+
+## Suite : corrections 34 à 37 et Agent #26a (DT-064)
+
+Go du fondateur le 25/12/2026 à 20 h 12 UTC. Branche `claude/project-thread-dzlvyb`.
+
+| N° | Étape | État | Preuve |
+|---|---|---|---|
+| 12 | Point 34 : double paiement entre deux commandes | Fait le 25/12/2026 : une seule page par service ; si deux paiements passent quand même, un service, une anomalie, un avoir de l'argent reçu | `src/test-support/corrections-audit-2026-12-25.test.ts`, `docs/outils-controle/concurrence/conc.mjs` |
+| 13 | Point 35 : pas de certification sans preuve officielle | Fait le 25/12/2026. **Décision du fondateur : « sans preuve officielle l'entreprise reste en attente »** | `certif-recruteur.test.ts` |
+| 14 | Point 36 : identité et demandes du recruteur versionnées | Fait le 25/12/2026 : une réponse dépassée ne valide plus rien | `corrections-audit-2026-12-25.test.ts` |
+| 15 | Point 37 : seuls les diplômes obtenus comptent | Fait le 25/12/2026 | `src/test-support/referentiels.test.ts` |
+| 16 | Agent #26a : conseils vides, creux ou répétés refusés | Fait le 25/12/2026 | `src/agents/pack-rh/pack-rh.test.ts` |
+| 17 | Relectures et contrôles | Fait le 25/12/2026 : relectures SQL, TypeScript et du code, remarques corrigées (une écartée : seconde commande d'une même analyse multi-CV, déjà refusée). 720 tests verts, 97 % des lignes TypeScript modifiées couvertes. L'agent de sécurité ECC n'a pas pu démarrer : relecture de sécurité limitée aux lignes modifiées ; la revue complète reste prévue en fin de projet | DT-064 |
+| 18 | Pull request vers `claude/corrections-audit-2026-12-25` | Fusionnée le 25/12/2026, décision du fondateur (« Fusionner seulement » : migrations non envoyées) | [PR 11](https://github.com/johannp10-sys/elitejob/pull/11) |
+| 19 | Essai réel des sites officiels des cinq pays depuis le serveur | À faire : jamais essayés. Un site qui n'affiche pas l'activité laisserait ses entreprises en attente | `A_VOIR_PLUS_TARD.md` |
+| 20 | Menu de la console pour les sites officiels de vérification | À faire juste après ces corrections (choix du fondateur), plan à valider avant de coder | `A_VOIR_PLUS_TARD.md` |

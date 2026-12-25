@@ -1,4 +1,5 @@
 import {
+  basculerAvoirs,
   confirmerPaiement,
   creerCommande,
   derniereOuverturePaiement,
@@ -6,6 +7,7 @@ import {
   jetonsPaiement,
   libererOuverturePaiement,
   lireCommande,
+  pagesConcurrentes,
   reserverOuverturePaiement,
 } from '../agent-21-supabase';
 import type { DepotPaiements } from '.';
@@ -20,4 +22,6 @@ export const depotPaiementsServeur: DepotPaiements = {
   derniereOuverture: derniereOuverturePaiement,
   reserverOuverture: reserverOuverturePaiement,
   libererOuverture: libererOuverturePaiement,
+  pagesConcurrentes,
+  basculerAvoirs,
 };

@@ -45,8 +45,8 @@ export { formulaireDeVerification, formulairesDePage, champNumero, soumettreNume
 //  3. statut de l'IFU sur le site officiel du pays (ifu-en-ligne.ts) : lien imprimé sur
 //     l'attestation, sinon page de vérification de l'administration fiscale.
 // Rien n'est jamais certifié par défaut : panne IA, document peu sûr ou site officiel injoignable
-// laissent le dossier « en_attente ». Seul un pays sans aucune page de vérification en ligne
-// trouvée est certifié sur pièces, avec revérification chaque mois. Un écart réel (autre entreprise, recruteur absent des
+// laissent le dossier « en_attente », comme un pays sans page de vérification en ligne (point 35,
+// DT-064). Un écart réel (autre entreprise, recruteur absent des
 // dirigeants, faux indices) le rend « a_corriger », avec un motif clair : le recruteur corrige et renvoie ses documents.
 
 const PAYS: PaysCode[] = ['CI', 'SN', 'ML', 'BF', 'NE'];
@@ -86,6 +86,9 @@ export interface DossierEntreprise {
 
 export type TypeStructure = 'sarl_sa' | 'individuelle';
 
+/** Ce qui prouve la décision : confirmation officielle en ligne, ou seulement les documents envoyés. */
+export type NiveauPreuve = 'administration_fiscale' | 'registre_commerce' | 'documents';
+
 export interface DecisionCertificationEntreprise {
   statut: 'certifiee' | 'en_attente' | 'a_corriger';
   motifs: string[];
@@ -95,6 +98,7 @@ export interface DecisionCertificationEntreprise {
   typeStructure?: TypeStructure;
   signataire?: string;
   ifuStatut?: 'actif' | 'desactive';
+  niveauPreuve?: NiveauPreuve;
 }
 
 function texte(v: unknown, max = 200): string | undefined {
@@ -397,7 +401,12 @@ export function evaluerPapiersAssociation(
     motifs.push("Le nom des documents n'est pas celui déclaré à l'inscription");
   }
   if (motifs.length > 0) return { statut: 'a_corriger', motifs, pays };
-  return { statut: 'certifiee', motifs: ['Organisation certifiée sur ses documents (agrément et statuts)'], pays };
+  return {
+    statut: 'certifiee',
+    motifs: ["Documents contrôlés seulement (agrément et statuts)"],
+    niveauPreuve: 'documents',
+    pays,
+  };
 }
 
 export async function certifierStructure(
@@ -457,12 +466,21 @@ async function appliquerIfuEnLigne(
       ],
     };
   }
-  if (enLigne === 'actif') return { ...decision, statut: 'certifiee', ifuStatut: 'actif', motifs: [] };
+  if (enLigne === 'actif') {
+    return {
+      ...decision,
+      statut: 'certifiee',
+      ifuStatut: 'actif',
+      niveauPreuve: 'administration_fiscale',
+      motifs: ["Confirmé par l'administration fiscale (site officiel)"],
+    };
+  }
   if (enLigne === 'registre_actif') {
     return {
       ...decision,
       statut: 'certifiee',
-      motifs: ["Entreprise trouvée et immatriculée au registre du commerce (portail RCCM de l'OHADA) ; numéro fiscal contrôlé sur l'attestation"],
+      niveauPreuve: 'registre_commerce',
+      motifs: ["Immatriculation confirmée au registre du commerce (portail RCCM de l'OHADA) ; numéro fiscal contrôlé sur l'attestation"],
     };
   }
   if (enLigne === 'registre_introuvable') {
@@ -475,14 +493,17 @@ async function appliquerIfuEnLigne(
       ],
     };
   }
-  if (enLigne === 'sans_service') {
-    return {
-      ...decision,
-      statut: 'certifiee',
-      motifs: ["IFU contrôlé sur document : aucune vérification officielle en ligne trouvée pour ce pays, nouvelle vérification chaque mois"],
-    };
-  }
-  return decision;
+  // Ni confirmé ni infirmé : page illisible, incomplète, injoignable, ou pays sans service en ligne.
+  return {
+    ...decision,
+    statut: 'en_attente',
+    niveauPreuve: 'documents',
+    motifs: [
+      enLigne === 'sans_service'
+        ? 'Documents contrôlés, confirmation officielle en attente : aucun site officiel de vérification trouvé pour ce pays'
+        : "Documents contrôlés, confirmation officielle en attente : le site officiel n'a pas donné de preuve suffisante. Vous pourrez relancer la vérification plus tard",
+    ],
+  };
 }
 
 // Certifie la structure puis enregistre le résultat sur sa fiche (le pays tarifaire est celui
@@ -508,6 +529,7 @@ export {
   envoyerCodeTelephoneResponsable,
   confirmerCodeTelephoneResponsable,
   verifierEtEnregistrerPieceResponsable,
+  type ResultatPieceResponsable,
   CodeResponsableInvalideError,
   TAILLE_CODE_RESPONSABLE,
   DUREE_CODE_RESPONSABLE_SECONDES,

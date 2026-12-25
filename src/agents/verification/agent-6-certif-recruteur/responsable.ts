@@ -1,5 +1,6 @@
 import { randomInt } from 'node:crypto';
 import {
+  commencerIdentiteRecruteur,
   confirmerCodeTelephoneRecruteur,
   demanderCodeTelephoneRecruteur,
   enregistrerIdentiteRecruteur,
@@ -49,18 +50,36 @@ export async function confirmerCodeTelephoneResponsable(recruteurId: string, cod
   }
 }
 
+/** « depassee » : autre pièce envoyée ou nom changé pendant la lecture ; rien n'est enregistré. */
+export type ResultatPieceResponsable = Pick<ResultatPieceIdentite, 'motifs' | 'identite'> & {
+  etat: ResultatPieceIdentite['etat'] | 'depassee';
+};
+
+const PIECE_DEPASSEE: ResultatPieceResponsable = {
+  etat: 'depassee',
+  motifs: ['Le nom du compte a changé, ou une autre pièce a été envoyée, pendant la vérification'],
+};
+
+export interface PersistanceIdentiteResponsable {
+  commencer: typeof commencerIdentiteRecruteur;
+  enregistrer: typeof enregistrerIdentiteRecruteur;
+}
+
 /**
  * Lit la pièce du responsable et enregistre le résultat. Seul « conforme » coche la case ; une
  * nouvelle capture demandée ne change rien ; une pièce incohérente la laisse (ou la remet) à faux.
+ * Seule la dernière pièce envoyée, pour le nom actuel du compte, peut changer la case (point 36).
  */
 export async function verifierEtEnregistrerPieceResponsable(
   recruteurId: string,
   dossier: DossierPieceIdentite,
   declare: { nom: string; prenoms: string },
   lecteur: LecteurPieceIdentite,
-  enregistrer: typeof enregistrerIdentiteRecruteur = enregistrerIdentiteRecruteur
-): Promise<ResultatPieceIdentite> {
+  persistance: PersistanceIdentiteResponsable = { commencer: commencerIdentiteRecruteur, enregistrer: enregistrerIdentiteRecruteur }
+): Promise<ResultatPieceResponsable> {
+  const version = await persistance.commencer(recruteurId, declare);
+  if (version === null) return PIECE_DEPASSEE;
   const resultat = await verifierPieceResponsable(dossier, declare, lecteur);
-  if (resultat.etat !== 'recapture') await enregistrer(recruteurId, resultat.etat === 'conforme');
-  return resultat;
+  if (resultat.etat === 'recapture') return resultat;
+  return (await persistance.enregistrer(recruteurId, resultat.etat === 'conforme', version)) ? resultat : PIECE_DEPASSEE;
 }

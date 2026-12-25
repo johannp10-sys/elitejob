@@ -112,8 +112,11 @@ test('#6 : certifiée seulement si l\'IFU est actif en ligne ; désactivé -> à
   assert.equal(nc.statut, 'a_corriger');
   assert.match(nc.motifs[0], /site officiel/);
   const ss = await certifierEntreprise(DOSSIER, { routeur: lire().deps, ifuEnLigne: enLigne('sans_service') });
-  assert.equal(ss.statut, 'certifiee');
+  // Point 35 (DT-064) : sans confirmation officielle en ligne, l'entreprise attend.
+  assert.equal(ss.statut, 'en_attente');
   assert.equal(ss.ifuStatut, undefined);
+  assert.equal(ss.niveauPreuve, 'documents');
+  assert.match(ss.motifs[0], /documents contrôlés.*confirmation officielle en attente/i);
 });
 
 test('#6 : lien de vérification lu sur l\'attestation (https seulement) et transmis', async () => {
@@ -173,9 +176,9 @@ test('#6 : vérification sur le site officiel du pays (formulaire rempli, fiche 
 
 test('#6 : lien imprimé hors des sites officiels ignoré ; pays sans page ni recherche = sans service', async () => {
   const envois: { url: string }[] = [];
-  const ia = creerRouteurDeTest([{ trouve: true, numeroAffiche: '00012345X', denomination: null, actif: true }]);
-  const v = creerVerificateurIfuOfficiel({ services: SERVICES_BF, requeteur: siteOfficiel('<p>00012345X</p>', envois), routeur: ia.deps, recherche: null });
-  assert.equal(await v.verifier('BF', '00012345X', { lienVerification: 'https://pirate.test/ifu' }), 'actif');
+  const ia = creerRouteurDeTest([{ trouve: true, numeroAffiche: '00012345X', denomination: 'Bits Genius', actif: true }]);
+  const v = creerVerificateurIfuOfficiel({ services: SERVICES_BF, requeteur: siteOfficiel('<p>00012345X Bits Genius</p>', envois), routeur: ia.deps, recherche: null });
+  assert.equal(await v.verifier('BF', '00012345X', { denomination: 'Bits Genius', lienVerification: 'https://pirate.test/ifu' }), 'actif');
   assert.ok(!envois.some((e) => e.url.startsWith('https://pirate.test')));
 
   const vide = creerVerificateurIfuOfficiel({ services: async () => [], requeteur: siteOfficiel('', []), routeur: ia.deps, recherche: null });
@@ -315,6 +318,8 @@ test('#6 (DT-059) : ONG certifiée sur agrément (ou procès-verbal) et statuts,
   const r = creerRouteurDeTest([AGREMENT, STATUTS]);
   const d = await certifierStructure(ONG, { routeur: r.deps });
   assert.equal(d.statut, 'certifiee');
+  assert.equal(d.niveauPreuve, 'documents'); // 35.9
+  assert.match(d.motifs[0], /documents contrôlés seulement/i);
   assert.equal(d.pays, 'CI');
   assert.deepEqual(r.taches, ['analyse-structure', 'analyse-structure']);
   const pv = await certifierStructure(ONG, { routeur: creerRouteurDeTest([{ ...AGREMENT, typeDocument: 'proces_verbal' }, STATUTS]).deps });
@@ -392,4 +397,70 @@ test('#6 : registre trouvé -> certifiée ; introuvable -> à corriger (Niger)',
   assert.match(ok.motifs[0], /registre du commerce/);
   const ko = await certifierStructure(structure, { routeur: creerRouteurDeTest([ifu]).deps, ifuEnLigne: enLigne('registre_introuvable') });
   assert.equal(ko.statut, 'a_corriger');
+});
+
+// ------------------------------------------------- Point 35 (DT-064) : aucune certification sans preuve suffisante
+
+const FICHE = { trouve: true, numeroAffiche: '00012345X', denomination: 'Bits Genius', actif: true };
+const PAGE_FICHE = '<p>00012345X Bits Genius Actif</p>';
+const verifierBf = (reponse: Record<string, unknown>, page = PAGE_FICHE, denomination: string | undefined = 'Bits Genius') =>
+  creerVerificateurIfuOfficiel({
+    services: SERVICES_BF, requeteur: siteOfficiel(page, []), routeur: creerRouteurDeTest([reponse]).deps, recherche: null,
+  }).verifier('BF', '00012345X', { denomination });
+
+for (const [cas, reponse, page] of [
+  ['35.1 : dénomination absente', { ...FICHE, denomination: null }, PAGE_FICHE],
+  ['35.1 : dénomination vide', { ...FICHE, denomination: '  ' }, PAGE_FICHE],
+  ['35.2 : activité inconnue', { ...FICHE, actif: null }, PAGE_FICHE],
+  ['35.2 : activité non booléenne', { ...FICHE, actif: 'oui' }, PAGE_FICHE],
+  ['35.3 : numéro non affiché sur la fiche', { ...FICHE, numeroAffiche: null }, PAGE_FICHE],
+  ['35.3 : numéro absent de la page', FICHE, '<p>Bits Genius Actif</p>'],
+  ['35.3 : dénomination absente de la page', FICHE, '<p>00012345X Actif</p>'],
+] as [string, Record<string, unknown>, string][]) {
+  test(`${cas} : en attente, jamais certifiée`, async () => {
+    assert.equal(await verifierBf(reponse, page), 'non_disponible');
+  });
+}
+
+test('35.4 : numéro, nom et activité concordants : actif ; accents et casse sans effet', async () => {
+  assert.equal(await verifierBf(FICHE), 'actif');
+  assert.equal(await verifierBf({ ...FICHE, denomination: 'Société Bâtir' }, '<p>00012345X SOCIETE BATIR en règle</p>', 'Bâtir'), 'actif');
+});
+
+test('35.4 : nom de l’entreprise non transmis : rien à comparer, donc en attente', async () => {
+  const v = creerVerificateurIfuOfficiel({
+    services: SERVICES_BF, requeteur: siteOfficiel(PAGE_FICHE, []), routeur: creerRouteurDeTest([FICHE]).deps, recherche: null,
+  });
+  assert.equal(await v.verifier('BF', '00012345X', {}), 'non_disponible');
+});
+
+test('35.5 : radiée ou introuvable : à corriger', async () => {
+  assert.equal(await verifierBf({ ...FICHE, actif: false }), 'desactive');
+  assert.equal(await verifierBf({ trouve: false, numeroAffiche: null, denomination: null, actif: null }), 'non_confirme');
+});
+
+test('35.6, 35.7 : Niger, registre OHADA : certifiée seulement si l’immatriculation est dite en cours', async () => {
+  const LIGNE = { trouve: true, denomination: 'SAHEL MINING SARL', numeroRccm: 'NE-NIM-01-2021-B12-01617' };
+  const verifierNe = (actif: unknown) => creerVerificateurIfuOfficiel({
+    services: SERVICES_NE, requeteur: registreOhada('SAHEL MINING SARL NE-NIM-01-2021-B12-01617', []),
+    routeur: creerRouteurDeTest([{ ...LIGNE, actif }]).deps, recherche: null,
+  }).verifier('NE', '123456789', { denomination: 'Sahel Mining' });
+  assert.equal(await verifierNe(null), 'non_disponible');
+  assert.equal(await verifierNe(true), 'registre_actif');
+  assert.equal(await verifierNe(false), 'desactive');
+});
+
+test('Point 35 : le niveau de preuve distingue confirmation officielle et contrôle des documents', async () => {
+  const certifier = (statut: StatutIfuEnLigne) =>
+    certifierStructure(STRUCTURE, { routeur: creerRouteurDeTest([IFU]).deps, ifuEnLigne: enLigne(statut) });
+  const fisc = await certifier('actif');
+  assert.equal(fisc.niveauPreuve, 'administration_fiscale');
+  assert.match(fisc.motifs[0], /confirmé par l'administration fiscale/i);
+  const registre = await certifier('registre_actif');
+  assert.equal(registre.niveauPreuve, 'registre_commerce');
+  assert.match(registre.motifs[0], /immatriculation confirmée au registre/i);
+  const injoignable = await certifier('non_disponible'); // 35.10
+  assert.equal(injoignable.statut, 'en_attente');
+  assert.equal(injoignable.niveauPreuve, 'documents');
+  assert.match(injoignable.motifs[0], /confirmation officielle en attente/i);
 });

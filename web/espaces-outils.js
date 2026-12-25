@@ -314,7 +314,7 @@ export function blocFacture(espace, facture, zoneMessage) {
   bouton.addEventListener('click', async () => {
     bouton.disabled = true;
     const r = await appeler(`${espace}/payer`, { commandeId: facture.commandeId }, espace);
-    if (r.ok && r.corps.urlPaiement) return allerPayer(espace, facture.commandeId, r.corps.urlPaiement);
+    if (r.ok && r.corps.urlPaiement) return allerPayer(espace, r.corps.commandeId ?? facture.commandeId, r.corps.urlPaiement);
     if (r.ok && r.corps.regle) afficherMessage(zoneMessage, r.corps.message, 'succes');
     else afficherMessage(zoneMessage, r.corps.erreur ?? 'Le paiement n’a pas pu être ouvert.');
     bouton.disabled = false;

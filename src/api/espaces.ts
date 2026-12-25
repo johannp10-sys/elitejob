@@ -43,6 +43,9 @@ import {
   demanderChangementEmailRecruteur,
   confirmerChangementEmailRecruteur,
   deciderDemandeCertification,
+  commiterTariffCountryEntrepriseSiAbsent,
+  DemandeDepasseeError,
+  enregistrerVerificationDemande,
   lirePieceDeposee,
   type TypeHistoriqueRecruteur,
   preparerReprisePaiement,
@@ -58,18 +61,19 @@ import {
   confirmerCodeTelephoneResponsable,
   envoyerCodeTelephoneResponsable,
   verifierEtEnregistrerPieceResponsable,
+  type ResultatPieceResponsable,
   type DecisionCertificationEntreprise,
 } from '../agents/verification/agent-6-certif-recruteur';
 import {
   creerLecteurPieceIdentiteIA,
   validerImages,
   type DossierPieceIdentite,
-  type ResultatPieceIdentite,
 } from '../agents/certification/agent-1a-capture-identite';
 import {
   AgregateurNonConfigure,
   CommandeDejaReglee,
   OuvertureEnCours,
+  PageOuverteAutreMontant,
   StatutIndisponible,
   agregateursDuServeur,
   ouvrirPaiement,
@@ -248,7 +252,7 @@ export interface ServicesEspaces {
   envoyerCodeResponsable: (recruteurId: string) => Promise<void>;
   confirmerCodeResponsable: (recruteurId: string, code: string) => Promise<void>;
   preparerDepotResponsable: (recruteurId: string, type: PieceResponsable, format: FormatPiece) => ReturnType<typeof preparerDepotPiece>;
-  verifierPieceResponsable: (input: PieceResponsableSoumise) => Promise<ResultatPieceIdentite>;
+  verifierPieceResponsable: (input: PieceResponsableSoumise) => Promise<ResultatPieceResponsable>;
   historiqueRecruteur: typeof lireHistoriqueRecruteur;
   rediger: typeof redigerDocument;
   /** Messagerie interne du candidat (A5, contrôle des agents du 20/12/2026). */
@@ -324,8 +328,21 @@ export function creerCertificationEntreprise(
         ifuUrl: d.type === 'entreprise' ? urls[0].url : null,
         agrementUrl: d.type === 'association_ong' ? urls[0].url : null,
         statutsUrl: d.type === 'association_ong' ? urls[1].url : null,
-      }, deps.certification);
+      }, {
+        // Point 36 : le résultat n'est écrit que s'il porte encore sur la dernière demande et l'état courant.
+        persistance: {
+          enregistrerVerification: (_entreprise, v) =>
+            enregistrerVerificationDemande(demande, { denomination: d.denomination, pays: d.paysDeclare }, v),
+          commiterTariffCountry: commiterTariffCountryEntrepriseSiAbsent,
+        },
+        ...deps.certification,
+      });
     } catch (e) {
+      if (e instanceof DemandeDepasseeError) {
+        const motifs = ["Une nouvelle demande a été envoyée ou vos informations ont changé pendant la vérification : rien n'a été validé pour cette demande"];
+        await decider(demande, 'en_attente', motifs);
+        return { statut: 'en_attente', motifs };
+      }
       await decider(demande, 'en_attente', ['Vérification momentanément impossible : elle sera reprise sans nouvel envoi de votre part']);
       throw e;
     }
@@ -487,6 +504,7 @@ const MESSAGES_BASE: [RegExp, string, number][] = [
   [/non proposé aux/i, 'Service inconnu.', 422],
   [/Un seul palier par commande/i, 'Un seul palier par commande.', 422],
   [/Un seul abonnement par commande/i, 'Un seul abonnement par commande.', 422],
+  [/abonnement a été payé depuis cette commande/i, 'Cet abonnement a déjà été payé : refaites votre commande si vous voulez le renouveler.', 409],
   [/certification de cette entreprise est déjà payée/i, 'La certification de votre entreprise est déjà payée.', 409],
   [/commande est déjà réglée/i, 'Cette commande est déjà réglée : vous n’avez rien à repayer.', 409],
   [/Montant calculé avant un autre paiement/i, 'Le montant a changé depuis votre dernier paiement : refaites votre commande.', 409],
@@ -531,6 +549,12 @@ function reponseErreur(e: unknown): Response {
   }
   if (e instanceof CommandeDejaReglee) return json(409, { erreur: 'Cette commande est déjà réglée : vous n’avez rien à repayer.' });
   if (e instanceof OuvertureEnCours) return json(409, { erreur: 'Votre page de paiement s’ouvre déjà : réessayez dans quelques secondes.' });
+  if (e instanceof PageOuverteAutreMontant) {
+    const f = (n: number) => `${n.toLocaleString('fr-FR')} F`;
+    return json(409, {
+      erreur: `Une page de paiement de ${f(e.montantOuvert)} est déjà ouverte pour ce service. Annulez-la, ou attendez qu’elle expire, puis réessayez pour payer ${f(e.montantDemande)}.`,
+    });
+  }
   if (e instanceof StatutIndisponible) return json(503, { erreur: 'Le service de paiement ne répond pas : réessayez dans quelques minutes.' });
   const message = e instanceof Error ? e.message : '';
   for (const [motif, texteErreur, statut] of MESSAGES_BASE) {
@@ -815,8 +839,7 @@ async function payer(
   if (facture.statut !== 'en_attente') return json(409, { erreur: "Cette commande n'est plus à payer." });
   // F3 : un avoir rendu (nouveau panier, délai dépassé) est repris s'il est encore libre.
   await base.preparerReprisePaiement(commandeId);
-  const { urlPaiement } = await ouvrirPaiement(paiement, facture, undefined, esp);
-  return json(200, { urlPaiement, commandeId });
+  return json(200, await ouvrirPaiement(paiement, facture, undefined, esp));
 }
 
 /**
@@ -1189,6 +1212,8 @@ async function routeRecruteur(
       const r = await services.verifierPieceResponsable({ recruteurId: recruteur, declare: { nom, prenoms }, dossier });
       const message = r.etat === 'conforme'
         ? "Pièce d'identité vérifiée."
+        : r.etat === 'depassee'
+          ? 'Votre nom a changé ou une autre pièce a été envoyée pendant la vérification. Envoyez à nouveau votre pièce.'
         : r.etat === 'recapture'
           ? "La photo de votre pièce n'a pas pu être lue. Reprenez-la, bien à plat et sans reflet."
           : "La pièce ne correspond pas au nom et aux prénoms de votre compte. Corrigez votre profil ou envoyez votre propre pièce.";
