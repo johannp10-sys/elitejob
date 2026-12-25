@@ -172,7 +172,7 @@ Contrôle : `/admin` ouvre la console et `/console.html` répond « introuvable 
 
 > Règle de Patrick du 25/12/2026 : l'administrateur a la possibilité de lancer la vérification gratuite d'un candidat.
 
-Aujourd'hui : non codé. La console peut seulement accorder un avoir, et n'a pas d'écran des candidats.
+Aujourd'hui : la base sait enregistrer un service offert (`fn_admin_offrir_service` : super-administrateur seul, motif obligatoire, journalisé), mais aucun écran ne l'appelle et, pour un niveau de certification, elle n'ouvre pas le niveau (`palier_paye` reste inchangé) ni ne lance la vérification. La console n'a pas d'écran des candidats. On complète cette fonction au lieu d'en créer une autre.
 
 1. **Écran « Candidats »** de la console : recherche par nom, email ou téléphone, niveau payé, niveau validé, pièces reçues. Chaque consultation d'une fiche est notée au journal (#28).
 2. **Bouton « Offrir la vérification »** : choix du niveau (Bronze, Argent, Or, Diamant), motif obligatoire, confirmation.
@@ -181,7 +181,7 @@ Aujourd'hui : non codé. La console peut seulement accorder un avoir, et n'a pas
 5. **Droit séparé** `certification.offrir` : super-administrateur, puis les membres qu'il désigne, avec un plafond mensuel par membre réglé par lui.
 6. **Comptabilité** : 0 F encaissé, valeur au prix de la grille, comptée à part dans « services offerts » (`fn_admin_services_offerts`), jamais dans les recettes ; ni avoir ni remboursement.
 7. **Suite** (hypothèse retenue) : un niveau offert compte comme un niveau payé ; pour monter, le candidat paie la différence.
-8. **Refus** : niveau déjà payé ou offert, égal ou supérieur. Une commande ouverte du même niveau est fermée pour éviter un paiement inutile. Annulation possible tant qu'aucune pièce n'a été analysée.
+8. **Refus** : niveau déjà payé ou offert, égal ou supérieur. Une commande ouverte du même niveau est fermée pour éviter un paiement inutile. Annulation possible tant qu'aucune pièce n'a été analysée, par une écriture séparée : une fourniture ne se modifie ni ne se supprime.
 9. **Trace** : qui a offert, à qui, quel niveau, quand, pourquoi ; mention interne « offert », invisible du recruteur.
 
 Migration à soumettre. Contrôle : un membre sans le droit est refusé ; plafond dépassé refusé, même par demandes simultanées ; une mauvaise pièce reste refusée ; recettes inchangées ; montée de niveau au prix de la différence.
