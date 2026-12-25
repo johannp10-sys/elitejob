@@ -23,7 +23,7 @@ alter table anomalies_paiement add constraint anomalies_paiement_nature_check ch
 alter table avoirs drop constraint avoirs_origine_check;
 alter table avoirs add constraint avoirs_origine_check check (origine in
   ('palier_deja_depasse', 'delta_perime', 'revelation_deja_faite', 'profil_non_visible', 'quota_introuvable',
-   'geste_commercial', 'double_paiement', 'entreprise_non_certifiee', 'analyse_deja_reglee'));
+   'geste_commercial', 'double_paiement', 'entreprise_non_certifiee', 'analyse_deja_reglee', 'avoir_deja_utilise'));
 
 -- Entreprise certifiée et IFU non désactivé : la condition déjà exigée pour publier une offre.
 -- Une ONG certifiée sur ses papiers la remplit aussi (son statut IFU reste « actif » par défaut).
@@ -228,6 +228,62 @@ $$;
 -- Confirmation : reçoit aussi le jeton de la page réglée. Le premier jeton réglé livre la commande ;
 -- un autre jeton réglé ensuite est un second encaissement, tracé une seule fois. L'argent est déjà
 -- pris par l'agrégateur : l'avoir automatique de DT-021 s'applique.
+-- Avoir prévu pour cette ligne mais déjà utilisé par une autre commande : le client n'a pas versé le
+-- prix. Le service n'est pas livré et l'argent reçu devient un avoir (décision du fondateur, DT-065).
+create or replace function fn_ligne_avoir_deja_utilise(p_transaction uuid)
+returns boolean
+language sql stable
+set search_path = public, pg_temp as $$
+  select exists (
+    select 1 from transactions t join reservations_avoirs_liberees r on r.commande_id = t.commande_id
+     where t.id = p_transaction and t.montant_avoir > 0 and r.motif = 'avoir_deja_utilise');
+$$;
+
+-- Argent reçu et rendu en avoir pour ces lignes : dit au client au retour du paiement.
+create or replace function fn_montant_rendu_en_avoir(p_commande uuid)
+returns numeric
+language sql stable
+set search_path = public, pg_temp as $$
+  select coalesce(sum(a.montant), 0) from avoirs a join transactions t on t.id = a.transaction_id
+   where t.commande_id = p_commande and a.origine = 'avoir_deja_utilise';
+$$;
+
+-- Une certification non livrée pour cette raison n'est pas payée : elle peut se commander à nouveau.
+create or replace function fn_certification_entreprise_payee(p_entreprise uuid)
+returns boolean
+language sql stable
+set search_path = public, pg_temp as $$
+  select exists (select 1 from transactions
+                  where entreprise_id = p_entreprise and produit = 'certif_entreprise' and statut = 'reussi' and not simulee
+                    and not fn_ligne_avoir_deja_utilise(id))
+$$;
+
+-- Analyse multi-CV : même règle ; l'anomalie et l'avoir sont posés par fn_activer_ligne.
+create or replace function fn_analyse_multi_cv_payee()
+returns trigger
+language plpgsql
+set search_path = public, pg_temp as $$
+declare l record; v_tx uuid;
+begin
+  if new.statut = 'reussi' and old.statut is distinct from 'reussi' then
+    select id into v_tx from transactions where commande_id = new.id and produit = 'analyse_multi_cv' limit 1;
+    if fn_ligne_avoir_deja_utilise(v_tx) then
+      return new;
+    end if;
+    for l in select a.id, a.statut from commandes_analyses_multi_cv x join analyses_multi_cv a on a.id = x.analyse_id
+              where x.commande_id = new.id for update of a loop
+      if l.statut = 'a_payer' then
+        update analyses_multi_cv set statut = 'prete', commande_id = new.id where id = l.id;
+      else
+        insert into anomalies_paiement (commande_id, transaction_id, nature, detail)
+        values (new.id, v_tx, 'analyse_deja_reglee', jsonb_build_object('analyse', l.id, 'statut_analyse', l.statut));
+      end if;
+    end loop;
+  end if;
+  return new;
+end;
+$$;
+
 drop function fn_confirmer_paiement(text, text, text, numeric, text, text);
 create function fn_confirmer_paiement(
   p_agregateur text, p_reference text, p_statut text, p_montant numeric, p_devise text,
@@ -235,7 +291,7 @@ create function fn_confirmer_paiement(
 returns text
 language plpgsql
 set search_path = public, pg_temp as $$
-declare c commandes%rowtype; v_ecart boolean := false; v_res text; v_tx uuid;
+declare c commandes%rowtype; v_tx uuid;
 begin
   perform fn_verrouiller_client(candidat_id, entreprise_id) from commandes
    where agregateur = p_agregateur and reference_paiement = p_reference;
@@ -253,16 +309,12 @@ begin
   end if;
   if c.statut = 'en_attente' and p_statut = 'reussi'
      and exists (select 1 from reservations_avoirs_liberees where commande_id = c.id) then
-    v_ecart := not fn_reprendre_avoirs_commande(c.id);
+    -- Noté avant l'activation : les lignes que cet avoir payait ne sont pas livrées (DT-065).
+    if not fn_reprendre_avoirs_commande(c.id) then
+      update reservations_avoirs_liberees set motif = 'avoir_deja_utilise' where commande_id = c.id;
+    end if;
   end if;
-  v_res := fn_confirmer_paiement_base(p_agregateur, p_reference, p_statut, p_montant, p_devise, p_moyen);
-  if v_ecart and v_res = 'reussi' then
-    update reservations_avoirs_liberees set motif = 'avoir_deja_utilise' where commande_id = c.id;
-    select id into v_tx from transactions where commande_id = c.id order by reference_paiement limit 1;
-    insert into anomalies_paiement (commande_id, transaction_id, nature, detail)
-    values (c.id, v_tx, 'avoir_deja_utilise', jsonb_build_object('montantAvoirNonCouvert', c.montant_avoir));
-  end if;
-  return v_res;
+  return fn_confirmer_paiement_base(p_agregateur, p_reference, p_statut, p_montant, p_devise, p_moyen);
 end;
 $$;
 
@@ -281,7 +333,7 @@ begin
   v_recu := t.montant_du - case when exists (select 1 from reservations_avoirs_liberees r where r.commande_id = t.commande_id)
                                 then t.montant_avoir else 0 end;
   if new.nature in ('palier_deja_depasse', 'revelation_deja_faite', 'profil_non_visible', 'entreprise_non_certifiee',
-                    'analyse_deja_reglee') then
+                    'analyse_deja_reglee', 'avoir_deja_utilise') then
     v_montant := v_recu;
   elsif new.nature = 'double_paiement' then
     v_montant := coalesce((new.detail ->> 'montant')::numeric, 0);  -- encaissé une seconde fois
@@ -489,6 +541,12 @@ declare
 begin
   select * into t from transactions where id = p_transaction;
 
+  if fn_ligne_avoir_deja_utilise(t.id) then
+    insert into anomalies_paiement (commande_id, transaction_id, nature, detail)
+    values (t.commande_id, t.id, 'avoir_deja_utilise', jsonb_build_object('montantAvoirNonCouvert', t.montant_avoir));
+    return;
+  end if;
+
   if fn_palier_rank(t.produit) is not null then
     -- Le delta a été calculé à la commande depuis palier_avant. Si le palier payé a changé
     -- entre-temps (autre commande confirmée avant), le paiement est pris mais signalé.
@@ -581,15 +639,22 @@ $$;
 -- à la certification et gardé si elle est retirée : le numéro reste celui de ce compte. Un numéro
 -- envoyé mais non certifié n'y entre pas : il ne peut donc pas bloquer le vrai titulaire.
 alter table entreprises add column ifu_certifie text;
+-- Même règle pour le numéro RCCM, qui sert de preuve au Niger (DT-065).
+alter table entreprises add column rccm_certifie text;
 
 create or replace function fn_entreprises_ifu_certifie()
 returns trigger
 language plpgsql
 set search_path = public, pg_temp as $$
-declare v_numero text := upper(regexp_replace(coalesce(new.ifu, ''), '[^A-Za-z0-9]', '', 'g'));
+declare
+  v_numero text := upper(regexp_replace(coalesce(new.ifu, ''), '[^A-Za-z0-9]', '', 'g'));
+  v_rccm text := upper(regexp_replace(coalesce(new.rccm, ''), '[^A-Za-z0-9]', '', 'g'));
 begin
   if new.certifiee and v_numero <> '' then
     new.ifu_certifie := coalesce(new.tariff_country, '') || ':' || v_numero;
+  end if;
+  if new.certifiee and v_rccm <> '' then
+    new.rccm_certifie := v_rccm;  -- commence déjà par le code du pays
   end if;
   return new;
 end;
@@ -599,8 +664,9 @@ create trigger trg_entreprises_ifu_certifie before insert or update on entrepris
   for each row execute function fn_entreprises_ifu_certifie();
 
 -- Entreprises déjà certifiées, s'il y en a. Un doublon existant arrête la migration : à trancher à la main.
-update entreprises set ifu = ifu where certifiee and ifu is not null;
+update entreprises set ifu = ifu where certifiee and (ifu is not null or rccm is not null);
 create unique index uq_entreprises_ifu_certifie on entreprises (ifu_certifie);
+create unique index uq_entreprises_rccm_certifie on entreprises (rccm_certifie);
 
 -- ----------------------------------------------------------------------------
 -- Point 36 (DT-064) : une réponse arrivée après un changement ne valide plus rien
@@ -683,6 +749,7 @@ begin
   update entreprises
      set certifiee = coalesce((p_verification ->> 'certifiee')::boolean, false),
          ifu = coalesce(p_verification ->> 'ifu', ifu),
+         rccm = coalesce(p_verification ->> 'rccm', rccm),
          ifu_statut = coalesce(p_verification ->> 'ifuStatut', ifu_statut),
          ifu_derniere_verif = case when p_verification ? 'ifuStatut' then now() else ifu_derniere_verif end
    where id = e.id;
@@ -713,7 +780,9 @@ begin
                          'fn_pages_concurrentes', 'fn_basculer_avoirs_commande', 'fn_noter_double_paiement',
                          'fn_commencer_identite_recruteur', 'fn_enregistrer_identite_recruteur',
                          'fn_enregistrer_verification_demande',
-                         'fn_creer_commande', 'fn_activer_ligne', 'fn_entreprises_ifu_certifie')
+                         'fn_creer_commande', 'fn_activer_ligne', 'fn_entreprises_ifu_certifie',
+                         'fn_ligne_avoir_deja_utilise', 'fn_montant_rendu_en_avoir',
+                         'fn_certification_entreprise_payee', 'fn_analyse_multi_cv_payee')
   loop
     execute format('revoke execute on function %s from public', r.sig);
     if exists (select 1 from pg_roles where rolname = 'anon') then

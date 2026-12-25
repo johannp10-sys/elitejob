@@ -77,12 +77,17 @@ export interface VerificationEntreprisePersistee {
   certifiee: boolean;
 }
 
-/** Ce numéro IFU est déjà celui d'un autre compte certifié (DT-062). */
+/** Ce numéro IFU (DT-062) ou RCCM (DT-065) est déjà celui d'un autre compte certifié. */
 export class IfuDejaUtiliseError extends Error {
   constructor() {
-    super('Numéro IFU déjà utilisé par un autre compte');
+    super('Numéro IFU ou RCCM déjà utilisé par un autre compte');
     this.name = 'IfuDejaUtiliseError';
   }
+}
+
+/** L'erreur de la base dit que le numéro appartient déjà à un autre compte certifié. */
+export function estNumeroDejaCertifie(message: string): boolean {
+  return message.includes('uq_entreprises_ifu_certifie') || message.includes('uq_entreprises_rccm_certifie');
 }
 
 // Résultat de l'Agent #6. Le pays du registre (palier tarifaire) s'écrit à part, une seule fois
@@ -103,7 +108,7 @@ export async function enregistrerVerificationEntreprise(
   }
   const { error } = await getSupabaseClient().from('entreprises').update(maj).eq('id', entrepriseId);
   if (error) {
-    if (error.message.includes('uq_entreprises_ifu_certifie')) throw new IfuDejaUtiliseError();
+    if (estNumeroDejaCertifie(error.message)) throw new IfuDejaUtiliseError();
     throw error;
   }
 }

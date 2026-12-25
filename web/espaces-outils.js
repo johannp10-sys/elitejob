@@ -267,10 +267,17 @@ export async function verifierRetourPaiement(espace, recherche) {
   }
   if (!retenu || retenu.espace !== espace) return base;
   const r = await appeler(`${espace}/paiement-verifier`, { commandeId: retenu.commandeId }, espace);
-  return messagePaiementVerifie(r.ok ? r.corps.statut : null) ?? base;
+  return messagePaiementVerifie(r.ok ? r.corps.statut : null, r.ok ? r.corps.renduEnAvoir : 0) ?? base;
 }
 
-export function messagePaiementVerifie(statut) {
+export function messagePaiementVerifie(statut, renduEnAvoir = 0) {
+  if (statut === 'reussi' && renduEnAvoir > 0) {
+    return {
+      texte: `Paiement reçu, mais l’avoir prévu pour cette commande avait déjà servi à une autre : le service concerné n’est pas activé. ${formatMontant(renduEnAvoir)} sont ajoutés à vos avoirs, utilisables tout de suite pour le commander à nouveau.`,
+      type: 'erreur',
+      regle: true,
+    };
+  }
   if (statut === 'reussi') return { texte: 'Paiement confirmé : votre service est actif.', type: 'succes', regle: true };
   if (statut === 'en_attente') {
     return { texte: 'Notre partenaire n’a pas encore confirmé le paiement. Votre service s’active dès sa confirmation : inutile de payer une seconde fois.', type: 'succes' };

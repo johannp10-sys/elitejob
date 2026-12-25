@@ -148,6 +148,19 @@ export function analyserNumeroRccm(numero: string | undefined): { pays: PaysCode
   return pays ? { pays, lettre: m[4] } : null;
 }
 
+/**
+ * Pays sans vérification fiscale en ligne, où l'entreprise donne son numéro RCCM en plus de
+ * l'attestation : le portail de l'OHADA doit confirmer ce numéro (décision du fondateur, 25/12/2026).
+ */
+export const PAYS_AVEC_RCCM: readonly string[] = ['NE'];
+
+/** Numéro RCCM saisi, remis en forme (« NE-NIM-01-2021-B12-01617 »), ou null s'il n'est pas du pays. */
+export function numeroRccmSaisi(saisie: unknown, pays: string): string | null {
+  if (typeof saisie !== 'string' || saisie.length > 60) return null;
+  const n = saisie.toUpperCase().replace(/^\s*RCCM\s*[:.]?\s*/, '').trim().replace(/[\s./-]+/g, '-');
+  return /^[A-Z]{2}-[A-Z]{2,4}(-\d{1,2})?-\d{4}-[A-Z]\d{0,2}-\d{1,7}$/.test(n) && n.startsWith(`${pays.toUpperCase()}-`) ? n : null;
+}
+
 function jetonsNom(t: string | undefined): string[] {
   return (normaliserTexte((t ?? '').replace(/[-'’.,]/g, ' ')) ?? '').split(' ').filter(Boolean);
 }
@@ -282,7 +295,7 @@ async function enregistrerOuRefuserIfu(
     return {
       ...decision,
       statut: 'a_corriger',
-      motifs: ['Ce numéro IFU est déjà utilisé par un autre compte Elite Job. Si votre entreprise a déjà un compte, connectez-vous avec celui-ci ; sinon contactez le support'],
+      motifs: ['Ce numéro IFU ou RCCM est déjà utilisé par un autre compte Elite Job. Si votre entreprise a déjà un compte, connectez-vous avec celui-ci ; sinon contactez le support'],
     };
   }
 }
@@ -327,6 +340,8 @@ export interface DossierStructure {
   paysDeclare: string;
   type: TypeOrganisation;
   ifuUrl?: string | null;
+  /** Numéro RCCM, demandé dans les pays vérifiés au registre du commerce (PAYS_AVEC_RCCM). */
+  rccm?: string | null;
   agrementUrl?: string | null;
   statutsUrl?: string | null;
 }
@@ -438,7 +453,8 @@ export async function certifierStructure(
   }
   const decision = evaluerIfuSeul(dossier, ifu);
   if (decision.statut !== 'en_attente' || !decision.pays || !decision.ifu) return decision;
-  return appliquerIfuEnLigne(decision, dossier.denominationDeclaree, ifu?.lienVerification, deps, routeur);
+  const avecRccm = dossier.rccm ? { ...decision, rccm: dossier.rccm } : decision;
+  return appliquerIfuEnLigne(avecRccm, dossier.denominationDeclaree, ifu?.lienVerification, deps, routeur);
 }
 
 async function appliquerIfuEnLigne(
@@ -452,6 +468,7 @@ async function appliquerIfuEnLigne(
   const enLigne = await (deps.ifuEnLigne ?? creerVerificateurIfuOfficiel({ routeur })).verifier(decision.pays, decision.ifu, {
     denomination,
     lienVerification,
+    rccm: decision.rccm,
   });
   if (enLigne === 'desactive') {
     return { ...decision, statut: 'a_corriger', ifuStatut: 'desactive', motifs: ["L'IFU est désactivé auprès de l'administration fiscale"] };
@@ -480,16 +497,18 @@ async function appliquerIfuEnLigne(
       ...decision,
       statut: 'certifiee',
       niveauPreuve: 'registre_commerce',
-      motifs: ["Immatriculation confirmée au registre du commerce (portail RCCM de l'OHADA) ; numéro fiscal contrôlé sur l'attestation"],
+      motifs: ["Numéro RCCM confirmé au registre du commerce (portail RCCM de l'OHADA) ; numéro fiscal contrôlé sur l'attestation"],
     };
   }
-  if (enLigne === 'registre_introuvable') {
+  if (enLigne === 'registre_introuvable' || enLigne === 'rccm_manquant') {
     return {
       ...decision,
-      statut: 'a_corriger',
+      statut: 'en_attente',
+      niveauPreuve: 'documents',
       motifs: [
-        "L'entreprise n'a pas été trouvée sous ce nom au registre du commerce (portail RCCM de l'OHADA). " +
-          "Si le nom déclaré n'est pas exactement celui du registre, contactez le support",
+        enLigne === 'rccm_manquant'
+          ? "Donnez votre numéro RCCM : il doit être confirmé par le registre du commerce (portail RCCM de l'OHADA)"
+          : "Le portail RCCM de l'OHADA ne confirme pas ce numéro RCCM pour votre entreprise. Vérifiez le numéro et le nom déclaré, puis renvoyez votre demande",
       ],
     };
   }
@@ -516,6 +535,7 @@ export async function certifierEtEnregistrerStructure(
   const persistance = deps.persistance ?? persistanceParDefaut;
   const decision = await enregistrerOuRefuserIfu(persistance, dossier.entrepriseId, lue, {
     ifu: lue.ifu,
+    ...(lue.rccm ? { rccm: lue.rccm } : {}),
     ifuStatut: lue.ifuStatut,
     certifiee: lue.statut === 'certifiee',
   });

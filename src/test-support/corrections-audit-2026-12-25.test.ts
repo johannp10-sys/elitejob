@@ -782,7 +782,7 @@ async function pretACertifier(email: string): Promise<{ recruteurId: string; ent
 }
 let ifuP36 = 9000;
 /** Demande complète (base, #6, décision) ; `pendant` se joue pendant la vérification en ligne. */
-async function demande(r: { recruteurId: string; entrepriseId: string }, pendant: () => Promise<unknown> = async () => undefined, enLigne: 'actif' | 'desactive' = 'actif') {
+async function demande(r: { recruteurId: string; entrepriseId: string }, pendant: () => Promise<unknown> = async () => undefined, enLigne: 'actif' | 'desactive' | 'registre_actif' = 'actif', rccm: string | null = null) {
   const lecture = { lisible: true, numero: `P36X${ifuP36++}`, denomination: 'Bâtir SA', radie: false, suspicionFalsification: false, motif: null };
   return creerCertificationEntreprise({
     lirePiece: async () => undefined,
@@ -790,9 +790,18 @@ async function demande(r: { recruteurId: string; entrepriseId: string }, pendant
     certification: { routeur: creerRouteurDeTest([lecture]).deps, ifuEnLigne: { verifier: async () => { await pendant(); return enLigne; } } },
   })({
     entrepriseId: r.entrepriseId, recruteurId: r.recruteurId, denomination: 'Bâtir SA', type: 'entreprise',
-    cheminIfu: 'x', cheminAgrement: null, cheminStatuts: null, paysDeclare: 'SN',
+    cheminIfu: 'x', cheminAgrement: null, cheminStatuts: null, paysDeclare: 'SN', rccm,
   });
 }
+
+test('Numéro RCCM confirmé : gardé sur la fiche par la vraie demande, et réservé à ce compte', async () => {
+  const [a, b] = [await pretACertifier('rccm-c@batir.sn'), await pretACertifier('rccm-d@batir.sn')];
+  const numero = 'NE-NIM-01-2022-B12-00042';
+  assert.equal((await demande(a, undefined, 'registre_actif', numero)).statut, 'certifiee');
+  assert.equal(await un('select rccm as v from entreprises where id = $1', [a.entrepriseId]), numero);
+  assert.equal((await demande(b, undefined, 'registre_actif', numero)).statut, 'a_corriger');
+  assert.equal(await estCertifiee(b.entrepriseId), false);
+});
 const statutsDemandes = async (entrepriseId: string) => (await db.query<{ statut: string }>(
   'select statut from demandes_certification_entreprise where entreprise_id = $1 order by rang', [entrepriseId])).rows.map((x) => x.statut);
 

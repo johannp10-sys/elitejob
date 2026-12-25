@@ -126,7 +126,7 @@ test('#6 : lien de vérification lu sur l\'attestation (https seulement) et tran
     routeur: creerRouteurDeTest([RCCM, { ...IFU, lienVerification: 'https://dgi.bf/verification/verification-ifu?ifu=00012345X' }]).deps,
     ifuEnLigne: verif,
   });
-  assert.deepEqual(contexte, { denomination: 'Société Bits Genius', lienVerification: 'https://dgi.bf/verification/verification-ifu?ifu=00012345X' });
+  assert.deepEqual(contexte, { denomination: 'Société Bits Genius', lienVerification: 'https://dgi.bf/verification/verification-ifu?ifu=00012345X', rccm: 'BF-OUA-2019-B-1234' });
   assert.equal(interpreterIfu({ ...IFU, lienVerification: 'javascript:alert(1)' })?.lienVerification, undefined);
 });
 
@@ -496,7 +496,7 @@ test('35.6, 35.7 : Niger, registre OHADA : certifiée seulement si l’immatricu
   const verifierNe = (actif: unknown) => creerVerificateurIfuOfficiel({
     services: SERVICES_NE, requeteur: registreOhada('SAHEL MINING SARL NE-NIM-01-2021-B12-01617', []),
     routeur: creerRouteurDeTest([{ ...LIGNE, actif }]).deps, recherche: null,
-  }).verifier('NE', '123456789', { denomination: 'Sahel Mining' });
+  }).verifier('NE', '123456789', { denomination: 'Sahel Mining', rccm: NUMERO_NE });
   assert.equal(await verifierNe(null), 'non_disponible');
   assert.equal(await verifierNe(true), 'registre_actif');
   assert.equal(await verifierNe(false), 'desactive');
@@ -510,7 +510,7 @@ test('Point 35 : le niveau de preuve distingue confirmation officielle et contr�
   assert.match(fisc.motifs[0], /confirmé par l'administration fiscale/i);
   const registre = await certifier('registre_actif');
   assert.equal(registre.niveauPreuve, 'registre_commerce');
-  assert.match(registre.motifs[0], /immatriculation confirmée au registre/i);
+  assert.match(registre.motifs[0], /numéro RCCM confirmé au registre/i);
   const injoignable = await certifier('non_disponible'); // 35.10
   assert.equal(injoignable.statut, 'en_attente');
   assert.equal(injoignable.niveauPreuve, 'documents');

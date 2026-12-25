@@ -109,6 +109,7 @@ function environnement(surcharge: Partial<BaseEspaces> = {}) {
       return commandeId === COMMANDE;
     },
     async preparerReprisePaiement() {},
+    async montantRenduEnAvoir() { return 0; },
     async dernierCvCandidat() { return null; },
     async lireDocumentCandidat() { return null; },
     ...surcharge,
