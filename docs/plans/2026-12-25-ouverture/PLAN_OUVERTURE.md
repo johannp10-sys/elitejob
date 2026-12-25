@@ -189,10 +189,13 @@ Migration à soumettre. Contrôle : candidat Bronze avec bonus Argent, passage �
 
 ## Évaluation de la plateforme par des investisseurs
 
-> Précision de Patrick du 25/12/2026 : le bonus est nécessaire pour faire évaluer la plateforme par des investisseurs.
+> Précision de Patrick du 25/12/2026 : le bonus est nécessaire pour faire évaluer la plateforme par des investisseurs qui veulent vérifier le parcours candidat ou recruteur.
 
 1. **Deux façons d'évaluer** : essai libre sur la base de démonstration séparée (décision du 10/12/2026, `supabase/demo/`), avec des données inventées et des pièces fictives fournies ; parcours réel avec un bonus sur la plateforme ouverte.
-2. **Côté recruteur** (proposé) : même mécanisme de bonus pour la certification d'entreprise et un abonnement, sinon l'investisseur ne voit que la moitié du produit. Les contrôles restent identiques.
+2. **Côté recruteur** : même bonus pour la certification d'entreprise et pour un abonnement (niveau et durée choisis par l'administrateur, quota de révélations compris), affiché à 0 FCFA avec le montant réel barré, et annoncé par email. Contrôles identiques : la certification exige toujours un vrai IFU, donc un investisseur sans entreprise immatriculée fait ce parcours sur la base de démonstration.
+   - **Parcours candidat à vérifier** : inscription, bonus, dépôt des pièces, certification, profil visible, offres recommandées.
+   - **Parcours recruteur à vérifier** : inscription, bonus, certification d'entreprise, recherche à filtres, profils anonymes, révélation, offre publiée.
+   - Contrôle : les deux parcours joués de bout en bout à 0 FCFA avant toute invitation, sur ordinateur et sur téléphone.
 3. **Comptes d'évaluation marqués** : exclus de la CVthèque réelle, des recommandations et de tous les chiffres d'activité ; date de fin, puis suppression des pièces.
 4. **Chiffres montrés à un investisseur** : bonus et essais toujours séparés des clients payants et des recettes ; export daté depuis la console.
 5. **Étiquette « Démonstration »** visible sur chaque page de la base de démonstration.
