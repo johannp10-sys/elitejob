@@ -379,10 +379,11 @@ test('#6 (DT-059) : enregistrement ; tarif écrit une fois certifiée seulement'
   assert.deepEqual(pays, ['SN']);
 });
 
-// 21/12/2026 : Niger, entreprise cherchée par son nom au portail RCCM de l'OHADA (site .org accepté).
+// Niger : portail RCCM de l'OHADA (site .org accepté). Depuis le 25/12/2026, c'est le numéro RCCM qui y
+// est cherché et confirmé ; le nom seul ne certifie jamais (décision du fondateur).
 const PAGE_RCCM = `<form method="get" action="/prsCompany/index"><input type="hidden" name="typePrs" value="M">
-  <input type="text" name="nomCommercial" placeholder="Nom commercial"><input type="text" name="denomination" placeholder="Dénomination">
-  <input type="text" name="numRccm" placeholder="N° RCCM du siège"></form>`;
+  <label for="a">Dénomination</label><input type="text" name="denomination" id="a">
+  <label for="b">N° RCCM du siège</label><input type="text" name="critere4" id="b"><label for="c">Numéro de formalité</label><input type="text" name="critere5" id="c"></form>`;
 const SERVICES_NE = async () => [{ type: 'registre_entreprises' as const, domaine: 'rccm.ohada.org', urlVerification: 'https://rccm.ohada.org/prsCompany/index?typePrs=M' }];
 
 function registreOhada(resultat: string, envois: string[]): Requeteur {
@@ -394,38 +395,60 @@ function registreOhada(resultat: string, envois: string[]): Requeteur {
   };
 }
 
-test('#6 : Niger : entreprise trouvée par son nom au registre RCCM de l’OHADA, nom et pays contrôlés par le code', async () => {
-  const envois: string[] = [];
-  const ia = creerRouteurDeTest([{ trouve: true, denomination: 'SAHEL MINING SARL', numeroRccm: 'NE-NIM-01-2021-B12-01617', actif: true }]);
-  const v = creerVerificateurIfuOfficiel({
-    services: SERVICES_NE,
-    requeteur: registreOhada('<td>SAHEL MINING SARL</td><td>NE-NIM-01-2021-B12-01617</td><td>Immatriculée</td>', envois),
-    routeur: ia.deps,
-    recherche: null,
-  });
-  assert.equal(await v.verifier('NE', '123456789', { denomination: 'Sahel Mining' }), 'registre_actif');
-  assert.match(envois[1], /denomination=Sahel\+Mining/, 'le nom est saisi dans le champ Dénomination');
-  assert.deepEqual(ia.taches, ['verification-registre']);
+const NUMERO_NE = 'NE-NIM-01-2021-B12-01617';
+const LIGNE_NE = `<td>SAHEL MINING SARL</td><td>${NUMERO_NE}</td><td>Immatriculée</td>`;
+const FICHE_NE = { trouve: true, denomination: 'SAHEL MINING SARL', numeroRccm: NUMERO_NE, actif: true };
 
-  // Numéro RCCM d'un autre pays, ou absent de la page : l'IA n'est pas crue.
-  const autrePays = creerRouteurDeTest([{ trouve: true, denomination: 'SAHEL MINING SARL', numeroRccm: 'TG-LFW-01-2010-B12-01504', actif: true }]);
-  const v2 = creerVerificateurIfuOfficiel({ services: SERVICES_NE, requeteur: registreOhada('SAHEL MINING SARL TG-LFW-01-2010-B12-01504', []), routeur: autrePays.deps, recherche: null });
-  assert.equal(await v2.verifier('NE', '123456789', { denomination: 'Sahel Mining' }), 'non_disponible');
-  const aucun = creerRouteurDeTest([{ trouve: false, denomination: null, numeroRccm: null, actif: null }]);
-  const v3 = creerVerificateurIfuOfficiel({ services: SERVICES_NE, requeteur: registreOhada('Aucun résultat', []), routeur: aucun.deps, recherche: null });
-  assert.equal(await v3.verifier('NE', '123456789', { denomination: 'Sahel Mining' }), 'registre_introuvable');
+async function verifierNiger(contexte: { denomination?: string; rccm?: string }, reponse: Record<string, unknown> = FICHE_NE, page = LIGNE_NE) {
+  const envois: string[] = [];
+  const ia = creerRouteurDeTest([reponse]);
+  const v = creerVerificateurIfuOfficiel({ services: SERVICES_NE, requeteur: registreOhada(page, envois), routeur: ia.deps, recherche: null });
+  return { statut: await v.verifier('NE', '123456789', contexte), envois, taches: ia.taches };
+}
+
+test('#6 : Niger : le numéro RCCM est cherché et confirmé sur le portail de l’OHADA', async () => {
+  const r = await verifierNiger({ denomination: 'Sahel Mining', rccm: 'ne nim 01 2021 b12 01617' });
+  assert.equal(r.statut, 'registre_actif');
+  assert.match(r.envois[1], /critere4=NE-NIM-01-2021-B12-01617|critere4=ne\+nim\+01\+2021\+b12\+01617/i, 'le numéro est saisi dans le champ N° RCCM');
+  assert.match(r.envois[1], /denomination=(&|$)/, 'le nom n’est pas le critère de recherche');
+  assert.deepEqual(r.taches, ['verification-registre']);
+});
+
+test('#6 : Niger : le nom seul ne suffit jamais, et rien n’est cherché sans numéro', async () => {
+  const r = await verifierNiger({ denomination: 'Sahel Mining' });
+  assert.equal(r.statut, 'rccm_manquant');
+  assert.deepEqual(r.envois, []);
+});
+
+test('#6 : Niger : numéro non confirmé par l’OHADA, ou d’une autre entreprise : jamais certifiée', async () => {
+  const dossier = { denomination: 'Sahel Mining', rccm: NUMERO_NE };
+  const autreNumero = 'NE-NIM-01-2021-B12-09999';
+  for (const [cas, reponse, page, attendu] of [
+    ['même nom, autre numéro', { ...FICHE_NE, numeroRccm: autreNumero }, LIGNE_NE.replace(NUMERO_NE, autreNumero), 'non_disponible'],
+    ['numéro inventé par l’IA', FICHE_NE, LIGNE_NE.replace(NUMERO_NE, autreNumero), 'non_disponible'],
+    ['numéro d’une autre entreprise', { ...FICHE_NE, denomination: 'AUTRE SARL' }, LIGNE_NE.replace('SAHEL MINING', 'AUTRE'), 'registre_introuvable'],
+    ['aucun résultat', { trouve: false, denomination: null, numeroRccm: null, actif: null }, 'Aucun résultat', 'registre_introuvable'],
+    ['état non dit', { ...FICHE_NE, actif: null }, LIGNE_NE, 'non_disponible'],
+  ] as const) assert.equal((await verifierNiger(dossier, reponse, page)).statut, attendu, cas);
+  const etranger = 'TG-LFW-01-2010-B12-01504';
+  assert.equal((await verifierNiger({ ...dossier, rccm: etranger }, { ...FICHE_NE, numeroRccm: etranger }, LIGNE_NE.replace(NUMERO_NE, etranger))).statut, 'non_disponible', 'autre pays');
   assert.ok(domaineGouvernemental('rccm.ohada.org', 'NE'), 'portail OHADA accepté bien qu’en .org');
   assert.ok(!domaineGouvernemental('validertin.test', 'NE'));
 });
 
-test('#6 : registre trouvé -> certifiée ; introuvable -> à corriger (Niger)', async () => {
-  const structure = { entrepriseId: 'n1', denominationDeclaree: 'Sahel Mining', paysDeclare: 'NE', type: 'entreprise' as const, ifuUrl: 'https://exemple.test/ifu.jpg' };
+test('#6 : Niger : numéro confirmé -> certifiée et RCCM gardé ; sinon -> en attente', async () => {
+  const structure = { entrepriseId: 'n1', denominationDeclaree: 'Sahel Mining', paysDeclare: 'NE', type: 'entreprise' as const, ifuUrl: 'https://exemple.test/ifu.jpg', rccm: NUMERO_NE };
   const ifu = { ...IFU, denomination: 'SAHEL MINING SARL' };
-  const ok = await certifierStructure(structure, { routeur: creerRouteurDeTest([ifu]).deps, ifuEnLigne: enLigne('registre_actif') });
+  const certifier = (statut: Parameters<typeof enLigne>[0], s = structure) =>
+    certifierStructure(s, { routeur: creerRouteurDeTest([ifu]).deps, ifuEnLigne: enLigne(statut) });
+  const ok = await certifier('registre_actif');
   assert.equal(ok.statut, 'certifiee');
-  assert.match(ok.motifs[0], /registre du commerce/);
-  const ko = await certifierStructure(structure, { routeur: creerRouteurDeTest([ifu]).deps, ifuEnLigne: enLigne('registre_introuvable') });
-  assert.equal(ko.statut, 'a_corriger');
+  assert.equal(ok.rccm, NUMERO_NE);
+  assert.match(ok.motifs[0], /Numéro RCCM confirmé/);
+  for (const statut of ['registre_introuvable', 'rccm_manquant', 'non_disponible'] as const) {
+    assert.equal((await certifier(statut)).statut, 'en_attente', statut);
+  }
+  assert.match((await certifier('rccm_manquant')).motifs[0], /numéro RCCM/);
 });
 
 // ------------------------------------------------- Point 35 (DT-064) : aucune certification sans preuve suffisante

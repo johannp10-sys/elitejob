@@ -656,6 +656,21 @@ test('C11 : un IFU déjà certifié est refusé à un autre compte, même écrit
   assert.equal(await estCertifiee(a.entrepriseId), true);
 });
 
+test('C11 : un numéro RCCM confirmé ne sert pas à deux comptes (Niger)', async () => {
+  const demander = (entrepriseId: string, nif: string, rccm: string) => certifierEtEnregistrerStructure({
+    entrepriseId, denominationDeclaree: 'Bâtir SA', paysDeclare: 'NE', type: 'entreprise', ifuUrl: 'https://stockage.test/ifu.jpg', rccm,
+  }, {
+    routeur: creerRouteurDeTest([{ lisible: true, numero: nif, denomination: 'Bâtir SA', radie: false, suspicionFalsification: false, motif: null }]).deps,
+    ifuEnLigne: { verifier: async () => 'registre_actif' },
+  });
+  const [a, b] = [await recruteur('rccm-a@batir.sn'), await recruteur('rccm-b@batir.sn')];
+  assert.equal((await demander(a.entrepriseId, '11111', 'NE-NIM-01-2021-B12-01617')).statut, 'certifiee');
+  const refus = await demander(b.entrepriseId, '22222', 'NE NIM 01 2021 B12 01617');
+  assert.equal(refus.statut, 'a_corriger');
+  assert.match(refus.motifs[0], /déjà utilisé par un autre compte/);
+  assert.equal(await estCertifiee(b.entrepriseId), false);
+});
+
 test('C11 : deux demandes simultanées avec le même IFU : un seul compte certifié', async () => {
   const comptes = await Promise.all([1, 2, 3].map((i) => recruteur(`ifu-sim${i}@batir.sn`)));
   const r = await Promise.all(comptes.map((c) => demanderCertification(c.entrepriseId, '777888999A')));
