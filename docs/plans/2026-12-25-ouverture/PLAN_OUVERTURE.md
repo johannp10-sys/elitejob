@@ -90,7 +90,7 @@ Choix techniques pris sans attendre une question ; Patrick peut en retirer un d'
 | 2 | Aspiration de la CVthèque : plafond de recherches et de profils vus par jour et par compte (réglable en console), alerte #28 | 2 |
 | 3 | Arrêt d'urgence en console, séparément pour paiements, IA, inscriptions et révélations ; chaque usage noté au journal | 1 |
 | 4 | Alerte au titulaire du compte par email : connexion depuis un nouvel appareil ou un nouveau pays | 1 |
-| 5 | Perte de l'adresse email : procédure de récupération du compte par la pièce d'identité, contrôlée par l'équipe et notée au journal | 3 |
+| 5 | Perte de l'adresse email : récupération du compte (détail : « Connexion des comptes et accès du super-administrateur ») | 1 |
 | 6 | Faux document découvert après coup : retrait de la certification, recruteurs ayant révélé le profil prévenus, page du code QR passée à « non valable » | 3 |
 | 7 | Demande d'accès ou de suppression des données par un candidat : export et effacement depuis la console, preuve gardée | 3 |
 | 8 | Réclamations : un canal unique, un numéro de dossier et un délai de réponse suivis en console | 3 |
@@ -110,6 +110,20 @@ Les points 4 à 8 sont d'abord vérifiés dans le code : ce qui existe déjà es
 | 15 | Chaque conclusion de l'IA enregistrée avec sa preuve (extrait du document, champ, confiance) | 3 |
 | 16 | 50 dossiers fictifs rejoués à chaque changement de modèle ou de consigne ; stabilité mesurée sur plusieurs passages | 3 |
 | 17 | Vérification à la source avant la lecture par l'IA quand elle existe : e-justice.ci (casier), Verifdiploma (diplômes), Smile ID (identité), code QR du casier burkinabè. Conditions d'accès et tarifs à confirmer | 3 |
+
+## Connexion des comptes et accès du super-administrateur (lot 1)
+
+> Exigence de Patrick du 25/12/2026 : le super-administrateur se connecte par une adresse comme `elitejob.online/admin`.
+
+1. **Adresse `/admin`** : elle ouvre la console existante (`web/console.html`) ; l'ancienne adresse `/console.html` n'est plus servie. Aucun lien vers elle dans les pages publiques, page non indexée. L'adresse n'est pas une protection : elle se devine.
+2. **Protection de `/admin`** : code par email puis application d'authentification, 5 essais, session de 2 heures (déjà codés) ; à ajouter : limite par adresse IP, alerte email à chaque connexion et à chaque série d'échecs, codes de secours à usage unique en cas de perte du téléphone. Application d'authentification activée dès la mise en ligne, avant toute annonce de l'adresse.
+3. **Équipe** : même adresse, chacun ne voit que ce que ses droits permettent ; seul le super-administrateur gère l'équipe et les prix.
+4. **Candidats et recruteurs** : pas de mot de passe (code par email). « Rester connecté 30 jours sur cet appareil », décoché par défaut ; liste des appareils et déconnexion à distance (sessions suivies en base). Jamais pour la console.
+5. **Nouveau code demandé** pour changer d'email ou de téléphone et pour révéler un candidat, même sur un appareil mémorisé.
+6. **Email perdu** : code sur le WhatsApp déjà confirmé ; sinon pièce d'identité contrôlée par l'équipe. Ancien email prévenu, action notée au journal.
+7. **Code non reçu par email** : second envoi possible par WhatsApp, une fois le compte Meta ouvert.
+
+Contrôle : `/admin` ouvre la console et `/console.html` répond « introuvable » ; un candidat, un recruteur ou un visiteur n'y obtient rien ; 5 codes faux bloquent ; un appareil déconnecté à distance perd l'accès aussitôt ; un code de secours ne sert qu'une fois.
 
 **À trancher par Patrick** : recours humain sur un rejet définitif (aujourd'hui 100 % IA sans réexamen, DT-053) ; budget des vérifications à la source, sur devis.
 
