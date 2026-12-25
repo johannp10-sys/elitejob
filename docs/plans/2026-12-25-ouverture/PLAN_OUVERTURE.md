@@ -168,6 +168,24 @@ Contrôle : après chaque parcours, un test cherche dans toute la base et dans l
 
 Contrôle : `/admin` ouvre la console et `/console.html` répond « introuvable » ; un candidat, un recruteur ou un visiteur n'y obtient rien ; chaque seuil du tableau est atteint puis dépassé, y compris par 200 essais simultanés ; le client sur son appareil mémorisé entre pendant qu'un tiers est bloqué ; un appareil déconnecté à distance perd l'accès aussitôt ; un code de secours ne sert qu'une fois. Empreinte : appareil inconnu, défi rejoué, autre domaine et appareil retiré sont refusés ; aucune donnée biométrique en base ; essai réel sur un téléphone Android et un ordinateur.
 
+## Vérification gratuite lancée par l'administrateur (lot 3)
+
+> Règle de Patrick du 25/12/2026 : l'administrateur a la possibilité de lancer la vérification gratuite d'un candidat.
+
+Aujourd'hui : non codé. La console peut seulement accorder un avoir, et n'a pas d'écran des candidats.
+
+1. **Écran « Candidats »** de la console : recherche par nom, email ou téléphone, niveau payé, niveau validé, pièces reçues. Chaque consultation d'une fiche est notée au journal (#28).
+2. **Bouton « Offrir la vérification »** : choix du niveau (Bronze, Argent, Or, Diamant), motif obligatoire, confirmation.
+3. **Lancement** : pièces déjà reçues, la vérification part aussitôt ; sinon le candidat reçoit le lien de dépôt, et elle part à la réception des pièces.
+4. **Seul le prix change** : mêmes contrôles, mêmes refus que pour un candidat payant. L'administrateur ne peut ni valider un niveau ni passer un contrôle. Compte existant et CGU acceptées exigés.
+5. **Droit séparé** `certification.offrir` : super-administrateur, puis les membres qu'il désigne, avec un plafond mensuel par membre réglé par lui.
+6. **Comptabilité** : 0 F encaissé, valeur au prix de la grille, comptée à part dans « services offerts » (`fn_admin_services_offerts`), jamais dans les recettes ; ni avoir ni remboursement.
+7. **Suite** (hypothèse retenue) : un niveau offert compte comme un niveau payé ; pour monter, le candidat paie la différence.
+8. **Refus** : niveau déjà payé ou offert, égal ou supérieur. Une commande ouverte du même niveau est fermée pour éviter un paiement inutile. Annulation possible tant qu'aucune pièce n'a été analysée.
+9. **Trace** : qui a offert, à qui, quel niveau, quand, pourquoi ; mention interne « offert », invisible du recruteur.
+
+Migration à soumettre. Contrôle : un membre sans le droit est refusé ; plafond dépassé refusé, même par demandes simultanées ; une mauvaise pièce reste refusée ; recettes inchangées ; montée de niveau au prix de la différence.
+
 **À trancher par Patrick** : recours humain sur un rejet définitif (aujourd'hui 100 % IA sans réexamen, DT-053) ; budget des vérifications à la source, sur devis.
 
 **Revue de début de lot** : avant de coder, chaque lot est relu du point de vue du candidat, du recruteur, de l'équipe et du fraudeur ; les manques trouvés sont apportés avec leur solution, dans le rapport.
