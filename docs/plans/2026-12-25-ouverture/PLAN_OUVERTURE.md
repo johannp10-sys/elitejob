@@ -175,14 +175,14 @@ Contrôle : `/admin` ouvre la console et `/console.html` répond « introuvable 
 Aujourd'hui : la base sait enregistrer un service offert (`fn_admin_offrir_service` : super-administrateur seul, motif obligatoire, journalisé), mais sans écran, sans bonus en attente et sans ouvrir le niveau. On part de cette fonction.
 
 1. **Administrateur** : recherche du candidat (nom, email, téléphone), fiche avec niveau payé et niveau validé, bouton « Offrir un bonus », type de certification (Bronze, Argent, Or, Diamant), motif obligatoire, date de fin (12 mois proposés).
-2. **Candidat, tableau de bord** : carte « Bonus : certification Argent offerte », date de fin, bouton « Utiliser mon bonus ».
+2. **Candidat, tableau de bord** : carte « Bonus : certification Argent offerte », date de fin, bouton « Utiliser mon bonus ». **Prix affiché** (règle de Patrick du 25/12/2026) : le montant réel barré, puis « 0 FCFA ». Le montant réel est ce que ce candidat aurait payé : prix du niveau moins le niveau déjà payé, lu dans la grille de son pays au moment de l'affichage. Même affichage dans l'email, la liste des niveaux et le récapitulatif avant utilisation. Un lecteur d'écran annonce « au lieu de … ».
 3. **Candidat, email** : envoyé à l'attribution, avec le lien vers son espace ; rappel avant la fin de validité. Le bonus reste visible si l'email échoue.
 4. **Utilisation** : décidée par le candidat seul. Elle ouvre le niveau à 0 F, puis il dépose ses pièces ; contrôles et refus identiques à ceux d'un candidat payant.
 5. **Page de paiement** : si le candidat s'apprête à payer un niveau pour lequel il a un bonus, le bonus lui est proposé d'abord.
 6. **Règles du bonus** : personnel, un seul usage, pour le niveau indiqué ; ni argent, ni avoir, ni remboursement. Refusé si le candidat a déjà ce niveau ou un niveau supérieur. L'administrateur peut le retirer tant qu'il n'est pas utilisé.
 7. **Hypothèses retenues** : pour un candidat sans certification, un bonus Argent couvre aussi le Bronze, comme l'achat d'Argent ; une fois utilisé, le niveau compte comme payé et le candidat règle la différence pour monter encore.
 8. **Droit** `certification.offrir` : super-administrateur, puis les membres qu'il désigne, avec un plafond mensuel par membre.
-9. **Comptabilité** : 0 F encaissé, valeur au prix de la grille, à part dans « services offerts » ; suivi des bonus donnés, utilisés, expirés.
+9. **Comptabilité** : 0 F encaissé, valeur égale au montant barré le jour de l'utilisation, à part dans « services offerts » ; suivi des bonus donnés, utilisés, expirés.
 10. **Trace** au journal (#28) : attribution, email, utilisation, retrait. Jamais visible du recruteur.
 
 Migration à soumettre. Contrôle : candidat Bronze avec bonus Argent, passage à Argent sans paiement ; second usage refusé, même par 20 clics simultanés ; bonus d'un autre candidat, expiré ou retiré refusé ; mauvaise pièce toujours refusée ; membre sans le droit refusé ; recettes inchangées ; affichage aux 4 largeurs.
