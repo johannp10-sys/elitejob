@@ -187,6 +187,17 @@ Aujourd'hui : la base sait enregistrer un service offert (`fn_admin_offrir_servi
 
 Migration à soumettre. Contrôle : candidat Bronze avec bonus Argent, passage à Argent sans paiement ; second usage refusé, même par 20 clics simultanés ; bonus d'un autre candidat, expiré ou retiré refusé ; mauvaise pièce toujours refusée ; membre sans le droit refusé ; recettes inchangées ; affichage aux 4 largeurs.
 
+## Évaluation de la plateforme par des investisseurs
+
+> Précision de Patrick du 25/12/2026 : le bonus est nécessaire pour faire évaluer la plateforme par des investisseurs.
+
+1. **Deux façons d'évaluer** : essai libre sur la base de démonstration séparée (décision du 10/12/2026, `supabase/demo/`), avec des données inventées et des pièces fictives fournies ; parcours réel avec un bonus sur la plateforme ouverte.
+2. **Côté recruteur** (proposé) : même mécanisme de bonus pour la certification d'entreprise et un abonnement, sinon l'investisseur ne voit que la moitié du produit. Les contrôles restent identiques.
+3. **Comptes d'évaluation marqués** : exclus de la CVthèque réelle, des recommandations et de tous les chiffres d'activité ; date de fin, puis suppression des pièces.
+4. **Chiffres montrés à un investisseur** : bonus et essais toujours séparés des clients payants et des recettes ; export daté depuis la console.
+5. **Étiquette « Démonstration »** visible sur chaque page de la base de démonstration.
+6. **Condition** : une préproduction en ligne. À avancer juste après le lot 3 si Patrick l'accepte (l'ordre du plan ne bouge qu'avec son accord).
+
 **À trancher par Patrick** : recours humain sur un rejet définitif (aujourd'hui 100 % IA sans réexamen, DT-053) ; budget des vérifications à la source, sur devis.
 
 **Revue de début de lot** : avant de coder, chaque lot est relu du point de vue du candidat, du recruteur, de l'équipe et du fraudeur ; les manques trouvés sont apportés avec leur solution, dans le rapport.
