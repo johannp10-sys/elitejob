@@ -1,14 +1,10 @@
 import {
   commandesARelancer,
-  confirmerPaiement,
-  creerCommande,
-  enregistrerOuverturePaiement,
-  jetonsPaiement,
   libererReservationsEchues,
-  lireCommande,
   noterRelancePaiement,
 } from '../agent-21-supabase';
 import { agregateursDuServeur, relancerPaiementsEnAttente } from '.';
+import { depotPaiementsServeur } from './depot-serveur';
 
 // Relance des paiements (F2, F3, DT-049), lancée par le planificateur du serveur toutes les
 // 5 minutes, par exemple :  */5 * * * *
@@ -19,7 +15,7 @@ import { agregateursDuServeur, relancerPaiementsEnAttente } from '.';
 
 relancerPaiementsEnAttente(
   {
-    depot: { creerCommande, lireCommande, confirmerPaiement, enregistrerOuverture: enregistrerOuverturePaiement, jetonsPaiement },
+    depot: depotPaiementsServeur,
     agregateurs: agregateursDuServeur(),
   },
   { commandesARelancer, noterRelance: noterRelancePaiement, libererReservationsEchues }

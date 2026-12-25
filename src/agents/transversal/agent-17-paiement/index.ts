@@ -25,11 +25,18 @@ export interface DepotPaiements {
   lireCommande(commandeId: string): Promise<Facture>;
   confirmerPaiement(input: {
     agregateur: string; reference: string; statut: StatutPaiement; montant: number; devise: string; moyenPaiement?: string;
+    /** Page réglée chez l'agrégateur (détecte un double paiement). */
+    jeton?: string;
   }): Promise<StatutCommande>;
   /** F2 : garde le jeton de l'agrégateur et la page ouverte (facultatif pour un dépôt simulé). */
   enregistrerOuverture?(commandeId: string, jeton: string | null, urlPaiement: string): Promise<void>;
   /** F2 : jetons connus de la commande, du plus récent au plus ancien. */
   jetonsPaiement?(commandeId: string): Promise<string[]>;
+  /** DT-062 : dernière page ouverte, reprise tant qu'elle est payable. */
+  derniereOuverture?(commandeId: string): Promise<{ jeton: string | null; urlPaiement: string } | null>;
+  /** DT-062 : vrai si l'appelant est seul à ouvrir une page pour cette commande. */
+  reserverOuverture?(commandeId: string): Promise<boolean>;
+  libererOuverture?(commandeId: string): Promise<void>;
 }
 
 export interface DependancesPaiement {
@@ -53,6 +60,22 @@ export class StatutIndisponible extends Error {
   constructor(code: string, cause: unknown) {
     super(`Statut indisponible chez l'agrégateur ${code}`, { cause });
     this.name = 'StatutIndisponible';
+  }
+}
+
+/** La commande vient d'être réglée, ou l'est déjà chez l'agrégateur : rien à repayer. */
+export class CommandeDejaReglee extends Error {
+  constructor(reference: string) {
+    super(`La commande ${reference} est déjà réglée`);
+    this.name = 'CommandeDejaReglee';
+  }
+}
+
+/** Une autre demande ouvre déjà la page de cette commande (double clic). */
+export class OuvertureEnCours extends Error {
+  constructor(reference: string) {
+    super(`Page de paiement de la commande ${reference} en cours d'ouverture`);
+    this.name = 'OuvertureEnCours';
   }
 }
 
@@ -89,19 +112,65 @@ export async function ouvrirPaiement(
   if (facture.statut !== 'en_attente') {
     throw new Error(`La commande ${facture.referencePaiement} n'est plus payable (${facture.statut})`);
   }
-  const description = facture.lignes.map((l) => l.produit).join(', ');
-  const ouvert = await adaptateur(deps, facture.agregateur).ouvrirPaiement({
-    reference: facture.referencePaiement,
-    montant: facture.montantTotal,
-    devise: facture.devise,
-    description,
-    moyenPaiement,
-    espace,
+  const agregateur = adaptateur(deps, facture.agregateur);
+  // DT-062 : une seule page payable par commande, même pour deux clics simultanés.
+  if (deps.depot.reserverOuverture && !(await deps.depot.reserverOuverture(facture.commandeId))) {
+    throw new OuvertureEnCours(facture.referencePaiement);
+  }
+  try {
+    const ouverte = await reprendrePage(deps, agregateur, facture);
+    if (ouverte) return { urlPaiement: ouverte };
+    const ouvert = await agregateur.ouvrirPaiement({
+      reference: facture.referencePaiement,
+      montant: facture.montantTotal,
+      devise: facture.devise,
+      description: facture.lignes.map((l) => l.produit).join(', '),
+      moyenPaiement,
+      espace,
+    });
+    // F2 : le jeton est gardé avant de renvoyer le client chez l'agrégateur ; si l'écriture échoue,
+    // le client n'est pas envoyé payer une commande qu'on ne saurait plus relire.
+    await deps.depot.enregistrerOuverture?.(facture.commandeId, ouvert.jeton ?? null, ouvert.urlPaiement);
+    return { urlPaiement: ouvert.urlPaiement };
+  } finally {
+    await deps.depot.libererOuverture?.(facture.commandeId);
+  }
+}
+
+/**
+ * Page déjà ouverte pour cette commande : reprise tant que l'agrégateur la dit en attente. Réglée
+ * (notification perdue) : la commande est confirmée et le paiement refusé. Annulée, expirée ou
+ * inconnue de l'agrégateur : null, une nouvelle page peut s'ouvrir. Agrégateur injoignable :
+ * `StatutIndisponible`, jamais de seconde page à l'aveugle.
+ */
+async function reprendrePage(deps: DependancesPaiement, agregateur: Agregateur, facture: Facture): Promise<string | null> {
+  const page = await deps.depot.derniereOuverture?.(facture.commandeId);
+  if (!page) return null;
+  const jeton = page.jeton ?? undefined;
+  let lu: NotificationPaiement | null;
+  try {
+    lu = await agregateur.lireStatut(facture.referencePaiement, jeton);
+  } catch (e) {
+    throw new StatutIndisponible(facture.agregateur, e);
+  }
+  if (!lu || lu.reference !== facture.referencePaiement) return null;
+  if (lu.statut === 'reussi') {
+    await confirmer(deps, facture.agregateur, lu, jeton);
+    throw new CommandeDejaReglee(facture.referencePaiement);
+  }
+  return lu.statut === 'en_attente' ? page.urlPaiement : null;
+}
+
+function confirmer(deps: DependancesPaiement, agregateur: string, n: NotificationPaiement, jeton?: string): Promise<StatutCommande> {
+  return deps.depot.confirmerPaiement({
+    agregateur,
+    reference: n.reference,
+    statut: n.statut,
+    montant: n.montant,
+    devise: n.devise,
+    moyenPaiement: n.moyenPaiement,
+    ...(jeton ? { jeton } : {}),
   });
-  // F2 : le jeton est gardé avant de renvoyer le client chez l'agrégateur ; si l'écriture échoue,
-  // le client n'est pas envoyé payer une commande qu'on ne saurait plus relire.
-  await deps.depot.enregistrerOuverture?.(facture.commandeId, ouvert.jeton ?? null, ouvert.urlPaiement);
-  return { urlPaiement: ouvert.urlPaiement };
 }
 
 /**
@@ -140,14 +209,7 @@ export async function recevoirNotification(
     notification = recue;
   }
   try {
-    return await deps.depot.confirmerPaiement({
-      agregateur: codeAgregateur,
-      reference: notification.reference,
-      statut: notification.statut,
-      montant: notification.montant,
-      devise: notification.devise,
-      moyenPaiement: notification.moyenPaiement,
-    });
+    return await confirmer(deps, codeAgregateur, notification, 'jeton' in recue ? recue.jeton : undefined);
   } catch (e) {
     if (e instanceof Error && e.message.includes('Commande inconnue')) {
       throw new NotificationRejetee(`aucune commande pour la référence ${notification.reference}`);
@@ -169,24 +231,19 @@ export async function relancerStatut(
   const agregateur = adaptateur(deps, facture.agregateur);
   const jetons = (await deps.depot.jetonsPaiement?.(facture.commandeId)) ?? [];
   let n: NotificationPaiement | null = null;
+  let jetonLu: string | undefined;
   for (const jeton of jetons.length ? jetons : [undefined]) {
     const lu = await agregateur.lireStatut(facture.referencePaiement, jeton);
     if (lu && lu.reference === facture.referencePaiement && lu.statut !== 'en_attente') {
       n = lu;
+      jetonLu = jeton;
       if (lu.statut === 'reussi') break;
     }
   }
   if (!n) {
     return facture.statut;
   }
-  return deps.depot.confirmerPaiement({
-    agregateur: facture.agregateur,
-    reference: n.reference,
-    statut: n.statut,
-    montant: n.montant,
-    devise: n.devise,
-    moyenPaiement: n.moyenPaiement,
-  });
+  return confirmer(deps, facture.agregateur, n, jetonLu);
 }
 
 /** Accès base de la tâche de relance (fournis par l'Agent #21 en production). */

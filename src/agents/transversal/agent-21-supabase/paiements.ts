@@ -101,7 +101,8 @@ export interface EvenementActivite {
 
 /** Paiement confirmé dont l'activation n'avait plus de sens (relecture SQL du 10/12/2026). */
 export type NatureAnomaliePaiement =
-  | 'palier_deja_depasse' | 'delta_perime' | 'revelation_deja_faite' | 'profil_non_visible' | 'quota_introuvable';
+  | 'palier_deja_depasse' | 'delta_perime' | 'revelation_deja_faite' | 'profil_non_visible' | 'quota_introuvable'
+  | 'analyse_deja_reglee' | 'avoir_deja_utilise' | 'double_paiement';
 
 export interface AnomaliePaiement {
   horodatage: string;
@@ -118,9 +119,8 @@ export interface AnomaliePaiement {
 
 async function appeler<T>(fonction: string, params: Record<string, unknown>): Promise<T> {
   const { data, error } = await getSupabaseClient().rpc(fonction, params);
-  if (error) {
-    throw error;
-  }
+  // Le client Supabase rend un objet simple : sans vraie erreur, le motif du refus était perdu (DT-062).
+  if (error) throw new Error(`${fonction} : ${error.message}`);
   return data as T;
 }
 
@@ -193,6 +193,8 @@ export async function confirmerPaiement(input: {
   montant: number;
   devise: string;
   moyenPaiement?: string;
+  /** Jeton de la page réglée : un second jeton réglé pour la même commande est un double paiement. */
+  jeton?: string;
 }): Promise<StatutCommande> {
   return appeler<StatutCommande>('fn_confirmer_paiement', {
     p_agregateur: input.agregateur,
@@ -201,6 +203,7 @@ export async function confirmerPaiement(input: {
     p_montant: input.montant,
     p_devise: input.devise,
     p_moyen: input.moyenPaiement ?? null,
+    p_jeton: input.jeton ?? null,
   });
 }
 
@@ -332,6 +335,20 @@ export async function jetonsPaiement(commandeId: string): Promise<string[]> {
   return (await appeler<string[] | null>('fn_jetons_paiement', { p_commande: commandeId })) ?? [];
 }
 
+/** Dernière page de paiement ouverte pour la commande, ou null. */
+export async function derniereOuverturePaiement(commandeId: string): Promise<{ jeton: string | null; urlPaiement: string } | null> {
+  return appeler<{ jeton: string | null; urlPaiement: string } | null>('fn_derniere_ouverture_paiement', { p_commande: commandeId });
+}
+
+/** Vrai si l'appelant est seul à ouvrir la page de cette commande (deux clics simultanés). */
+export async function reserverOuverturePaiement(commandeId: string): Promise<boolean> {
+  return (await appeler<boolean | null>('fn_reserver_ouverture_paiement', { p_commande: commandeId })) === true;
+}
+
+export async function libererOuverturePaiement(commandeId: string): Promise<void> {
+  await appeler<null>('fn_liberer_ouverture_paiement', { p_commande: commandeId });
+}
+
 /** Commandes en attente ouvertes chez l'agrégateur, à relancer (5 min la première heure, puis 1 h). */
 export async function commandesARelancer(limite = 100): Promise<string[]> {
   return (await appeler<string[] | null>('fn_commandes_a_relancer', { p_limite: limite })) ?? [];
@@ -341,7 +358,7 @@ export async function noterRelancePaiement(commandeId: string, statut: string): 
   await appeler<null>('fn_noter_relance_paiement', { p_commande: commandeId, p_statut: statut });
 }
 
-/** Reprise d'un paiement : l'avoir libéré est repris s'il est encore libre, sinon erreur claire (F3). */
+/** Avant une page de paiement : service déjà payé ou obtenu = erreur claire (DT-062) ; l'avoir libéré est repris s'il est encore libre, sinon erreur claire (F3). */
 export async function preparerReprisePaiement(commandeId: string): Promise<void> {
   await appeler<null>('fn_preparer_reprise_paiement', { p_commande: commandeId });
 }

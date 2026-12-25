@@ -1,4 +1,3 @@
-import { confirmerPaiement, creerCommande, lireCommande } from '../agents/transversal/agent-21-supabase';
 import {
   AgregateurNonConfigure,
   NotificationRejetee,
@@ -6,6 +5,7 @@ import {
   agregateursDuServeur,
   recevoirNotification,
 } from '../agents/transversal/agent-17-paiement';
+import { depotPaiementsServeur } from '../agents/transversal/agent-17-paiement/depot-serveur';
 import type { DependancesPaiement } from '../agents/transversal/agent-17-paiement';
 import { json } from './http';
 
@@ -17,7 +17,7 @@ import { json } from './http';
 
 let paiementServeur: DependancesPaiement | null = null;
 function paiementParDefaut(): DependancesPaiement {
-  paiementServeur ??= { depot: { creerCommande, lireCommande, confirmerPaiement }, agregateurs: agregateursDuServeur() };
+  paiementServeur ??= { depot: depotPaiementsServeur, agregateurs: agregateursDuServeur() };
   return paiementServeur;
 }
 

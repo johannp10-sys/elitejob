@@ -181,7 +181,7 @@ test('droits : aucune fonction ex√©cutable par anon, authenticated ni public (r√
          and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute'))`);
     assert.equal(Number(r.rows[0].n), 0);
     const s = await base.query<{ ok: boolean }>(
-      `select has_function_privilege('service_role', 'fn_confirmer_paiement(text,text,text,numeric,text,text)', 'execute') as ok`);
+      `select has_function_privilege('service_role', 'fn_confirmer_paiement(text,text,text,numeric,text,text,text)', 'execute') as ok`);
     assert.equal(s.rows[0].ok, true);
     await base.exec(`create function fn_test_nouvelle() returns int language sql as 'select 1'`);
     const n = await base.query<{ ok: boolean }>(`select has_function_privilege('anon', 'fn_test_nouvelle()', 'execute') as ok`);

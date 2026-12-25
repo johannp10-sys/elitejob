@@ -110,7 +110,7 @@ test('PayDunya de bout en bout : notification → relecture → confirmation par
   const corps = new URLSearchParams({ 'data[hash]': HASH, 'data[status]': 'completed', 'data[invoice][token]': 'test_abc', 'data[custom_data][reference]': 'EJ-1' }).toString();
   const entetes = { 'content-type': 'application/x-www-form-urlencoded' };
   assert.equal(await recevoirNotification(deps, 'paydunya', corps, entetes), 'reussi');
-  assert.deepEqual(confirmations, [{ agregateur: 'paydunya', reference: 'EJ-1', statut: 'reussi', montant: 4900, devise: 'XOF', moyenPaiement: undefined }]);
+  assert.deepEqual(confirmations, [{ agregateur: 'paydunya', reference: 'EJ-1', statut: 'reussi', montant: 4900, devise: 'XOF', moyenPaiement: undefined, jeton: 'test_abc' }]);
   await assert.rejects(recevoirNotification(deps, 'paydunya', corps, entetes), StatutIndisponible);
   await assert.rejects(recevoirNotification(deps, 'paydunya', corps.replace(HASH, 'b'.repeat(128)), entetes), NotificationRejetee);
 });

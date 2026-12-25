@@ -6,9 +6,7 @@ import { getSupabaseClient } from './client';
 
 async function appeler<T>(fonction: string, params: Record<string, unknown>): Promise<T> {
   const { data, error } = await getSupabaseClient().rpc(fonction, params);
-  if (error) {
-    throw error;
-  }
+  if (error) throw new Error(`${fonction} : ${error.message}`);
   return data as T;
 }
 

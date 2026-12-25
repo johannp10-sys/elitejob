@@ -11,13 +11,10 @@ import {
   preparerDepotPiece,
   candidatVisible,
   commandeDuCompte,
-  confirmerPaiement,
-  creerCommande,
   creerCompteCandidat,
   creerCompteRecruteur,
   demanderCodeConnexion,
   entrepriseDuRecruteur,
-  lireCommande,
   lireEspaceCandidat,
   lireEspaceRecruteur,
   certificationEntreprisePayee,
@@ -48,8 +45,6 @@ import {
   deciderDemandeCertification,
   lirePieceDeposee,
   type TypeHistoriqueRecruteur,
-  enregistrerOuverturePaiement,
-  jetonsPaiement,
   preparerReprisePaiement,
   dernierCvCandidat,
   lireDocumentCandidat,
@@ -73,12 +68,16 @@ import {
 } from '../agents/certification/agent-1a-capture-identite';
 import {
   AgregateurNonConfigure,
+  CommandeDejaReglee,
+  OuvertureEnCours,
+  StatutIndisponible,
   agregateursDuServeur,
   ouvrirPaiement,
   preparerFacture,
   type DependancesPaiement,
   relancerStatut,
 } from '../agents/transversal/agent-17-paiement';
+import { depotPaiementsServeur } from '../agents/transversal/agent-17-paiement/depot-serveur';
 import { notifierChangementEmailRecruteur, notifierCodeConnexion, type NotificationChangementEmail, type NotificationCodeConnexion } from '../agents/communication/agent-16-notification';
 import { enregistrerReaction, recommanderCandidats } from '../agents/matching/agent-12-recommandation-candidats';
 import { redigerDocument } from '../agents/communication/agent-15-redaction';
@@ -213,7 +212,7 @@ const baseParDefaut: BaseEspaces = {
 // Agrégateurs réels réglés sur ce serveur (PayDunya, choisi le 18/12/2026) : branchés seulement
 // si leurs clés sont définies ; sinon le paiement répond « pas encore ouvert ».
 const paiementParDefaut: DependancesPaiement = {
-  depot: { creerCommande, lireCommande, confirmerPaiement, enregistrerOuverture: enregistrerOuverturePaiement, jetonsPaiement },
+  depot: depotPaiementsServeur,
   agregateurs: agregateursDuServeur(),
 };
 
@@ -487,6 +486,9 @@ const MESSAGES_BASE: [RegExp, string, number][] = [
   [/non proposé aux/i, 'Service inconnu.', 422],
   [/Un seul palier par commande/i, 'Un seul palier par commande.', 422],
   [/Un seul abonnement par commande/i, 'Un seul abonnement par commande.', 422],
+  [/certification de cette entreprise est déjà payée/i, 'La certification de votre entreprise est déjà payée.', 409],
+  [/commande est déjà réglée/i, 'Cette commande est déjà réglée : vous n’avez rien à repayer.', 409],
+  [/Montant calculé avant un autre paiement/i, 'Le montant a changé depuis votre dernier paiement : refaites votre commande.', 409],
   [/est déjà payé/i, 'Ce palier est déjà payé.', 409],
   [/déjà révélé/i, 'Ce profil vous est déjà révélé.', 409],
   [/pas visible des recruteurs/i, 'Profil introuvable.', 404],
@@ -526,6 +528,9 @@ function reponseErreur(e: unknown): Response {
   if (e instanceof AgregateurNonConfigure) {
     return json(503, { erreur: "Le paiement en ligne n'est pas encore ouvert. Votre commande est gardée." });
   }
+  if (e instanceof CommandeDejaReglee) return json(409, { erreur: 'Cette commande est déjà réglée : vous n’avez rien à repayer.' });
+  if (e instanceof OuvertureEnCours) return json(409, { erreur: 'Votre page de paiement s’ouvre déjà : réessayez dans quelques secondes.' });
+  if (e instanceof StatutIndisponible) return json(503, { erreur: 'Le service de paiement ne répond pas : réessayez dans quelques minutes.' });
   const message = e instanceof Error ? e.message : '';
   for (const [motif, texteErreur, statut] of MESSAGES_BASE) {
     if (motif.test(message)) return json(statut, { erreur: texteErreur });

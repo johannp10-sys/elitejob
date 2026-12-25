@@ -1,0 +1,256 @@
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import type { PGlite } from '@electric-sql/pglite';
+import { creerBaseDeTest, insererCandidat } from './base-de-test';
+import { clientRpcPglite } from './client-pglite';
+import { remplacerClientSupabasePourTests } from '../agents/transversal/agent-21-supabase/client';
+import { creerCompteCandidat } from '../agents/transversal/agent-21-supabase';
+import { AgregateurPayDunya, recevoirNotification, type DependancesPaiement } from '../agents/transversal/agent-17-paiement';
+import { depotPaiementsServeur } from '../agents/transversal/agent-17-paiement/depot-serveur';
+import { traiterRequeteEspaces } from '../api/espaces';
+import { signerJeton } from '../shared/jetons';
+
+// Corrections de l'audit du 25/12/2026 (DT-062), règles du fondateur :
+//  1. un second paiement de la même commande est refusé ; un candidat Or ne paie ni Bronze, ni
+//     Argent, ni Or ;
+//  2. le code de l'application d'authentification de la console : 5 essais au plus ;
+//  3. seule une entreprise certifiée révèle un candidat ;
+//  4. un même IFU ne sert pas à plusieurs comptes.
+// Réel : routes de l'API, Agents #17 et #21, toute la base. Fictif : les réponses de PayDunya.
+
+type Json = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+let db: PGlite;
+let versionRecruteur: string;
+let paiement: DependancesPaiement;
+let index = 8800;
+const secretAvant = process.env.ELITEJOB_SECRET_JETONS;
+
+// PayDunya fictif : chaque facture créée est distincte et garde son propre statut.
+interface FactureFictive { reference: string; montant: number; statut: string }
+const factures = new Map<string, FactureFictive>();
+let payDunyaEnPanne = false;
+const payDunya = (async (url: string | URL, init?: RequestInit) => {
+  if (payDunyaEnPanne) return new Response('{}', { status: 503 });
+  const adresse = String(url);
+  if (adresse.endsWith('/checkout-invoice/create')) {
+    const b = JSON.parse(String(init?.body)) as Json;
+    const jeton = `facture${factures.size + 1}`;
+    factures.set(jeton, { reference: b.custom_data.reference, montant: b.invoice.total_amount, statut: 'pending' });
+    return new Response(JSON.stringify({ response_code: '00', response_text: `https://paydunya.com/checkout/${jeton}`, token: jeton }));
+  }
+  const f = factures.get(adresse.split('/').pop() as string);
+  if (!f) return new Response('{}', { status: 404 });
+  return new Response(JSON.stringify({
+    response_code: '00', status: f.statut, invoice: { total_amount: f.montant }, custom_data: { reference: f.reference },
+  }));
+}) as typeof fetch;
+
+async function un<T = Json>(sql: string, params: unknown[] = []): Promise<T> {
+  return (await db.query<{ v: T }>(sql, params)).rows[0]?.v;
+}
+const nombre = async (sql: string, params: unknown[] = []) => Number(await un(sql, params));
+
+before(async () => {
+  process.env.ELITEJOB_SECRET_JETONS = 's'.repeat(40);
+  db = await creerBaseDeTest();
+  remplacerClientSupabasePourTests(clientRpcPglite(db) as unknown as Parameters<typeof remplacerClientSupabasePourTests>[0]);
+  const admin = await un<string>(`select fn_creer_super_admin('f@t.local', 'F') as v`);
+  versionRecruteur = await un(`select fn_admin_publier_version_cgu($1, 'recruteur', null, '1.0', $2, true, null::timestamptz) as v`, [admin, 'a'.repeat(64)]);
+  await db.query(`insert into agregateurs (code, nom, mode, actif) values ('paydunya', 'PayDunya', 'reel', true)`);
+  await db.query(`insert into agregateurs_pays (agregateur, pays) select 'paydunya', code from pays where etat = 'ouvert'`);
+  paiement = {
+    depot: depotPaiementsServeur,
+    agregateurs: {
+      paydunya: new AgregateurPayDunya(
+        { cleMaitre: 'm', clePrivee: 'p', jeton: 'j', mode: 'test', urlPublique: 'https://elitejob.test', urlApi: 'https://api.elitejob.test' },
+        payDunya
+      ),
+    },
+  };
+});
+after(async () => {
+  remplacerClientSupabasePourTests(null);
+  if (secretAvant === undefined) delete process.env.ELITEJOB_SECRET_JETONS;
+  else process.env.ELITEJOB_SECRET_JETONS = secretAvant;
+  await db.close();
+});
+
+async function candidat(): Promise<string> {
+  index += 1;
+  const id = await insererCandidat(db, index);
+  await db.query(`update candidats set consentement_non_remboursement = true, pays_residence_declare = 'SN' where id = $1`, [id]);
+  return id;
+}
+
+async function recruteur(email: string, pays = 'SN'): Promise<{ recruteurId: string; entrepriseId: string }> {
+  return un(`select fn_creer_compte_recruteur($1::jsonb, $2::jsonb, $3::uuid, '10.0.0.1'::inet, 'test') as v`, [
+    JSON.stringify({ nom: 'Bâtir SA', pays }), JSON.stringify({ email, nom: 'Ouédraogo', prenoms: 'Awa' }), versionRecruteur,
+  ]);
+}
+
+async function appel(espace: 'candidat' | 'recruteur', compte: string, action: string, corps: Json): Promise<{ statut: number; corps: Json }> {
+  const session = signerJeton(compte, `session-${espace}`, new Date(Date.now() + 3600_000));
+  const r = await traiterRequeteEspaces(new Request(`https://api.elitejob.test/api/${espace}/${action}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-elitejob-ip': '10.0.0.1', authorization: `Bearer ${session}` },
+    body: JSON.stringify(corps),
+  }), { paiement });
+  return { statut: r.status, corps: (await r.json()) as Json };
+}
+
+const commanderCandidat = (id: string, produit: string) =>
+  un<string>(`select fn_creer_commande($1, null, $2::jsonb) as v`, [id, JSON.stringify([{ produit }])]);
+const commanderEntreprise = (id: string, ligne: Json) =>
+  un<string>(`select fn_creer_commande(null, $1, $2::jsonb) as v`, [id, JSON.stringify([ligne])]);
+const jetonDe = (url: string) => url.split('/').pop() as string;
+
+/** PayDunya encaisse la facture puis avise la plateforme (vraie route de l'Agent #17). */
+async function encaisser(jeton: string): Promise<string> {
+  const f = factures.get(jeton) as FactureFictive;
+  f.statut = 'completed';
+  return recevoirNotification(paiement, 'paydunya', JSON.stringify({
+    data: { hash: createHash('sha512').update('m').digest('hex'), invoice: { token: jeton }, custom_data: { reference: f.reference } },
+  }), { 'content-type': 'application/json' });
+}
+
+// ---------------------------------------------------------------------------- Lot 1 : paiement
+
+test('C1, C3 : un candidat Or ne commande ni Bronze, ni Argent, ni Or ; Diamant au prix de la différence', async () => {
+  const c = await candidat();
+  const or = await appel('candidat', c, 'payer', { commandeId: await commanderCandidat(c, 'or') });
+  assert.equal(await encaisser(jetonDe(or.corps.urlPaiement)), 'reussi');
+  for (const produit of ['bronze', 'argent', 'or']) {
+    await assert.rejects(() => commanderCandidat(c, produit), /est déjà payé/, produit);
+  }
+  const diamant = await commanderCandidat(c, 'diamant');
+  assert.equal(await nombre('select montant_total as v from commandes where id = $1', [diamant]), 19900 - 16900);
+  assert.equal((await appel('candidat', c, 'payer', { commandeId: diamant })).statut, 200);
+});
+
+test('C2 : une ancienne commande Bronze, Argent ou Or restée ouverte ne se paie plus après Or', async () => {
+  const c = await candidat();
+  const anciennes = { bronze: await commanderCandidat(c, 'bronze'), argent: await commanderCandidat(c, 'argent'), or: await commanderCandidat(c, 'or') };
+  const payee = await appel('candidat', c, 'payer', { commandeId: await commanderCandidat(c, 'or') });
+  await encaisser(jetonDe(payee.corps.urlPaiement));
+  const avant = factures.size;
+  for (const [produit, commandeId] of Object.entries(anciennes)) {
+    const r = await appel('candidat', c, 'payer', { commandeId });
+    assert.equal(r.statut, 409, produit);
+    assert.match(r.corps.erreur, /déjà payé/, produit);
+  }
+  assert.equal(factures.size, avant, 'aucune page de paiement ouverte');
+});
+
+test('C2 : une commande Diamant calculée avant le paiement d’Or est à refaire (sinon trop-perçu)', async () => {
+  const c = await candidat();
+  const diamantPleinTarif = await commanderCandidat(c, 'diamant');
+  const or = await appel('candidat', c, 'payer', { commandeId: await commanderCandidat(c, 'or') });
+  await encaisser(jetonDe(or.corps.urlPaiement));
+  const r = await appel('candidat', c, 'payer', { commandeId: diamantPleinTarif });
+  assert.equal(r.statut, 409);
+  assert.match(r.corps.erreur, /refaites votre commande/);
+});
+
+test('C4 : deux clics sur « Payer » rendent la même page', async () => {
+  const c = await candidat();
+  const commandeId = await commanderCandidat(c, 'bronze');
+  const avant = factures.size;
+  const a = await appel('candidat', c, 'payer', { commandeId });
+  const b = await appel('candidat', c, 'payer', { commandeId });
+  assert.equal(a.statut, 200);
+  assert.equal(b.corps.urlPaiement, a.corps.urlPaiement);
+  assert.equal(factures.size, avant + 1);
+});
+
+test('C4 : deux clics simultanés n’ouvrent qu’une page', async () => {
+  const c = await candidat();
+  const commandeId = await commanderCandidat(c, 'bronze');
+  const avant = factures.size;
+  const r = await Promise.all([1, 2, 3].map(() => appel('candidat', c, 'payer', { commandeId })));
+  assert.equal(factures.size, avant + 1);
+  assert.ok(r.some((x) => x.statut === 200));
+  for (const x of r) assert.ok(x.statut === 200 || x.statut === 409, `statut ${x.statut}`);
+  assert.equal((await appel('candidat', c, 'payer', { commandeId })).statut, 200, 'le clic suivant retrouve la page');
+});
+
+test('C5 : une commande réglée ne se repaie pas, même si la notification s’est perdue', async () => {
+  const c = await candidat();
+  const commandeId = await commanderCandidat(c, 'bronze');
+  const a = await appel('candidat', c, 'payer', { commandeId });
+  (factures.get(jetonDe(a.corps.urlPaiement)) as FactureFictive).statut = 'completed'; // aucune notification
+  const avant = factures.size;
+  assert.equal((await appel('candidat', c, 'payer', { commandeId })).statut, 409);
+  assert.equal(factures.size, avant);
+  assert.equal(await un('select statut as v from commandes where id = $1', [commandeId]), 'reussi', 'le paiement perdu est retrouvé');
+  assert.equal(await un('select palier_paye as v from candidats where id = $1', [c]), 'bronze');
+  assert.equal((await appel('candidat', c, 'payer', { commandeId })).statut, 409);
+});
+
+for (const statut of ['cancelled', 'expired', 'failed']) {
+  test(`C6 : page « ${statut} » chez PayDunya : une nouvelle page s’ouvre et se paie`, async () => {
+    const c = await candidat();
+    const commandeId = await commanderCandidat(c, 'bronze');
+    const a = await appel('candidat', c, 'payer', { commandeId });
+    (factures.get(jetonDe(a.corps.urlPaiement)) as FactureFictive).statut = statut;
+    const b = await appel('candidat', c, 'payer', { commandeId });
+    assert.equal(b.statut, 200);
+    assert.notEqual(b.corps.urlPaiement, a.corps.urlPaiement);
+    assert.equal(await encaisser(jetonDe(b.corps.urlPaiement)), 'reussi');
+    assert.equal(await nombre('select count(*) as v from anomalies_paiement where commande_id = $1', [commandeId]), 0);
+  });
+}
+
+test('C6 : PayDunya injoignable : aucune seconde page, réessai possible ensuite', async () => {
+  const c = await candidat();
+  const commandeId = await commanderCandidat(c, 'bronze');
+  const a = await appel('candidat', c, 'payer', { commandeId });
+  const avant = factures.size;
+  payDunyaEnPanne = true;
+  try {
+    assert.equal((await appel('candidat', c, 'payer', { commandeId })).statut, 503);
+  } finally {
+    payDunyaEnPanne = false;
+  }
+  assert.equal(factures.size, avant);
+  assert.equal((await appel('candidat', c, 'payer', { commandeId })).corps.urlPaiement, a.corps.urlPaiement);
+});
+
+test('C7 : second encaissement malgré tout : service livré une fois, paiement tracé une fois, avoir du montant', async () => {
+  const e = await recruteur('c7@batir.sn');
+  const commandeId = await commanderEntreprise(e.entrepriseId, { produit: 'abonnement_bronze' });
+  const a = jetonDe((await appel('recruteur', e.recruteurId, 'payer', { commandeId })).corps.urlPaiement);
+  (factures.get(a) as FactureFictive).statut = 'cancelled';
+  const b = jetonDe((await appel('recruteur', e.recruteurId, 'payer', { commandeId })).corps.urlPaiement);
+  assert.notEqual(a, b);
+  assert.equal(await encaisser(b), 'reussi');
+  await encaisser(b); // notification renvoyée par l'agrégateur : rien de plus
+  assert.equal(await nombre('select count(*) as v from anomalies_paiement where commande_id = $1', [commandeId]), 0);
+  await encaisser(a); // la page abandonnée a quand même encaissé
+  await encaisser(a);
+  assert.equal(await nombre('select count(*) as v from abonnements_recruteurs where entreprise_id = $1', [e.entrepriseId]), 1);
+  const anomalies = (await db.query<{ nature: string }>('select nature from anomalies_paiement where commande_id = $1', [commandeId])).rows;
+  assert.deepEqual(anomalies, [{ nature: 'double_paiement' }]);
+  const avoirs = (await db.query<{ montant: string }>('select montant from avoirs where entreprise_id = $1', [e.entrepriseId])).rows;
+  assert.deepEqual(avoirs.map((x) => Number(x.montant)), [199000]);
+});
+
+test('Lot 1 : certification d’entreprise déjà payée : une ancienne commande ne se paie plus', async () => {
+  const e = await recruteur('certif@batir.sn');
+  const ancienne = await commanderEntreprise(e.entrepriseId, { produit: 'certif_entreprise' });
+  const nouvelle = await commanderEntreprise(e.entrepriseId, { produit: 'certif_entreprise' });
+  await encaisser(jetonDe((await appel('recruteur', e.recruteurId, 'payer', { commandeId: nouvelle })).corps.urlPaiement));
+  const r = await appel('recruteur', e.recruteurId, 'payer', { commandeId: ancienne });
+  assert.equal(r.statut, 409);
+  assert.match(r.corps.erreur, /déjà/);
+});
+
+test('Lot 1 : un refus de la base garde son motif (inscription d’un candidat), au lieu de « service indisponible »', async () => {
+  await assert.rejects(
+    creerCompteCandidat({
+      identite: {} as Parameters<typeof creerCompteCandidat>[0]['identite'],
+      versionCguId: versionRecruteur, adresseIp: '10.0.0.1', appareil: null,
+    } as Parameters<typeof creerCompteCandidat>[0]),
+    (e: unknown) => e instanceof Error && /accepter la version des CGU en vigueur/.test(e.message)
+  );
+});
