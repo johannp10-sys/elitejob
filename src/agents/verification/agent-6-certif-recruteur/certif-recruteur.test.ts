@@ -17,7 +17,7 @@ import {
   interpreterRccm,
   creerVerificateurIfuOfficiel,
   domaineGouvernemental,
-  formulaireDeVerification,
+  formulaireDeVerification, formulairesDePage,
   verificateurIfuNonBranche,
   type Requeteur,
   type StatutIfuEnLigne,
@@ -272,6 +272,11 @@ test('#6 : page de vérification d\'un pays trouvée par recherche (domaine gouv
   });
   assert.equal((await v.verifier('NE', '123456', {})).statut, 'non_disponible');
   assert.deepEqual(ajoutes, ['dgi.gouv.ne https://dgi.gouv.ne/verifier']);
+});
+
+test('#6 : champ placé dans son libellé : trouvé, avec le texte du libellé', () => {
+  const [f] = formulairesDePage('<form><label>Numéro <b>RCCM</b> <input type=text name=x></label><input type=hidden name=t></form>', 'https://dgi.bf/');
+  assert.deepEqual(f.champs.map((c) => [c.nom, c.libelle.replace(/\s+/g, ' ')]), [['x', 'Numéro RCCM'], ['t', '']]);
 });
 
 test('#6 : formulaire avec test anti-robot jamais soumis', () => {
@@ -551,11 +556,13 @@ test('Point 35 : le niveau de preuve distingue confirmation officielle et contr�
 
 test('DT-066 : le mot affiché décide : fin d’activité bloque, « inactif » jamais, inconnu signalé', () => {
   for (const t of ['Radiée', 'RADIÉ', 'Dissoute', 'En liquidation judiciaire', 'Fermé', 'Cessation d’activité', 'Radiée le 12/03/2024', 'Non active, radiée', 'Inactif (cessation)', 'Clôturée',
-    'Radiée : non-déclaration fiscale', 'Radiation : non-paiement', 'Radiation : non paiement des impôts']) {
+    'Radiée : non-déclaration fiscale', 'Radiation : non-paiement', 'Radiation : non paiement des impôts',
+    'Radiée - 12/03/2024', 'Date de cessation - 12/03/2024', 'Fermé - définitivement', 'Actif : Non - Radié', 'Date de cessation : - 12/03/2024']) {
     assert.equal(classerStatut(t), 'fin_activite', t);
   }
   for (const t of ['Actif', 'INACTIF', 'Inactive', 'Immatriculée', 'En règle', 'Non radiée', 'N’est pas en liquidation', 'Radiée : non', 'Date de cessation : néant', 'Jamais dissoute',
-    'Cessation d’activité : néant', 'Cessation d’activité : non', 'Date de cessation : -', 'Radié Non', 'Non-radiée']) {
+    'Cessation d’activité : néant', 'Cessation d’activité : non', 'Date de cessation : -', 'Radié Non', 'Non-radiée',
+    'Date de cessation : non renseignée', 'Date de cessation : null', 'Date de cessation : N/A', 'Date de cessation :', '"date_cessation": null']) {
     assert.equal(classerStatut(t), 'sans_effet', t);
   }
   for (const t of ['Suspendu', 'Désactivé', 'Régime R', 'En sommeil', '']) assert.equal(classerStatut(t), 'inconnu', t);
@@ -570,6 +577,10 @@ test('DT-066 : impôts : inactif ou statut absent : confirmé ; radiée : non ; 
   // L'IA se contredit avec la page : ni certifiée ni refusée.
   assert.equal((await verifierBf({ ...FICHE, statut: 'Radié' }, page('Actif'))).statut, 'non_disponible', 'radiation absente de la page');
   assert.equal((await verifierBf({ ...FICHE, statut: null }, page('Radié'))).statut, 'non_disponible', 'radiation oubliée par l’IA');
+  for (const vide of ['Date de cessation : non renseignée Régime réel', '{"date_cessation":null,"regime":"R"}', '{"date_cessation": "", "regime":"R"}']) {
+    assert.equal((await verifierBf(FICHE, page(`Actif ${vide}`))).statut, 'actif', vide);
+  }
+  assert.equal((await verifierBf(FICHE, page('Actif Radiée - 12/03/2024'))).statut, 'non_disponible', 'date de radiation oubliée par l’IA');
   assert.equal((await verifierBf(FICHE, page('Actif Date de cessation : - Radié Non Régime réel'))).statut, 'actif', 'cases vides de la fiche');
   assert.equal((await verifierBf({ ...FICHE, denomination: 'Ferme du Sahel', statut: null }, '<p>00012345X Ferme du Sahel</p>', 'Ferme du Sahel')).statut, 'actif', 'le nom n’est pas un statut');
 });
@@ -598,6 +609,39 @@ test('DT-066 : confirmée par les impôts : le numéro RCCM saisi, que rien n’
   const essai = (statut: StatutIfuEnLigne) => certifierStructure(structure, { routeur: creerRouteurDeTest([IFU]).deps, ifuEnLigne: enLigne(statut) });
   assert.equal((await essai('actif')).rccm, undefined, 'sinon il serait réservé à ce compte et refusé à son vrai titulaire');
   assert.equal((await essai('registre_actif')).rccm, 'BF-OUA-2016-M-0794');
+  const deux = await certifierStructure(structure, { routeur: creerRouteurDeTest([IFU]).deps, ifuEnLigne: { verifier: async () => ({ statut: 'actif', registreConfirme: true }) } });
+  assert.equal(deux.rccm, 'BF-OUA-2016-M-0794', 'confirmé aussi par le registre : gardé, un seul compte par entreprise');
+});
+
+test('DT-066 : Niger : NIF gardé sans la lettre du régime (« 94/R » et « 94 » : la même entreprise)', async () => {
+  for (const numero of ['94/R', '94', '94 R']) {
+    const d = await certifierStructure({ ...STRUCTURE, paysDeclare: 'NE', rccm: NUMERO_NE }, { routeur: creerRouteurDeTest([{ ...IFU, numero }]).deps, ifuEnLigne: enLigne('actif') });
+    assert.equal(d.ifu, '94', numero);
+  }
+});
+
+// Impôts puis registre au Burkina Faso, chacun avec sa page et sa lecture par l'IA.
+async function impotsEtRegistre(pageImpots: string, iaImpots: Record<string, unknown>, pageRegistre: string, iaRegistre: Record<string, unknown>) {
+  const v = creerVerificateurIfuOfficiel({
+    services: async () => [...await SERVICES_BF(), { type: 'registre_entreprises' as const, domaine: 'fichiernationalrccm.bf', urlVerification: 'https://fichiernationalrccm.bf/' }],
+    requeteur: async (url, init = {}) => url.includes('dgi.bf') ? siteOfficiel(pageImpots, [])(url, init)
+      : { status: 200, url, cookies: [], texte: init.methode === 'POST' ? pageRegistre : '<form method="post" action="/s"><input type="text" name="q" placeholder="numéro RCCM"></form>' },
+    routeur: creerRouteurDeTest([iaImpots, iaRegistre]).deps, recherche: null,
+  });
+  return v.verifier('BF', '00012345X', { denomination: 'Bits Genius', rccm: 'BF-OUA-2016-M-0794' });
+}
+const PAGE_REGISTRE_BF = '<h3>BITS GENIUS</h3><p>Numéro RCCM : BFOUA2016M0794</p>';
+const FICHE_REGISTRE_BF = { trouve: true, denomination: 'BITS GENIUS', numeroRccm: 'BFOUA2016M0794', statut: null };
+
+test('DT-066 : radiation affichée par les impôts et oubliée par l’IA : le registre ne rattrape pas', async () => {
+  assert.equal((await impotsEtRegistre('<p>00012345X Bits Genius Radié</p>', { ...FICHE, statut: null }, PAGE_REGISTRE_BF, FICHE_REGISTRE_BF)).statut, 'non_disponible');
+});
+
+test('DT-066 : confirmée par les impôts : le numéro du registre est contrôlé aussi quand il est donné', async () => {
+  assert.deepEqual(await impotsEtRegistre(PAGE_FICHE, { ...FICHE, statut: null }, PAGE_REGISTRE_BF, FICHE_REGISTRE_BF), { statut: 'actif', registreConfirme: true });
+  assert.deepEqual(await impotsEtRegistre(PAGE_FICHE, { ...FICHE, statut: null }, '<p>Aucun résultat</p>', { trouve: false }), { statut: 'actif' }, 'numéro faux : sans effet, pas gardé');
+  const radiee = PAGE_REGISTRE_BF.replace('</p>', ' Radiée</p>');
+  assert.equal((await impotsEtRegistre(PAGE_FICHE, { ...FICHE, statut: null }, radiee, { ...FICHE_REGISTRE_BF, statut: 'Radiée' })).statut, 'desactive', 'le mot décide, pas le site');
 });
 
 // Côte d'Ivoire : e-impots a un test anti-robot ; l'annuaire IDU cherche par numéro IDU. Formulaire relevé
@@ -674,7 +718,8 @@ test('DT-066 : Niger : NIF court lu à l’adresse directe des impôts (« 94/R 
   assert.deepEqual(ok.vus, ['https://www.impots.ne/api-excel/contribuables/nif/94']);
   assert.equal((await essai(fiche('1940'), lue)).statut, 'non_disponible', 'numéro plus long');
   assert.equal((await essai(fiche('94', 'AUTRE SA'), { ...lue, denomination: 'AUTRE SA' })).statut, 'non_confirme');
-  assert.equal((await essai('', lue, 404)).statut, 'non_disponible');
+  assert.equal((await essai('', lue, 404)).statut, 'non_confirme', 'NIF inconnu des impôts : ce n’est pas une panne');
+  assert.equal((await essai('', lue, 503)).statut, 'non_disponible');
 });
 
 test('DT-066 : lien imprimé qui contient déjà le nom de l’entreprise : jamais lu', async () => {
@@ -694,5 +739,7 @@ test('DT-066 : numéro saisi : IDU en Côte d’Ivoire, RCCM au Burkina et au Ni
   for (const s of ['CI-2002-0000094 T', 'ci 2002 0000094 t', 'IDU : CI-2002-0000094-T', 'CI20020000094T']) assert.equal(numeroRegistreSaisi(s, 'CI'), IDU, s);
   assert.equal(numeroRegistreSaisi('CI-ABJ-01-1996-B14-196491', 'CI'), null, 'l’annuaire ne cherche pas par RCCM');
   assert.equal(numeroRegistreSaisi('RCCM BF OUA 2016 M 0794', 'BF'), 'BF-OUA-2016-M-0794');
+  assert.equal(numeroRegistreSaisi('BFOUA2016M0794', 'BF'), 'BF-OUA-2016-M-0794', 'écriture du fichier national');
+  assert.equal(numeroRegistreSaisi('BFOUA012021B1201234', 'BF'), 'BF-OUA-01-2021-B12-01234');
   assert.equal(numeroRegistreSaisi(NUMERO_NE, 'NE'), NUMERO_NE);
 });

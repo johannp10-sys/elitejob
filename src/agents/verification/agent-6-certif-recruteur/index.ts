@@ -20,6 +20,7 @@ import {
   creerVerificateurIfuOfficiel,
   denominationsConcordent,
   estNumeroIdu,
+  numeroFiscal,
   type StatutIfuEnLigne,
   type StatutSite,
   type VerificateurIfuEnLigne,
@@ -180,7 +181,10 @@ export function numeroRegistreSaisi(saisie: unknown, pays: string): string | nul
 /** Numéro RCCM saisi, remis en forme (« NE-NIM-01-2021-B12-01617 »), ou null s'il n'est pas du pays. */
 export function numeroRccmSaisi(saisie: unknown, pays: string): string | null {
   if (typeof saisie !== 'string' || saisie.length > 60) return null;
-  const n = saisie.toUpperCase().replace(/^\s*RCCM[\s:./-]*/, '').trim().replace(/[\s./-]+/g, '-');
+  let n = saisie.toUpperCase().replace(/^\s*RCCM[\s:./-]*/, '').trim().replace(/[\s./-]+/g, '-');
+  // Le fichier national du Burkina Faso affiche ses numéros sans séparateur : « BFOUA2016M0794 ».
+  const colle = pays === 'BF' ? /^(BF)([A-Z]{2,4})(?:(\d{2})(\d{4})([A-Z]\d{2})(\d{5})|(\d{4})([A-Z])(\d{1,7}))$/.exec(n) : null;
+  if (colle) n = colle.slice(1).filter(Boolean).join('-');
   const codes = codesRccm(pays);
   return /^[A-Z]{2}-[A-Z]{2,4}(-\d{1,2})?-\d{4}-[A-Z](\d{0,2}-)?\d{1,7}$/.test(n) && codes.some((c) => n.startsWith(`${c}-`)) ? n : null;
 }
@@ -289,7 +293,8 @@ export async function certifierEntreprise(
 
   const decision = evaluerDossier(dossier, rccm, ifu);
   if (decision.statut !== 'en_attente' || !decision.pays || !decision.ifu) return decision;
-  return appliquerIfuEnLigne(decision, dossier.denominationDeclaree, ifu?.lienVerification, deps, routeur);
+  // Ici le numéro RCCM vient de l'extrait lu et contrôlé : il est gardé dans tous les cas.
+  return { ...(await appliquerIfuEnLigne(decision, dossier.denominationDeclaree, ifu?.lienVerification, deps, routeur)), rccm: decision.rccm };
 }
 
 export interface PersistanceCertificationEntreprise {
@@ -404,7 +409,7 @@ export function evaluerIfuSeul(
   if (!denominationsConcordent(ifu.denomination, dossier.denominationDeclaree)) {
     motifs.push("La dénomination de l'attestation IFU n'est pas celle déclarée à l'inscription");
   }
-  const base = { ifu: ifu.numero, pays };
+  const base = { ifu: ifu.numero && numeroFiscal(ifu.numero, dossier.paysDeclare), pays };
   if (motifs.length > 0) return { statut: 'a_corriger', motifs, ...base };
   return { statut: 'en_attente', motifs: ["Vérification de l'IFU en ligne"], ...base };
 }
@@ -478,10 +483,7 @@ export async function certifierStructure(
   const decision = evaluerIfuSeul(dossier, ifu);
   if (decision.statut !== 'en_attente' || !decision.pays || !decision.ifu) return decision;
   const avecRccm = dossier.rccm ? { ...decision, rccm: dossier.rccm } : decision;
-  const finale = await appliquerIfuEnLigne(avecRccm, dossier.denominationDeclaree, ifu?.lienVerification, deps, routeur);
-  // Confirmée par les impôts : rien n'a confirmé le numéro du registre saisi. Le garder le réserverait
-  // à ce compte (un numéro certifié = un seul compte) et le refuserait à son vrai titulaire.
-  return finale.niveauPreuve === 'administration_fiscale' ? { ...finale, rccm: undefined } : finale;
+  return appliquerIfuEnLigne(avecRccm, dossier.denominationDeclaree, ifu?.lienVerification, deps, routeur);
 }
 
 const numeroNomme = (d: DecisionCertificationEntreprise) =>
@@ -495,12 +497,18 @@ async function appliquerIfuEnLigne(
   routeur: DependancesRouteurIA
 ): Promise<DecisionCertificationEntreprise> {
   if (!decision.pays || !decision.ifu) return decision;
-  const { statut: enLigne, statutSite } = await (deps.ifuEnLigne ?? creerVerificateurIfuOfficiel({ routeur })).verifier(decision.pays, decision.ifu, {
+  const { statut: enLigne, statutSite, registreConfirme } = await (deps.ifuEnLigne ?? creerVerificateurIfuOfficiel({ routeur })).verifier(decision.pays, decision.ifu, {
     denomination,
     lienVerification,
     rccm: decision.rccm,
   });
-  return { ...deciderDepuisSite(decision, enLigne), ...(statutSite ? { statutSite } : {}) };
+  return {
+    ...deciderDepuisSite(decision, enLigne),
+    ...(statutSite ? { statutSite } : {}),
+    // Numéro du registre que rien n'a confirmé : le garder le réserverait à ce compte (un numéro
+    // certifié = un seul compte) et le refuserait à son vrai titulaire.
+    ...(enLigne === 'actif' && !registreConfirme ? { rccm: undefined } : {}),
+  };
 }
 
 function deciderDepuisSite(decision: DecisionCertificationEntreprise, enLigne: StatutIfuEnLigne): DecisionCertificationEntreprise {

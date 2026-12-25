@@ -15,7 +15,7 @@ import {
 import { domaineDe, rechercheWebParDefaut, surDomaine, type SourceRechercheWeb } from '../../transversal/recherche-web';
 import { normaliserTexte } from '../../../shared/normalisation';
 import type { PaysCode } from '../../../shared/types';
-import { champIdu, champRccm, formulaireDeVerification, requeteurParDefaut, soumettreNumero, type Requeteur } from './formulaire';
+import { champIdu, champRccm, formulaireDeVerification, NUMERO_INCONNU, requeteurParDefaut, soumettreNumero, type Requeteur } from './formulaire';
 import { classerStatut, mentionneFinActivite } from './statut-affiche';
 import { texteBrut } from '../../sourcing/agent-24-sourcing/flux';
 
@@ -61,6 +61,8 @@ export interface StatutSite {
 export interface ResultatEnLigne {
   statut: StatutIfuEnLigne;
   statutSite?: StatutSite;
+  /** « actif » seulement : le registre officiel a confirmé lui aussi le numéro donné. */
+  registreConfirme?: boolean;
 }
 
 export interface ContexteIfu {
@@ -115,7 +117,7 @@ export function domaineGouvernemental(domaine: string, pays: string): boolean {
   return domaine.endsWith(`.gouv.${cc}`) || domaine.endsWith(`.gov.${cc}`) || DOMAINES_OFFICIELS_REGIONAUX.includes(domaine);
 }
 
-type JugementRegistre = 'registre_actif' | 'registre_introuvable' | 'desactive';
+type JugementRegistre = 'registre_actif' | 'registre_introuvable' | 'desactive' | 'non_disponible';
 
 /** Ce que la page a permis de conclure, avec le statut qu'elle affiche. */
 interface Conclusion<J extends StatutIfuEnLigne> {
@@ -125,7 +127,8 @@ interface Conclusion<J extends StatutIfuEnLigne> {
 
 /**
  * Entreprise trouvée (numéro et nom contrôlés) : seul un terme clair de fin d'activité bloque. L'IA est
- * contrôlée par la page dans les deux sens : fin d'activité inventée, ou oubliée = rien n'est conclu.
+ * contrôlée par la page dans les deux sens : fin d'activité inventée, ou oubliée = en attente, sans
+ * chercher ailleurs une confirmation que cette page met en doute.
  */
 function conclure<J extends StatutIfuEnLigne>(
   trouvee: J,
@@ -133,13 +136,13 @@ function conclure<J extends StatutIfuEnLigne>(
   page: string,
   passages: string[],
   nom: string
-): Conclusion<J | 'desactive'> | null {
+): Conclusion<J | 'desactive' | 'non_disponible'> {
   const texte = typeof statutRapporte === 'string' ? statutRapporte.trim().slice(0, 200) : '';
   const surPage = texte !== '' && figureSur(page, texte);
   const classe = texte === '' ? null : classerStatut(texte);
-  if (classe === 'fin_activite') return surPage ? { statut: 'desactive', statutLu: { texte, aVerifier: false } } : null;
+  if (classe === 'fin_activite') return surPage ? { statut: 'desactive', statutLu: { texte, aVerifier: false } } : { statut: 'non_disponible' };
   const sansNom = (p: string) => (normaliserTexte(p) ?? '').split(normaliserTexte(nom) || '\n').join(' ');
-  if (passages.some((p) => mentionneFinActivite(sansNom(p)))) return null;
+  if (passages.some((p) => mentionneFinActivite(sansNom(p)))) return { statut: 'non_disponible' };
   return surPage ? { statut: trouvee, statutLu: { texte, aVerifier: classe === 'inconnu' } } : { statut: trouvee };
 }
 
@@ -239,10 +242,10 @@ function sousPageConnue(url: string, pageConnue: string): boolean {
   }
 }
 
-type Jugement = 'actif' | 'desactive' | 'non_confirme';
+type Jugement = 'actif' | 'desactive' | 'non_confirme' | 'non_disponible';
 
-/** Numéro à chercher : au Niger, la lettre du régime (« 94/R ») ne fait pas partie du NIF. */
-function numeroFiscal(ifu: string, pays: string): string {
+/** Numéro à chercher et à garder : au Niger, la lettre du régime (« 94/R ») ne fait pas partie du NIF. */
+export function numeroFiscal(ifu: string, pays: string): string {
   return (pays === 'NE' && /^\s*(\d{1,7})\s*[/-]?\s*[A-Z]?\s*$/i.exec(ifu)?.[1]) || ifu;
 }
 
@@ -306,6 +309,34 @@ export function creerVerificateurIfuOfficiel(deps: DependancesIfuEnLigne = {}): 
         ...(c.statutLu ? { statutSite: { ...c.statutLu, domaine: domaineDe(url) ?? '' } } : {}),
       });
 
+      const registres = services
+        .filter((s) => s.type === 'registre_entreprises' && s.urlVerification)
+        .map((s) => s.urlVerification as string);
+      const chercherAuRegistre = async (rccm: string, denomination: string): Promise<ResultatEnLigne> => {
+        // Le fichier national du Burkina Faso écrit ses numéros sans tirets, et ne trouve qu'ainsi.
+        const saisie = pays === 'BF' ? alnum(rccm) : rccm;
+        for (const url of registres) {
+          try {
+            const reponse = await soumettreNumero(url, saisie, officiel, requeteur, estNumeroIdu(rccm) ? champIdu : champRccm);
+            if (reponse === null) continue;
+            if (reponse === NUMERO_INCONNU) return { statut: 'registre_introuvable' };
+            const j = await jugerRegistre(reponse, pays, rccm, denomination, routeur);
+            if (j) return resultat(j, url);
+          } catch {
+            continue;
+          }
+        }
+        return { statut: 'non_disponible' };
+      };
+      // Confirmée par les impôts : cela suffit. Le numéro du registre, s'il est donné, est contrôlé aussi :
+      // confirmé, il est gardé (un seul compte par entreprise) ; une fin d'activité affichée bloque.
+      const completer = async (fiscal: ResultatEnLigne): Promise<ResultatEnLigne> => {
+        if (fiscal.statut !== 'actif' || !contexte.rccm || !contexte.denomination) return fiscal;
+        const registre = await chercherAuRegistre(contexte.rccm, contexte.denomination);
+        if (registre.statut === 'desactive') return registre;
+        return registre.statut === 'registre_actif' ? { ...fiscal, registreConfirme: true } : fiscal;
+      };
+
       // 1. Lien imprimé sur l'attestation. Une page de recherche répète ce qu'on lui envoie : un lien
       //    qui contient déjà le nom de l'entreprise ne prouverait rien.
       if (contexte.lienVerification && pageDeVerification(contexte.lienVerification) && !contientLeNom(contexte.lienVerification, contexte.denomination)) {
@@ -313,7 +344,7 @@ export function creerVerificateurIfuOfficiel(deps: DependancesIfuEnLigne = {}): 
           const page = await requeteur(contexte.lienVerification);
           if (page.status < 400 && pageDeVerification(page.url)) {
             const j = await juger(page.texte, ifu, contexte, routeur);
-            if (j && j.statut !== 'non_confirme') return resultat(j, page.url);
+            if (j && j.statut !== 'non_confirme') return await completer(resultat(j, page.url));
           }
         } catch {
           // on passe à la page de vérification du pays
@@ -321,9 +352,6 @@ export function creerVerificateurIfuOfficiel(deps: DependancesIfuEnLigne = {}): 
       }
 
       // 2. Page de vérification du pays (ou 3. trouvée par recherche).
-      const registres = services
-        .filter((s) => s.type === 'registre_entreprises' && s.urlVerification)
-        .map((s) => s.urlVerification as string);
       if (pages.length === 0 && registres.length === 0) {
         const recherche = deps.recherche === undefined ? rechercheWebParDefaut() : deps.recherche;
         if (!recherche) return { statut: 'sans_service' };
@@ -340,8 +368,9 @@ export function creerVerificateurIfuOfficiel(deps: DependancesIfuEnLigne = {}): 
         try {
           const reponse = await soumettreNumero(url, ifu, officiel, requeteur);
           if (reponse === null) continue;
+          if (reponse === NUMERO_INCONNU) return { statut: 'non_confirme' };
           const j = await juger(reponse, ifu, contexte, routeur);
-          if (j) return resultat(j, url);
+          if (j) return await completer(resultat(j, url));
         } catch {
           continue;
         }
@@ -351,19 +380,7 @@ export function creerVerificateurIfuOfficiel(deps: DependancesIfuEnLigne = {}): 
       if (registres.length === 0) return { statut: 'non_disponible' };
       if (!contexte.rccm) return { statut: 'rccm_manquant' };
       if (!contexte.denomination) return { statut: 'non_disponible' };
-      // Le fichier national du Burkina Faso écrit ses numéros sans tirets, et ne trouve qu'ainsi.
-      const saisie = pays === 'BF' ? alnum(contexte.rccm) : contexte.rccm;
-      for (const url of registres) {
-        try {
-          const reponse = await soumettreNumero(url, saisie, officiel, requeteur, estNumeroIdu(contexte.rccm) ? champIdu : champRccm);
-          if (reponse === null) continue;
-          const j = await jugerRegistre(reponse, pays, contexte.rccm, contexte.denomination, routeur);
-          if (j) return resultat(j, url);
-        } catch {
-          continue;
-        }
-      }
-      return { statut: 'non_disponible' };
+      return chercherAuRegistre(contexte.rccm, contexte.denomination);
     },
   };
 }

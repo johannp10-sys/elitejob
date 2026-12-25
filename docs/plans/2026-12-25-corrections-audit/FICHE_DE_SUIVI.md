@@ -29,7 +29,7 @@ Go du fondateur le 25/12/2026 à 20 h 12 UTC. Branche `claude/project-thread-dzl
 | 16 | Agent #26a : conseils vides, creux ou répétés refusés | Fait le 25/12/2026 | `src/agents/pack-rh/pack-rh.test.ts` |
 | 17 | Relectures et contrôles | Fait le 25/12/2026 : relectures SQL, TypeScript et du code, remarques corrigées (une écartée : seconde commande d'une même analyse multi-CV, déjà refusée). 720 tests verts, 97 % des lignes TypeScript modifiées couvertes. L'agent de sécurité ECC n'a pas pu démarrer : relecture de sécurité limitée aux lignes modifiées ; la revue complète reste prévue en fin de projet | DT-064 |
 | 18 | Pull request vers `claude/corrections-audit-2026-12-25` | Fusionnée le 25/12/2026, décision du fondateur (« Fusionner seulement » : migrations non envoyées) | [PR 11](https://github.com/johannp10-sys/elitejob/pull/11) |
-| 19 | Essai réel des sites officiels des cinq pays depuis le serveur | À faire : jamais essayés. Un site qui n'affiche pas l'activité laisserait ses entreprises en attente Le 25/12/2026, sites ouverts par un lecteur web, pas encore depuis le serveur : voir « Sites officiels » plus bas. | `A_VOIR_PLUS_TARD.md` |
+| 19 | Essai réel des sites officiels des cinq pays depuis le serveur | À faire : jamais essayés. L'activité n'est plus exigée (DT-066). Le 25/12/2026, sites ouverts par un lecteur web, pas encore depuis le serveur : voir « Sites officiels » plus bas. | `A_VOIR_PLUS_TARD.md` |
 | 20 | Menu de la console pour les sites officiels de vérification | À faire juste après ces corrections (choix du fondateur), plan à valider avant de coder | `A_VOIR_PLUS_TARD.md` |
 | 21 | Relecture de sécurité des changements de la PR 11 | Faite le 25/12/2026 avec l'outil intégré à Claude Code : aucun défaut grave ou moyen apporté par la PR 11 | |
 | 22 | Défaut plus ancien : un avoir réservé, puis dépensé par une autre commande, restait au client alors que l'ancienne page donnait quand même le service | **Corrigé le 25/12/2026** (accord du fondateur : « Corriger les deux ») : service non livré, argent reçu rendu en avoir, client prévenu | DT-065, `corrections-audit-2026-12-25.test.ts` |
@@ -42,11 +42,11 @@ Go du fondateur le 25/12/2026 à 20 h 12 UTC. Branche `claude/project-thread-dzl
 | 29 | Numéro et nom sur un site officiel suffisent ; statut affiché : seule une fin d'activité bloque (décisions du fondateur) | **Codé le 25/12/2026**. Remplace l'activité exigée des lignes 24 et du point 35 | DT-066, `certif-recruteur.test.ts` |
 | 30 | Sites ajoutés : annuaire IDU, impôts du Niger, fichier RCCM du Burkina Faso, recherche du Sénégal | **Codé le 25/12/2026** ; migration 48 à relire, non envoyée | `20261225040000_sites_officiels_numero.sql` |
 | 31 | Statut affiché visible par l'administrateur seulement | **Codé le 25/12/2026** : onglet « Entreprises » de la console | DT-066 |
-| 32 | Relectures et contrôles des lignes 29 à 31 | @@CONTROLES@@ | |
+| 32 | Relectures et contrôles des lignes 29 à 31 | **Fait le 25/12/2026** : 747 tests verts, 48 migrations rejouées sur PostgreSQL 16 avec retour arrière, écrans vus à 390 et 1280 px ; relectures SQL, TypeScript et code : 13 constats corrigés (dont une radiation écrite « Radiée - 12/03/2024 » et un registre qui rattrapait une radiation affichée par les impôts) | |
 
 ## Sites officiels (recherche du 25/12/2026)
 
-Lecture seule, par un lecteur web externe. « Essayé » = une recherche a donné un résultat. Rien n'a été changé en base ni dans le code.
+Lecture seule, par un lecteur web externe. « Essayé » = une recherche a donné un résultat. **Suite (DT-066, même jour)** : annuaire IDU, fichier RCCM du Burkina, impôts du Niger (adresse directe par NIF, sans la page JavaScript) et page de recherche du Sénégal ajoutés dans la migration 48, non envoyée ; le tribunal d'Abidjan n'est pas ajouté. Le tableau décrit l'état avant cette migration.
 
 | Pays | Site | Numéro | Affiche l'activité | Constat |
 |---|---|---|---|---|

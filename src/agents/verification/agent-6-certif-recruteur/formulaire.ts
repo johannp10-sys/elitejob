@@ -19,6 +19,9 @@ export type Requeteur = (
 /** Place du numéro dans l'adresse d'un service public sans formulaire. */
 export const MARQUE_NUMERO = '{numero}';
 
+/** Réponse d'un service à adresse directe qui ne connaît pas ce numéro (404) : ce n'est pas une panne. */
+export const NUMERO_INCONNU = Symbol('numéro inconnu');
+
 const DELAI_MS = 20_000;
 const TAILLE_MAX = 2 * 1024 * 1024;
 
@@ -87,7 +90,8 @@ export function formulairesDePage(html: string, base: string): Formulaire[] {
     const champs: ChampFormulaire[] = [];
     let bouton: Formulaire['bouton'] = null;
     let libelleAvant = '';
-    for (const c of m[2].matchAll(/<label\b([^>]*)>([\s\S]*?)<\/label>|<(?:input|button)\b[^>]*>/gi)) {
+    // Le texte du libellé s'arrête au champ qu'il contient : ce champ doit être vu lui aussi.
+    for (const c of m[2].matchAll(/<label\b([^>]*)>((?:(?!<\/label>|<input\b|<button\b)[\s\S])*)|<(?:input|button)\b[^>]*>/gi)) {
       if (c[2] !== undefined) {
         libelleAvant = attribut(c[1], 'for') ? '' : c[2].replace(/<[^>]*>/g, ' ').trim();
         continue;
@@ -157,9 +161,10 @@ export async function soumettreNumero(
   domainePermis: (url: string) => boolean,
   requeteur: Requeteur,
   choisirChamp: (f: Formulaire) => string | null = champNumero
-): Promise<string | null> {
+): Promise<string | typeof NUMERO_INCONNU | null> {
   if (urlPage.includes(MARQUE_NUMERO)) {
     const directe = await requeteur(urlPage.replace(MARQUE_NUMERO, encodeURIComponent(numero)));
+    if (directe.status === 404 && domainePermis(directe.url)) return NUMERO_INCONNU;
     return directe.status >= 400 || !domainePermis(directe.url) || contientTestAntiRobot(directe.texte) ? null : directe.texte;
   }
   const page = await requeteur(urlPage);

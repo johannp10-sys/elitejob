@@ -916,7 +916,8 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
   2. **Statut affiché** : le mot décide, pas le site. Fin d'activité claire (radiée, dissoute, en liquidation, fermée, en cessation et variantes) : non certifiée. « Inactif » : sans effet. Terme inconnu (« suspendu », « désactivé », « en sommeil ») : sans effet, signalé à l'administrateur. Négations comprises (« non radiée »). Même règle pour l'attestation envoyée. Listes à compléter : `agent-6-certif-recruteur/statut-affiche.ts`.
   3. **Statut visible dans la console seulement** (onglet « Entreprises », droit `console.lire`) : jamais montré au recruteur ni aux candidats.
   4. **Numéro non trouvé, nom différent, site en panne ou test anti-robot** : en attente. Un test anti-robot n'est jamais contourné.
-  5. **Sites** : impôts d'abord ; s'ils ne répondent pas, registre du pays. Si les impôts disent que le numéro n'est pas à cette entreprise, le registre n'est pas interrogé.
+  5. **Sites** : impôts d'abord ; s'ils ne répondent pas, registre du pays. Si les impôts disent que le numéro n'est pas à cette entreprise, le registre n'est pas interrogé. S'ils confirment, le numéro du registre donné est contrôlé aussi : confirmé, il est gardé (un seul compte par entreprise) ; non confirmé, il n'est pas gardé et ne bloque pas ; fin d'activité affichée, elle bloque.
+  6. **La page et l'IA se contredisent** sur une fin d'activité : en attente, sans chercher ailleurs.
 
 | Pays | D'abord | Ensuite | Numéro demandé en plus de l'attestation |
 |---|---|---|---|
@@ -931,6 +932,7 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 - **Migration** : `20261225040000_sites_officiels_numero.sql` (48e), **à relire par le fondateur, non envoyée en base** ; à envoyer avec le code. Retour arrière : `docs/outils-controle/retour-arriere-48.sql`.
 - **Tests** : `certif-recruteur.test.ts`, `corrections-audit-2026-12-25.test.ts`, `espaces.test.ts`.
 - **Limites** : aucun site essayé depuis le serveur. Par un lecteur web, l'annuaire IDU, le fichier du Burkina et les impôts du Niger ont répondu à un vrai numéro ; pas l'OHADA. Numéro et nom sont publics : ils prouvent que l'entreprise existe, pas que le recruteur en fait partie.
+  Un numéro de registre donné pendant une panne du registre n'est pas gardé : le contrôle « un seul compte » repose alors sur le seul numéro fiscal.
 - **Ce qui ferait revenir sur cette décision** : des entreprises fermées certifiées parce qu'un site n'affiche pas leur statut.
 
 ## Modèle d'entrée pour les futures décisions
