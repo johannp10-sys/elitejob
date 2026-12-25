@@ -1,0 +1,50 @@
+# Plan 3 : contrôle de l'exécution des Plans 1 (agents) et 2 (tables et matching)
+
+> Statut : **proposé, en attente de l'OK de Patrick**. Rédigé le 25/12/2026.
+> Point de départ : 616 tests verts sur la branche de la PR #10 (commit `f00d8c5`), 44 migrations en base.
+
+## Résultat attendu
+
+Aucun lot n'est déclaré terminé sans preuve : tests verts relancés, données vérifiées en base de test, relectures faites et rapportées, et OK de Patrick avant toute fusion ou envoi à Supabase.
+
+## Contrôles communs à chaque lot (agents A1 à A9, tables T1 à T4)
+
+| N° | Contrôle | Preuve attendue | Skill ou outil |
+|---|---|---|---|
+| 1 | Plan du lot restitué avant de coder (besoins, risques, étapes) | message au fil, OK de Patrick | `superpowers:writing-plans` |
+| 2 | Test écrit avant le code, vu en échec puis vert | sortie de test avant/après | `superpowers:test-driven-development` |
+| 3 | `npm run typecheck`, `npm run lint`, `npm test` : tout vert, nombre de tests ≥ 616 + nouveaux | sortie complète des trois commandes | `superpowers:verification-before-completion` |
+| 4 | Migration rejouée sur base de test PGlite depuis zéro (toutes les migrations) | test de migration vert | `supabase:supabase-postgres-best-practices` |
+| 5 | Relecture de la migration SQL (RLS sans policy, index, contraintes, ordre des dépendances, pas de pays codé en dur) | constats rapportés à Patrick, y compris ceux non corrigés | `supabase:supabase-postgres-best-practices` ici ; `ecc:database-reviewer` sur le poste de Patrick (CLAUDE.md §10) |
+| 6 | Relecture du code par plusieurs angles : exactitude, sécurité, architecture, interfaces, preuves de tests, respect de CLAUDE.md | rapport des 6 relecteurs | agents `review-council:*` (correctness, security, architecture, interface, test-evidence, policy-boundary) |
+| 7 | Relecture TypeScript | constats rapportés | `engineering:code-review` ici ; `ecc:typescript-reviewer` sur le poste de Patrick |
+| 8 | Fiche de suivi mise à jour à la fin du lot, avant le suivant | fiche à jour ici et dans `docs/` | — |
+| 9 | Aucune migration envoyée en base, aucune fusion, sans l'OK écrit de Patrick | message de Patrick | — |
+| 10 | Aucun secret, jeton ni donnée personnelle dans le dépôt | recherche dans le diff | `review-council:security-reviewer` |
+
+## Contrôles par lot de tables (Plan 2)
+
+1. **T1 référentiels** : un test par niveau de la grille de Patrick (BEPC = BFEM, CAP, BEP, BT, niveau terminale, BAC, BAC+1, BTS = DUT, licence = ingénieur des travaux, maîtrise = master I, DESS = DEA = master II = ingénieur de conception) qui vérifie le rang en base ; un test par synonyme de métier relevé dans l'étude (magasinier, storekeeper, gestionnaire de stock → même métier).
+2. **T2 candidat** : un test par champ rempli, vérifié en base (diplôme avec niveau et spécialité, expérience avec secteur et dates, compétence liée au référentiel, langue avec niveau, permis) ; calcul des mois d'expérience vérifié sur des cas faits exprès (postes qui se chevauchent, stage, année sans mois, poste en cours) ; reprise des `declarations_cv` existantes vérifiée sur la base de test (même nombre de diplômes et d'expériences avant et après).
+3. **T3 offres** : jeu d'essai tiré des 39 offres relevées en détail dans l'étude du 25/12 (plages de niveaux, « ou équivalent », minimum et fourchette d'expérience, exigences éliminatoires BOSIET/H2S/permis, offre réservée aux femmes, limite d'âge, offre sans date limite, offre à deux dates) ; chaque cas vérifié en base après écriture.
+4. **T4 matching** :
+   - test du garde-fou : jamais plus de 50 candidats notés, aucun appel IA au-delà (DT-001 / DT-010) ;
+   - test de charge sur 1 000 candidats (preuve déjà exigée par CLAUDE.md) ;
+   - un test par filtre éliminatoire (niveau insuffisant, certification absente, permis absent, genre ou âge écrit) ;
+   - 10 couples offre / CV préparés depuis l'étude, classés à la main et validés par Patrick, puis comparés au classement calculé : écart expliqué critère par critère ;
+   - changement d'un poids dans la table → nouveau calcul et nouvelle version dans `scores_matching`.
+
+## Contrôles par agent (Plan 1)
+
+1. **A1 #22** : chaque tâche gratuite part bien vers le fournisseur gratuit (journal) ; aucune donnée d'identité envoyée ; plafond par candidat respecté ; repli propre si le quota est épuisé.
+2. **A2 #8/#8a/#8b** : sur 5 CV fictifs écrits au format SN/RCI (rubriques relevées dans l'étude), chaque champ attendu présent en base ; intitulé non reconnu envoyé dans la file de l'administrateur ; correction faite par le candidat jamais écrasée.
+3. **A3 certification** : un test par correction (1 à 27) ; parcours complet niveau 1 → 4 rejoué de bout en bout (démonstration `demonstration-parcours.test.ts` étendue) ; avoir créé à l'arrêt.
+4. **A4 #24 et formulaire** : les cas du jeu d'essai T3 passés par le tri, contradiction en-tête/texte marquée « à vérifier » ; modifier et clore une offre testés par l'API.
+5. **A5 #9/#10** et **A6 #11/#12** : lecture de `scores_matching` sans recalcul ; pas de double recommandation ; détail par critère affiché.
+6. **A7 #17/#16** : chaque ligne de commande nomme le service, la quantité et la tranche ; prix des niveaux obtenus masqués ; liste déroulante multi-CV.
+7. **A8 #18/#20/console** : listes candidats et recruteurs par pays (RCI, SN d'abord) ; écrans des référentiels et des poids.
+8. **Recette des interfaces** : chaque écran touché refait dans le navigateur aux 4 largeurs, avec la vraie API et des données fictives (méthode de la recette du 20/12), avec `design:design-critique` et `design:accessibility-review`.
+
+## Rapport d'exécution
+
+À la fin de chaque lot : rapport numéroté au fil (ce qui est fait, preuves, constats des relectures, ce qui reste), fiche de suivi mise à jour, puis demande d'OK pour le lot suivant.
