@@ -14,7 +14,7 @@
 | 5. Audit de sécurité | Voir ci-dessous | claude-security, finecomb, supabase |
 | 6. Mise en ligne | Préproduction AWS, second passage de sécurité, alarmes, sauvegardes, retour arrière, ouverture | engineering:deploy-checklist |
 
-## Lot 1 : journal d'activité
+## Lot 1 : journal d'activité et Agent #28
 
 > Exigence de Patrick du 25/12/2026 : « je dois savoir qui rentre dans la plateforme, à quelle heure et pour faire quoi ».
 
@@ -28,7 +28,18 @@ Deux choses distinctes : les **logs techniques** (pannes, pour le dépannage, da
 6. **Alertes** : connexions refusées en série, révélations en masse, consultation inhabituelle de pièces.
 7. **Conservation** : 12 mois par défaut (hypothèse, réglable), puis suppression automatique. L'existence du journal est un fait à donner à l'Agent #19 pour les CGU de chaque pays.
 
-Contrôle : un test par action listée (une action = une ligne exacte) ; une action refusée est notée aussi ; tentative de modifier ou d'effacer une ligne refusée ; aucune donnée interdite dans le journal ; un visiteur non connecté est compté, jamais nommé.
+### Agent #28 : journal et traçabilité (`transversal/agent-28-journal`)
+
+> Demande de Patrick du 25/12/2026 : un agent « qui s'occupe des journaux et des logs, nombre de personnes connectées, à quelle heure, quelle date, pour faire quoi, être capable de récupérer le parcours d'un candidat sur la plateforme ».
+
+- **Sans IA** : des faits exacts, aucun coût par question. Numéro 28, le 27 étant réservé à la veille légale. Accès à la base par #21, comme les autres.
+- **L'enregistrement ne dépend pas de l'agent** : chaque action est notée à l'entrée de l'API, et dans la même transaction que l'action quand elle modifie la base. L'agent lit, compte, reconstitue et alerte.
+- **Personnes connectées** : les sessions sont des jetons signés sans trace en base ; est donc « connectée » une personne dont la dernière action date de moins de 5 minutes (réglable). Nombre en direct par espace, par pays, par heure et par jour, avec le pic.
+- **Parcours d'un candidat** : frise datée de l'inscription à la révélation (CV, pièces, niveaux 1 à 4, paiements, visibilité, vues, révélation), temps entre deux étapes, étape où il s'est arrêté, erreurs rencontrées. Export PDF. Même chose pour un recruteur.
+- **Vue d'ensemble** : à quelle étape les candidats abandonnent le plus.
+- **Limites avec les agents voisins** : #18 fait les statistiques commerciales, #20 surveille la santé et le coût de l'IA ; ils liront le journal de #28 sans le recopier.
+
+Contrôle : parcours complet joué de bout en bout, puis frise comparée action par action ; nombre de connectés vérifié avec 200 sessions simultanées ; candidat sans aucune action, candidat supprimé ; un test par action listée (une action = une ligne exacte) ; une action refusée est notée aussi ; tentative de modifier ou d'effacer une ligne refusée ; aucune donnée interdite dans le journal ; un visiteur non connecté est compté, jamais nommé.
 
 ## Lot 5 : audit de sécurité
 
