@@ -62,13 +62,13 @@ Skills : `engineering:system-design`, `supabase:supabase-postgres-best-practices
 
 ## Lot T2b : recherche de profils par filtres (espace recruteur)
 
-> Règle de Patrick du 25/12 : le recruteur voit des candidats « à partir de la recherche de profil basée sur des filtres, par exemple des profils de comptable avec 2 ans d'expérience », « ou comptable niveau licence, 2 ans d'expérience en cabinet » ; une entreprise non certifiée ne peut pas publier, peut prendre un abonnement, ne voit que des profils anonymes et ne révèle personne.
+> Règle de Patrick du 25/12 : le recruteur voit des candidats « à partir de la recherche de profil basée sur des filtres, par exemple des profils de comptable avec 2 ans d'expérience », « ou comptable niveau licence, 2 ans d'expérience en cabinet », « ou comptable, 2 ans d'expérience en entreprise, niveau licence minimum, âge maximum 40 ans » ; une entreprise non certifiée ne peut pas publier, peut prendre un abonnement, ne voit que des profils anonymes et ne révèle personne.
 
 **Constat** : cette recherche est prévue (`BACKEND_SPEC.md`, `rechercher-candidats`, #12) et annoncée sur l'accueil (« Recherche par métier, compétences, pays et niveau de certification »), mais n'est pas codée. Le CV est lu avec ses postes et ses dates, mais la base ne garde ni le métier ni les années : ce lot dépend de T1 (métiers et synonymes) et de T2 (mois d'expérience par métier).
 
-1. **Filtres**, tous facultatifs et combinables : métier (synonymes compris : « comptable » trouve aussi « accountant »), années d'expérience minimum **dans ce métier**, **cadre de cette expérience** (« en cabinet », en entreprise, en ONG…), **niveau de diplôme** minimum (grille de T1), compétences, pays, niveau de certification. Les années se comptent sur les postes qui remplissent à la fois le métier et le cadre demandés.
+1. **Filtres**, tous facultatifs et combinables : métier (synonymes compris : « comptable » trouve aussi « accountant »), années d'expérience minimum **dans ce métier**, **cadre de cette expérience** (« en cabinet », en entreprise, en ONG…), **niveau de diplôme** minimum (grille de T1), **âge maximum** (calculé le jour de la recherche sur la date de naissance de l'inscription, 40 ans révolus compris), compétences, pays, niveau de certification. Les années se comptent sur les postes qui remplissent à la fois le métier et le cadre demandés.
 2. **Base** : `fn_rechercher_profils`, par pages, sans offre et sans IA. Profils visibles seulement (Or et Diamant, règle existante).
-3. **Résultat anonyme** : référence, métier, années d'expérience et leur cadre, niveau de diplôme, compétences, niveau de certification, score du profil. Jamais le nom, les coordonnées, l'employeur, l'école ni un texte libre du CV.
+3. **Résultat anonyme** : référence, métier, années d'expérience et leur cadre, niveau de diplôme, compétences, niveau de certification, score du profil. Jamais le nom, les coordonnées, la date de naissance, l'employeur, l'école ni un texte libre du CV.
 4. **Accès** : tout recruteur connecté, certifié ou non. « Révéler » reste refusé par la base sans certification (DT-062) ; l'écran l'explique et mène à la certification.
 5. **API et écran** : route `recruteur/rechercher-profils` (#12) ; bloc « Rechercher des profils » dans l'espace recruteur, sur ordinateur et téléphone.
 
