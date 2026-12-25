@@ -135,6 +135,16 @@ test('37 : diplôme abandonné, interrompu, en cours, prévu ou non obtenu : jam
     ['Licence avec projet de fin d\'études', 'bac3'], ['Master 2 en droit, inscrit au barreau', 'bac5'], ['Inscrit au barreau, Master 2 en droit', 'bac5'],
     ['Licence, actuellement comptable', 'bac3'], ['Doctorat (PhD)', 'doctorat'], ['Master 2 validé, mémoire soutenu', 'bac5'], ['Bachelor (Licence) - 2015', 'bac3'],
     ['BTS comptabilité (2010-2012), Licence (2012-2013), Master 2 (en cours)', 'bac3'], ['BTS / Licence en cours', 'bac2'], ['Licence, interrompue', null],
+    // Relecture SQL : un emploi en cours ne touche pas le diplôme voisin.
+    ['2012 - 2015 : Licence en économie ; 2016 - présent : chef de projet', 'bac3'], ['BTS obtenu en 2014, aujourd\'hui chef d\'équipe', 'bac2'],
+    ['Master en gestion, 2019, en poste à ce jour', 'bac5'], ['BTS 2019, en cours de recherche d\'emploi', 'bac2'],
+    ['Licence de droit obtenue, préparation du concours de la magistrature', 'bac3'], ['Master, mention Bien, sans interruption', 'bac5'],
+    ['Expérience : 2018 - présent, comptable. Formation : Licence en droit', 'bac3'], ['Titulaire d\'un Master depuis 2015', 'bac5'],
+    ['BTS, comptable, depuis 2015', 'bac2'],
+    ['Préparation au BTS', null], ['Depuis 2025 : Master 2 Finance', null], ['BTS en alternance depuis 2025', null], ['Candidat au doctorat', null],
+    ['Formation Master 2 suivie sans diplôme', null], ['Master 2, sans diplôme', null], ['Master 2 Finance, depuis 2025', null],
+    ['Master 2 (2025 - présent)', null], ['Master 2, en cours de rédaction', null], ['Master 2, interrompu faute de moyens', null],
+    ['Licence, Master 2, en cours depuis 2025', 'bac3'],
     ['Licence en droit et économie en cours', null], ['Master 2 en cours, BTS obtenu', 'bac2'], ['En cours : Master 2', null],
   ];
   const faux: string[] = [];

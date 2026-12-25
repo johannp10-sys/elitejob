@@ -405,6 +405,19 @@ test('34.1 : page déjà ouverte à un autre montant : refus clair, ni renvoi ve
   assert.equal(factureDe(jetonDe(ok.corps.urlPaiement)).montant, 20000);
 });
 
+test('34.4 : palier dépassé, payé alors que son avoir a déjà servi : l’avoir rend l’argent reçu, pas plus', async () => {
+  const c = await candidat();
+  await un('select fn_admin_emettre_avoir((select id from utilisateurs_plateforme limit 1), $1, null, 2900, $2) as v', [c, 'Avoir de test']);
+  const page = async (produit: string) => jetonDe((await appel('candidat', c, 'payer', { commandeId: await commanderCandidat(c, produit) })).corps.urlPaiement);
+  const bronze = await page('bronze');
+  const argent = await page('argent'); // reprend l'avoir du bronze
+  assert.deepEqual([factureDe(bronze).montant, factureDe(argent).montant], [2000, 7000]);
+  await encaisser(argent);
+  await encaisser(bronze);
+  const rendu = await nombre(`select coalesce(sum(montant), 0) as v from avoirs where candidat_id = $1 and origine <> 'geste_commercial'`, [c]);
+  assert.equal(rendu, 2000);
+});
+
 test('34.9 : deux paliers identiques d’un candidat : une seule page', async () => {
   const c = await candidat();
   const [c1, c2] = [await commanderCandidat(c, 'bronze'), await commanderCandidat(c, 'bronze')];
