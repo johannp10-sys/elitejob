@@ -125,7 +125,24 @@ Les points 4 à 8 sont d'abord vérifiés dans le code : ce qui existe déjà es
 6. **Email perdu** : code sur le WhatsApp déjà confirmé ; sinon pièce d'identité contrôlée par l'équipe. Ancien email prévenu, action notée au journal.
 7. **Code non reçu par email** : second envoi possible par WhatsApp, une fois le compte Meta ouvert.
 
-Contrôle : `/admin` ouvre la console et `/console.html` répond « introuvable » ; un candidat, un recruteur ou un visiteur n'y obtient rien ; 5 codes faux bloquent ; un appareil déconnecté à distance perd l'accès aussitôt ; un code de secours ne sert qu'une fois. Empreinte : appareil inconnu, défi rejoué, autre domaine et appareil retiré sont refusés ; aucune donnée biométrique en base ; essai réel sur un téléphone Android et un ordinateur.
+**Limite des tentatives de connexion en échec** (exigence de Patrick du 25/12/2026)
+
+Déjà codé : 5 essais par code, 5 codes par heure et par compte, 5 essais sur le code de l'application (console, migration 45). Manquent : un total par jour, le comptage par adresse IP, un message clair, et une protection contre le blocage d'un compte par un tiers.
+
+| Situation | Candidat et recruteur | Console |
+|---|---|---|
+| 5 échecs sur un compte depuis la même adresse IP | Attente de 15 minutes, puis 1 heure, puis 24 heures en cas de récidive | Attente de 1 heure, puis 24 heures |
+| Échecs sur un compte en 24 heures, toutes adresses | 20 : aucun nouvel appareil accepté pendant 24 heures | 10 : codes refusés pendant 24 heures ; empreinte et code de secours restent possibles |
+| 30 échecs en 1 heure depuis une même adresse IP, tous comptes | Adresse bloquée 1 heure | Adresse bloquée 24 heures |
+
+- Un appareil mémorisé n'est jamais bloqué par les échecs d'un autre : un tiers ne peut pas fermer le compte d'un client. La limite de 5 codes par heure est comptée par compte et par adresse IP, avec un plafond de 20 codes par jour et par compte.
+- Seuls les échecs comptent par adresse IP : sur mobile et en cybercafé, beaucoup de clients partagent la même.
+- L'essai est compté avant la vérification : des essais simultanés ne passent pas à côté.
+- Message : nombre d'essais restants, puis durée d'attente ; il ne dit jamais si l'adresse email a un compte.
+- Titulaire prévenu par email au premier blocage du jour ; blocage noté au journal (#28) ; série sur la console : alerte immédiate au super-administrateur.
+- Déblocage depuis la console, avec motif noté. Seuils réglables en console par le super-administrateur, jamais désactivables.
+
+Contrôle : `/admin` ouvre la console et `/console.html` répond « introuvable » ; un candidat, un recruteur ou un visiteur n'y obtient rien ; chaque seuil du tableau est atteint puis dépassé, y compris par 200 essais simultanés ; le client sur son appareil mémorisé entre pendant qu'un tiers est bloqué ; un appareil déconnecté à distance perd l'accès aussitôt ; un code de secours ne sert qu'une fois. Empreinte : appareil inconnu, défi rejoué, autre domaine et appareil retiré sont refusés ; aucune donnée biométrique en base ; essai réel sur un téléphone Android et un ordinateur.
 
 **À trancher par Patrick** : recours humain sur un rejet définitif (aujourd'hui 100 % IA sans réexamen, DT-053) ; budget des vérifications à la source, sur devis.
 
