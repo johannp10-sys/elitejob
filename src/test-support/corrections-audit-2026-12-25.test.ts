@@ -388,6 +388,23 @@ test('34.4 : l’avoir du double paiement ne recrédite pas une part d’avoir d
   assert.equal(rendu, encaisse + utilise - 24900, 'rendu = tout ce qui a été versé, moins un seul service');
 });
 
+test('34.1 : page déjà ouverte à un autre montant : refus clair, ni renvoi vers le montant plus élevé, ni seconde page', async () => {
+  const e = await recruteur('p34-1d@batir.sn');
+  const c1 = await commanderEntreprise(e.entrepriseId, CERTIF);
+  const page = await appel('recruteur', e.recruteurId, 'payer', { commandeId: c1 });
+  await un('select fn_admin_emettre_avoir((select id from utilisateurs_plateforme limit 1), null, $1, 4900, $2) as v', [e.entrepriseId, 'Avoir de test']);
+  const c2 = await commanderEntreprise(e.entrepriseId, CERTIF);
+  const avant = factures.size;
+  const r = await appel('recruteur', e.recruteurId, 'payer', { commandeId: c2 });
+  assert.equal(r.statut, 409);
+  assert.match(r.corps.erreur, /24\s?900/);
+  assert.equal(factures.size, avant);
+  // Page annulée par le client : la commande au bon montant se paie.
+  factureDe(jetonDe(page.corps.urlPaiement)).statut = 'cancelled';
+  const ok = await appel('recruteur', e.recruteurId, 'payer', { commandeId: c2 });
+  assert.equal(factureDe(jetonDe(ok.corps.urlPaiement)).montant, 20000);
+});
+
 test('34.9 : deux paliers identiques d’un candidat : une seule page', async () => {
   const c = await candidat();
   const [c1, c2] = [await commanderCandidat(c, 'bronze'), await commanderCandidat(c, 'bronze')];

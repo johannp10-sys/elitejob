@@ -149,6 +149,11 @@ test('26a.5 : conseils courts mais utiles acceptés ; un seul élément creux es
   assert.deepEqual(r.r, { statut: 'ok', ...BONS, conseils: [...BONS.conseils, 'Chiffrez vos résultats', 'Apportez votre CV'] });
 });
 
+test('26a.6 : liste facultative « à préparer » : « CV » est utile, le creux est retiré sans tout refuser', async () => {
+  assert.deepEqual(await conseils({ ...BONS, aPreparer: ['CV', 'Diplômes'] }), { r: { statut: 'ok', ...BONS, aPreparer: ['CV', 'Diplômes'] }, appels: 1 });
+  assert.deepEqual(await conseils({ ...BONS, aPreparer: ['N/A', '...'] }), { r: { statut: 'ok', ...BONS, aPreparer: [] }, appels: 1 });
+});
+
 test('#26b (base) : une session par paiement, réponses ajoutées une à une, session terminée figée', async () => {
   const db = await creerBaseDeTest();
   try {
