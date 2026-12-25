@@ -37,9 +37,15 @@ Deux choses distinctes : les **logs techniques** (pannes, pour le dépannage, da
 - **Personnes connectées** : les sessions sont des jetons signés sans trace en base ; est donc « connectée » une personne dont la dernière action date de moins de 5 minutes (réglable). Nombre en direct par espace, par pays, par heure et par jour, avec le pic.
 - **Parcours d'un candidat** : frise datée de l'inscription à la révélation (CV, pièces, niveaux 1 à 4, paiements, visibilité, vues, révélation), temps entre deux étapes, étape où il s'est arrêté, erreurs rencontrées. Export PDF. Même chose pour un recruteur.
 - **Vue d'ensemble** : à quelle étape les candidats abandonnent le plus.
+- **Adresse IP** (règle de Patrick du 25/12/2026 : « il faut aussi vérifier son adresse IP et noter lorsque ça change ») : l'adresse est vérifiée à **chaque action**, pas seulement à la connexion. Elle vient d'AWS (`x-elitejob-ip`), jamais du navigateur.
+  - Changement = une ligne au journal : ancienne adresse, nouvelle adresse, date et heure, pays estimé, appareil, même session ou nouvelle connexion.
+  - Un changement est **noté, pas bloqué** : sur un réseau mobile, l'adresse change souvent sans que la personne change.
+  - Alerte quand le changement est anormal : autre pays pendant la même session, deux pays en un temps trop court, même adresse sur de nombreux comptes, nouvelle adresse sur un compte de l'équipe.
+  - Fiche de chaque personne : liste de ses adresses, première et dernière utilisation. Recherche inverse : tous les comptes vus sur une adresse.
+  - L'adresse IP ne fixe jamais le tarif (règle existante, CLAUDE.md §2).
 - **Limites avec les agents voisins** : #18 fait les statistiques commerciales, #20 surveille la santé et le coût de l'IA ; ils liront le journal de #28 sans le recopier.
 
-Contrôle : parcours complet joué de bout en bout, puis frise comparée action par action ; nombre de connectés vérifié avec 200 sessions simultanées ; candidat sans aucune action, candidat supprimé ; un test par action listée (une action = une ligne exacte) ; une action refusée est notée aussi ; tentative de modifier ou d'effacer une ligne refusée ; aucune donnée interdite dans le journal ; un visiteur non connecté est compté, jamais nommé.
+Contrôle : parcours complet joué de bout en bout, puis frise comparée action par action ; nombre de connectés vérifié avec 200 sessions simultanées ; candidat sans aucune action, candidat supprimé ; changement d'adresse pendant une session = une seule ligne avec l'ancienne et la nouvelle, même adresse = aucune ligne, adresse annoncée par le navigateur ignorée ; un test par action listée (une action = une ligne exacte) ; une action refusée est notée aussi ; tentative de modifier ou d'effacer une ligne refusée ; aucune donnée interdite dans le journal ; un visiteur non connecté est compté, jamais nommé.
 
 ## Lot 5 : audit de sécurité
 
