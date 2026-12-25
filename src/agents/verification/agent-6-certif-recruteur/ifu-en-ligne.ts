@@ -30,8 +30,9 @@ import { texteBrut } from '../../sourcing/agent-24-sourcing/flux';
 //     (portail RCCM de l'OHADA, 21/12/2026, demande du fondateur) : l'entreprise y est cherchée par
 //     son nom ; trouvée et immatriculée dans le pays = « registre_actif » (le numéro fiscal reste
 //     contrôlé sur l'attestation seulement).
-// L'IA lit la page de résultat ; le code vérifie que le numéro y figure réellement et que la
-// dénomination est celle de l'entreprise. Seul le numéro fiscal de l'entreprise part : jamais
+// L'IA lit la page de résultat ; le code vérifie que le numéro et la dénomination y figurent
+// réellement, que ce sont ceux de l'entreprise et que l'activité est affirmée. S'il manque une de
+// ces preuves, rien n'est confirmé (point 35, DT-064). Seul le numéro fiscal de l'entreprise part : jamais
 // une donnée de candidat.
 
 export type StatutIfuEnLigne =
@@ -72,6 +73,12 @@ export function denominationsConcordent(a: string | undefined, b: string | undef
 }
 
 const alnum = (t: string) => t.toUpperCase().replace(/[^A-Z0-9]/g, '');
+
+/** Le texte rapporté par l'IA figure réellement sur la page (accents, casse et ponctuation ignorés). */
+function figureSur(page: string, valeur: string): boolean {
+  const v = alnum(normaliserTexte(valeur) ?? '');
+  return v !== '' && alnum(normaliserTexte(page) ?? '').includes(v);
+}
 
 /**
  * Sites officiels communs à plusieurs pays, acceptés bien qu'ils ne soient pas en .gouv ou .gov :
@@ -117,8 +124,10 @@ async function jugerRegistre(
   if (!denominationsConcordent(r.denomination, denomination)) return 'registre_introuvable';
   const numero = alnum(r.numeroRccm);
   if (!numero.startsWith(pays.toUpperCase()) || numero.length < 8 || !alnum(texte).includes(numero)) return null;
-  if (!alnum(texte).includes(alnum(r.denomination))) return null;
-  return r.actif === false ? 'desactive' : 'registre_actif';
+  if (!figureSur(texte, r.denomination)) return null;
+  if (r.actif === false) return 'desactive';
+  // Point 35 : une immatriculation que la page ne dit pas en cours n'est pas une preuve.
+  return r.actif === true ? 'registre_actif' : null;
 }
 
 export interface DependancesIfuEnLigne {
@@ -157,12 +166,13 @@ async function juger(page: string, ifu: string, contexte: ContexteIfu, routeur: 
   // Le numéro doit réellement figurer sur la page et sur la fiche lue.
   const numero = alnum(ifu);
   if (numero.length < 5 || !alnum(texte).includes(numero)) return null;
-  if (typeof r.numeroAffiche === 'string' && alnum(r.numeroAffiche) !== numero) return null;
-  if (contexte.denomination && typeof r.denomination === 'string' && r.denomination.trim() &&
-      !denominationsConcordent(r.denomination, contexte.denomination)) {
-    return 'non_confirme';
-  }
-  return r.actif === false ? 'desactive' : 'actif';
+  if (typeof r.numeroAffiche !== 'string' || alnum(r.numeroAffiche) !== numero) return null;
+  const nomAffiche = typeof r.denomination === 'string' ? r.denomination.trim() : '';
+  if (contexte.denomination && nomAffiche && !denominationsConcordent(nomAffiche, contexte.denomination)) return 'non_confirme';
+  if (r.actif === false) return 'desactive';
+  // Point 35 : « actif » exige le nom de l'entreprise, lu sur la page, et une activité affirmée.
+  if (!contexte.denomination || !figureSur(texte, nomAffiche)) return null;
+  return r.actif === true ? 'actif' : null;
 }
 
 export function creerVerificateurIfuOfficiel(deps: DependancesIfuEnLigne = {}): VerificateurIfuEnLigne {

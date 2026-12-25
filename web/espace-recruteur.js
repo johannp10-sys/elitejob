@@ -61,7 +61,7 @@ function afficher(d) {
   const badge = $('#certification');
   badge.textContent = e.certifiee ? 'Entreprise certifiée' : d.certification ? LIBELLES_CERTIF[d.certification.statut] ?? 'Contrôle en cours' : 'Pas encore certifiée';
   badge.className = `badge ${e.certifiee ? 'ok' : 'attente'}`;
-  $('#resume').textContent = e.certifiee ? e.nom : `${e.nom} · certification de l’entreprise à faire avant de publier une offre`;
+  $('#resume').textContent = e.certifiee ? [e.nom, d.certification?.statut === 'certifiee' ? d.certification.motifs?.[0] : null].filter(Boolean).join(' · ') : `${e.nom} · certification de l’entreprise à faire avant de publier une offre`;
 
   if (d.abonnements?.length) {
     $('#abonnements').replaceChildren(
