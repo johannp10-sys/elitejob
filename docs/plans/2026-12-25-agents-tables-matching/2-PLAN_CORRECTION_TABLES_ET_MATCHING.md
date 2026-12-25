@@ -30,19 +30,18 @@ Skills : `superpowers:writing-plans`, `engineering:system-design`, `supabase:sup
 1. **Niveaux de diplôme** (`referentiel_niveaux_diplome`) : un rang numérique pour comparer, un libellé, un équivalent CITE/ISCED pour l'export.
    Grille de Patrick du 25/12 + ce que l'étude des 50 offres a trouvé :
    - Sans diplôme / niveau primaire ; CEPE (RCI) = CFEE (SN)
-   - BEPC (RCI) = BFEM (SN)
-   - CAP ; BEP ; « qualification avant bac »
-   - Niveau terminale (sans bac) ; BT (brevet de technicien) ; BAC (avec série)
+   - Niveau BEPC : BEPC (RCI) = BFEM (SN) ; CAP
+   - Niveau BAC : BAC (avec série) ; BEP ; BT (brevet de technicien) ; niveau terminale ; « qualification avant bac » des sites d'emploi rattachée au niveau BEPC
    - BAC+1
-   - BAC+2 : BTS, DUT
+   - BAC+2 : BTS (brevet de technicien supérieur), DUT
    - BAC+3 : licence, ingénieur des travaux
    - BAC+4 : maîtrise, master I
    - BAC+5 : DESS, DEA, master II, ingénieur de conception
    - Doctorat
-   Les rangs exacts entre BT, niveau terminale et BAC sont une **question pour Patrick** (voir fin du document).
+   Corrections de Patrick du 25/12 (05:08-05:09) : BEP = niveau BAC ; CAP = niveau BEPC ; BTS et DUT restent BAC+2. BT au niveau BAC et ESCO en français comme base des métiers : décidés le 25/12.
 2. **Intitulés de diplômes** (`referentiel_diplomes`) : intitulé tel qu'écrit (« BTS Gestion commerciale », « DUT », « Licence professionnelle »), pays, niveau rattaché, spécialités ; sert à l'Agent #8a pour normaliser ce qu'il lit et à #2 pour reconnaître les modèles connus.
 3. **Certificats et grades** : certificats professionnels (BOSIET, H2S, habilitation électrique, CACES…) dans une table à part ; grades d'organisations (« Grade C », « P-2 ») traités comme une mention de l'offre, pas comme un niveau.
-4. **Métiers et synonymes** (`referentiel_metiers`, `referentiel_metiers_synonymes`) : un nom officiel par métier, ses synonymes français et anglais relevés dans l'étude (magasinier = storekeeper = gestionnaire de stock ; électricien = electrician ; conseiller client = chargé de clientèle ; mécanicien automobile = technicien en mécanique automobile ; chef d'atelier = workshop manager…), rattachement à un ou plusieurs des 25 secteurs. Base de départ possible : ESCO (en français) ; à décider (question).
+4. **Métiers et synonymes** (`referentiel_metiers`, `referentiel_metiers_synonymes`) : un nom officiel par métier, ses synonymes français et anglais relevés dans l'étude (magasinier = storekeeper = gestionnaire de stock ; électricien = electrician ; conseiller client = chargé de clientèle ; mécanicien automobile = technicien en mécanique automobile ; chef d'atelier = workshop manager…), rattachement à un ou plusieurs des 25 secteurs. Base de départ : ESCO en français, complété des intitulés relevés au Sénégal et en Côte d'Ivoire (décidé le 25/12).
 5. **Compétences** (`referentiel_competences` + synonymes) : un nom par compétence, alias et sigles (Excel / MS Excel ; SYSCOHADA ; Sage) ; une seule orthographe, condition pour que le matching fonctionne (constat de la recherche).
 6. **Secteurs** : les 25 secteurs de `referentiel_offres` restent la liste ; ajout d'un lien n-n offre ↔ secteurs (lot T3) et candidat-expérience ↔ secteur (lot T2).
 7. **Langues et permis** : liste fermée des langues (français, anglais, wolof, langues locales RCI…) avec niveaux en mots (maternelle, courant, bon niveau, intermédiaire, notions) ; catégories de permis (A, B, C, D, E…).
@@ -116,7 +115,6 @@ Chaque lot ne démarre qu'après l'OK de Patrick sur le lot (et la relecture de 
 2. Offre sourcée sans date limite : 30 jours après publication, marquée « estimée ».
 3. Anciennes colonnes texte (`profils_candidats.competences`, `offres.secteur`) : gardées en lecture seule après reprise, retirées dans un lot ultérieur seulement sur ton accord.
 
-## Questions pour Patrick (décision requise)
+## Questions pour Patrick
 
-1. Rangs entre « niveau terminale », BT et BAC : même rang, ou BT au-dessus du niveau terminale et au même rang que le BAC ?
-2. Référentiel des métiers : partir d'ESCO (en français, gratuit) et y ajouter les intitulés SN/RCI, ou construire la liste à partir des offres sourcées seulement ?
+Aucune question ouverte sur ce plan (grille des diplômes et base des métiers tranchées le 25/12).
