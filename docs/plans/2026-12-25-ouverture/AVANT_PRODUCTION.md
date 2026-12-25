@@ -45,7 +45,7 @@
 
 **Décisions**
 
-- [ ] 25. Migrations 45, 46 et 47 : accord d'envoi — Patrick (**envoi suspendu** : 45 et 46 à corriger d'abord, points 34, 36 et 37)
+- [ ] 25. Migrations 45, 46 et 47 : accord d'envoi — Patrick (45 et 46 corrigées le 25/12/2026, DT-064 : à relire, puis accord d'envoi)
 - [ ] 26. Liste des métiers et diplômes à relire — Patrick
 - [ ] 27. Recours humain sur un rejet définitif — Patrick
 - [ ] 28. Devis Verifdiploma et Smile ID — Patrick
@@ -60,10 +60,10 @@
 
 **Contre-audit ChatGPT Astra (25/12/2026)**
 
-- [ ] 34. Bloquant : double paiement de la certification d'entreprise — Claude
-- [ ] 35. Bloquant : entreprise certifiée sans preuve de l'IFU — Claude
-- [ ] 36. Identité du recruteur validée après un changement de nom — Claude
-- [ ] 37. Diplômes abandonnés ou en cours comptés comme obtenus — Claude
+- [x] 34. Bloquant : double paiement de la certification d'entreprise — Claude (corrigé et testé, DT-064 ; en service seulement après l'envoi des migrations 45 et 46)
+- [x] 35. Bloquant : entreprise certifiée sans preuve de l'IFU — Claude (corrigé et testé, DT-064 ; en service seulement après l'envoi des migrations 45 et 46)
+- [x] 36. Identité du recruteur validée après un changement de nom — Claude (corrigé et testé, DT-064 ; en service seulement après l'envoi des migrations 45 et 46)
+- [x] 37. Diplômes abandonnés ou en cours comptés comme obtenus — Claude (corrigé et testé, DT-064 ; en service seulement après l'envoi des migrations 45 et 46)
 
 # Détail des règles
 

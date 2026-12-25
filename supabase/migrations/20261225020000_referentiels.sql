@@ -255,13 +255,13 @@ begin
   v_morceaux := regexp_split_to_array(btrim(v), '\s*,\s*');
 
   for i in 1 .. coalesce(array_length(v_morceaux, 1), 0) loop
-    v := v_morceaux[i];
+    v := btrim(v_morceaux[i], ' .:;');
     v_futur := exists (select 1 from regexp_matches(v, '\m(20[0-9]{2})\M', 'g') m
                         where m[1]::integer > extract(year from current_date));
     v_statut := case
       when v ~ '\m(abandon(ne|nee|nes|nees)?|abandoned|drop(ped)? out)\M' then 'abandonne'
       when v ~ '\m(interromp(u|ue|us|ues)|interruption|interrupted|arretee?s?|suspendue?s?)\M' then 'interrompu'
-      when v ~ '\m(non|pas|pas encore|jamais|not|not yet) (obtenu|valide|termine|acheve|fini|soutenu|delivre|completed|obtained|finished|awarded)(e|s|es)?\M'
+      when v ~ '\m(non|pas|pas encore|jamais|not|not yet) (diplome|obtenu|valide|termine|acheve|fini|soutenu|delivre|completed|obtained|finished|awarded)(e|s|es)?\M'
         or v ~ '\m(inacheve(e|s|es)?|echoue(e|s|es)?|echec|ajourne(e|s|es)?|unfinished|incomplete|failed)\M'
         or v ~ '\msans (obtenir|obtention|soutenance|soutenir|valider|validation|terminer)\M'
         -- « Sans diplôme » écrit seul est un niveau de la grille ; après un diplôme, il le nie.
@@ -276,12 +276,17 @@ begin
     end;
     v_diplome := not (v ~ '^sans ' and v_statut = 'non_obtenu')
       and (v ~ ('\m' || c_intitules || '[0-9]?\M') or fn_diplome_dans(fn_nettoyer_diplome(v)) is not null);
+    -- « Diplôme non obtenu », « non diplômé » : le mot seul parle du diplôme écrit avant.
+    if v_statut <> 'obtenu' and fn_diplome_dans(fn_nettoyer_diplome(v)) is null
+       and v !~ ('\m(?!diplome\M)' || c_intitules || '[0-9]?\M') then
+      v_diplome := false;
+    end if;
     -- Refus et abandons : une raison peut suivre (« interrompu faute de moyens »). En cours et prévu :
     -- la mention doit être seule, sinon elle parle d'un emploi ou d'un concours.
-    v_isole := v ~ ('^((actuellement|toujours|encore|memoire|soutenance|etudes?|cursus|annee|cycle|statut|obtention|est|a ete) )*' ||
+    v_isole := v ~ ('^((actuellement|toujours|encore|memoire|soutenance|etudes?|cursus|annee|cycle|statut|obtention|diplome|du|est|a ete) )*' ||
                     case when v_statut in ('abandonne', 'interrompu', 'non_obtenu')
                       then '(non|pas|jamais|not|abandon|abandoned|drop|dropped|inter|arrete|suspend|inach|echou|echec|ajourn|unfinished|incomplete|failed|sans)'
-                      else '(en cours( de (formation|preparation|redaction|validation|finalisation|realisation|obtention|soutenance))?|en preparation|preparation|prevue?s?|a venir|envisagee?s?|planifiee?s?|expected|planned|anticipated|commencee?s?|(inscrite?s?|admise?s?) (en|depuis) [0-9]+|in progress|ongoing|pursuing|currently)' || v_suite
+                      else '(en cours( (de |d'')(formation|preparation|redaction|validation|finalisation|realisation|obtention|soutenance))?|en preparation|preparation|prevue?s?|a venir|envisagee?s?|planifiee?s?|expected|planned|anticipated|commencee?s?|(inscrite?s?|admise?s?) (en|depuis) [0-9]+|in progress|ongoing|pursuing|currently)' || v_suite
                     end);
     -- « 2025 - présent », « depuis 2025 » : seulement pour le diplôme écrit juste avant.
     if v ~ ('^(present|aujourd''hui|a ce jour|to date|depuis [0-9]{4})' || v_suite) then

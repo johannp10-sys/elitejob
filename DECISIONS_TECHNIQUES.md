@@ -877,6 +877,21 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 - **Tests** : `src/test-support/referentiels.test.ts`, `src/api/console.test.ts`.
 - **Ce qui ferait revenir sur cette décision** : trop de CV dont le métier n'est pas reconnu (importer ESCO), ou une liste qui demande des champs propres trop nombreux.
 
+## DT-064 — Corrections 34 à 37 et Agent #26a (contre-audit du 25/12/2026)
+
+- **Décisions du fondateur (25/12/2026)** : liste des cinq corrections et accord pour les coder (« go », 20 h 12 UTC). « Sans preuve officielle l'entreprise reste en attente. » Niger : la preuve est le registre du site officiel de l'OHADA.
+- **Décision (codée)** :
+  1. **Point 34, double paiement** : deux commandes du même client pour le même service unique (certification, abonnement, palier, révélation) partagent la page de paiement déjà ouverte. Si cette page est à un montant plus élevé, le client en est averti et rien d'autre ne s'ouvre. Si les deux sont encaissées quand même : un seul service, une anomalie `double_paiement`, un avoir (DT-021), limité à l'argent reçu : un avoir déjà utilisé ailleurs n'est jamais rendu une seconde fois, pour toutes les anomalies. Un renouvellement commandé après la livraison du premier paiement reste un achat normal. Les confirmations d'un même client passent l'une après l'autre.
+  2. **Point 35, preuve officielle** : « actif » exige le numéro et le nom lus sur la page du site officiel, concordants, et une activité affirmée. Sinon, ou sans site officiel, l'entreprise reste `en_attente`. `niveauPreuve` distingue administration fiscale, registre du commerce et documents seulement. Une ONG reste certifiée sur ses documents (DT-059), avec cette mention. Ceci remplace la certification sur documents des pays sans site (DT-037).
+  3. **Point 36, réponses dépassées** : l'identité du responsable porte une version, qui change à chaque pièce envoyée et à chaque changement de nom. Le résultat d'une certification n'est écrit que pour la dernière demande, si le nom, le pays et le responsable vérifié n'ont pas changé.
+  4. **Point 37, diplômes** : chaque diplôme lu a un statut (obtenu, en cours, prévu, interrompu, abandonné, non obtenu, incertain) ; seul « obtenu » compte. Une année de fin à venir vaut « prévu » ; « Niveau Master » vaut « incertain ». `fn_diplomes_lus` rend tous les statuts pour demander une précision.
+  5. **Agent #26a** : éléments vides, creux ou répétés retirés ; une liste dont la moitié ou plus est sans contenu est relue une fois par le modèle fort, puis laissée en attente.
+- **Migrations** : `20261225010000` (45e) et `20261225020000` (46e) modifiées avant envoi, **non envoyées en base** ; l'accord du fondateur reste à donner. Les 44 premières et la 47e sont inchangées.
+- **Tests** : `corrections-audit-2026-12-25.test.ts`, `certif-recruteur.test.ts`, `referentiels.test.ts`, `pack-rh.test.ts` ; simultanéité sur PostgreSQL 16 : `docs/outils-controle/concurrence/conc.mjs`.
+- **Envoi** : migrations et code ensemble (l'ancien code appelle une fonction remplacée). Retour arrière essayé sur une copie : `docs/outils-controle/retour-arriere-45-47.sql`.
+- **Limites** : les sites officiels n'ont jamais été essayés depuis le serveur ; si l'un d'eux n'affiche jamais l'activité, ses entreprises resteront toutes en attente. Une entreprise en attente relance elle-même la vérification : aucune reprise automatique n'est codée.
+- **Ce qui ferait revenir sur cette décision** : un site officiel qui n'affiche jamais l'activité (réglage à ajouter par site, avec le menu de la console).
+
 ## Modèle d'entrée pour les futures décisions
 
 ```

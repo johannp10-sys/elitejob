@@ -435,10 +435,12 @@ test('34.4 : renvoyé vers l’ancienne page puis revenu sans payer : la nouvell
 
 test('34.1 : ancienne commande chez un agrégateur retiré : la nouvelle se paie quand même', async () => {
   const e = await recruteur('p34-1e@batir.sn');
+  await db.query(`insert into agregateurs (code, nom, mode, actif) values ('retire', 'Retiré', 'reel', true)`);
+  await db.query(`update agregateurs_pays set agregateur = 'retire' where pays = 'SN'`);
   const c1 = await commanderEntreprise(e.entrepriseId, CERTIF);
-  await appel('recruteur', e.recruteurId, 'payer', { commandeId: c1 });
-  await db.query(`insert into agregateurs (code, nom, mode, actif) values ('retire', 'Retiré', 'reel', false) on conflict do nothing`);
-  await db.query(`update commandes set agregateur = 'retire' where id = $1`, [c1]);
+  await db.query(`update agregateurs_pays set agregateur = 'paydunya' where pays = 'SN'`);
+  assert.equal(await un('select agregateur as v from commandes where id = $1', [c1]), 'retire');
+  await un(`select fn_enregistrer_ouverture_paiement($1, 'ancien', 'https://ancien.test/page') as v`, [c1]);
   const r = await appel('recruteur', e.recruteurId, 'payer', { commandeId: await commanderEntreprise(e.entrepriseId, CERTIF) });
   assert.equal(r.statut, 200, r.corps.erreur);
 });

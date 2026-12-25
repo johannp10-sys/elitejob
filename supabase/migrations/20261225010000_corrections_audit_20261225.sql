@@ -147,6 +147,12 @@ begin
   if v_refus is not null then
     raise exception '%', v_refus;
   end if;
+  perform fn_verrouiller_client(candidat_id, entreprise_id) from commandes where id = p_commande;
+  if fn_reprendre_avoirs_commande(p_commande) then
+    return;
+  end if;
+  -- Point 34 : l'avoir a pu suivre le client vers la page d'une commande du même service, non payée.
+  perform fn_liberer_avoirs_commande(x, 'nouvelle_commande') from unnest(fn_pages_concurrentes(p_commande)) x;
   if not fn_reprendre_avoirs_commande(p_commande) then
     raise exception 'L''avoir prévu pour cette commande a déjà servi : refaites votre commande pour obtenir le bon montant';
   end if;

@@ -192,7 +192,11 @@ async function reprendrePageConcurrente(
 ): Promise<{ urlPaiement: string; commandeId: string } | null> {
   for (const id of (await deps.depot.pagesConcurrentes?.(facture.commandeId)) ?? []) {
     const autre = await deps.depot.lireCommande(id);
-    const url = await reprendrePage(deps, adaptateur(deps, autre.agregateur), autre);
+    // Agrégateur retiré depuis : son ancienne page ne bloque pas les nouvelles commandes. Encaissée
+    // malgré tout, elle serait tracée comme double paiement (avoir).
+    const agregateur = deps.agregateurs[autre.agregateur];
+    if (!agregateur) continue;
+    const url = await reprendrePage(deps, agregateur, autre);
     if (!url) continue;
     if (autre.montantTotal > facture.montantTotal || (await deps.depot.basculerAvoirs?.(facture.commandeId, id)) === false) {
       throw new PageOuverteAutreMontant(autre.montantTotal, facture.montantTotal);
