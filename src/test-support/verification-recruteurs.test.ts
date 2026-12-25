@@ -55,11 +55,17 @@ async function verifierTelephone(id: string): Promise<void> {
   assert.equal(await un(`select fn_confirmer_code_telephone_recruteur($1, $2) as v`, [id, E2]), true);
 }
 
+/** Lecture de pièce conforme pour la version en cours (point 36, DT-064). */
+async function verifierIdentite(id: string): Promise<void> {
+  const v = await un<number>(`select fn_commencer_identite_recruteur($1, nom, prenoms) as v from comptes_recruteurs where id = $1`, [id]);
+  assert.equal(await un(`select fn_enregistrer_identite_recruteur($1, true, $2) as v`, [id, v]), true);
+}
+
 async function responsableVerifie(email: string): Promise<{ recruteurId: string; entrepriseId: string }> {
   const r = await recruteur(email);
   await verifierEmail(email);
   await verifierTelephone(r.recruteurId);
-  await db.query(`select fn_enregistrer_identite_recruteur($1, true)`, [r.recruteurId]);
+  await verifierIdentite(r.recruteurId);
   return r;
 }
 
@@ -126,7 +132,7 @@ test('Demande refusée tant que le responsable n’a pas ses trois vérification
   await verifierEmail('nonverifie@batir.sn');
   await verifierTelephone(r.recruteurId);
   await assert.rejects(() => ouvrir(r, 'entreprise', 'i', null, null), /Vérifiez d'abord votre identité/);
-  await db.query(`select fn_enregistrer_identite_recruteur($1, true)`, [r.recruteurId]);
+  await verifierIdentite(r.recruteurId);
   assert.ok(await ouvrir(r, 'entreprise', 'i', null, null));
 });
 

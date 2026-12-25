@@ -1,4 +1,5 @@
 import { getSupabaseClient } from './client';
+import { IfuDejaUtiliseError, type VerificationEntreprisePersistee } from './repository';
 
 // Certification de l'entreprise depuis l'espace recruteur (R1, audit du 19/12/2026, DT-047)
 // et historiques complets du recruteur (R2). Règles dans la base (fonctions fn_*).
@@ -61,9 +62,43 @@ export function confirmerCodeTelephoneRecruteur(recruteurId: string, empreinte: 
   return appeler<boolean>('fn_confirmer_code_telephone_recruteur', { p_recruteur: recruteurId, p_empreinte: empreinte });
 }
 
-/** Résultat de la lecture de la pièce d'identité du responsable (Agent #1a). */
-export async function enregistrerIdentiteRecruteur(recruteurId: string, conforme: boolean): Promise<void> {
-  await appeler<null>('fn_enregistrer_identite_recruteur', { p_recruteur: recruteurId, p_conforme: conforme });
+/** Version de la lecture de pièce qui commence ; null si le nom du compte a déjà changé (point 36). */
+export function commencerIdentiteRecruteur(recruteurId: string, declare: { nom: string; prenoms: string }): Promise<number | null> {
+  return appeler<number | null>('fn_commencer_identite_recruteur', {
+    p_recruteur: recruteurId, p_nom: declare.nom, p_prenoms: declare.prenoms,
+  });
+}
+
+/**
+ * Résultat de la lecture de la pièce d'identité du responsable (Agent #1a). Faux, sans rien écrire,
+ * si une autre pièce ou un changement de nom a pris la suite depuis cette version.
+ */
+export async function enregistrerIdentiteRecruteur(recruteurId: string, conforme: boolean, version: number): Promise<boolean> {
+  return (await appeler<boolean | null>('fn_enregistrer_identite_recruteur', {
+    p_recruteur: recruteurId, p_conforme: conforme, p_version: version,
+  })) === true;
+}
+
+/** La demande n'est plus la dernière, ou ce qu'elle vérifiait a changé : son résultat est ignoré. */
+export class DemandeDepasseeError extends Error {}
+
+/** Résultat de la vérification d'une demande, écrit seulement s'il porte encore sur l'état courant (point 36). */
+export async function enregistrerVerificationDemande(
+  demandeId: string,
+  verifie: { denomination: string; pays: string },
+  v: Pick<VerificationEntreprisePersistee, 'certifiee' | 'ifu' | 'ifuStatut'>
+): Promise<void> {
+  let ecrit: boolean | null;
+  try {
+    ecrit = await appeler<boolean | null>('fn_enregistrer_verification_demande', {
+      p_demande: demandeId, p_denomination: verifie.denomination, p_pays: verifie.pays,
+      p_verification: { certifiee: v.certifiee, ...(v.ifu ? { ifu: v.ifu } : {}), ...(v.ifuStatut ? { ifuStatut: v.ifuStatut } : {}) },
+    });
+  } catch (e) {
+    if (e instanceof Error && e.message.includes('uq_entreprises_ifu_certifie')) throw new IfuDejaUtiliseError();
+    throw e;
+  }
+  if (ecrit !== true) throw new DemandeDepasseeError('Demande de certification dépassée');
 }
 
 export async function deciderDemandeCertification(

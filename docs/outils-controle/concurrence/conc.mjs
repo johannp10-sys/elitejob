@@ -30,6 +30,17 @@ for (const produit of ['certif_entreprise','abonnement_bronze']) {
   const m=compter(await lancer(20,i=>i%2?q('select fn_creer_commande(null,$1,$2) v',[e,JSON.stringify([{produit:'abonnement_bronze'}])]).then(()=>'commande'):q(`select fn_confirmer_paiement('agg',$1,'reussi',$2,'XOF','wave',$3) v`,[ks[i%4/2].reference_paiement,ks[i%4/2].montant_total,'P'+cs[i%4/2]]).then(()=>'confirmation')));
   console.log(produit+', commandes et confirmations mêlées :',m);
 }
+// 3 ter. point 36 : changement de nom et réponse de l'IA au même instant, 50 fois
+{
+  const etats=[]; const eR=await ent();
+  for(let i=0;i<50;i++){
+    const r=(await q(`insert into comptes_recruteurs (entreprise_id,email,nom,prenoms) values ($1,$2,'Diop','Awa') returning id`,[eR,`r${i}@t.local`]))[0].id;
+    const v=(await q(`select fn_commencer_identite_recruteur($1,'Diop','Awa') v`,[r]))[0].v;
+    await Promise.all([q('select fn_enregistrer_identite_recruteur($1,true,$2)',[r,v]),q(`update comptes_recruteurs set nom='Ndiaye' where id=$1`,[r])]);
+    etats.push((await q('select identite_verifiee v from comptes_recruteurs where id=$1',[r]))[0].v);
+  }
+  console.log('Nom changé pendant la réponse, identité encore validée (attendu : jamais) :',compter(etats));
+}
 // 4. console
 const u=(await q(`select fn_creer_super_admin('f@t.local','F') v`))[0].v;
 console.log('Console, 200 essais en même temps, autorisés :',compter(await lancer(200,()=>q('select fn_console_totp_essai($1) v',[u]).then(r=>r[0].v))));

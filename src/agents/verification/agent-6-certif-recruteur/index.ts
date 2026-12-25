@@ -529,6 +529,7 @@ export {
   envoyerCodeTelephoneResponsable,
   confirmerCodeTelephoneResponsable,
   verifierEtEnregistrerPieceResponsable,
+  type ResultatPieceResponsable,
   CodeResponsableInvalideError,
   TAILLE_CODE_RESPONSABLE,
   DUREE_CODE_RESPONSABLE_SECONDES,

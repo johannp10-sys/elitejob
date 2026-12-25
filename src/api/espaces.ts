@@ -43,6 +43,9 @@ import {
   demanderChangementEmailRecruteur,
   confirmerChangementEmailRecruteur,
   deciderDemandeCertification,
+  commiterTariffCountryEntrepriseSiAbsent,
+  DemandeDepasseeError,
+  enregistrerVerificationDemande,
   lirePieceDeposee,
   type TypeHistoriqueRecruteur,
   preparerReprisePaiement,
@@ -58,13 +61,13 @@ import {
   confirmerCodeTelephoneResponsable,
   envoyerCodeTelephoneResponsable,
   verifierEtEnregistrerPieceResponsable,
+  type ResultatPieceResponsable,
   type DecisionCertificationEntreprise,
 } from '../agents/verification/agent-6-certif-recruteur';
 import {
   creerLecteurPieceIdentiteIA,
   validerImages,
   type DossierPieceIdentite,
-  type ResultatPieceIdentite,
 } from '../agents/certification/agent-1a-capture-identite';
 import {
   AgregateurNonConfigure,
@@ -248,7 +251,7 @@ export interface ServicesEspaces {
   envoyerCodeResponsable: (recruteurId: string) => Promise<void>;
   confirmerCodeResponsable: (recruteurId: string, code: string) => Promise<void>;
   preparerDepotResponsable: (recruteurId: string, type: PieceResponsable, format: FormatPiece) => ReturnType<typeof preparerDepotPiece>;
-  verifierPieceResponsable: (input: PieceResponsableSoumise) => Promise<ResultatPieceIdentite>;
+  verifierPieceResponsable: (input: PieceResponsableSoumise) => Promise<ResultatPieceResponsable>;
   historiqueRecruteur: typeof lireHistoriqueRecruteur;
   rediger: typeof redigerDocument;
   /** Messagerie interne du candidat (A5, contrôle des agents du 20/12/2026). */
@@ -324,8 +327,21 @@ export function creerCertificationEntreprise(
         ifuUrl: d.type === 'entreprise' ? urls[0].url : null,
         agrementUrl: d.type === 'association_ong' ? urls[0].url : null,
         statutsUrl: d.type === 'association_ong' ? urls[1].url : null,
-      }, deps.certification);
+      }, {
+        // Point 36 : le résultat n'est écrit que s'il porte encore sur la dernière demande et l'état courant.
+        persistance: {
+          enregistrerVerification: (_entreprise, v) =>
+            enregistrerVerificationDemande(demande, { denomination: d.denomination, pays: d.paysDeclare }, v),
+          commiterTariffCountry: commiterTariffCountryEntrepriseSiAbsent,
+        },
+        ...deps.certification,
+      });
     } catch (e) {
+      if (e instanceof DemandeDepasseeError) {
+        const motifs = ["Une nouvelle demande a été envoyée ou vos informations ont changé pendant la vérification : rien n'a été validé pour cette demande"];
+        await decider(demande, 'en_attente', motifs);
+        return { statut: 'en_attente', motifs };
+      }
       await decider(demande, 'en_attente', ['Vérification momentanément impossible : elle sera reprise sans nouvel envoi de votre part']);
       throw e;
     }
@@ -1189,6 +1205,8 @@ async function routeRecruteur(
       const r = await services.verifierPieceResponsable({ recruteurId: recruteur, declare: { nom, prenoms }, dossier });
       const message = r.etat === 'conforme'
         ? "Pièce d'identité vérifiée."
+        : r.etat === 'depassee'
+          ? 'Votre nom a changé ou une autre pièce a été envoyée pendant la vérification. Envoyez à nouveau votre pièce.'
         : r.etat === 'recapture'
           ? "La photo de votre pièce n'a pas pu être lue. Reprenez-la, bien à plat et sans reflet."
           : "La pièce ne correspond pas au nom et aux prénoms de votre compte. Corrigez votre profil ou envoyez votre propre pièce.";

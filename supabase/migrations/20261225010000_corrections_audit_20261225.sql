@@ -5,6 +5,7 @@
 --   Lot 2 : console, 5 essais au plus pour le code de l'application d'authentification.
 --   Lot 3 : seule une entreprise certifiée révèle un candidat.
 --   Lot 4 : un même numéro IFU ne sert pas à plusieurs comptes.
+--   Point 36 (DT-064) : identité du responsable et demandes de certification versionnées.
 
 -- ----------------------------------------------------------------------------
 -- Lot 1. Paiement
@@ -593,6 +594,94 @@ update entreprises set ifu = ifu where certifiee and ifu is not null;
 create unique index uq_entreprises_ifu_certifie on entreprises (ifu_certifie);
 
 -- ----------------------------------------------------------------------------
+-- Point 36 (DT-064) : une réponse arrivée après un changement ne valide plus rien
+-- ----------------------------------------------------------------------------
+
+-- Version de l'identité à vérifier : augmente à chaque nouvelle lecture de pièce et à chaque
+-- changement de nom ou de prénoms. Une réponse n'est retenue que pour la version encore courante.
+alter table comptes_recruteurs add column identite_version integer not null default 0;
+
+create or replace function fn_reverifier_responsable()
+returns trigger
+language plpgsql
+set search_path = public, pg_temp as $$
+begin
+  if new.email is distinct from old.email then
+    new.email_verifie := false;
+  end if;
+  if new.telephone is distinct from old.telephone then
+    new.telephone_verifie := false;
+  end if;
+  if new.nom is distinct from old.nom or new.prenoms is distinct from old.prenoms then
+    new.identite_verifiee := false;
+    new.identite_verifiee_le := null;
+    new.identite_version := old.identite_version + 1;
+  end if;
+  return new;
+end;
+$$;
+
+-- Ouvre une lecture de pièce pour ce nom ; null si le nom du compte n'est déjà plus celui-là.
+create or replace function fn_commencer_identite_recruteur(p_recruteur uuid, p_nom text, p_prenoms text)
+returns integer
+language sql
+set search_path = public, pg_temp as $$
+  update comptes_recruteurs set identite_version = identite_version + 1
+   where id = p_recruteur and nom = p_nom and prenoms = p_prenoms
+  returning identite_version;
+$$;
+
+-- Résultat de la lecture ; faux (et rien d'écrit) si une autre pièce ou un autre nom a pris la suite.
+drop function fn_enregistrer_identite_recruteur(uuid, boolean);
+create function fn_enregistrer_identite_recruteur(p_recruteur uuid, p_conforme boolean, p_version integer)
+returns boolean
+language plpgsql
+set search_path = public, pg_temp as $$
+begin
+  update comptes_recruteurs
+     set identite_verifiee = coalesce(p_conforme, false),
+         identite_verifiee_le = case when coalesce(p_conforme, false) then now() end
+   where id = p_recruteur and identite_version = p_version;
+  return found;
+end;
+$$;
+
+-- Ordre d'arrivée des demandes : deux demandes de la même milliseconde restent départagées.
+alter table demandes_certification_entreprise add column rang bigint generated always as identity;
+
+-- Résultat de la vérification, écrit sur la fiche seulement si la demande est la dernière, si le nom
+-- et le pays vérifiés sont toujours ceux de l'entreprise et si le responsable est toujours vérifié.
+create or replace function fn_enregistrer_verification_demande(
+  p_demande uuid, p_denomination text, p_pays text, p_verification jsonb)
+returns boolean
+language plpgsql
+set search_path = public, pg_temp as $$
+declare d demandes_certification_entreprise%rowtype; e entreprises%rowtype;
+begin
+  select * into d from demandes_certification_entreprise where id = p_demande;
+  if not found then
+    raise exception 'Demande de certification introuvable';
+  end if;
+  -- Responsable puis entreprise : même ordre que la modification du profil (pas d'interblocage).
+  perform 1 from comptes_recruteurs where id = d.recruteur_id for share;
+  select * into e from entreprises where id = d.entreprise_id for update;
+  if e.nom is distinct from p_denomination or e.tariff_country is distinct from p_pays
+     or d.recruteur_id is null or not fn_responsable_verifie(d.recruteur_id)
+     or exists (select 1 from demandes_certification_entreprise x
+                 where x.entreprise_id = d.entreprise_id and x.rang > d.rang) then
+    return false;
+  end if;
+  update entreprises
+     set certifiee = coalesce((p_verification ->> 'certifiee')::boolean, false),
+         ifu = coalesce(p_verification ->> 'ifu', ifu),
+         ifu_statut = coalesce(p_verification ->> 'ifuStatut', ifu_statut),
+         ifu_derniere_verif = case when p_verification ? 'ifuStatut' then now() else ifu_derniere_verif end
+   where id = e.id;
+  return true;
+end;
+$$;
+
+-- ----------------------------------------------------------------------------
 -- Droits : serveur seulement
 -- ----------------------------------------------------------------------------
 
@@ -609,6 +698,8 @@ begin
                          'fn_verifier_code_connexion', 'fn_entreprise_certifiee_active', 'fn_reveler_profil_quota',
                          'fn_verrouiller_client', 'fn_service_livre_depuis_commande', 'fn_commandes_concurrentes',
                          'fn_pages_concurrentes', 'fn_basculer_avoirs_commande', 'fn_noter_double_paiement',
+                         'fn_commencer_identite_recruteur', 'fn_enregistrer_identite_recruteur',
+                         'fn_enregistrer_verification_demande',
                          'fn_creer_commande', 'fn_activer_ligne', 'fn_entreprises_ifu_certifie')
   loop
     execute format('revoke execute on function %s from public', r.sig);

@@ -48,7 +48,10 @@ export {
   ouvrirDemandeCertificationStructure,
   demanderCodeTelephoneRecruteur,
   confirmerCodeTelephoneRecruteur,
+  commencerIdentiteRecruteur,
   enregistrerIdentiteRecruteur,
+  enregistrerVerificationDemande,
+  DemandeDepasseeError,
   deciderDemandeCertification,
   lireHistoriqueRecruteur,
 } from './certification-entreprise';
