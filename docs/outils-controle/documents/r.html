@@ -1,0 +1,80 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Elite Job – Rapport d'audit du 25 décembre 2026</title><style>
+@page{size:A4;margin:20mm 18mm 20mm}
+*{box-sizing:border-box}body{font:11pt/1.5 Inter,sans-serif;color:#1b2733;margin:0}
+h1{font-size:25pt;line-height:1.2;color:#0a1929;margin:0 0 4px}h2{font-size:15pt;color:#0a1929;margin:26px 0 8px;break-after:avoid}
+h3{font-size:11.5pt;color:#0a1929;margin:0 0 5px}p{margin:0 0 8px}
+.tete{border-bottom:3px solid #BD9450;padding-bottom:14px;margin-bottom:18px}.tete p{color:#4a5a69;margin:0}
+.verdict{background:#f6f1e7;padding:14px 16px;margin:0 0 14px}.verdict p:last-child{margin:0}
+table{width:100%;border-collapse:collapse;margin:6px 0 14px;font-size:10pt;line-height:1.4}
+th{text-align:left;background:#0a1929;color:#fff;font-weight:600;padding:6px 8px}td{padding:6px 8px;border-bottom:1px solid #d5dbe1;vertical-align:top}tr{break-inside:avoid}
+td.n{width:28px;font-weight:600}.d{break-inside:avoid;margin:0 0 16px;padding-top:10px;border-top:1px solid #d5dbe1}
+.d p{margin:0 0 5px}b{font-weight:600;color:#0a1929}code{font:9.3pt 'DejaVu Sans Mono',monospace;overflow-wrap:anywhere}
+ol,ul{margin:0 0 10px;padding-left:20px}li{margin-bottom:4px}
+</style></head><body>
+<div class="tete"><h1>Rapport d'audit Elite Job</h1><p>25 décembre 2026 · Dépôt johannp10-sys/elitejob · Branche claude/project-thread-sn3aa8, version ea29f173</p></div>
+
+<div class="verdict"><p><b>La base est solide, mais il ne faut pas encore ouvrir au public.</b></p>
+<p>Quatre défauts sont à corriger avant tout paiement réel : un client peut payer deux fois sans trace, la double authentification de la console accepte un nombre d'essais illimité, une entreprise non certifiée peut révéler l'identité d'un candidat, et un même IFU peut servir à certifier plusieurs comptes.</p></div>
+
+<p>L'audit a été fait en lecture seule : ni le code ni la base Supabase n'ont été modifiés. Aucune correction n'est encore engagée.</p>
+
+<h2>1. Résultats des contrôles</h2>
+<table><tr><th>Contrôle</th><th>Résultat</th></tr>
+<tr><td>Tests automatiques</td><td>616 réussis sur 616</td></tr>
+<tr><td>Types et règles de code</td><td>Aucune erreur</td></tr>
+<tr><td>Base rejouée en local (44 migrations)</td><td>78 tables sur 78 protégées par RLS ; aucune table ni fonction ouverte aux rôles publics</td></tr>
+<tr><td>Secrets dans le code et l'historique</td><td>Aucun trouvé (recherche par formats de clés connus)</td></tr>
+<tr><td>Dépendances livrées en production</td><td>Aucune vulnérabilité connue</td></tr>
+<tr><td>Outils de développement</td><td>9 alertes, dont 1 critique ; ces outils ne sont pas embarqués dans la plateforme</td></tr></table>
+
+<h2>2. À corriger avant l'ouverture</h2>
+<div class="d"><h3>1. Un client peut payer deux fois sans trace</h3>
+<p><b>Constat.</b> Chaque clic sur « Payer » ouvre une nouvelle page PayDunya, même si une page est déjà ouverte pour la commande. Si les deux sont réglées, le second paiement est ignoré en silence.</p>
+<p><b>Preuve.</b> Reproduit avec un PayDunya simulé : 2 paiements, 1 abonnement livré, 0 anomalie, 0 avoir.</p>
+<p><b>Correction.</b> Réutiliser la page déjà ouverte. Enregistrer tout second paiement comme anomalie.</p>
+<p><b>Où.</b> <code>src/api/espaces.ts:812</code>, <code>fn_confirmer_paiement_base</code></p></div>
+<div class="d"><h3>2. La double authentification de la console n'a pas de limite d'essais</h3>
+<p><b>Constat.</b> Après le code reçu par email, le code de l'application peut être essayé sans blocage. Il faut déjà avoir accès à la boîte email d'un membre de l'équipe, mais la seconde protection perd alors une grande partie de sa valeur.</p>
+<p><b>Preuve.</b> Reproduit : 5 000 codes faux refusés sans aucun blocage, puis le bon code accepté.</p>
+<p><b>Correction.</b> Bloquer après 5 essais et obliger à reprendre la connexion depuis le début.</p>
+<p><b>Où.</b> <code>src/api/console.ts:234</code></p></div>
+<div class="d"><h3>3. Une entreprise non certifiée peut révéler un candidat</h3>
+<p><b>Constat.</b> La révélation contrôle l'abonnement et la visibilité du candidat, jamais la certification de l'entreprise. Le cas réaliste est une entreprise dont l'IFU est désactivé après coup : ses anciennes offres lui donnent encore accès aux profils. Une entreprise jamais certifiée devrait d'abord connaître la référence du candidat.</p>
+<p><b>Preuve.</b> Reproduit dans la base : nom, prénoms, email et téléphone obtenus par une entreprise non certifiée ayant un abonnement payé.</p>
+<p><b>Correction.</b> Exiger une entreprise certifiée à la révélation, par abonnement comme à l'unité.</p>
+<p><b>Où.</b> <code>supabase/migrations/20261220030000_decisions_fondateur.sql:95</code></p></div>
+<div class="d"><h3>4. Un même IFU peut certifier plusieurs comptes</h3>
+<p><b>Constat.</b> Rien n'empêche deux entreprises d'être certifiées avec le même numéro. Depuis la décision DT-059, le responsable du compte est bien identifié, mais aucun contrôle ne le relie à l'entreprise. Une personne qui détient l'attestation d'une autre société pourrait se faire certifier à sa place.</p>
+<p><b>Preuve.</b> Reproduit en partie : la base accepte le doublon, et aucun contrôle n'a été trouvé dans le code. L'usurpation complète n'a pas été jouée.</p>
+<p><b>Correction.</b> Refuser ou signaler un IFU déjà certifié, selon la décision 1 ci-dessous.</p>
+<p><b>Où.</b> <code>src/agents/verification/agent-6-certif-recruteur/index.ts</code>, table <code>entreprises</code></p></div>
+
+<h2>3. Important</h2>
+<table><tr><th></th><th>Constat</th><th>Correction proposée</th></tr>
+<tr><td class="n">5</td><td><b>IA gratuite sans limite par candidat</b> (diagnostic, conseils, renvoi de pièces). Sans la variable <code>ELITEJOB_PLAFOND_IA_JOUR_USD</code>, la dépense n'a aucun plafond.</td><td>Fixer le plafond du jour et une limite par candidat.</td></tr>
+<tr><td class="n">6</td><td><b>Inscriptions et envois de codes sans limite par adresse IP.</b> Un tiers peut aussi bloquer la connexion d'un client en demandant 5 codes par heure à sa place.</td><td>Limiter par adresse IP, à l'entrée de l'API.</td></tr>
+<tr><td class="n">7</td><td><b>Pièces des candidats jamais supprimées</b> (identité, casier judiciaire), alors que la règle notée est de 2 ans. C'est prévu dans <code>A_VOIR_PLUS_TARD.md</code>, mais pas codé.</td><td>Coder la purge avant d'accumuler des pièces réelles.</td></tr>
+<tr><td class="n">8</td><td><b><code>main</code> en retard de 21 commits et de 5 migrations.</b> D'après <code>CLAUDE.md</code>, ces migrations sont déjà en base : déployer <code>main</code> donnerait un code en retard sur la base.</td><td>Fusionner la branche à jour avant tout déploiement.</td></tr>
+<tr><td class="n">9</td><td><b>Mise en ligne non préparée.</b> Le dépôt n'a ni script de construction, ni déploiement AWS, ni tests automatiques sur GitHub. L'adresse de l'API est vide dans les pages.</td><td>Préparer la construction, le déploiement et les tests à chaque envoi.</td></tr></table>
+
+<h2>4. Dette, sans urgence</h2>
+<table><tr><th></th><th>Constat</th><th>Correction proposée</th></tr>
+<tr><td class="n">10</td><td>15 clés étrangères sans index, dont <code>offres.entreprise_id</code>.</td><td>Ajouter les index utiles aux écrans avant la montée en charge.</td></tr>
+<tr><td class="n">11</td><td><code>CLAUDE.md</code> pèse 50 Ko et se charge à chaque session, ce qui consomme des tokens. Les anciens <code>CLAUDE_2</code> à <code>CLAUDE_10</code> ajoutent 312 Ko au dépôt.</td><td>Alléger le premier et archiver les anciens.</td></tr>
+<tr><td class="n">12</td><td>8 branches déjà fusionnées dans <code>main</code>.</td><td>Les supprimer, avec votre accord.</td></tr></table>
+
+<h2>5. Ordre des corrections</h2>
+<ol><li>Points 1 à 4, avec un test écrit d'abord pour chacun. Toute migration vous est soumise avant envoi en base.</li>
+<li>Points 5 à 7.</li><li>Fusion dans <code>main</code>, puis préparation de la mise en ligne (points 8 et 9).</li>
+<li>Plans du 25 décembre : agents, tables et matching.</li></ol>
+
+<h2>6. Décisions attendues du fondateur</h2>
+<ol><li>Un même IFU peut-il servir à plusieurs comptes, par exemple pour deux recruteurs d'une même société ? Sinon, le doublon sera bloqué.</li>
+<li>Le second paiement d'une même commande devient-il un avoir automatique, comme les autres anomalies (DT-021) ?</li></ol>
+
+<h2 style="break-before:page;margin-top:0">7. Méthode et limites</h2>
+<p><b>Skills utilisés :</b> <code>finecomb</code> pour la sécurité, <code>supabase-postgres-best-practices</code> pour la base, <code>code-review</code> et <code>tech-debt</code> pour la qualité, <code>verification-before-completion</code> pour le contrôle des constats.</p>
+<p><b>Contrôle de l'exécution :</b> les points 1 à 4 ont été rejoués sur une base locale avec des données fictives. Les autres viennent de la lecture du code et de l'état du dépôt.</p>
+<p><b>Non contrôlé :</b></p>
+<ul><li>la base Supabase en ligne, le vrai PayDunya, WhatsApp et les sites fiscaux officiels ;</li><li>l'affichage sur téléphone ;</li><li>la liste <code>finecomb</code> complète : l'audit s'est limité aux accès, au paiement, à l'anonymat, aux données personnelles et à la base. Il ne remplace pas la revue de sécurité complète prévue en fin de projet.</li></ul>
+</body></html>

@@ -159,5 +159,6 @@ Accord de Patrick demandé pour : une règle métier, une dépense, un envoi dan
 |---|---|
 | Corrections de l'audit du 25/12 | Fait, migration à envoyer |
 | T1 : métiers et diplômes | Fait, liste à relire |
-| Lot 1 : socle | Prêt à démarrer |
+| Étude des plateformes pilotées par l'IA | Fait, huit décisions inscrites au plan |
+| Lot 1 : socle | Prêt à démarrer, attend le « go » |
 | Lots 2 à 6 | À faire |

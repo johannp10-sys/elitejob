@@ -1,0 +1,14 @@
+import { creerBaseDeTest, insererCandidat } from '/home/claude/elitejob/src/test-support/base-de-test.ts';
+const db:any=await creerBaseDeTest(); const un=async(s:string,p:any[]=[])=>(await db.query(s,p)).rows[0]?.v;
+await db.query(`insert into agregateurs (code,nom,mode,actif) values ('agg','T','reel',true)`);
+await db.query(`insert into agregateurs_pays (agregateur,pays) select 'agg',code from pays`);
+const c=await insererCandidat(db,9100); await db.query(`update candidats set consentement_non_remboursement=true,pays_residence_declare='SN' where id=$1`,[c]);
+const cmd=(p:string)=>un(`select fn_creer_commande($1,null,$2::jsonb,null) as v`,[c,JSON.stringify([{produit:p}])]);
+const pay=async(id:string)=>{const x=(await db.query('select reference_paiement r,montant_total m from commandes where id=$1',[id])).rows[0];return un(`select fn_confirmer_paiement('agg',$1,'reussi',$2,'XOF','wave') as v`,[x.r,Number(x.m)]);};
+const bronze=await cmd('bronze'), or1=await cmd('or'), or2=await cmd('or');
+console.log('paie Or ->',await pay(or1),'palier',await un('select palier_paye as v from candidats where id=$1',[c]));
+for(const p of ['bronze','argent','or','diamant']) console.log('nouvelle commande',p,'->',await cmd(p).then(()=>'ACCEPTEE',(e:any)=>'refus : '+e.message));
+console.log('anciennes commandes encore ouvertes ->',(await db.query(`select t.produit,c.statut from commandes c join transactions t on t.commande_id=c.id where c.id in ($1,$2)`,[bronze,or2])).rows);
+console.log('paie ancienne Bronze ->',await pay(bronze),'| paie ancienne Or ->',await pay(or2));
+console.log('anomalies',(await db.query('select nature from anomalies_paiement')).rows,'avoirs',(await db.query('select montant,motif from avoirs')).rows.length);
+await db.close();

@@ -1,0 +1,255 @@
+# liste|code|nom|autres noms|niveau|pays
+cadre|cabinet|Cabinet|
+cadre|societe_specialisee|Société de services spécialisée|
+cadre|entreprise|Entreprise|
+cadre|ong|ONG|Organisation non gouvernementale;NGO;Association
+cadre|administration|Administration publique|Service public
+cadre|etablissement_public|Établissement public|
+cadre|etablissement_prive|Établissement privé|
+diplome|sans_diplome|Sans diplôme|Aucun diplôme;Niveau primaire;Niveau CEPE;Niveau CFEE|primaire
+diplome|cepe|CEPE|Certificat d'études primaires élémentaires;Certificat d'études primaires|primaire|CI
+diplome|cfee|CFEE|Certificat de fin d'études élémentaires|primaire|SN
+diplome|bepc|BEPC|Brevet d'études du premier cycle;Niveau BEPC;Niveau troisième;Qualification avant bac;Avant bac|bepc|CI
+diplome|bfem|BFEM|Brevet de fin d'études moyennes|bepc|SN
+diplome|cap|CAP|Certificat d'aptitude professionnelle|bepc
+diplome|cap_pedagogique|CAP pédagogique (enseignement, niveau à préciser)|CAP pédagogique;Certificat d'aptitude pédagogique;Certificat d'aptitude pédagogique CAP;CEAP;Certificat élémentaire d'aptitude pédagogique;CAP instituteur;CAP enseignement|
+diplome|bac|BAC|Baccalauréat;Niveau BAC;Niveau terminale;Terminale;BAC professionnel;BAC technique|bac
+diplome|bep|BEP|Brevet d'études professionnelles|bac
+diplome|bt|BT|Brevet de technicien|bac
+diplome|bac_1|BAC+1|Bac plus 1;Licence 1;L1;1ère année de licence;Première année de licence|bac1
+diplome|bac_2|BAC+2|Bac plus 2;Licence 2;L2;2ème année de licence;Deuxième année de licence;DEUG;Diplôme d'études universitaires générales|bac2
+diplome|bts|BTS|Brevet de technicien supérieur|bac2
+diplome|dut|DUT|Diplôme universitaire de technologie|bac2
+diplome|dts|DTS|Diplôme de technicien supérieur|bac2
+diplome|bac_3|BAC+3|Bac plus 3;Bachelor|bac3
+diplome|licence|Licence|Licence professionnelle;Licence 3;L3;3ème année de licence|bac3
+diplome|ingenieur_travaux|Ingénieur des travaux|Diplôme d'ingénieur des travaux;Ingénieure des travaux|bac3
+diplome|bac_4|BAC+4|Bac plus 4|bac4
+diplome|maitrise|Maîtrise||bac4
+diplome|master_1|Master I|Master 1;M1;1ère année de master;Première année de master|bac4
+diplome|bac_5|BAC+5|Bac plus 5|bac5
+diplome|master_2|Master II|Master 2;M2;2ème année de master;Master;Master professionnel;Master recherche|bac5
+diplome|dess|DESS|Diplôme d'études supérieures spécialisées|bac5
+diplome|dea|DEA|Diplôme d'études approfondies|bac5
+diplome|ingenieur_conception|Ingénieur de conception|Diplôme d'ingénieur de conception;Ingénieure de conception;DIC|bac5
+diplome|doctorat|Doctorat|PhD;Doctorat d'État;Diplôme d'État de docteur en médecine;Docteur en médecine;Docteur en pharmacie;Ph.D.;Doctorat unique|doctorat
+diplome|ingenieur_a_preciser|Ingénieur (travaux ou conception, à préciser)|Ingénieur;Ingénieure;Diplôme d'ingénieur;Ingénieur d'État;Ingénieur des travaux publics|
+specialite|comptabilite|Comptabilité|Comptabilité gestion;Comptabilité et gestion;Finance comptabilité;Comptabilité finance;Accounting
+specialite|finance|Finance|Finance d'entreprise;Banque finance
+specialite|banque_assurance|Banque et assurance|Banque;Assurance
+specialite|audit|Audit et contrôle de gestion|Audit;Contrôle de gestion
+specialite|gestion|Gestion des entreprises|Gestion;Administration des entreprises;Management;Business administration
+specialite|gestion_commerciale|Gestion commerciale|Commerce;Action commerciale;Techniques de commercialisation
+specialite|marketing|Marketing|Marketing communication
+specialite|ressources_humaines|Ressources humaines|Gestion des ressources humaines;GRH;RH;Human resources
+specialite|droit|Droit|Droit privé;Droit public;Droit des affaires;Sciences juridiques;Law
+specialite|economie|Économie|Sciences économiques;Economics
+specialite|informatique|Informatique|Génie logiciel;Informatique de gestion;Computer science
+specialite|reseaux_telecom|Réseaux et télécommunications|Réseaux et télécoms;Télécommunications
+specialite|statistique|Statistique|Statistiques;Statistics
+specialite|genie_civil|Génie civil|Bâtiment;Travaux publics;Bâtiment et travaux publics;BTP;Civil engineering
+specialite|architecture|Architecture|Urbanisme
+specialite|topographie|Topographie|Géomatique
+specialite|electricite|Électricité|Électrotechnique;Génie électrique;Électronique;Electrical engineering
+specialite|electromecanique|Électromécanique|Maintenance industrielle;Mécatronique
+specialite|mecanique|Mécanique|Génie mécanique;Mécanique automobile;Mechanical engineering
+specialite|froid_climatisation|Froid et climatisation|Génie frigorifique;Froid
+specialite|energies_renouvelables|Énergies renouvelables|Énergie solaire
+specialite|mines_geologie|Mines et géologie|Mines;Géologie;Géosciences
+specialite|petrole_gaz|Pétrole et gaz|Génie pétrolier
+specialite|qhse|Qualité, hygiène, sécurité, environnement|QHSE;HSE
+specialite|logistique_transport|Logistique et transport|Logistique;Transport logistique;Transit
+specialite|agronomie|Agronomie|Agriculture;Sciences agronomiques
+specialite|elevage|Élevage et santé animale|Élevage;Zootechnie
+specialite|agroalimentaire|Agroalimentaire|Industries alimentaires;Technologie alimentaire
+specialite|environnement|Environnement|Sciences de l'environnement;Gestion de l'environnement
+specialite|eau_assainissement|Eau et assainissement|Hydraulique;Hydrologie
+specialite|sante|Santé|Santé publique;Public health
+specialite|medecine|Médecine|
+specialite|pharmacie|Pharmacie|
+specialite|soins_infirmiers|Soins infirmiers|Sciences infirmières
+specialite|biologie|Biologie|Biochimie;Analyses biomédicales
+specialite|education|Sciences de l'éducation|Pédagogie;Enseignement
+specialite|communication|Communication|Journalisme;Sciences de l'information et de la communication
+specialite|secretariat|Secrétariat|Secrétariat bureautique;Assistanat de direction
+specialite|hotellerie_tourisme|Hôtellerie et tourisme|Hôtellerie;Tourisme;Restauration
+specialite|sociologie|Sociologie|Sciences sociales;Anthropologie
+specialite|gestion_projets|Gestion de projets|Management de projet;Project management
+specialite|langues|Langues et lettres|Lettres modernes;Anglais;Langues étrangères appliquées;LEA
+specialite|soudure|Soudure et chaudronnerie|Soudure;Structures métalliques
+specialite|couture|Couture et stylisme|Couture;Stylisme;Modélisme
+competence|excel|Excel|MS Excel;Microsoft Excel
+competence|word|Word|MS Word;Microsoft Word
+competence|powerpoint|PowerPoint|MS PowerPoint;Microsoft PowerPoint
+competence|pack_office|Pack Office|Microsoft Office;MS Office;Suite Office;Bureautique
+competence|outlook|Outlook|Microsoft Outlook;MS Outlook
+competence|google_workspace|Google Workspace|G Suite;Google Suite
+competence|sage|Sage|Sage Comptabilité;Sage SAARI;Sage 100;SAARI
+competence|sage_paie|Sage Paie|Sage Paie et RH
+competence|sap|SAP|SAP ERP
+competence|odoo|Odoo|Odoo ERP
+competence|quickbooks|QuickBooks|
+competence|syscohada|SYSCOHADA|SYSCOHADA révisé;Comptabilité OHADA;Normes OHADA
+competence|sycebnl|SYCEBNL|Comptabilité des ONG;Comptabilité des entités à but non lucratif
+competence|ifrs|Normes IFRS|IFRS
+competence|fiscalite|Fiscalité|Déclarations fiscales;Fiscalité des entreprises;Tax
+competence|audit|Audit|Audit interne;Audit comptable
+competence|controle_interne|Contrôle interne|Internal control
+competence|tresorerie|Gestion de trésorerie|Trésorerie;Cash management
+competence|rapprochement_bancaire|Rapprochement bancaire|Bank reconciliation
+competence|etats_financiers|États financiers|Élaboration des états financiers;Financial statements
+competence|budget|Gestion budgétaire|Élaboration de budget;Suivi budgétaire;Budgeting
+competence|analyse_financiere|Analyse financière|Financial analysis
+competence|paie|Gestion de la paie|Paie;Payroll
+competence|facturation|Facturation|Invoicing
+competence|recouvrement|Recouvrement|Recouvrement de créances;Debt collection
+competence|recrutement|Recrutement|Recruitment
+competence|administration_personnel|Administration du personnel|Gestion du personnel;Personnel administration
+competence|droit_ohada|Droit OHADA|Droit des affaires OHADA
+competence|droit_travail|Droit du travail|Labour law
+competence|redaction_contrats|Rédaction de contrats|Contract drafting
+competence|contentieux|Contentieux|Gestion des litiges;Litigation
+competence|gestion_projet|Gestion de projet|Project management;Conduite de projet
+competence|ms_project|MS Project|Microsoft Project
+competence|suivi_evaluation|Suivi-évaluation|Monitoring and evaluation;M&E
+competence|passation_marches|Passation des marchés|Procurement
+competence|kobotoolbox|KoboToolbox|Kobo;KoboCollect
+competence|redaction_rapports|Rédaction de rapports|Reporting;Report writing
+competence|gestion_stocks|Gestion des stocks|Gestion de stock;Stock management;Inventory management
+competence|gestion_entrepot|Gestion d'entrepôt|Warehouse management
+competence|dedouanement|Dédouanement|Procédures douanières;Customs clearance
+competence|incoterms|Incoterms|
+competence|sydonia|SYDONIA|SYDONIA World;ASYCUDA
+competence|achats|Achats|Purchasing;Approvisionnement
+competence|prospection|Prospection commerciale|Prospection
+competence|negociation|Négociation|Négociation commerciale;Negotiation
+competence|service_client|Service client|Relation client;Customer service
+competence|crm|CRM|Gestion de la relation client
+competence|marketing_digital|Marketing digital|Digital marketing;Marketing numérique
+competence|referencement|Référencement web|SEO
+competence|photoshop|Photoshop|Adobe Photoshop
+competence|illustrator|Illustrator|Adobe Illustrator
+competence|indesign|InDesign|Adobe InDesign
+competence|canva|Canva|
+competence|montage_video|Montage vidéo|Adobe Premiere;Premiere Pro;Video editing
+competence|python|Python|
+competence|java|Java|
+competence|javascript|JavaScript|JS
+competence|typescript|TypeScript|
+competence|php|PHP|
+competence|c++|C++|
+competence|c#|C#|C Sharp
+competence|dotnet|.NET|Dot net;ASP.NET
+competence|react|React|React.js;ReactJS
+competence|angular|Angular|
+competence|nodejs|Node.js|NodeJS
+competence|laravel|Laravel|
+competence|wordpress|WordPress|
+competence|html_css|HTML et CSS|HTML/CSS;HTML;CSS
+competence|sql|SQL|
+competence|mysql|MySQL|
+competence|postgresql|PostgreSQL|Postgres
+competence|oracle|Oracle Database|Oracle
+competence|power_bi|Power BI|Microsoft Power BI
+competence|spss|SPSS|
+competence|stata|Stata|
+competence|r|R|Langage R
+competence|linux|Linux|
+competence|windows_server|Windows Server|
+competence|reseaux_cisco|Réseaux Cisco|Cisco
+competence|securite_informatique|Sécurité informatique|Cybersécurité;Cybersecurity
+competence|maintenance_informatique|Maintenance informatique|Dépannage informatique
+competence|aws|Amazon Web Services|AWS
+competence|azure|Microsoft Azure|Azure
+competence|fibre_optique|Fibre optique|Raccordement fibre optique;Fiber optics
+competence|autocad|AutoCAD|
+competence|revit|Revit|Autodesk Revit
+competence|archicad|ArchiCAD|
+competence|covadis|Covadis|
+competence|robot_structural|Robot Structural Analysis|Robot structural
+competence|sig|Systèmes d'information géographique|SIG;GIS
+competence|arcgis|ArcGIS|
+competence|qgis|QGIS|
+competence|metre|Métré|Devis quantitatif;Quantity surveying
+competence|lecture_plans|Lecture de plans|Blueprint reading
+competence|suivi_chantier|Suivi de chantier|Site supervision
+competence|soudure_arc|Soudure à l'arc|Soudage à l'arc;Arc welding;SMAW
+competence|soudure_tig|Soudure TIG|TIG;GTAW
+competence|soudure_mig_mag|Soudure MIG/MAG|MIG;MIG MAG;GMAW
+competence|hydraulique|Hydraulique|Systèmes hydrauliques;Hydraulics
+competence|pneumatique|Pneumatique|Pneumatics
+competence|diagnostic_electronique|Diagnostic électronique|Diagnostic automobile;Valise de diagnostic
+competence|moteurs_diesel|Moteurs diesel|Diesel engines
+competence|cablage_electrique|Câblage électrique|Installation électrique;Electrical wiring
+competence|automatismes|Automatismes industriels|Automatisme;Automates programmables;PLC
+competence|installation_solaire|Installation solaire|Installation photovoltaïque
+competence|froid|Installation de climatisation|Entretien de climatiseurs
+competence|gmao|GMAO|Maintenance assistée par ordinateur;CMMS
+competence|maintenance_preventive|Maintenance préventive|Preventive maintenance
+competence|hse|Hygiène, sécurité, environnement|HSE;QHSE
+competence|haccp|HACCP|
+competence|management_qualite|Management de la qualité|Gestion de la qualité;Quality management
+competence|iso_9001|ISO 9001|Norme ISO 9001
+competence|iso_14001|ISO 14001|
+competence|iso_45001|ISO 45001|
+competence|encadrement|Encadrement d'équipe|Management d'équipe;Gestion d'équipe;Team management
+competence|formation|Animation de formations|Formation;Training
+competence|soins_infirmiers|Soins infirmiers|Nursing care
+competence|vaccination|Vaccination|
+competence|irrigation|Irrigation|
+certificat|bosiet|BOSIET|Basic Offshore Safety Induction and Emergency Training
+certificat|huet|HUET|Helicopter Underwater Escape Training
+certificat|h2s|H2S|Formation H2S;H2S awareness;Certificat H2S
+certificat|habilitation_electrique|Habilitation électrique|Habilitations électriques
+certificat|caces|CACES|Certificat d'aptitude à la conduite en sécurité
+certificat|travail_hauteur|Travail en hauteur|Working at height
+certificat|secourisme|Secourisme|Premiers secours;Sauveteur secouriste du travail;First aid
+certificat|nebosh|NEBOSH|NEBOSH IGC
+certificat|iosh|IOSH|IOSH Managing Safely
+certificat|soudeur_qualifie|Qualification de soudeur|Licence de soudeur;Welder certification
+certificat|pmp|PMP|Project Management Professional
+certificat|prince2|PRINCE2|
+certificat|itil|ITIL|
+certificat|ccna|CCNA|Cisco CCNA
+certificat|ccnp|CCNP|Cisco CCNP
+certificat|toeic|TOEIC|
+certificat|toefl|TOEFL|
+certificat|ielts|IELTS|
+certificat|delf|DELF|
+certificat|dalf|DALF|
+certificat|auditeur_iso|Auditeur ISO|Lead auditor;ISO lead auditor
+langue|francais|Français|French
+langue|anglais|Anglais|English
+langue|wolof|Wolof|Ouolof
+langue|pulaar|Pulaar|Peul;Peulh;Fulfulde;Poular
+langue|serere|Sérère|Serer
+langue|diola|Diola|Jola
+langue|mandingue|Mandingue|Mandinka;Malinké
+langue|soninke|Soninké|
+langue|dioula|Dioula|Jula
+langue|baoule|Baoulé|
+langue|bete|Bété|
+langue|senoufo|Sénoufo|
+langue|agni|Agni|
+langue|attie|Attié|
+langue|bambara|Bambara|Bamanankan
+langue|moore|Mooré|Moré;Mossi
+langue|haoussa|Haoussa|Hausa
+langue|zarma|Zarma|Djerma
+langue|tamasheq|Tamasheq|Touareg
+langue|arabe|Arabe|Arabic
+langue|espagnol|Espagnol|Spanish
+langue|portugais|Portugais|Portuguese
+langue|allemand|Allemand|German
+langue|italien|Italien|Italian
+langue|chinois|Chinois|Mandarin;Chinese
+niveau_langue|notions|Notions|Débutant;Scolaire;Basic
+niveau_langue|intermediaire|Intermédiaire|Moyen;Intermediate
+niveau_langue|bon_niveau|Bon niveau|Bien;Bon;Good
+niveau_langue|courant|Courant|Couramment;Bilingue;Lu, écrit, parlé;Fluent
+niveau_langue|maternelle|Langue maternelle|Maternelle;Native
+permis|a|Permis A|A;Permis moto;Permis de conduire A
+permis|b|Permis B|B;Permis véhicule léger;Permis de conduire B
+permis|c|Permis C|C;Permis poids lourd;Permis de conduire C
+permis|d|Permis D|D;Permis transport en commun;Permis de conduire D
+permis|e|Permis E|E;Permis remorque;Permis de conduire E

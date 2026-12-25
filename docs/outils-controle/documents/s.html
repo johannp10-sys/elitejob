@@ -1,0 +1,71 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Elite Job – Annexe Supabase de l'audit du 25 décembre 2026</title><style>
+@page{size:A4;margin:20mm 18mm 20mm}
+*{box-sizing:border-box}body{font:11pt/1.5 Inter,sans-serif;color:#1b2733;margin:0}
+h1{font-size:25pt;line-height:1.2;color:#0a1929;margin:0 0 4px}h2{font-size:15pt;color:#0a1929;margin:26px 0 8px;break-after:avoid}
+h3{font-size:11.5pt;color:#0a1929;margin:0 0 5px}p{margin:0 0 8px}
+.tete{border-bottom:3px solid #BD9450;padding-bottom:14px;margin-bottom:18px}.tete p{color:#4a5a69;margin:0}
+.verdict{background:#f6f1e7;padding:14px 16px;margin:0 0 14px}.verdict p:last-child{margin:0}
+table{width:100%;border-collapse:collapse;margin:6px 0 14px;font-size:10pt;line-height:1.4}
+th{text-align:left;background:#0a1929;color:#fff;font-weight:600;padding:6px 8px}td{padding:6px 8px;border-bottom:1px solid #d5dbe1;vertical-align:top}tr{break-inside:avoid}
+td.n{width:28px;font-weight:600}.d{break-inside:avoid;margin:0 0 16px;padding-top:10px;border-top:1px solid #d5dbe1}
+.d p{margin:0 0 5px}b{font-weight:600;color:#0a1929}code{font:9.3pt 'DejaVu Sans Mono',monospace;overflow-wrap:anywhere}
+ol,ul{margin:0 0 10px;padding-left:20px}li{margin-bottom:4px}
+</style></head><body><div class="tete"><h1>Annexe Supabase</h1><p>Rapport d'audit Elite Job · 25 décembre 2026<br>Projet Supabase «&nbsp;Elite Job&nbsp;» (gksmswmadsuxcznapwbh, eu-west-1), comparé à la version ea29f173 du dépôt</p></div>
+<div class="verdict"><p><b>La base en ligne est saine et identique au code de GitHub.</b></p><p>Elle ne contient encore aucun client. Cinq réglages restent à faire avant l'ouverture, et trois des quatre défauts prioritaires de l'audit existent aussi dans cette base.</p></div>
+<p>Contrôle fait en lecture seule : rien n'a été modifié. Seuls la structure, les réglages, les prix et des nombres de lignes ont été lus, aucune donnée personnelle.</p>
+
+<h2>1. État du projet</h2>
+<table><tr><th>Élément</th><th>Constat</th></tr>
+<tr><td>Projet</td><td>Actif, PostgreSQL 17, 17 Mo, aucune alerte de santé</td></tr>
+<tr><td>Migrations</td><td>44 en base, aucune en attente par rapport à la branche <code>claude/project-thread-sn3aa8</code>. <code>main</code> n'en a que 39.</td></tr>
+<tr><td>Données</td><td>0 candidat, 0 entreprise, 0 commande, 0 fichier déposé</td></tr>
+<tr><td>Fonctions Edge</td><td>Aucune ; l'API est prévue sur AWS Lambda</td></tr></table>
+
+<h2>2. Conformité avec GitHub</h2>
+<p>Les 44 migrations ont été rejouées dans une base locale, puis chaque élément a été comparé à la base en ligne.</p>
+<table><tr><th>Élément</th><th>En ligne</th><th>Dépôt</th><th>Écart</th></tr>
+<tr><td>Tables et vues (colonnes)</td><td>81</td><td>81</td><td>Aucun</td></tr>
+<tr><td>Fonctions</td><td>243</td><td>243</td><td>2, sans effet</td></tr>
+<tr><td>Contraintes</td><td>503</td><td>503</td><td>Aucun</td></tr>
+<tr><td>Déclencheurs</td><td>116</td><td>116</td><td>Aucun</td></tr>
+<tr><td>Index</td><td>237</td><td>237</td><td>Aucun</td></tr></table>
+<p>Les deux fonctions, <code>fn_verifier_code_connexion</code> et <code>fn_bilan_campagne</code>, diffèrent seulement par une ligne de commentaire absente en ligne.</p>
+
+<h2>3. Sécurité</h2>
+<table><tr><th>Contrôle</th><th>Résultat</th></tr>
+<tr><td>Protection des tables (RLS)</td><td>Active sur les 78 tables</td></tr>
+<tr><td>Accès des rôles publics (<code>anon</code>, <code>authenticated</code>)</td><td>Aucune table, aucune fonction, aucun accès au schéma <code>juridique</code></td></tr>
+<tr><td>Fonctions à droits élevés (<code>SECURITY DEFINER</code>)</td><td>Aucune</td></tr>
+<tr><td>Alerte Supabase «&nbsp;RLS sans policy&nbsp;»</td><td>78 tables, niveau information. C'est voulu : seul le serveur accède à la base, avec sa clé de service.</td></tr>
+<tr><td>Espace de stockage des pièces</td><td>Pas encore créé. Le code le crée en privé au premier usage et refuse d'écrire s'il est public.</td></tr></table>
+<p>La clé de service donne accès à toute la base. Elle doit rester uniquement sur le serveur, jamais dans une page web ni dans GitHub.</p>
+
+<h2>4. Prix</h2>
+<p>Les prix en base correspondent à <code>GRILLE_TARIFAIRE_A_VALIDER.md</code> : paliers des candidats, certification, services, 5 abonnements avec leurs quotas, révélation et 10 tranches d'analyse multi-CV. <code>CLAUDE.md</code> indique encore que la grille est vide : cette mention est à corriger.</p>
+
+<h2>5. Réglages à faire avant l'ouverture</h2>
+<table><tr><th></th><th>Constat</th><th>Conséquence</th><th>À faire</th></tr>
+<tr><td class="n">1</td><td>Aucune version des CGU publiée</td><td>Aucune inscription possible</td><td>Valider puis publier les CGU des pays de lancement</td></tr>
+<tr><td class="n">2</td><td>PayDunya non enregistré ; seul l'agrégateur de démonstration existe, désactivé</td><td>Aucun paiement possible</td><td>L'enregistrer et le relier aux pays, après correction du double paiement</td></tr>
+<tr><td class="n">3</td><td>Application d'authentification non activée pour le seul membre de l'équipe</td><td>Qui accède à sa boîte email peut l'activer à sa place</td><td>L'activer dès la mise en ligne de la console</td></tr>
+<tr><td class="n">4</td><td>Aucune fiche d'aide</td><td>L'aide en ligne n'a rien à répondre</td><td>Valider puis enregistrer les fiches</td></tr>
+<tr><td class="n">5</td><td>Les 5 pays sont à l'état «&nbsp;ouvert&nbsp;»</td><td>Mali, Burkina Faso et Niger seront vendables dès qu'un agrégateur leur sera relié</td><td>Décision du fondateur (section 8)</td></tr></table>
+
+<h2>6. Lien avec les défauts de l'audit</h2>
+<table><tr><th></th><th>Défaut</th><th>Dans la base en ligne</th></tr>
+<tr><td class="n">1</td><td>Double paiement sans trace</td><td>Présent : <code>fn_confirmer_paiement_base</code> est identique à celle testée</td></tr>
+<tr><td class="n">2</td><td>Essais illimités à la console</td><td>Le défaut est dans l'API. La base ne garde aucun compteur d'essais.</td></tr>
+<tr><td class="n">3</td><td>Révélation par une entreprise non certifiée</td><td>Présent : <code>fn_reveler_profil_quota</code> est identique à celle testée</td></tr>
+<tr><td class="n">4</td><td>Même IFU pour plusieurs comptes</td><td>Présent : aucune contrainte d'unicité. Aucun doublon aujourd'hui, la base étant vide.</td></tr></table>
+<p>Ces défauts n'ont pas été rejoués en ligne, pour ne rien y écrire. Aucun client n'est touché : ils peuvent être corrigés sans reprise de données.</p>
+
+<h2>7. Performance</h2>
+<ol><li><b>15 clés étrangères sans index</b>, confirmées par Supabase. Priorité à <code>offres.entreprise_id</code> et <code>analyses_multi_cv.recruteur_id</code>, liées aux écrans du recruteur.</li>
+<li><b>118 index signalés comme inutilisés.</b> C'est normal sur une base vide : ne rien supprimer avant un usage réel.</li></ol>
+
+<h2>8. Décision attendue du fondateur</h2>
+<p>Faut-il fermer le Mali, le Burkina Faso et le Niger à la vente jusqu'à leur lancement ? Le démarrage est prévu au Sénégal et en Côte d'Ivoire. Les deux décisions du rapport principal (IFU partagé, second paiement) restent aussi à prendre.</p>
+
+<h2>9. Méthode et limites</h2>
+<p><b>Skills utilisés :</b> <code>supabase</code>, <code>supabase-postgres-best-practices</code>, <code>verification-before-completion</code> et <code>pdf</code>.</p>
+<p><b>Non contrôlé :</b> les sauvegardes, les réglages et les accès du compte Supabase, la clé de service, et les sites fiscaux officiels enregistrés en base.</p></body></html>

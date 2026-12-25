@@ -1,0 +1,147 @@
+# code|nom|citp|secteurs|types (* = plus riche ; :nom propre)|autres noms
+comptable|Comptable|331|8,7|C*:Cabinet d'expertise comptable;E;O|Comptable général;Accountant;General accountant;Comptable généraliste
+aide_comptable|Aide-comptable|431|8|C*:Cabinet d'expertise comptable;E;O|Assistant comptable;Assistante comptable;Accounting assistant;Assistant accountant
+chef_comptable|Chef comptable|241|8|C*:Cabinet d'expertise comptable;E;O|Chief accountant;Responsable comptable;Cheffe comptable
+expert_comptable|Expert-comptable|241|8|C*:Cabinet d'expertise comptable;E|Chartered accountant;Certified public accountant;Experte comptable
+auditeur|Auditeur|241|8,7|C*:Cabinet d'audit;E:Entreprise (audit interne);O;A|Auditrice;Auditor;Auditeur interne;Auditeur externe;Internal auditor;External auditor
+controleur_gestion|Contrôleur de gestion|241|8,10|C*:Cabinet de conseil;E;O|Contrôleuse de gestion;Management controller;Business controller
+directeur_financier|Directeur administratif et financier|121|8,7|E;O;A|DAF;Directeur financier;Responsable financier;Directrice administrative et financière;Responsable administratif et financier;RAF;Finance manager;Chief financial officer;CFO;Administrative and finance manager
+tresorier|Trésorier|331|8,7|E;O;A|Trésorière;Treasurer
+gestionnaire_compte_bancaire|Gestionnaire de compte bancaire|331|7|E:Banque ou microfinance|Chargé de clientèle bancaire;Conseiller bancaire;Account officer;Gestionnaire de portefeuille clients
+charge_credit|Chargé de crédit|331|7|E:Banque ou microfinance;O|Chargée de crédit;Agent de crédit;Analyste crédit;Credit officer;Loan officer;Credit analyst
+caissier|Caissier|523|12,7|E:Commerce ou banque|Caissière;Cashier;Hôtesse de caisse
+conseiller_assurance|Conseiller en assurance|332|7|C*:Cabinet de courtage;E:Compagnie d'assurance|Conseillère en assurance;Agent d'assurance;Courtier en assurance;Insurance agent;Insurance broker
+chef_agence_bancaire|Chef d'agence bancaire|134|7|E:Banque ou microfinance|Directeur d'agence bancaire;Responsable d'agence bancaire;Bank branch manager
+juriste|Juriste|261|16|C*:Cabinet d'avocats ou de conseil;E|Conseiller juridique;Conseillère juridique;Legal officer;Legal counsel
+avocat|Avocat|261|16|C:Cabinet d'avocats|Avocate;Lawyer;Attorney
+assistant_juridique|Assistant juridique|341|16|C*:Cabinet d'avocats ou de conseil;E|Assistante juridique;Paralegal;Legal assistant
+clerc_notaire|Clerc de notaire|341|16|C:Étude de notaire|Notary clerk
+responsable_rh|Responsable des ressources humaines|121|14|E;O;A|Responsable RH;Directeur des ressources humaines;DRH;Directrice des ressources humaines;RRH;HR manager;Human resources manager
+charge_rh|Chargé des ressources humaines|242|14|C*:Cabinet RH;E;O|Chargé RH;Chargée des ressources humaines;Assistant RH;Assistante RH;Gestionnaire RH;HR officer;HR assistant;Human resources officer
+charge_recrutement|Chargé de recrutement|242|14|C*:Cabinet de recrutement;E;O|Chargée de recrutement;Recruteur;Recruiter;Talent acquisition officer
+gestionnaire_paie|Gestionnaire de paie|431|14,8|C*:Cabinet comptable ou RH;E;O|Payroll officer;Payroll manager;Responsable paie
+assistant_direction|Assistant de direction|334|15|E;O;A|Assistante de direction;Secrétaire de direction;Executive assistant;Executive secretary
+secretaire|Secrétaire|412|15|E;O;A|Secretary;Secrétaire bureautique
+assistant_administratif|Assistant administratif|411|15|E;O;A|Assistante administrative;Agent administratif;Administrative assistant;Admin assistant;Office assistant
+receptionniste|Réceptionniste|422|15,19|E:Hôtel ou entreprise;O|Receptionist;Agent d'accueil;Hôtesse d'accueil;Standardiste
+archiviste|Archiviste documentaliste|262|15|E;O;A|Archiviste;Documentaliste;Archivist
+responsable_administratif|Responsable administratif|121|15|E;O;A|Responsable administrative;Office manager;Administrative manager
+directeur_general|Directeur général|112|25|E;O;A|Directrice générale;DG;General manager;Managing director;Chief executive officer;CEO
+informaticien|Informaticien|351|6|S*:Société informatique;E:Entreprise ou PME;O;A|Informaticienne;IT specialist;IT officer
+developpeur|Développeur informatique|251|6|S*:Société informatique;E:Entreprise ou PME;O;A|Développeuse informatique;Développeur;Programmeur;Développeur web;Développeur full stack;Ingénieur logiciel;Software developer;Software engineer;Web developer;Full stack developer
+administrateur_systemes_reseaux|Administrateur systèmes et réseaux|252|6,5|S*:Société informatique;E:Entreprise ou PME;O;A|Administrateur réseau;Administrateur système;Ingénieur systèmes et réseaux;System administrator;Network administrator;Network engineer
+technicien_informatique|Technicien informatique|351|6|S*:Société informatique;E:Entreprise ou PME;O;A|Technicienne informatique;Technicien de maintenance informatique;Technicien support informatique;Technicien helpdesk;IT technician;IT support;IT support officer
+chef_projet_informatique|Chef de projet informatique|251|6|S*:Société informatique;E:Entreprise ou PME;O;A|Cheffe de projet informatique;Chef de projet digital;IT project manager
+responsable_informatique|Responsable informatique|133|6|S*:Société informatique;E:Entreprise ou PME;O;A|DSI;Directeur des systèmes d'information;Responsable des systèmes d'information;IT manager;Head of IT
+administrateur_bases_donnees|Administrateur de bases de données|252|6|S*:Société informatique;E:Entreprise ou PME;O;A|Database administrator;DBA
+analyste_donnees|Analyste de données|212|6|S*:Société informatique ou d'études;E:Entreprise ou PME;O;A|Data analyst;Data scientist
+specialiste_cybersecurite|Spécialiste en cybersécurité|252|6|S*:Société informatique;E:Entreprise ou PME;A|Spécialiste en sécurité informatique;Cybersecurity analyst;Information security officer;RSSI
+infographiste|Infographiste|216|23,6|S*:Agence de communication;E;O|Graphiste;Designer graphique;Graphic designer
+technicien_telecom|Technicien télécoms|352|5|S*:Sous-traitant télécoms;E:Opérateur télécoms|Technicien en télécommunications;Technicien fibre optique;Telecom technician
+ingenieur_telecom|Ingénieur télécoms|215|5|S*:Sous-traitant télécoms;E:Opérateur télécoms|Ingénieur en télécommunications;Ingénieur réseaux et télécommunications;Telecom engineer;Telecommunications engineer;RF engineer
+electricien|Électricien|741|4,1,24|S*:Société d'électricité;E:Entreprise ou usine|Électricienne;Électricien bâtiment;Électricien industriel;Electrician;Industrial electrician
+electromecanicien|Électromécanicien|741|24,4,10|S*:Société de maintenance;E:Entreprise ou usine|Technicien électromécanicien;Technicien en électromécanique;Electromechanic;Electromechanical technician
+ingenieur_electricien|Ingénieur électricien|215|4|S*:Bureau d'études;E|Ingénieur en génie électrique;Ingénieur électrotechnicien;Electrical engineer
+technicien_solaire|Technicien en énergie solaire|741|4|S*:Société d'installation solaire;E;O|Technicien solaire;Technicien photovoltaïque;Installateur solaire;Solar technician
+frigoriste|Technicien en froid et climatisation|712|24|S*:Société de froid et climatisation;E|Frigoriste;Climaticien;HVAC technician;Refrigeration technician
+ingenieur_genie_civil|Ingénieur en génie civil|214|1|S*:Bureau d'études ou de contrôle;E:Entreprise de construction;O;A|Ingénieur génie civil;Ingénieur civil;Ingénieur BTP;Civil engineer
+conducteur_travaux|Conducteur de travaux|312|1|S*:Bureau d'études ou de contrôle;E:Entreprise de construction|Conductrice de travaux;Construction manager;Site manager
+chef_chantier|Chef de chantier|312|1|E:Entreprise de construction|Cheffe de chantier;Site supervisor;Construction supervisor;Site foreman
+technicien_genie_civil|Technicien en génie civil|311|1|S*:Bureau d'études ou de contrôle;E:Entreprise de construction;A|Technicien génie civil;Technicien BTP;Technicien supérieur en génie civil;Civil engineering technician
+architecte|Architecte|216|1|C*:Cabinet d'architecture;E;A|Architect
+dessinateur_projeteur|Dessinateur projeteur|311|1|S*:Bureau d'études;E|Dessinateur bâtiment;Dessinateur en bâtiment;Dessinateur AutoCAD;Draughtsman;Draftsman;CAD technician
+topographe|Topographe|216|1,2|C*:Cabinet de topographie;E;A|Géomètre;Géomètre topographe;Surveyor;Land surveyor
+metreur|Métreur|311|1|S*:Bureau d'études;E:Entreprise de construction|Métreur vérificateur;Quantity surveyor
+macon|Maçon|711|1|E:Entreprise de construction|Mason;Bricklayer
+coffreur_ferrailleur|Coffreur ferrailleur|711|1|E:Entreprise de construction|Coffreur;Ferrailleur;Steel fixer;Formwork carpenter
+menuisier|Menuisier|711|1|E:Atelier ou entreprise|Menuisier bois;Menuisier aluminium;Carpenter;Joiner
+plombier|Plombier|712|1,24|S*:Société de plomberie;E|Plumber;Plombier sanitaire
+carreleur|Carreleur|712|1|E:Entreprise de construction|Tiler
+peintre_batiment|Peintre en bâtiment|713|1|E:Entreprise de construction|Peintre bâtiment;Building painter
+soudeur|Soudeur|721|10,1,2|S*:Société de soudure ou de maintenance;E:Entreprise ou usine|Welder;Soudeur métallique
+chaudronnier|Chaudronnier|721|10,3|S*:Société de chaudronnerie;E:Entreprise ou usine|Boilermaker;Tôlier chaudronnier
+tourneur_fraiseur|Tourneur fraiseur|722|10|S*:Atelier d'usinage;E:Entreprise ou usine|Tourneur;Fraiseur;Machinist
+geologue|Géologue|211|2|S*:Bureau d'études ou sous-traitant;E:Société minière;A|Geologist
+ingenieur_mines|Ingénieur des mines|214|2|S*:Bureau d'études ou sous-traitant;E:Société minière|Ingénieur minier;Mining engineer
+foreur|Foreur|811|2,3,21|S*:Société de forage;E:Société minière|Opérateur de forage;Driller
+conducteur_engins|Conducteur d'engins|834|2,1|S*:Sous-traitant ou location d'engins;E:Mine ou entreprise de construction|Opérateur d'engins;Conducteur d'engins lourds;Opérateur d'engins lourds;Heavy equipment operator;Excavator operator
+technicien_laboratoire_industriel|Technicien de laboratoire industriel|311|2,10|S*:Laboratoire d'analyses;E:Entreprise ou usine;A|Technicien de laboratoire minier;Technicien de laboratoire géotechnique
+operateur_petrole_gaz|Opérateur pétrole et gaz|313|3|S*:Sous-traitant pétrolier;E:Compagnie pétrolière|Opérateur de production pétrolière;Oil and gas operator;Process operator
+responsable_hse|Responsable HSE|226|2,3,1,10|S*:Cabinet ou bureau de contrôle;E|Responsable QHSE;Superviseur HSE;HSE manager;QHSE manager;HSE supervisor;HSE coordinator
+technicien_hse|Technicien HSE|325|2,3,1,10|S*:Cabinet ou bureau de contrôle;E|Agent HSE;Animateur HSE;HSE officer;Safety officer;HSE technician
+technicien_maintenance|Technicien de maintenance|311|24,10|S*:Société de maintenance;E:Entreprise ou usine|Technicien de maintenance industrielle;Agent de maintenance;Maintenance technician;Industrial maintenance technician
+responsable_maintenance|Responsable maintenance|132|24,10|S*:Société de maintenance;E:Entreprise ou usine|Chef maintenance;Chef de service maintenance;Maintenance manager
+mecanicien_automobile|Mécanicien automobile|723|24,11|S*:Garage ou concession;E:Entreprise (parc interne);O|Mécanicien auto;Technicien en mécanique automobile;Auto mechanic;Car mechanic;Vehicle mechanic
+mecanicien_engins_lourds|Mécanicien d'engins lourds|723|2,1,24|S*:Concession ou société de maintenance;E:Mine ou entreprise de construction|Mécanicien engins lourds;Mécanicien poids lourds;Mécanicien diesel;Heavy equipment mechanic;Heavy duty mechanic;Diesel mechanic
+chef_d_atelier|Chef d'atelier|312|24,10|S*:Garage ou concession;E:Entreprise ou usine|Chef d'atelier mécanique;Workshop manager;Workshop supervisor
+responsable_production|Responsable de production|132|10,9|E:Entreprise ou usine|Directeur de production;Chef de production;Production manager
+operateur_production|Opérateur de production|818|10,9|E:Entreprise ou usine|Agent de production;Ouvrier de production;Opérateur machine;Production operator
+controleur_qualite|Contrôleur qualité|754|10,9|S*:Bureau de contrôle;E:Entreprise ou usine|Contrôleuse qualité;Agent contrôle qualité;Quality controller;Quality control officer
+responsable_qualite|Responsable qualité|132|10,9|S*:Cabinet de conseil qualité;E:Entreprise ou usine|Responsable assurance qualité;Quality manager;Quality assurance manager
+magasinier|Magasinier|432|11,12,10|S*:Société de logistique;E;O|Magasinière;Gestionnaire de stock;Gestionnaire de stocks;Agent de magasin;Storekeeper;Stock keeper;Warehouse keeper;Warehouse clerk
+responsable_logistique|Responsable logistique|132|11,22|S*:Société de logistique ou de transit;E;O|Directeur logistique;Responsable de la chaîne logistique;Logistics manager;Supply chain manager
+logisticien|Logisticien|432|11,22|S*:Société de logistique ou de transit;E;O|Logisticienne;Assistant logistique;Chargé de logistique;Logistician;Logistics officer;Logistics assistant
+acheteur|Acheteur|332|11,12|E;O;A|Acheteuse;Chargé des achats;Buyer;Purchasing officer;Procurement officer
+specialiste_passation_marches|Spécialiste en passation des marchés|242|22,15|C*:Cabinet de conseil;O;A|Chargé de passation des marchés;Procurement specialist
+declarant_douane|Déclarant en douane|333|11|S*:Société de transit;E|Déclarant en douanes;Transitaire;Agent de transit;Customs broker;Customs declarant;Freight forwarder
+chauffeur|Chauffeur|832|11|S:Société de transport;E;O;A|Chauffeur véhicule léger;Conducteur de véhicule léger;Chauffeur livreur;Driver;Delivery driver
+chauffeur_poids_lourd|Chauffeur poids lourd|833|11,2,1|S:Société de transport;E|Conducteur poids lourd;Chauffeur routier;Conducteur de camion;Truck driver;Heavy truck driver
+cariste|Cariste|834|11,10|S:Société de logistique;E:Entreprise ou usine|Conducteur de chariot élévateur;Forklift operator
+gestionnaire_parc_automobile|Gestionnaire de parc automobile|432|11|S*:Société de location ou de transport;E;O|Responsable parc auto;Chef de parc automobile;Fleet manager
+manutentionnaire|Manutentionnaire|933|11|S:Société de logistique;E|Docker;Agent de manutention;Warehouse worker
+commercial|Commercial|332|13|E|Commerciale;Agent commercial;Attaché commercial;Délégué commercial;Sales representative;Sales executive
+assistant_commercial|Assistant commercial|411|13|E|Assistante commerciale;Sales administrator
+technico_commercial|Technico-commercial|243|13|E|Technico-commerciale;Ingénieur commercial;Technical sales representative;Sales engineer
+responsable_commercial|Responsable commercial|122|13|E|Responsable commerciale;Directeur commercial;Directrice commerciale;Chef des ventes;Chef de vente;Sales manager;Commercial manager
+vendeur|Vendeur|522|12|E:Commerce ou boutique|Vendeuse;Shop assistant;Sales assistant;Salesperson
+responsable_magasin|Responsable de magasin|142|12|E:Commerce ou grande surface|Gérant de magasin;Chef de magasin;Directeur de magasin;Store manager;Shop manager
+conseiller_clientele|Conseiller clientèle|422|12,5,7|S*:Centre d'appels;E|Conseillère clientèle;Conseiller client;Chargé de clientèle;Agent service client;Customer service representative;Customer advisor
+teleoperateur|Téléopérateur|422|5,13|S*:Centre d'appels;E|Téléopératrice;Téléconseiller;Télévendeur;Call center agent;Call centre agent
+responsable_marketing|Responsable marketing|122|13|S*:Agence de communication;E;O|Directeur marketing;Marketing manager
+charge_marketing|Chargé de marketing|243|13|S*:Agence de communication;E;O|Chargée de marketing;Assistant marketing;Assistante marketing;Marketing officer;Marketing assistant
+delegue_medical|Délégué médical|243|17,13|S*:Agence de promotion médicale;E:Laboratoire pharmaceutique|Déléguée médicale;Visiteur médical;Medical representative
+charge_communication|Chargé de communication|243|23|S*:Agence de communication;E;O;A|Chargée de communication;Responsable communication;Communication officer;Communications officer
+community_manager|Community manager|243|23,13|S*:Agence de communication;E;O|Gestionnaire de réseaux sociaux;Social media manager
+journaliste|Journaliste|264|23|E:Média|Reporter;Journalist
+traducteur|Traducteur interprète|264|23|S*:Agence de traduction;E;O;A|Traducteur;Traductrice;Interprète;Translator;Interpreter
+infirmier|Infirmier|222|17|P:Hôpital public;V:Clinique privée;O;E:Entreprise (infirmerie)|Infirmière;Infirmier d'État;Infirmière d'État;Infirmier diplômé d'État;Infirmière diplômée d'État;Nurse;Registered nurse
+sage_femme|Sage-femme|222|17|P:Hôpital public;V:Clinique privée;O|Maïeuticien;Midwife
+aide_soignant|Aide-soignant|532|17|P:Hôpital public;V:Clinique privée;O|Aide-soignante;Nurse aide;Nursing assistant
+medecin|Médecin|221|17|P:Hôpital public;V:Clinique privée;O;E:Entreprise (médecine du travail)|Médecin généraliste;Docteur en médecine;Doctor;Physician;General practitioner
+pharmacien|Pharmacien|226|17|P:Hôpital public;V:Officine;E:Laboratoire ou grossiste;O|Pharmacienne;Pharmacist
+auxiliaire_pharmacie|Auxiliaire en pharmacie|321|17|P:Hôpital public;V:Officine|Vendeur en pharmacie;Pharmacy assistant
+technicien_laboratoire_medical|Technicien de laboratoire médical|321|17|P:Hôpital public;V:Clinique ou laboratoire privé;O|Technicien supérieur de laboratoire médical;Technicien d'analyses biomédicales;Medical laboratory technician
+technicien_biomedical|Technicien biomédical|311|17,24|S*:Société de maintenance biomédicale;P:Hôpital public;V:Clinique privée|Biomedical technician
+enseignant_primaire|Enseignant du primaire|234|18|P:École publique;V:École privée;O|Instituteur;Institutrice;Maître d'école;Primary school teacher
+enseignant_secondaire|Professeur du secondaire|233|18|P:Établissement public;V:Établissement privé;O|Professeur de lycée;Professeur de collège;Secondary school teacher
+enseignant_superieur|Enseignant du supérieur|231|18|P:Université publique;V:École ou université privée|Enseignant chercheur;Lecturer;University lecturer
+educateur_prescolaire|Éducateur préscolaire|234|18|P:École publique;V:École privée;O|Éducatrice préscolaire;Monitrice de maternelle;Preschool teacher
+formateur|Formateur|242|18|C*:Cabinet de formation;V:Centre de formation;E;O|Formatrice;Trainer;Training officer
+cuisinier|Cuisinier|512|19|S*:Traiteur ou restauration collective;E:Restaurant ou hôtel|Cuisinière;Cook;Commis de cuisine
+chef_cuisinier|Chef cuisinier|343|19|S*:Traiteur ou restauration collective;E:Restaurant ou hôtel|Chef de cuisine;Cheffe cuisinière;Head chef;Executive chef
+serveur|Serveur|513|19|E:Restaurant ou hôtel|Serveuse;Waiter;Waitress
+gouvernante|Gouvernante d'hôtel|515|19|E:Hôtel|Gouvernante;Housekeeper;Housekeeping supervisor
+directeur_hotel|Directeur d'hôtel|141|19|E:Hôtel|Directrice d'hôtel;Gérant d'hôtel;Hotel manager
+agent_voyages|Agent de voyages|422|19|S:Agence de voyages|Conseiller voyages;Billettiste;Travel agent
+agent_entretien|Agent d'entretien|911|19,15|S:Société de nettoyage;E;O|Technicien de surface;Technicienne de surface;Femme de ménage;Cleaner;Cleaning agent
+agent_securite|Agent de sécurité|541|20|S*:Société de gardiennage;E;O|Agent de gardiennage;Vigile;Gardien;Security guard;Security agent
+responsable_securite|Responsable de la sécurité|121|20|S*:Société de gardiennage;E;O|Chef de sécurité;Superviseur sécurité;Security manager;Security supervisor
+ingenieur_agronome|Ingénieur agronome|213|9|S*:Bureau d'études;E:Exploitation ou agro-industrie;O;A|Agronome;Ingénieur agricole;Agronomist;Agricultural engineer
+technicien_agricole|Technicien agricole|314|9|S*:Bureau d'études;E:Exploitation ou agro-industrie;O;A|Conseiller agricole;Agent technique agricole;Agricultural technician
+technicien_elevage|Technicien en élevage|314|9|E:Exploitation ou agro-industrie;O;A|Technicien d'élevage;Livestock technician
+ouvrier_agricole|Ouvrier agricole|921|9|E:Exploitation ou agro-industrie|Farm worker;Ouvrière agricole
+veterinaire|Vétérinaire|225|9|C*:Cabinet vétérinaire;E:Exploitation ou agro-industrie;O;A|Docteur vétérinaire;Veterinarian
+ingenieur_environnement|Ingénieur en environnement|214|21|S*:Bureau d'études;E;O;A|Environnementaliste;Ingénieur environnement;Environmental engineer
+hydrogeologue|Hydrogéologue|211|21|S*:Bureau d'études;E;O;A|Hydrogeologist
+technicien_eau_assainissement|Technicien eau et assainissement|313|21,22|S*:Bureau d'études ou société de travaux;E;O;A|Technicien assainissement;Technicien WASH;WASH technician;WASH officer
+charge_projet|Chargé de projet|242|22|C*:Bureau d'études ou cabinet;O;E;A|Chargée de projet;Gestionnaire de projet;Chargé de programme;Project officer;Program officer
+chef_projet|Chef de projet|242|22,1|C*:Bureau d'études ou cabinet;O;E;A|Cheffe de projet;Coordinateur de projet;Coordinatrice de projet;Coordonnateur de projet;Project manager;Project coordinator
+charge_suivi_evaluation|Chargé de suivi-évaluation|242|22|C*:Bureau d'études ou cabinet;O;A|Chargée de suivi-évaluation;Responsable suivi-évaluation;Spécialiste en suivi-évaluation;M&E officer;MEAL officer;Monitoring and evaluation officer
+animateur_communautaire|Animateur communautaire|341|22|O;A|Animatrice communautaire;Agent communautaire;Community mobilizer;Community worker
+assistant_social|Assistant social|263|22,17|O;A;E|Assistante sociale;Travailleur social;Social worker
+enqueteur|Enquêteur|422|22,25|C*:Cabinet d'études;O;A|Enquêtrice;Agent de collecte de données;Enumerator;Data collector
+economiste|Économiste|263|22,7|C*:Cabinet de conseil;E;O;A|Economist
+statisticien|Statisticien|212|22,6|C*:Cabinet d'études;E;O;A|Statisticienne;Statistician
+couturier|Couturier|753|10|E:Atelier ou usine|Couturière;Tailleur;Tailor
+coiffeur|Coiffeur|514|25|E:Salon de coiffure|Coiffeuse;Hairdresser
+estheticien|Esthéticien|514|25|E:Institut de beauté|Esthéticienne;Beautician

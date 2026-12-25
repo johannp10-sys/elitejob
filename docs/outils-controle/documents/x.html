@@ -1,0 +1,71 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>Elite Job – Rapport d'exécution des corrections du 25 décembre 2026</title><style>
+@page{size:A4;margin:20mm 18mm 20mm}
+*{box-sizing:border-box}body{font:11pt/1.5 Inter,sans-serif;color:#1b2733;margin:0}
+h1{font-size:25pt;line-height:1.2;color:#0a1929;margin:0 0 4px}h2{font-size:15pt;color:#0a1929;margin:26px 0 8px;break-after:avoid}
+h3{font-size:11.5pt;color:#0a1929;margin:0 0 5px}p{margin:0 0 8px}
+.tete{border-bottom:3px solid #BD9450;padding-bottom:14px;margin-bottom:18px}.tete p{color:#4a5a69;margin:0}
+.verdict{background:#f6f1e7;padding:14px 16px;margin:0 0 14px}.verdict p:last-child{margin:0}
+table{width:100%;border-collapse:collapse;margin:6px 0 14px;font-size:10pt;line-height:1.4}
+th{text-align:left;background:#0a1929;color:#fff;font-weight:600;padding:6px 8px}td{padding:6px 8px;border-bottom:1px solid #d5dbe1;vertical-align:top}tr{break-inside:avoid}
+td.n{width:28px;font-weight:600}.d{break-inside:avoid;margin:0 0 16px;padding-top:10px;border-top:1px solid #d5dbe1}
+.d p{margin:0 0 5px}b{font-weight:600;color:#0a1929}code{font:9.3pt 'DejaVu Sans Mono',monospace;overflow-wrap:anywhere}
+ol,ul{margin:0 0 10px;padding-left:20px}li{margin-bottom:4px}
+</style></head><body><div class="tete"><h1>Rapport d'exécution des corrections</h1><p>Elite Job · 25 décembre 2026 · Branche claude/corrections-audit-2026-12-25</p></div>
+<div class="verdict"><p><b>Les 4 défauts prioritaires de l'audit sont corrigés et contrôlés.</b></p><p>643 tests sur 643 passent, dont 27 nouveaux. Rien n'a été envoyé dans Supabase : une migration attend votre relecture et votre accord.</p></div>
+
+<h2>1. Ce qui a été corrigé</h2>
+<table><tr><th></th><th>Avant</th><th>Maintenant</th></tr>
+<tr><td class="n">1</td><td>Un client pouvait payer deux fois la même commande. Un candidat Or pouvait encore payer une ancienne commande Bronze, Argent ou Or.</td><td><b>Paiement refusé.</b> Une commande n'a qu'une seule page de paiement, même avec plusieurs clics en même temps. Un candidat Or peut seulement passer à Diamant, au prix de la différence.</td></tr>
+<tr><td class="n">2</td><td>Le code de l'application de la console pouvait être essayé sans limite.</td><td><b>5 essais au plus</b>, puis il faut reprendre la connexion depuis le début.</td></tr>
+<tr><td class="n">3</td><td>Une entreprise non certifiée pouvait obtenir le nom, l'email et le téléphone d'un candidat.</td><td><b>Révélation réservée aux entreprises certifiées</b> dont l'IFU est actif, par abonnement comme à l'unité. Les profils déjà révélés restent visibles.</td></tr>
+<tr><td class="n">4</td><td>Un même IFU pouvait certifier plusieurs comptes.</td><td><b>Un IFU, un seul compte</b>, même s'il est écrit autrement. Un numéro envoyé mais non vérifié ne bloque pas son vrai titulaire.</td></tr></table>
+<p>Mali, Burkina Faso et Niger : rien n'a été changé. Aucun prix n'a été modifié.</p>
+
+<h2>2. Défaut trouvé en plus, et corrigé</h2>
+<p>Ce défaut n'était pas dans mon audit. Les refus venus de la base arrivaient au client sous la forme «&nbsp;Service momentanément indisponible&nbsp;», sans la vraie raison. Deux conséquences concrètes :</p>
+<ol><li>la révélation à l'unité hors quota (5 000 F) échouait au lieu d'afficher la facture ;</li><li>un candidat qui s'inscrivait avec un email ou un numéro déjà pris ne voyait pas la raison du refus.</li></ol>
+
+<h2 style="break-before:page;margin-top:0">3. Contrôle du plan</h2>
+<table><tr><th></th><th>Contrôle</th><th>Résultat</th></tr>
+<tr><td class="n">C1</td><td>Candidat Or, nouvelle commande Bronze, Argent, Or</td><td>3 refus</td></tr>
+<tr><td class="n">C2</td><td>Candidat Or, ancienne commande restée ouverte</td><td>Refus, aucune page ouverte</td></tr>
+<tr><td class="n">C3</td><td>Candidat Or, commande Diamant</td><td>Acceptée à 3 000 F (19 900 − 16 900)</td></tr>
+<tr><td class="n">C4</td><td>Deux clics, puis plusieurs clics simultanés</td><td>Une seule page</td></tr>
+<tr><td class="n">C5</td><td>Commande déjà réglée, même si la notification s'est perdue</td><td>Refus, et le paiement perdu est retrouvé</td></tr>
+<tr><td class="n">C6</td><td>Page annulée, expirée ou échouée ; PayDunya en panne</td><td>Nouvelle page ; en panne, aucune seconde page</td></tr>
+<tr><td class="n">C7</td><td>Second encaissement malgré le refus</td><td>Service livré une fois, anomalie et avoir créés une fois</td></tr>
+<tr><td class="n">C8</td><td>Console : 5 codes faux, puis le bon</td><td>Refus ; accepté après une nouvelle connexion</td></tr>
+<tr><td class="n">C9</td><td>Entreprise non certifiée, certification retirée, IFU désactivé</td><td>Aucune identité révélée</td></tr>
+<tr><td class="n">C10</td><td>Entreprise certifiée et ONG certifiée</td><td>Révélation toujours possible</td></tr>
+<tr><td class="n">C11</td><td>Même IFU sur plusieurs comptes</td><td>Un seul compte certifié</td></tr>
+<tr><td class="n">C12</td><td>Mali, Burkina Faso, Niger</td><td>Inchangés</td></tr>
+<tr><td class="n">C13</td><td>Tous les tests, types et règles de code</td><td>643 sur 643, aucune erreur</td></tr>
+<tr><td class="n">C14</td><td>Droits de la base après migration</td><td>78 tables protégées, rien d'ouvert au public</td></tr></table>
+
+<h2>4. Contrôle de la correction elle-même</h2>
+<ol><li><b>Test écrit avant le code.</b> Pour chaque lot, les tests du défaut ont d'abord échoué, puis réussi après la correction.</li>
+<li><b>Sabotage volontaire.</b> J'ai retiré 8 protections, une par une. Les tests ont détecté les 8.</li>
+<li><b>Attaques de l'audit rejouées.</b> La seconde page de paiement n'existe plus et les commandes Bronze, Argent et Or sont refusées.</li>
+<li><b>Vrai PostgreSQL, demandes simultanées.</b> Les 45 migrations y passent.</li></ol>
+<table><tr><th>Essai simultané</th><th>Résultat</th></tr>
+<tr><td>20 certifications avec le même IFU</td><td>1 acceptée, 19 refusées</td></tr>
+<tr><td>20 clics sur «&nbsp;Payer&nbsp;»</td><td>1 page ouverte</td></tr>
+<tr><td>20 notifications pour 2 pages réglées</td><td>1 abonnement, 1 anomalie, 1 avoir</td></tr>
+<tr><td>200 codes essayés à la console</td><td>5 examinés, 195 bloqués</td></tr></table>
+<p><b>Relecture du code :</b> un point trouvé et corrigé. Une panne juste après l'ouverture de la page aurait affiché une erreur au client pour rien.</p>
+<p><b>Tests anciens modifiés :</b> 5 fichiers utilisaient des entreprises non certifiées, et le script de démonstration aussi. Je les ai mises en règle. 3 ajustements techniques suivent les nouvelles fonctions de paiement et de console. Aucune vérification n'a été retirée.</p>
+
+<h2>5. Limites</h2>
+<ol><li><b>Le vrai PayDunya n'a pas été essayé</b> : le compte n'est pas encore branché. À faire avant l'ouverture.</li>
+<li><b>Deux commandes différentes ouvertes en même temps</b> (Bronze et Or, par exemple) peuvent encore être encaissées toutes les deux par PayDunya si leurs pages étaient déjà ouvertes. Le second paiement devient alors un avoir (DT-021).</li>
+<li><b>Un second encaissement dont la notification se perd</b> ne sera vu qu'au rapprochement des comptes.</li>
+<li><b>La règle d'unicité porte sur l'IFU.</b> L'agrément d'une ONG n'a pas ce contrôle.</li>
+<li>Les écrans n'ont pas été revus dans un navigateur : seuls les messages renvoyés par l'API ont changé.</li></ol>
+
+<h2>6. Skills utilisés</h2>
+<p><code>writing-plans</code> pour le plan, <code>test-driven-development</code> pour chaque lot, <code>supabase</code> et <code>supabase-postgres-best-practices</code> pour la migration, <code>code-review</code> pour la relecture, <code>verification-before-completion</code> pour le contrôle final et <code>pdf</code> pour ce rapport.</p>
+
+<h2>7. Suite</h2>
+<ol><li><b>Votre accord pour la migration</b> <code>20261225010000_corrections_audit_20261225.sql</code>. Le nouveau code en a besoin : il ne doit pas être mis en ligne avant elle.</li>
+<li><b>Votre décision :</b> une entreprise non certifiée peut encore acheter un abonnement, alors qu'elle ne peut révéler personne avant sa certification. Faut-il bloquer cet achat ?</li>
+<li>Ensuite : points 5 à 7 de l'audit (limites de l'IA gratuite, limites par adresse IP, suppression des pièces après 2 ans).</li></ol></body></html>
