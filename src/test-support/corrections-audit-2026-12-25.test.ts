@@ -445,6 +445,46 @@ test('34.1 : ancienne commande chez un agrégateur retiré : la nouvelle se paie
   assert.equal(r.statut, 200, r.corps.erreur);
 });
 
+test('Avoir déplacé vers une autre commande, ancienne page payée : service non livré, argent reçu rendu en avoir', async () => {
+  const e = await recruteur('avoir-1@batir.sn');
+  await un('select fn_admin_emettre_avoir((select id from utilisateurs_plateforme limit 1), null, $1, 3000, $2) as v', [e.entrepriseId, 'Avoir de test']);
+  const c1 = await commanderEntreprise(e.entrepriseId, CERTIF);
+  const page = jetonDe((await appel('recruteur', e.recruteurId, 'payer', { commandeId: c1 })).corps.urlPaiement);
+  assert.equal(factureDe(page).montant, 21900);
+  const c2 = await commanderEntreprise(e.entrepriseId, BRONZE); // prend l'avoir
+  await encaisser(page);
+  await encaisser(page);
+  assert.equal(await fournituresDe(e.entrepriseId, 'certif_entreprise'), 0);
+  assert.equal(await un('select fn_certification_entreprise_payee($1) as v', [e.entrepriseId]), false);
+  assert.deepEqual(await anomaliesDe(e.entrepriseId), ['avoir_deja_utilise']);
+  assert.deepEqual(await avoirsDe(e.entrepriseId), [3000, 21900]);
+  const vu = await appel('recruteur', e.recruteurId, 'paiement-verifier', { commandeId: c1 });
+  assert.deepEqual(vu.corps, { statut: 'reussi', renduEnAvoir: 21900 });
+  // La commande qui a pris l'avoir se paie normalement, puis la certification se rachète avec le nouvel avoir.
+  await encaisser(jetonDe((await appel('recruteur', e.recruteurId, 'payer', { commandeId: c2 })).corps.urlPaiement));
+  const c3 = await commanderEntreprise(e.entrepriseId, CERTIF);
+  assert.equal(await nombre('select montant_total as v from commandes where id = $1', [c3]), 3000);
+  await encaisser(jetonDe((await appel('recruteur', e.recruteurId, 'payer', { commandeId: c3 })).corps.urlPaiement));
+  assert.equal(await fournituresDe(e.entrepriseId, 'certif_entreprise'), 1);
+  assert.deepEqual((await appel('recruteur', e.recruteurId, 'paiement-verifier', { commandeId: c3 })).corps, { statut: 'reussi' });
+});
+
+test('Avoir déplacé : dans un panier, seule la ligne que l’avoir payait n’est pas livrée', async () => {
+  const c = await candidat();
+  await un('select fn_admin_emettre_avoir((select id from utilisateurs_plateforme limit 1), $1, null, 1000, $2) as v', [c, 'Avoir de test']);
+  const panier = await un<string>(`select fn_creer_commande($1, null, $2::jsonb) as v`, [c, JSON.stringify([{ produit: 'lettre_motivation' }, { produit: 'mail_recruteur' }])]);
+  const page = jetonDe((await appel('candidat', c, 'payer', { commandeId: panier })).corps.urlPaiement);
+  await commanderCandidat(c, 'cv_personnalise');
+  await encaisser(page);
+  const lignes = (await db.query<{ avoir: string; du: string; livre: boolean }>(
+    `select montant_avoir as avoir, montant_du as du, exists (select 1 from fournitures_service f where f.transaction_id = t.id) as livre
+       from transactions t where commande_id = $1`, [panier])).rows;
+  for (const l of lignes) assert.equal(l.livre, Number(l.avoir) === 0);
+  assert.equal(lignes.filter((l) => l.livre).length, 1);
+  const rendu = lignes.filter((l) => !l.livre).reduce((s, l) => s + Number(l.du) - Number(l.avoir), 0);
+  assert.equal(await nombre(`select sum(montant) as v from avoirs where candidat_id = $1 and origine = 'avoir_deja_utilise'`, [c]), rendu);
+});
+
 test('34.9 : deux paliers identiques d’un candidat : une seule page', async () => {
   const c = await candidat();
   const [c1, c2] = [await commanderCandidat(c, 'bronze'), await commanderCandidat(c, 'bronze')];

@@ -185,6 +185,35 @@ test('#6 : lien imprimé hors des sites officiels ignoré ; pays sans page ni re
   assert.equal(await vide.verifier('NE', '123456', {}), 'sans_service');
 });
 
+test('#6 : lien imprimé : seulement sous une page de vérification connue, jamais une autre page gouvernementale', async () => {
+  const fiche = { trouve: true, numeroAffiche: '00012345X', denomination: 'Bits Genius', actif: true };
+  const services = async () => [
+    { type: 'verification_ifu', domaine: 'dgi.bf', urlVerification: 'https://dgi.bf/verification/verification-ifu' },
+    { type: 'fiscal', domaine: 'esintax.bf', urlVerification: null },
+  ] as Awaited<ReturnType<typeof SERVICES_BF>>;
+  const essayer = async (lien: string, redirection?: string) => {
+    const vus: string[] = [];
+    const v = creerVerificateurIfuOfficiel({
+      services, recherche: null, routeur: creerRouteurDeTest([fiche]).deps,
+      // Seule la page du lien donne une « preuve » : la vraie page de vérification est en panne.
+      requeteur: async (url) => {
+        vus.push(url);
+        if (url !== lien) throw new Error('panne');
+        return { status: 200, url: redirection ?? url, texte: '<p>00012345X Bits Genius actif</p>', cookies: [] };
+      },
+    });
+    return { statut: await v.verifier('BF', '00012345X', { denomination: 'Bits Genius', lienVerification: lien }), lu: vus.includes(lien) };
+  };
+  for (const lien of [
+    'https://mairie.gouv.bf/recherche?q=00012345X+Bits+Genius+actif', 'https://dgi.bf/?s=00012345X+Bits+Genius+actif',
+    'https://autre.dgi.bf/verification/verification-ifu', 'https://esintax.bf/recherche?q=x', 'https://dgi.bf/verification/verification-ifu-faux',
+    'https://dgi.bf/verification/verification-ifu/../../?s=x', 'https://dgi.bf:8443/verification/verification-ifu', 'https://rccm.ohada.org/x',
+  ]) assert.deepEqual(await essayer(lien), { statut: 'non_disponible', lu: false }, lien);
+  assert.equal((await essayer('https://dgi.bf/verification/verification-ifu?ifu=00012345X')).statut, 'actif');
+  assert.equal((await essayer('https://www.dgi.bf/verification/verification-ifu/00012345X')).statut, 'actif');
+  assert.equal((await essayer('https://dgi.bf/verification/verification-ifu?ifu=1', 'https://dgi.bf/?s=x')).statut, 'non_disponible', 'redirection ailleurs');
+});
+
 test('#6 : page de vérification d\'un pays trouvée par recherche (domaine gouvernemental seulement)', async () => {
   const ajoutes: string[] = [];
   const requeteur: Requeteur = async (url) => url === 'https://dgi.gouv.ne/verifier'
