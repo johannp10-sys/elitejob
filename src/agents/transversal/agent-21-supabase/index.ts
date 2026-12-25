@@ -10,6 +10,7 @@ export {
   getConsentementEntreprise,
   enregistrerConsentementEntreprise,
   enregistrerVerificationEntreprise,
+  IfuDejaUtiliseError,
   commiterTariffCountryEntrepriseSiAbsent,
 } from './repository';
 export type { VerificationEntreprisePersistee } from './repository';

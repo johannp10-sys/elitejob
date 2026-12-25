@@ -437,6 +437,35 @@ end;
 $$;
 
 -- ----------------------------------------------------------------------------
+-- Lot 4. Un même numéro IFU ne sert pas à plusieurs comptes
+-- ----------------------------------------------------------------------------
+
+-- Pays et numéro certifiés pour ce compte (majuscules, sans espace ni ponctuation). Posé par la base
+-- à la certification et gardé si elle est retirée : le numéro reste celui de ce compte. Un numéro
+-- envoyé mais non certifié n'y entre pas : il ne peut donc pas bloquer le vrai titulaire.
+alter table entreprises add column ifu_certifie text;
+
+create or replace function fn_entreprises_ifu_certifie()
+returns trigger
+language plpgsql
+set search_path = public, pg_temp as $$
+declare v_numero text := upper(regexp_replace(coalesce(new.ifu, ''), '[^A-Za-z0-9]', '', 'g'));
+begin
+  if new.certifiee and v_numero <> '' then
+    new.ifu_certifie := coalesce(new.tariff_country, '') || ':' || v_numero;
+  end if;
+  return new;
+end;
+$$;
+
+create trigger trg_entreprises_ifu_certifie before insert or update on entreprises
+  for each row execute function fn_entreprises_ifu_certifie();
+
+-- Entreprises déjà certifiées, s'il y en a. Un doublon existant arrête la migration : à trancher à la main.
+update entreprises set ifu = ifu where certifiee and ifu is not null;
+create unique index uq_entreprises_ifu_certifie on entreprises (ifu_certifie);
+
+-- ----------------------------------------------------------------------------
 -- Droits : serveur seulement
 -- ----------------------------------------------------------------------------
 
@@ -451,7 +480,7 @@ begin
                          'fn_liberer_ouverture_paiement', 'fn_derniere_ouverture_paiement', 'fn_confirmer_paiement',
                          'fn_avoir_sur_anomalie', 'fn_console_totp_essai', 'fn_console_totp_accepter',
                          'fn_verifier_code_connexion', 'fn_entreprise_certifiee_active', 'fn_reveler_profil_quota',
-                         'fn_creer_commande', 'fn_activer_ligne')
+                         'fn_creer_commande', 'fn_activer_ligne', 'fn_entreprises_ifu_certifie')
   loop
     execute format('revoke execute on function %s from public', r.sig);
     if exists (select 1 from pg_roles where rolname = 'anon') then

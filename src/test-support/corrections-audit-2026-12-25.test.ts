@@ -8,6 +8,8 @@ import { remplacerClientSupabasePourTests } from '../agents/transversal/agent-21
 import { creerCompteCandidat } from '../agents/transversal/agent-21-supabase';
 import { AgregateurPayDunya, recevoirNotification, type DependancesPaiement } from '../agents/transversal/agent-17-paiement';
 import { depotPaiementsServeur } from '../agents/transversal/agent-17-paiement/depot-serveur';
+import { creerRouteurDeTest } from '../agents/transversal/agent-22-deepseek/routeur-de-test';
+import { certifierEtEnregistrerStructure } from '../agents/verification/agent-6-certif-recruteur';
 import { traiterRequeteEspaces } from '../api/espaces';
 import { traiterRequeteConsole } from '../api/console';
 import { signerJeton } from '../shared/jetons';
@@ -378,4 +380,56 @@ test('Révélation hors quota : une entreprise certifiée sans abonnement reçoi
   const r = await appel('recruteur', e.recruteurId, 'reveler', { candidatId: await candidatVisible() });
   assert.equal(r.statut, 200, JSON.stringify(r.corps));
   assert.equal(r.corps.facture.montantTotal, 5000);
+});
+
+// -------------------------------------------------------------------------------- Lot 4 : IFU
+
+/** Vraie certification (#6 et base) ; seuls la lecture IA et le site officiel sont fictifs. */
+function demanderCertification(entrepriseId: string, numero: string, options: { pays?: string; enLigne?: 'actif' | 'non_disponible' } = {}) {
+  const lecture = { lisible: true, numero, denomination: 'Bâtir SA', radie: false, suspicionFalsification: false, motif: null };
+  return certifierEtEnregistrerStructure({
+    entrepriseId, denominationDeclaree: 'Bâtir SA', paysDeclare: options.pays ?? 'SN', type: 'entreprise', ifuUrl: 'https://stockage.test/ifu.jpg',
+  }, { routeur: creerRouteurDeTest([lecture]).deps, ifuEnLigne: { verifier: async () => options.enLigne ?? 'actif' } });
+}
+const estCertifiee = (id: string) => un<boolean>('select certifiee as v from entreprises where id = $1', [id]);
+
+test('C11 : un IFU déjà certifié est refusé à un autre compte, même écrit autrement', async () => {
+  const [a, b] = [await recruteur('ifu-a@batir.sn'), await recruteur('ifu-b@batir.sn')];
+  assert.equal((await demanderCertification(a.entrepriseId, '00456789 2G3')).statut, 'certifiee');
+  const refus = await demanderCertification(b.entrepriseId, '00456789-2g3');
+  assert.equal(refus.statut, 'a_corriger');
+  assert.match(refus.motifs[0], /déjà utilisé par un autre compte/);
+  assert.equal(await estCertifiee(b.entrepriseId), false);
+  assert.equal(await estCertifiee(a.entrepriseId), true);
+});
+
+test('C11 : deux demandes simultanées avec le même IFU : un seul compte certifié', async () => {
+  const comptes = await Promise.all([1, 2, 3].map((i) => recruteur(`ifu-sim${i}@batir.sn`)));
+  const r = await Promise.all(comptes.map((c) => demanderCertification(c.entrepriseId, '777888999A')));
+  assert.deepEqual(r.map((x) => x.statut).sort(), ['a_corriger', 'a_corriger', 'certifiee']);
+});
+
+test('C11 : un IFU envoyé mais non vérifié ne bloque pas son vrai titulaire', async () => {
+  const [faux, vrai] = [await recruteur('ifu-faux@batir.sn'), await recruteur('ifu-vrai@batir.sn')];
+  assert.equal((await demanderCertification(faux.entrepriseId, '555000111B', { enLigne: 'non_disponible' })).statut, 'en_attente');
+  assert.equal((await demanderCertification(vrai.entrepriseId, '555000111B')).statut, 'certifiee');
+});
+
+test('C11 : le compte garde son IFU s’il perd sa certification, et peut se faire certifier à nouveau', async () => {
+  const [a, b] = [await recruteur('ifu-perd@batir.sn'), await recruteur('ifu-guette@batir.sn')];
+  await demanderCertification(a.entrepriseId, '321321321C');
+  await db.query('update entreprises set certifiee = false where id = $1', [a.entrepriseId]);
+  assert.equal((await demanderCertification(b.entrepriseId, '321321321C')).statut, 'a_corriger');
+  assert.equal((await demanderCertification(a.entrepriseId, '321321321C')).statut, 'certifiee');
+});
+
+test('C11 : même suite de chiffres dans deux pays : deux numéros différents', async () => {
+  const [sn, ci] = [await recruteur('ifu-sn@batir.sn', 'SN'), await recruteur('ifu-ci@batir.ci', 'CI')];
+  assert.equal((await demanderCertification(sn.entrepriseId, '100200300')).statut, 'certifiee');
+  assert.equal((await demanderCertification(ci.entrepriseId, '100200300', { pays: 'CI' })).statut, 'certifiee');
+});
+
+test('C12 : Mali, Burkina Faso et Niger inchangés', async () => {
+  const etats = (await db.query<{ code: string; etat: string }>(`select code, etat from pays where code in ('BF', 'ML', 'NE') order by code`)).rows;
+  assert.deepEqual(etats, ['BF', 'ML', 'NE'].map((code) => ({ code, etat: 'ouvert' })));
 });

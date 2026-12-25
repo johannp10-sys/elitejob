@@ -11,6 +11,7 @@ import {
 import {
   commiterTariffCountryEntrepriseSiAbsent,
   enregistrerVerificationEntreprise,
+  IfuDejaUtiliseError,
 } from '../../transversal/agent-21-supabase';
 import { normaliserTexte } from '../../../shared/normalisation';
 import type { PaysCode } from '../../../shared/types';
@@ -260,6 +261,28 @@ const persistanceParDefaut: PersistanceCertificationEntreprise = {
   commiterTariffCountry: commiterTariffCountryEntrepriseSiAbsent,
 };
 
+// Un IFU déjà certifié pour un autre compte est refusé par la base (DT-062) : le dossier est à
+// corriger, sans rien dire de l'autre compte. Le numéro refusé n'est pas gardé sur la fiche.
+async function enregistrerOuRefuserIfu(
+  persistance: PersistanceCertificationEntreprise,
+  entrepriseId: string,
+  decision: DecisionCertificationEntreprise,
+  verification: Parameters<typeof enregistrerVerificationEntreprise>[1]
+): Promise<DecisionCertificationEntreprise> {
+  try {
+    await persistance.enregistrerVerification(entrepriseId, verification);
+    return decision;
+  } catch (e) {
+    if (!(e instanceof IfuDejaUtiliseError)) throw e;
+    await persistance.enregistrerVerification(entrepriseId, { certifiee: false });
+    return {
+      ...decision,
+      statut: 'a_corriger',
+      motifs: ['Ce numéro IFU est déjà utilisé par un autre compte Elite Job. Si votre entreprise a déjà un compte, connectez-vous avec celui-ci ; sinon contactez le support'],
+    };
+  }
+}
+
 // Certifie puis enregistre le résultat sur la fiche de l'entreprise. Le pays du registre (palier
 // tarifaire) n'est écrit qu'une fois l'entreprise certifiée, et une seule fois (trigger de
 // verrouillage) : un document refusé ou non encore vérifié ne fige jamais le tarif.
@@ -267,15 +290,15 @@ export async function certifierEtEnregistrerEntreprise(
   dossier: DossierEntreprise,
   deps: DependancesCertificationEntreprise & { persistance?: PersistanceCertificationEntreprise } = {}
 ): Promise<DecisionCertificationEntreprise> {
-  const decision = await certifierEntreprise(dossier, deps);
+  const lue = await certifierEntreprise(dossier, deps);
   const persistance = deps.persistance ?? persistanceParDefaut;
-  await persistance.enregistrerVerification(dossier.entrepriseId, {
-    rccm: decision.rccm,
-    ifu: decision.ifu,
-    typeStructure: decision.typeStructure,
-    signataire: decision.signataire,
-    ifuStatut: decision.ifuStatut,
-    certifiee: decision.statut === 'certifiee',
+  const decision = await enregistrerOuRefuserIfu(persistance, dossier.entrepriseId, lue, {
+    rccm: lue.rccm,
+    ifu: lue.ifu,
+    typeStructure: lue.typeStructure,
+    signataire: lue.signataire,
+    ifuStatut: lue.ifuStatut,
+    certifiee: lue.statut === 'certifiee',
   });
   if (decision.statut === 'certifiee' && decision.pays) {
     await persistance.commiterTariffCountry(dossier.entrepriseId, decision.pays);
@@ -468,12 +491,12 @@ export async function certifierEtEnregistrerStructure(
   dossier: DossierStructure,
   deps: DependancesCertificationEntreprise & { persistance?: PersistanceCertificationEntreprise } = {}
 ): Promise<DecisionCertificationEntreprise> {
-  const decision = await certifierStructure(dossier, deps);
+  const lue = await certifierStructure(dossier, deps);
   const persistance = deps.persistance ?? persistanceParDefaut;
-  await persistance.enregistrerVerification(dossier.entrepriseId, {
-    ifu: decision.ifu,
-    ifuStatut: decision.ifuStatut,
-    certifiee: decision.statut === 'certifiee',
+  const decision = await enregistrerOuRefuserIfu(persistance, dossier.entrepriseId, lue, {
+    ifu: lue.ifu,
+    ifuStatut: lue.ifuStatut,
+    certifiee: lue.statut === 'certifiee',
   });
   if (decision.statut === 'certifiee' && decision.pays) {
     await persistance.commiterTariffCountry(dossier.entrepriseId, decision.pays);

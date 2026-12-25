@@ -77,6 +77,14 @@ export interface VerificationEntreprisePersistee {
   certifiee: boolean;
 }
 
+/** Ce numéro IFU est déjà celui d'un autre compte certifié (DT-062). */
+export class IfuDejaUtiliseError extends Error {
+  constructor() {
+    super('Numéro IFU déjà utilisé par un autre compte');
+    this.name = 'IfuDejaUtiliseError';
+  }
+}
+
 // Résultat de l'Agent #6. Le pays du registre (palier tarifaire) s'écrit à part, une seule fois
 // (`commiterTariffCountryEntrepriseSiAbsent`) : le trigger fn_lock_tariff_country refuse ensuite
 // tout changement.
@@ -95,6 +103,7 @@ export async function enregistrerVerificationEntreprise(
   }
   const { error } = await getSupabaseClient().from('entreprises').update(maj).eq('id', entrepriseId);
   if (error) {
+    if (error.message.includes('uq_entreprises_ifu_certifie')) throw new IfuDejaUtiliseError();
     throw error;
   }
 }
