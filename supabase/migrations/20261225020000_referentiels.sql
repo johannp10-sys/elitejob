@@ -240,6 +240,8 @@ declare
   v_dernier   integer;          -- dernier morceau portant un diplôme
   v_attente   text;             -- mention lue avant tout diplôme
   v_futur     boolean;
+  v_isole     boolean;          -- morceau qui n'est qu'une mention de statut
+  v_suite constant text := '( (depuis|en|pour|fin|debut|courant|cette|l''annee|annee|in|since|by|for|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|[0-9/-]+))*$';
 begin
   -- Séparateurs : ponctuation, retour à la ligne, tiret entouré d'espaces, « puis », « mais », et « et »
   -- devant un autre diplôme (« droit et économie » reste entier).
@@ -248,7 +250,9 @@ begin
   v := regexp_replace(v, '([a-z0-9]{3,})\. ', '\1 , ', 'g');
   v := regexp_replace(v, ' (puis|mais|ensuite|then|but) ', ' , ', 'g');
   v := regexp_replace(v, ' (et|and) (?=((un|une|le|la) )?' || c_intitules || '\M|(inscrite?|actuellement|currently|prepar))', ' , ', 'g');
-  v_morceaux := regexp_split_to_array(v, '\s*,\s*');
+  -- « Sans interruption » et la recherche d'un emploi ne disent rien du diplôme.
+  v := regexp_replace(v, '\m(sans|without) interruption\M|\m((en cours de|en|a la) )?recherche (active )?(d''un |d''|d un |d )?(emploi|poste|travail|stage)\M', ' ', 'g');
+  v_morceaux := regexp_split_to_array(btrim(v), '\s*,\s*');
 
   for i in 1 .. coalesce(array_length(v_morceaux, 1), 0) loop
     v := v_morceaux[i];
@@ -259,15 +263,30 @@ begin
       when v ~ '\m(interromp(u|ue|us|ues)|interruption|interrupted|arretee?s?|suspendue?s?)\M' then 'interrompu'
       when v ~ '\m(non|pas|pas encore|jamais|not|not yet) (obtenu|valide|termine|acheve|fini|soutenu|delivre|completed|obtained|finished|awarded)(e|s|es)?\M'
         or v ~ '\m(inacheve(e|s|es)?|echoue(e|s|es)?|echec|ajourne(e|s|es)?|unfinished|incomplete|failed)\M'
-        or v ~ '\msans (obtenir|obtention|soutenance|soutenir|valider|validation|terminer)\M' then 'non_obtenu'
+        or v ~ '\msans (obtenir|obtention|soutenance|soutenir|valider|validation|terminer)\M'
+        -- « Sans diplôme » écrit seul est un niveau de la grille ; après un diplôme, il le nie.
+        or (v ~ '\msans (diplome|certificat)\M' and not (v = 'sans diplome' and v_dernier is null)) then 'non_obtenu'
       when v_futur or v ~ '\m(prevue?s?|a venir|envisagee?s?|planifiee?s?|expected|planned|anticipated)\M' then 'prevu'
-      when v ~ '\m(en cours|en preparation|preparation (d|de|du|des)|preparant|je prepare|prepare (un|une|le|la|mon|ma|son|sa|actuellement)|commencee?s?)\M'
-        or v ~ '\m(inscrite?s?|admise?s?|etudiante?s?) (en|au|a)\M|\meleve ingenieure?\M|\maujourd''hui\M|\ma ce jour\M'
-        or v ~ '\m(in progress|ongoing|pursuing|currently|student|candidate|to date)\M|^present\M|[0-9] (a|to) present\M' then 'en_cours'
+      when v ~ '\m(en cours|en preparation|preparation (d|de|du|des|a|au|aux)|preparant|je prepare|prepare (un|une|le|la|mon|ma|son|sa|actuellement)|commencee?s?)\M'
+        or v ~ '\m(inscrite?s?|admise?s?|etudiante?s?) (en|au|a)\M|\mcandidate?s? (a|au|en)\M|\meleve ingenieure?\M|\maujourd''hui\M|\ma ce jour\M'
+        or v ~ '\m(in progress|ongoing|pursuing|currently|student|candidate|to date)\M|^present\M|[0-9] (a|to) present\M'
+        or (v ~ '\mdepuis (20[0-9]{2})\M' and v !~ '\m(obtenu(e|s|es)?|valide(e|s|es)?|titulaires?|diplome(e|s|es)?|detenteur|detentrice)\M') then 'en_cours'
       when v ~ ('\mniveau ((de|du|d|en) )?(bac ?(\+|plus)|(?!bac\M|bep\M|bepc\M|bfem\M|cap\M|bt\M)' || c_intitules || '\M)') then 'incertain'
       else 'obtenu'
     end;
-    v_diplome := v ~ ('\m' || c_intitules || '[0-9]?\M') or fn_diplome_dans(fn_nettoyer_diplome(v)) is not null;
+    v_diplome := not (v ~ '^sans ' and v_statut = 'non_obtenu')
+      and (v ~ ('\m' || c_intitules || '[0-9]?\M') or fn_diplome_dans(fn_nettoyer_diplome(v)) is not null);
+    -- Refus et abandons : une raison peut suivre (« interrompu faute de moyens »). En cours et prévu :
+    -- la mention doit être seule, sinon elle parle d'un emploi ou d'un concours.
+    v_isole := v ~ ('^((actuellement|toujours|encore|memoire|soutenance|etudes?|cursus|annee|cycle|statut|obtention|est|a ete) )*' ||
+                    case when v_statut in ('abandonne', 'interrompu', 'non_obtenu')
+                      then '(non|pas|jamais|not|abandon|abandoned|drop|dropped|inter|arrete|suspend|inach|echou|echec|ajourn|unfinished|incomplete|failed|sans)'
+                      else '(en cours( de (formation|preparation|redaction|validation|finalisation|realisation|obtention|soutenance))?|en preparation|preparation|prevue?s?|a venir|envisagee?s?|planifiee?s?|expected|planned|anticipated|commencee?s?|(inscrite?s?|admise?s?) (en|depuis) [0-9]+|in progress|ongoing|pursuing|currently)' || v_suite
+                    end);
+    -- « 2025 - présent », « depuis 2025 » : seulement pour le diplôme écrit juste avant.
+    if v ~ ('^(present|aujourd''hui|a ce jour|to date|depuis [0-9]{4})' || v_suite) then
+      v_isole := coalesce(v_dernier = i - 1 or (v_dernier = i - 2 and v_morceaux[i - 1] ~ '^[0-9 /-]+$'), false);
+    end if;
     v_statuts := v_statuts || v_statut;
 
     if v_diplome then
@@ -277,10 +296,7 @@ begin
       v_attente := null;
       v_dernier := i;
     elsif v_statut <> 'obtenu'
-      and (v_futur and v ~ '^[0-9 :/-]+$'
-           or v !~ '^(stage|permis|projet|contrat|mission|emploi|poste|travail|formation|certificat|certification|langue|anglais)\M'
-          and v ~ ('^((actuellement|toujours|encore|memoire|soutenance|etudes?|cursus|annee|cycle|statut|obtention|est|a ete) )*' ||
-                   '(en|non|pas|jamais|not|abandon|abandoned|drop|dropped|inter|arrete|suspend|inach|echou|echec|ajourn|unfinished|incomplete|failed|sans|prev|a venir|envisag|planif|expected|planned|anticipated|prepar|commenc|(inscrite?s?|admise?s?) (en|depuis) [0-9]|in progress|ongoing|pursuing|currently|to date|present|aujourd|a ce jour)')) then
+      and (v_futur and v ~ '^[0-9 :/-]+$' or v_isole) then
       if v_dernier is not null then
         v_statuts[v_dernier] := v_statut;
       else

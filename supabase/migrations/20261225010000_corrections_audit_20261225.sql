@@ -269,16 +269,19 @@ AS $$
 declare
   t transactions%rowtype;
   v_montant numeric := 0; v_palier_pays text; v_prix_produit numeric; v_prix_actuel numeric;
+  v_recu numeric;  -- part de la ligne vraiment versée : un avoir déjà utilisé ailleurs n'est pas rendu
 begin
   select * into t from transactions where id = new.transaction_id;
+  v_recu := t.montant_du - case when exists (select 1 from reservations_avoirs_liberees r where r.commande_id = t.commande_id)
+                                then t.montant_avoir else 0 end;
   if new.nature in ('palier_deja_depasse', 'revelation_deja_faite', 'profil_non_visible', 'entreprise_non_certifiee',
                     'analyse_deja_reglee') then
-    v_montant := t.montant_du;
+    v_montant := v_recu;
   elsif new.nature = 'double_paiement' then
     v_montant := coalesce((new.detail ->> 'montant')::numeric, 0);  -- encaissé une seconde fois
   elsif new.nature = 'quota_introuvable' then
     if (new.detail ->> 'quota_repris') is null and not coalesce((new.detail ->> 'illimite_repris')::boolean, false) then
-      v_montant := t.montant_du;
+      v_montant := v_recu;
     end if;
   elsif new.nature = 'delta_perime' then
     select palier_pays into v_palier_pays from pays where code = t.pays;
@@ -287,7 +290,7 @@ begin
     select prix into v_prix_actuel from grille_tarifaire
      where produit = new.detail ->> 'palier_a_la_confirmation' and palier_pays = v_palier_pays and devise = t.devise;
     if v_prix_produit is not null and v_prix_actuel is not null then
-      v_montant := least(t.montant_du, greatest(t.montant_du - greatest(v_prix_produit - v_prix_actuel, 0), 0));
+      v_montant := least(v_recu, greatest(t.montant_du - greatest(v_prix_produit - v_prix_actuel, 0), 0));
     end if;
   end if;
 
