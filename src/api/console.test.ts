@@ -179,13 +179,14 @@ test('console : listes de référence, lecture et fiche de métier transmises à
   assert.deepEqual(appels.at(-1)?.params, {
     p_liste: 'metier', p_code: null, p_libelle: 'Fiscaliste', p_synonymes: ['Tax specialist'], p_actif: true, p_niveau: null, p_pays: null,
     p_citp: '241', p_secteurs: ['Juridique'],
-    p_cadres: [{ code: 'cabinet', libelle: 'Cabinet fiscal', plusRiche: true }, { code: 'entreprise', libelle: null, plusRiche: false }],
+    p_cadres: [{ code: 'cabinet', libelle: 'Cabinet fiscal', plusRiche: true }, { code: 'entreprise', libelle: null, plusRiche: false }], p_maj_le: null,
   });
 
   // Une compétence n'a ni secteur ni type d'expérience ; son code peut contenir « + » ou « # ».
-  assert.equal((await appeler('referentiel-enregistrer', { liste: 'competence', code: 'c++', nom: 'C++', synonymes: [], actif: true }, s)).statut, 200);
+  assert.equal((await appeler('referentiel-enregistrer', { liste: 'competence', code: 'c++', majLe: '2026-12-25T10:00:00.123456+00:00', nom: 'C++', synonymes: [], actif: true }, s)).statut, 200);
   assert.equal(appels.at(-1)?.params.p_code, 'c++');
   assert.equal(appels.at(-1)?.params.p_cadres, null);
+  assert.equal(appels.at(-1)?.params.p_maj_le, '2026-12-25T10:00:00.123456+00:00');
 });
 
 test('console : fiche de référence mal remplie refusée avant la base', async () => {
@@ -194,7 +195,7 @@ test('console : fiche de référence mal remplie refusée avant la base', async 
   const bon = { liste: 'competence', nom: 'Essai', synonymes: [], actif: true };
   const n = appels.length;
   for (const faux of [{ nom: '' }, { liste: 'niveau_langue' }, { synonymes: 'Excel' }, { synonymes: Array(101).fill('x') }, { synonymes: [3] },
-    { actif: 'oui' }, { citp: '24' }, { liste: 'metier', cadres: 'cabinet' }, { liste: 'metier', cadres: [null] }, { code: 'a b' }]) {
+    { actif: 'oui' }, { citp: '24' }, { liste: 'metier', cadres: 'cabinet' }, { liste: 'metier', cadres: [null] }, { code: 'a b', majLe: '2026-12-25T10:00:00Z' }, { code: 'excel' }, { code: 'excel', majLe: 'hier' }]) {
     const r = await appeler('referentiel-enregistrer', { ...bon, ...faux }, s);
     assert.equal(r.statut, 400, JSON.stringify(faux));
   }

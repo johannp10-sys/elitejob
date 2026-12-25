@@ -573,7 +573,7 @@ const sansAccents = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g
 async function ongletReferentiels() {
   const r = await appelerConsole('referentiels');
   if (!r.ok) return contenu.replaceChildren(erreurLecture(r));
-  const { termes, niveaux, secteurs } = r.corps;
+  const { termes, niveaux, secteurs, pays } = r.corps;
   const niveau = Object.fromEntries(niveaux.map((n) => [n.code, n.libelle]));
   const choix = element('select', {}, ...Object.entries(LISTES_REFERENCE).map(([code, nom]) => element('option', { value: code, selected: code === listeReference }, nom)));
   const recherche = element('input', { type: 'search', placeholder: 'comptable, accountant…' });
@@ -581,7 +581,7 @@ async function ongletReferentiels() {
   const zone = element('div', {});
   const zoneFiche = element('div', {});
   const ouvrir = (t) => {
-    zoneFiche.replaceChildren(ficheReference(listeReference, t, { cadres: termes.filter((x) => x.liste === 'cadre'), niveaux, secteurs }, () => zoneFiche.replaceChildren()));
+    zoneFiche.replaceChildren(ficheReference(listeReference, t, { cadres: termes.filter((x) => x.liste === 'cadre'), niveaux, secteurs, pays }, () => zoneFiche.replaceChildren()));
     zoneFiche.scrollIntoView({ block: 'start' });
     zoneFiche.querySelector('input')?.focus();
   };
@@ -616,7 +616,7 @@ async function ongletReferentiels() {
   ));
 }
 
-function ficheReference(liste, t, { cadres, niveaux, secteurs }, fermer) {
+function ficheReference(liste, t, { cadres, niveaux, secteurs, pays }, fermer) {
   const nom = element('input', { required: true, maxlength: '120', value: t?.libelle ?? '' });
   const synonymes = element('textarea', { rows: '4' });
   synonymes.value = (t?.synonymes ?? []).join('\n');
@@ -624,7 +624,8 @@ function ficheReference(liste, t, { cadres, niveaux, secteurs }, fermer) {
   const blocs = [];
   let lire = () => ({});
   if (liste === 'metier') {
-    const casesSecteurs = secteurs.map((s) => element('input', { type: 'checkbox', value: s, checked: Boolean(t?.secteurs.includes(s)) }));
+    // Un secteur désactivé depuis reste visible sur les fiches qui le portent.
+    const casesSecteurs = [...new Set([...secteurs, ...(t?.secteurs ?? [])])].map((s) => element('input', { type: 'checkbox', value: s, checked: Boolean(t?.secteurs.includes(s)) }));
     const lignes = cadres.filter((c) => c.actif || t?.cadres.some((x) => x.code === c.code)).map((c) => {
       const a = t?.cadres.find((x) => x.code === c.code);
       return {
@@ -637,21 +638,24 @@ function ficheReference(liste, t, { cadres, niveaux, secteurs }, fermer) {
     // L'ordre choisi dans la fiche existante est gardé.
     const rang = (l) => { const i = (t?.cadres ?? []).findIndex((x) => x.code === l.code); return i < 0 ? 99 : i; };
     lignes.sort((x, y) => rang(x) - rang(y));
+    const citp = element('input', { maxlength: '3', pattern: '[0-9]{3}', inputmode: 'numeric', value: t?.citp ?? '' });
     blocs.push(
       element('fieldset', {}, element('legend', {}, 'Types d’expérience de ce métier'),
         ...lignes.map((l) => element('div', { classe: 'ligne' },
           element('label', { classe: 'case' }, l.choisi, l.defaut), l.nom, element('label', { classe: 'case' }, l.riche, 'Expérience plus riche')))),
-      element('fieldset', {}, element('legend', {}, 'Secteurs'), element('div', { classe: 'ligne' }, ...casesSecteurs.map((c) => element('label', { classe: 'case' }, c, c.value)))));
+      element('fieldset', {}, element('legend', {}, 'Secteurs'), element('div', { classe: 'ligne' }, ...casesSecteurs.map((c) => element('label', { classe: 'case' }, c, c.value)))),
+      element('label', {}, 'Groupe de la classification internationale CITP (3 chiffres, facultatif)', citp));
     lire = () => ({
-      citp: t?.citp ?? null,
+      citp: citp.value.trim() || null,
       secteurs: casesSecteurs.filter((c) => c.checked).map((c) => c.value),
       cadres: lignes.filter((l) => l.choisi.checked).map((l) => ({ code: l.code, nom: l.nom.value.trim() === l.defaut ? null : l.nom.value.trim(), plusRiche: l.riche.checked })),
     });
   }
   if (liste === 'diplome') {
     const choixNiveau = element('select', {}, element('option', { value: '' }, 'À faire préciser par le candidat'), ...niveaux.map((n) => element('option', { value: n.code, selected: n.code === t?.niveau }, n.libelle)));
-    blocs.push(element('label', {}, 'Niveau', choixNiveau));
-    lire = () => ({ niveau: choixNiveau.value || null, pays: t?.pays ?? null });
+    const choixPays = element('select', {}, element('option', { value: '' }, 'Tous les pays'), ...pays.map((p) => element('option', { value: p.code, selected: p.code === t?.pays }, p.nom)));
+    blocs.push(element('label', {}, 'Niveau', choixNiveau), element('label', {}, 'Pays', choixPays));
+    lire = () => ({ niveau: choixNiveau.value || null, pays: choixPays.value || null });
   }
   const form = element('form', { classe: 'formulaire' },
     element('h3', {}, t ? `Modifier « ${t.libelle} »` : `Ajouter : ${LISTES_REFERENCE[liste]}`),
@@ -662,7 +666,7 @@ function ficheReference(liste, t, { cadres, niveaux, secteurs }, fermer) {
     element('div', { classe: 'actions' }, element('button', { type: 'submit', classe: 'action' }, 'Enregistrer'), element('button', { type: 'button', classe: 'action secondaire', onclick: fermer }, 'Annuler')));
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const corps = { liste, code: t?.code ?? null, nom: nom.value, synonymes: synonymes.value.split('\n').map((x) => x.trim()).filter(Boolean), actif: actif.checked, ...lire() };
+    const corps = { liste, code: t?.code ?? null, majLe: t?.majLe ?? null, nom: nom.value, synonymes: synonymes.value.split('\n').map((x) => x.trim()).filter(Boolean), actif: actif.checked, ...lire() };
     const ok = await executer('referentiel-enregistrer', corps, `« ${nom.value.trim()} » enregistré à ${heure()}.`);
     if (ok) ongletReferentiels();
   });

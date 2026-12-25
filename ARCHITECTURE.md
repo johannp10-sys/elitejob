@@ -235,7 +235,7 @@ Offre → pré-filtrage SQL (normalisé, DT-001) → ≤ 50 candidats scorés pa
 
 ## 5. Console du super-administrateur (couche serveur et écran codés le 18/12/2026, DT-043)
 
-Écran `web/console.html`, API `src/api/console.ts` (`/api/console/...` sur la même fonction Lambda). Connexion : code email puis code d'une application d'authentification (double vérification), session de 2 heures ; onglets selon les droits du membre.
+Écran `web/console.html`, API `src/api/console.ts` (`/api/console/...` sur la même fonction Lambda). Connexion : code email puis code d'une application d'authentification (double vérification), session de 2 heures ; onglets selon les droits du membre, dont « Métiers et listes » (listes de référence, DT-063, 25/12/2026).
 
 | Module | Contenu | Droit | État |
 |---|---|---|---|
@@ -286,6 +286,8 @@ Offre → pré-filtrage SQL (normalisé, DT-001) → ≤ 50 candidats scorés pa
 | 20261222062011 | vérification des recruteurs (DT-059) : type de structure, demande sans RCCM (IFU, ou agrément + statuts), cases email / WhatsApp / pièce du responsable remises à faux au changement, code WhatsApp du responsable, demande refusée tant que le responsable n'est pas vérifié, route IA `analyse-structure` | ✅ appliquée le 22/12/2026 (fichier ex-20261221010000) |
 | 20261222062019 | sites de vérification des entreprises (DT-060) : Mali, portail NIF de la DGI (`dgi.gouv.ml/nif`, ancien domaine faux désactivé) ; Niger, recherche par nom au portail RCCM de l'OHADA (nouveau type `registre_entreprises`) ; route IA `verification-registre` | ✅ appliquée le 22/12/2026 (fichier ex-20261221020000) |
 | 20261225010000 | corrections de l'audit du 25/12/2026 (DT-062) : refus de repayer un service, une page de paiement par commande, double paiement tracé, 5 essais à la console, révélation réservée aux entreprises certifiées, IFU unique par compte certifié | ⏳ à relire par le fondateur, non envoyée |
+| 20261225020000 | listes de référence (DT-063) : `referentiel_niveaux_diplome`, `referentiel_termes`, `referentiel_termes_noms`, `referentiel_metiers_secteurs`, `referentiel_metiers_cadres`, fonctions de reconnaissance et de console ; **non envoyée en base** |
+| 20261225030000 | contenu des listes de référence (DT-063) ; **non envoyée en base** |
 
 Contrôle fait le 06/11/2026 sur la vraie base : anon et authenticated ne lisent ni les transactions ni les vues et ne peuvent pas appeler les fonctions d administration ; seul service_role y accède. **Super-administrateur créé le 06/11/2026** (`fn_creer_super_admin`) : Johann MOUTOME, fondateur et promoteur, manager@elitejob.online. Aucune connexion branchée pour l instant.
 

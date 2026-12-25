@@ -1,6 +1,6 @@
 # Plan 2 : correction des tables (candidat, offres, référentiels), puis du matching
 
-> Statut : **proposé, en attente de l'OK de Patrick**. Rien n'est codé, rien n'est envoyé à Supabase.
+> Statut : **T1 codé et contrôlé le 25/12/2026 (DT-063)**, migrations à relire, rien n'est envoyé à Supabase. T2, T2b, T3 et T4 : en attente de l'OK de Patrick.
 > Rédigé le 25/12/2026 sur la base de la branche de la PR #10 (commit `f00d8c5`, 44 migrations en base).
 > Sources : carte du logiciel (`carte-logiciel.md`), état des tableaux de bord (`etat-tableaux-de-bord.md`),
 > étude de 50 offres et des CV SN/RCI (`contexte-offres-emploi.md`, `contexte-cv.md`), règles métier de Patrick
@@ -24,6 +24,8 @@ range les candidats sur ces points, dans l'ordre d'importance métier, et garde 
 8. Pays de lancement : Sénégal et Côte d'Ivoire ; référentiels remplis d'abord pour ces deux pays.
 
 ## Lot T1 : référentiels (socle des lots suivants)
+
+> **Fait le 25/12/2026.** Écarts avec ce qui était prévu : une table commune `referentiel_termes` (et `referentiel_termes_noms` pour les synonymes) au lieu d'une table par liste ; ESCO non importée (site injoignable depuis l'environnement, fichier envoyé par email), remplacée par 146 métiers rattachés à la CITP-08, socle d'ESCO ; synonymes relevés dans l'étude limités à ceux cités dans ce plan, l'étude elle-même n'étant pas dans le dépôt.
 
 Skills : `superpowers:writing-plans`, `engineering:system-design`, `supabase:supabase-postgres-best-practices`, `superpowers:test-driven-development`.
 

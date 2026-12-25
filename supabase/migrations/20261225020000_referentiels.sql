@@ -56,22 +56,24 @@ create index idx_referentiel_termes_pays on referentiel_termes (pays) where pays
 create trigger trg_referentiel_termes_updated_at before update on referentiel_termes
   for each row execute function fn_set_updated_at();
 
--- Forme comparable d'un nom : minuscules, sans accents, sans ponctuation, sans « H/F » ni « (e) ».
--- « + » et « # » sont gardés (BAC+2, C++, C#) et « Bac + 2 » devient « bac+2 ».
+-- Forme comparable d'un nom : minuscules, sans accents (même séparés, comme dans certains PDF), sans
+-- ponctuation, sans « H/F », « (e) », « .e », « senior » ni « junior ». « + » et « # » sont gardés
+-- (BAC+2, C++, C#) et « Bac + 2 » devient « bac+2 ».
 create or replace function fn_normaliser_terme(t text)
 returns text
-language sql immutable
+language plpgsql immutable
 set search_path = public, pg_temp as $$
-  select fn_normaliser_texte(
-    regexp_replace(
-      regexp_replace(
-        regexp_replace(
-          regexp_replace(
-            replace(replace(coalesce(fn_normaliser_texte(t), ''), 'œ', 'oe'), 'æ', 'ae'),
-            '\((e|s|es|ne|se|euse|rice|trice)\)', '', 'g'),
-          '\m(h ?[/-] ?f|f ?[/-] ?h|m ?/ ?f)\M', ' ', 'g'),
-        '\s*\+\s*([0-9])', '+\1', 'g'),
-      '[^a-z0-9+#]+', ' ', 'g'))
+declare v text := coalesce(fn_normaliser_texte(normalize(t, NFC)), '');
+begin
+  v := replace(replace(v, 'œ', 'oe'), 'æ', 'ae');
+  v := regexp_replace(v, '\((e|s|es|ne|se|euse|rice|trice)\)', '', 'g');
+  v := regexp_replace(v, '([a-z])[.·]e(s)?\M', '\1', 'g');
+  v := regexp_replace(v, '\m(h ?[/-] ?f|f ?[/-] ?h|m ?/ ?f)\M', ' ', 'g');
+  v := regexp_replace(v, '\s*\+\s*([0-9])', '+\1', 'g');
+  v := regexp_replace(v, '[^a-z0-9+#]+', ' ', 'g');
+  v := regexp_replace(v, '\m(senior|junior|confirmee?)\M', ' ', 'g');
+  return fn_normaliser_texte(v);
+end;
 $$;
 
 create table referentiel_termes_noms (
@@ -170,18 +172,58 @@ set search_path = public, pg_temp as $$
    where n.liste = p_liste and n.nom_norm = fn_normaliser_terme(p_texte)
 $$;
 
--- Diplôme écrit dans un CV : l'intitulé connu le plus long contenu en mots entiers
--- (« BTS Gestion commerciale » → BTS ; « Brevet de technicien supérieur » → BTS, pas BT).
+-- Texte d'un CV préparé pour y chercher un diplôme : ce qui n'est pas un diplôme obtenu est retiré
+-- (« Master en cours », « BAC + 2 ans d'expérience », « Scrum Master »).
+create or replace function fn_texte_diplome(p_texte text)
+returns text
+language plpgsql immutable
+set search_path = public, pg_temp as $$
+declare v text := coalesce(fn_normaliser_texte(normalize(p_texte, NFC)), '');
+begin
+  v := regexp_replace(v, '\s*[,;(]\s*(en cours|non obtenu|non valide|inacheve)', ' \1', 'g');
+  select fn_normaliser_terme(string_agg(s, ' , ')) into v
+    from regexp_split_to_table(v, '[,;|•]') s
+   where s !~ '\m(en cours|en preparation|non obtenue?|non validee?|inachevee?)\M';
+  v := regexp_replace(v, '\+[0-9]+ ans?( [a-z]+){0,3} experience', ' ', 'g');
+  v := regexp_replace(v, '\m(scrum|web) master\M|\mmaster class\M', ' ', 'g');
+  v := regexp_replace(v, '\m(licence|master)([1-3])\M', '\1 \2', 'g');
+  v := regexp_replace(v, '\m(licence|master) 1 (et |a |2 )*([23])\M', '\1 \3', 'g');
+  return fn_normaliser_texte(v);
+end;
+$$;
+
+-- Diplôme écrit dans un CV. Les intitulés connus sont cherchés en mots entiers ; un intitulé compris
+-- dans un autre est écarté (« Brevet de technicien supérieur » = BTS, pas BT ; « Licence 1 » n'est pas
+-- « Licence »). S'il en reste plusieurs, le niveau le plus élevé compte ; un intitulé « à faire
+-- préciser » ne compte que s'il est seul. Une fiche désactivée n'est jamais remplacée par une autre.
+-- « Licence de… » et « maîtrise de… » ne sont des diplômes que devant une spécialité connue
+-- (« licence de droit », pas « licence de cariste » ni « maîtrise d'Excel »).
 create or replace function fn_diplome_reconnu(p_texte text)
 returns text
 language sql stable
 set search_path = public, pg_temp as $$
-  select t.code
-    from referentiel_termes_noms n
-    join referentiel_termes t on t.liste = n.liste and t.code = n.code and t.actif
-   where n.liste = 'diplome'
-     and position(' ' || n.nom_norm || ' ' in ' ' || fn_normaliser_terme(p_texte) || ' ') > 0
-   order by length(n.nom_norm) desc, n.nom_norm
+  with texte as (
+    select ' ' || fn_texte_diplome(p_texte) || ' ' as v
+  ), trouves as (
+    select t.code, t.actif, r.rang, n.nom_norm
+      from texte x
+      join referentiel_termes_noms n on n.liste = 'diplome' and position(' ' || n.nom_norm || ' ' in x.v) > 0
+      join referentiel_termes t on t.liste = n.liste and t.code = n.code
+      left join referentiel_niveaux_diplome r on r.code = t.niveau
+     where n.nom_norm not in ('licence', 'maitrise')
+        or x.v !~ (' ' || n.nom_norm || ' (de|d|du|des) ')
+        or exists (select 1 from referentiel_termes_noms s
+                    where s.liste = 'specialite'
+                      and (position(' ' || n.nom_norm || ' de ' || s.nom_norm || ' ' in x.v) > 0
+                           or position(' ' || n.nom_norm || ' d ' || s.nom_norm || ' ' in x.v) > 0))
+  )
+  select a.code
+    from trouves a
+   where a.actif
+     and not exists (select 1 from trouves b
+                      where b.nom_norm <> a.nom_norm
+                        and position(' ' || a.nom_norm || ' ' in ' ' || b.nom_norm || ' ') > 0)
+   order by a.rang desc nulls last, length(a.nom_norm) desc, a.nom_norm
    limit 1
 $$;
 
@@ -208,11 +250,12 @@ begin
   return jsonb_build_object(
     'niveaux', (select coalesce(jsonb_agg(jsonb_build_object('code', code, 'rang', rang, 'libelle', libelle) order by rang), '[]'::jsonb)
                   from referentiel_niveaux_diplome),
+    'pays', (select coalesce(jsonb_agg(jsonb_build_object('code', code, 'nom', nom) order by nom), '[]'::jsonb) from pays),
     'secteurs', (select coalesce(jsonb_agg(libelle order by ordre), '[]'::jsonb) from referentiel_offres where type = 'secteur' and actif),
     'termes', (
       select coalesce(jsonb_agg(jsonb_build_object(
           'liste', t.liste, 'code', t.code, 'libelle', t.libelle, 'actif', t.actif,
-          'citp', t.citp, 'niveau', t.niveau, 'pays', t.pays,
+          'citp', t.citp, 'niveau', t.niveau, 'pays', t.pays, 'majLe', t.updated_at,
           'synonymes', coalesce(n.noms, '[]'::jsonb), 'secteurs', coalesce(s.secteurs, '[]'::jsonb),
           'cadres', coalesce(c.cadres, '[]'::jsonb)) order by t.liste, t.ordre, t.libelle), '[]'::jsonb)
         from referentiel_termes t
@@ -232,7 +275,8 @@ end;
 $$;
 
 -- Ajoute (code absent) ou remplace une fiche : nom, synonymes et, pour un métier, secteurs et types
--- d'expérience. Tout ou rien. Rien n'est supprimé : une fiche se désactive.
+-- d'expérience. Tout ou rien. Rien n'est supprimé : une fiche se désactive, et un nom officiel remplacé
+-- reste un autre nom. p_maj_le : date de la fiche lue ; si elle a changé depuis, rien n'est écrasé.
 create or replace function fn_admin_enregistrer_terme(
   p_acteur     uuid,
   p_liste      text,
@@ -244,7 +288,8 @@ create or replace function fn_admin_enregistrer_terme(
   p_pays       text default null,
   p_citp       text default null,
   p_secteurs   text[] default null,
-  p_cadres     jsonb default null
+  p_cadres     jsonb default null,
+  p_maj_le     timestamptz default null
 )
 returns text
 language plpgsql
@@ -254,6 +299,8 @@ declare
   v_libelle  text := trim(coalesce(p_libelle, ''));
   v_inconnu  text;
   v_nom      text;
+  v_ancien   text;
+  v_maj_le   timestamptz;
 begin
   perform fn_exiger_droit(p_acteur, 'referentiels.modifier');
   if p_liste is null or p_liste not in ('metier', 'diplome', 'specialite', 'competence', 'certificat', 'langue', 'permis', 'cadre') then
@@ -301,9 +348,13 @@ begin
               case when p_liste = 'diplome' then p_pays end,
               (select coalesce(max(ordre), 0) + 1 from referentiel_termes where liste = p_liste));
   else
-    perform 1 from referentiel_termes where liste = p_liste and code = v_code for update;
+    select libelle, updated_at into v_ancien, v_maj_le from referentiel_termes
+     where liste = p_liste and code = v_code for update;
     if not found then
       raise exception 'Fiche inconnue';
+    end if;
+    if p_maj_le is not null and p_maj_le <> v_maj_le then
+      raise exception 'Cette fiche a été modifiée entre-temps : rouvrez la liste avant de la changer';
     end if;
     -- Les synonymes sont remplacés par la liste reçue ; le nom officiel est remis par le trigger.
     delete from referentiel_termes_noms where liste = p_liste and code = v_code;
@@ -315,6 +366,9 @@ begin
      where liste = p_liste and code = v_code;
   end if;
 
+  if v_ancien is not null and fn_normaliser_terme(v_ancien) <> fn_normaliser_terme(v_libelle) then
+    perform fn_ajouter_nom_terme(p_liste, v_code, v_ancien);
+  end if;
   foreach v_nom in array coalesce(p_synonymes, '{}') loop
     if fn_normaliser_terme(v_nom) is not null then
       perform fn_ajouter_nom_terme(p_liste, v_code, v_nom);
@@ -352,7 +406,7 @@ begin
       from pg_proc p join pg_namespace n on n.oid = p.pronamespace
      where n.nspname = 'public' and p.prokind = 'f'
        and p.proname in ('fn_normaliser_terme', 'fn_ajouter_nom_terme', 'fn_termes_nom_officiel', 'fn_terme_reconnu',
-                         'fn_diplome_reconnu', 'fn_rang_diplome', 'fn_admin_lire_referentiels', 'fn_admin_enregistrer_terme')
+                         'fn_texte_diplome', 'fn_diplome_reconnu', 'fn_rang_diplome', 'fn_admin_lire_referentiels', 'fn_admin_enregistrer_terme')
   loop
     execute format('revoke execute on function %s from public', r.sig);
     if exists (select 1 from pg_roles where rolname = 'anon') then

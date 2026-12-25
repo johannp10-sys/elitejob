@@ -280,6 +280,9 @@ function lireFicheReference(corps: Record<string, unknown>): Record<string, unkn
   const citp = texteFacultatif(corps.citp, 'Groupe CITP', 3);
   if (citp !== null && !/^[0-9]{3}$/.test(citp)) throw new RequeteInvalideError('Groupe CITP : 3 chiffres');
   if (metier && (!Array.isArray(corps.cadres) || corps.cadres.length > 20)) throw new RequeteInvalideError("Types d'expérience : liste attendue");
+  // Modifier une fiche existante : la date de la fiche lue est obligatoire (rien n'est écrasé sans être vu).
+  const majLe = corps.code === undefined || corps.code === null ? null : texte(corps.majLe, 'Date de la fiche', 40);
+  if (majLe !== null && Number.isNaN(Date.parse(majLe))) throw new RequeteInvalideError('Date de la fiche : invalide');
   return {
     p_liste: liste,
     p_code: corps.code === undefined || corps.code === null ? null : codeTerme(corps.code, 'Fiche'),
@@ -301,6 +304,7 @@ function lireFicheReference(corps: Record<string, unknown>): Record<string, unkn
           };
         })
       : null,
+    p_maj_le: majLe,
   };
 }
 

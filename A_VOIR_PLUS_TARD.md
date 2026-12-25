@@ -220,3 +220,5 @@
 - Filtre par ville : fait sur les offres affichées ; à passer côté base si le volume grossit.
 
 - **22/12/2026 (DT-061)** : coût estimé du journal IA au prix hors pointe de DeepSeek ; aux heures de pointe (1 h-4 h et 6 h-10 h UTC en semaine), le coût réel est double. À prendre en compte dans le plafond de dépense IA du jour (#20).
+
+- **25/12/2026 (DT-063)** : importer la classification ESCO en français (fichier `occupations_fr.csv` à demander sur le site d'ESCO, envoyé par email) si trop de métiers de CV ne sont pas reconnus. Chaque métier de la liste porte déjà son groupe CITP-08.

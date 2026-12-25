@@ -862,6 +862,21 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 - **Tests** : `src/test-support/corrections-audit-2026-12-25.test.ts` ; contrôle de simultanéité sur un vrai PostgreSQL 16.
 - **Ce qui ferait revenir sur cette décision** : agrégateur dont le statut d'une page en attente ne se lit pas ; plusieurs recruteurs voulus pour une même entreprise (il faudrait alors plusieurs utilisateurs sur un compte, pas plusieurs comptes).
 
+## DT-063 — Listes de référence : métiers, types d'expérience, diplômes, compétences (lot T1)
+
+- **Décisions du fondateur (25/12/2026)** : la CVthèque a des filtres (métier, années, type d'expérience, diplôme minimum, âge maximum…). Le type d'expérience compte pour tous les métiers : comptable en cabinet, en entreprise ou en ONG, « c'est pas pareil ». À diplôme égal, l'expérience est « plus riche » là où l'on travaille pour plusieurs clients : juriste de cabinet, informaticien de société informatique.
+- **Décision (codée)** :
+  1. **Une table de termes** (`referentiel_termes`) pour toutes les listes, **une table de noms** (`referentiel_termes_noms`) où un nom ne désigne qu'un seul terme, plus les secteurs et les types d'expérience de chaque métier. Le plan prévoyait une table par liste : regroupées, elles partagent les mêmes règles et la même fiche de console.
+  2. **Grille des diplômes** du fondateur, un rang par niveau. L'intitulé connu le plus long l'emporte (« Brevet de technicien supérieur » = BTS, pas BT).
+  3. **Rien n'est deviné** : un texte non reconnu rend « rien ». « Ingénieur » seul reste « à faire préciser » (travaux = BAC+3, conception = BAC+5).
+     Ce qui ressemble à un diplôme sans en être un ne compte pas : « maîtrise d'Excel », « Scrum Master », « licence de cariste », « BAC + 2 ans d'expérience », « Master en cours ». Plusieurs diplômes dans un texte : le plus élevé compte.
+  4. **Console**, onglet « Métiers et listes » : droits `referentiels.lire` et `referentiels.modifier`, chaque modification au journal. Une fiche se désactive, elle ne se supprime pas ; un ancien nom reste reconnu ; une fiche modifiée par quelqu'un d'autre entre-temps n'est pas écrasée.
+- **ESCO** : base décidée le 25/12, **non importée** : le site de la Commission européenne n'est pas joignable depuis l'environnement de travail et le fichier se demande par email. Liste de départ de 146 métiers préparée pour le Sénégal et la Côte d'Ivoire, chacun rattaché à son groupe CITP-08 (socle d'ESCO) pour permettre l'import plus tard.
+- **Hypothèses à valider par le fondateur** : marque « plus riche » de tous les métiers autres que juriste et informaticien ; « Master » seul = BAC+5 ; liste complète dans `docs/REFERENTIELS_A_VALIDER.md`.
+- **Migrations** : `20261225020000_referentiels.sql` (46e) et `20261225030000_referentiels_contenu.sql` (47e), **à relire par le fondateur, non envoyées en base**.
+- **Tests** : `src/test-support/referentiels.test.ts`, `src/api/console.test.ts`.
+- **Ce qui ferait revenir sur cette décision** : trop de CV dont le métier n'est pas reconnu (importer ESCO), ou une liste qui demande des champs propres trop nombreux.
+
 ## Modèle d'entrée pour les futures décisions
 
 ```
