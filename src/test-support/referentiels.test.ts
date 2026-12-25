@@ -145,6 +145,10 @@ test('37 : diplôme abandonné, interrompu, en cours, prévu ou non obtenu : jam
     ['Formation Master 2 suivie sans diplôme', null], ['Master 2, sans diplôme', null], ['Master 2 Finance, depuis 2025', null],
     ['Master 2 (2025 - présent)', null], ['Master 2, en cours de rédaction', null], ['Master 2, interrompu faute de moyens', null],
     ['Licence, Master 2, en cours depuis 2025', 'bac3'],
+    // Relecture du code : élision, point final, « diplôme non obtenu » écrit à part.
+    ['Master 2 Finance, en cours d\'obtention', null], ['Master 2 (en cours d’obtention)', null], ['Licence, Master 2, en cours.', 'bac3'],
+    ['Master 2, prévu.', null], ['Master 2 Finance, diplôme non obtenu', null], ['Master 2 (diplôme en cours)', null],
+    ['Master 2 non diplômé', null], ['Master 2, non diplômé', null], ['Licence, diplôme obtenu.', 'bac3'], ['Master 2.', 'bac5'],
     ['Licence en droit et économie en cours', null], ['Master 2 en cours, BTS obtenu', 'bac2'], ['En cours : Master 2', null],
   ];
   const faux: string[] = [];

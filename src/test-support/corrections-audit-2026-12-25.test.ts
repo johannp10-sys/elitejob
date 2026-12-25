@@ -418,6 +418,31 @@ test('34.4 : palier dépassé, payé alors que son avoir a déjà servi : l’av
   assert.equal(rendu, 2000);
 });
 
+test('34.4 : renvoyé vers l’ancienne page puis revenu sans payer : la nouvelle commande mène toujours à cette page', async () => {
+  const e = await recruteur('p34-4d@batir.sn');
+  await un('select fn_admin_emettre_avoir((select id from utilisateurs_plateforme limit 1), null, $1, 4900, $2) as v', [e.entrepriseId, 'Avoir de test']);
+  const c1 = await commanderEntreprise(e.entrepriseId, CERTIF);
+  const page = await appel('recruteur', e.recruteurId, 'payer', { commandeId: c1 });
+  const c2 = await commanderEntreprise(e.entrepriseId, CERTIF);
+  for (let i = 0; i < 3; i++) {
+    const r = await appel('recruteur', e.recruteurId, 'payer', { commandeId: c2 });
+    assert.equal(r.statut, 200, r.corps.erreur);
+    assert.equal(r.corps.urlPaiement, page.corps.urlPaiement);
+  }
+  await encaisser(jetonDe(page.corps.urlPaiement));
+  assert.deepEqual(await anomaliesDe(e.entrepriseId), []);
+});
+
+test('34.1 : ancienne commande chez un agrégateur retiré : la nouvelle se paie quand même', async () => {
+  const e = await recruteur('p34-1e@batir.sn');
+  const c1 = await commanderEntreprise(e.entrepriseId, CERTIF);
+  await appel('recruteur', e.recruteurId, 'payer', { commandeId: c1 });
+  await db.query(`insert into agregateurs (code, nom, mode, actif) values ('retire', 'Retiré', 'reel', false) on conflict do nothing`);
+  await db.query(`update commandes set agregateur = 'retire' where id = $1`, [c1]);
+  const r = await appel('recruteur', e.recruteurId, 'payer', { commandeId: await commanderEntreprise(e.entrepriseId, CERTIF) });
+  assert.equal(r.statut, 200, r.corps.erreur);
+});
+
 test('34.9 : deux paliers identiques d’un candidat : une seule page', async () => {
   const c = await candidat();
   const [c1, c2] = [await commanderCandidat(c, 'bronze'), await commanderCandidat(c, 'bronze')];
