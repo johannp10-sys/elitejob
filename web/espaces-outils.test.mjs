@@ -7,6 +7,7 @@ import {
   associerFichiersAuxNumeros,
   libelleIndicateur,
   messagePaiementVerifie,
+  statutCommande,
   codeValide,
   emailValide,
   formatDate,
@@ -125,6 +126,18 @@ test('reprise multi-CV (M2) : numéros stables, fichiers déjà lus écartés, r
 
 test('F2 : message au retour de paiement selon le statut relu chez l’agrégateur', () => {
   assert.equal(messagePaiementVerifie('reussi').regle, true);
+  // Service non livré, argent rendu en avoir : jamais « service actif ».
+  const rendu = messagePaiementVerifie('reussi', 21900);
+  assert.match(rendu.texte, /avoir/);
+  assert.match(rendu.texte, /21.900/);
+  assert.doesNotMatch(rendu.texte, /votre service est actif/);
+  assert.equal(statutCommande({ statut: 'en_attente' }), 'À payer');
+  assert.equal(statutCommande({ statut: 'reussi' }), 'Payée');
+  assert.match(statutCommande({ statut: 'reussi', renduEnAvoir: 21900 }), /non activé.*21.900.*avoir/);
+  assert.doesNotMatch(statutCommande({ statut: 'reussi', renduEnAvoir: 0 }), /avoir|Payée$/);
+  const rienVerse = messagePaiementVerifie('reussi', 0);
+  assert.match(rienVerse.texte, /pas activé/);
+  assert.doesNotMatch(rienVerse.texte, /ajoutés/);
   assert.match(messagePaiementVerifie('en_attente').texte, /inutile de payer une seconde fois/);
   assert.equal(messagePaiementVerifie(null), null);
 });

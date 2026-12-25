@@ -6,7 +6,7 @@ import { blocAvisPublies, blocMonAvis } from './avis.js';
 import { installerChat } from './chat-aide.js';
 import { creerBoiteMessages } from './boite-messages.js';
 import {
-  LIBELLES_STATUTS_COMMANDE,
+  statutCommande,
   LIBELLES_STATUTS_NIVEAU,
   TAILLE_MAX_CV,
   affichables,
@@ -559,7 +559,7 @@ function afficher(d) {
   if (d.commandes?.length) {
     $('#commandes').replaceChildren(
       ...d.commandes.map((x) => {
-        const li = element('li', {}, element('div', { classe: 'titre' }, `${formatMontant(x.montant, x.devise)} · ${LIBELLES_STATUTS_COMMANDE[x.statut] ?? x.statut}`), element('div', { classe: 'detail' }, `Référence ${x.reference} · ${formatDate(x.le)}`));
+        const li = element('li', {}, element('div', { classe: 'titre' }, `${formatMontant(x.montant, x.devise)} · ${statutCommande(x)}`), element('div', { classe: 'detail' }, `Référence ${x.reference} · ${formatDate(x.le)}`));
         if (x.statut === 'en_attente' && x.montant > 0) {
           const bouton = element('button', { type: 'button', classe: 'action secondaire' }, 'Payer');
           bouton.addEventListener('click', () => payer(x.id, bouton));

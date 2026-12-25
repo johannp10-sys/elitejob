@@ -71,17 +71,17 @@ test('F3 : panier abandonné, nouveau panier, paiement tardif de l’ancien : l�
   const b = await commander(c, ['simulation_entretien']);
   assert.equal((await commande(b)).avoir, 500, 'le nouveau panier reprend la réservation');
   assert.deepEqual(await destinations(av), [b]);
-  // Paiement tardif de l'ancien panier (complément seulement) : service livré, écart signalé.
+  assert.equal(await confirmer(b), 'reussi');
+  // Paiement tardif de l'ancien panier (complément seulement) : service non livré, écart signalé et
+  // argent reçu rendu en avoir (décision du fondateur, 25/12/2026).
   assert.equal(await confirmer(a), 'reussi');
   assert.deepEqual(await destinations(av), [b], 'toujours une seule destination');
   assert.equal(await solde(av), 0);
   const anomalie = await un<Json>(`select jsonb_build_object('nature', nature, 'detail', detail) as v from anomalies_paiement where commande_id = $1`, [a]);
   assert.equal(anomalie.nature, 'avoir_deja_utilise');
   assert.equal(Number(anomalie.detail.montantAvoirNonCouvert), 500);
-  assert.equal(Number(await un(`select count(*) as v from fournitures_service where transaction_id in (select id from transactions where commande_id = $1)`, [a])), 1, 'service livré');
-  // L'autre commande se paie normalement.
-  assert.equal(await confirmer(b), 'reussi');
-  assert.deepEqual(await destinations(av), [b]);
+  assert.equal(Number(await un(`select count(*) as v from fournitures_service where transaction_id in (select id from transactions where commande_id = $1)`, [a])), 0, 'service non livré');
+  assert.equal(Number(await un(`select montant as v from avoirs where candidat_id = $1 and origine = 'avoir_deja_utilise'`, [c])), (await commande(a)).total);
 });
 
 test('F3 : délai dépassé = avoir rendu ; reprise du paiement si l’avoir est libre, refus clair sinon', async () => {

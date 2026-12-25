@@ -30,6 +30,23 @@ for (const produit of ['certif_entreprise','abonnement_bronze']) {
   const m=compter(await lancer(20,i=>i%2?q('select fn_creer_commande(null,$1,$2) v',[e,JSON.stringify([{produit:'abonnement_bronze'}])]).then(()=>'commande'):q(`select fn_confirmer_paiement('agg',$1,'reussi',$2,'XOF','wave',$3) v`,[ks[i%4/2].reference_paiement,ks[i%4/2].montant_total,'P'+cs[i%4/2]]).then(()=>'confirmation')));
   console.log(produit+', commandes et confirmations mêlées :',m);
 }
+const u=(await q(`select fn_creer_super_admin('f@t.local','F') v`))[0].v;
+// 3 quater. avoir déjà utilisé ailleurs, 20 confirmations de l'ancienne page en même temps (DT-065)
+{
+  const e=await ent(); await q(`select fn_admin_emettre_avoir($1,null,$2,3000,'Avoir de test')`,[u,e]);
+  const cs=[]; for(const produit of ['certif_entreprise','abonnement_bronze']) cs.push((await q('select fn_creer_commande(null,$1,$2) v',[e,JSON.stringify([{produit}])]))[0].v);
+  const [k0,k1]=[(await q('select * from commandes where id=$1',[cs[0]]))[0],(await q('select * from commandes where id=$1',[cs[1]]))[0]];
+  await q(`select fn_confirmer_paiement('agg',$1,'reussi',$2,'XOF','wave')`,[k1.reference_paiement,k1.montant_total]);
+  await lancer(20,()=>q(`select fn_confirmer_paiement('agg',$1,'reussi',$2,'XOF','wave')`,[k0.reference_paiement,k0.montant_total]));
+  console.log('Avoir déjà utilisé, 20 confirmations en même temps : services',(await q('select count(*)::int n from fournitures_service where entreprise_id=$1',[e]))[0].n,', avoirs',(await q('select montant,origine from avoirs where entreprise_id=$1 order by numero',[e])),', reçu',k0.montant_total,', certification payée',(await q('select fn_certification_entreprise_payee($1) v',[e]))[0].v);
+  const f=await ent(); await q(`select fn_admin_emettre_avoir($1,null,$2,3000,'Avoir de test')`,[u,f]);
+  for(const produit of ['certif_entreprise','abonnement_bronze']) await q('select fn_creer_commande(null,$1,$2)',[f,JSON.stringify([{produit}])]);
+  const ds2=await q('select * from commandes where entreprise_id=$1 order by created_at',[f]);
+  await lancer(20,i=>q(`select fn_confirmer_paiement('agg',$1,'reussi',$2,'XOF','wave')`,[ds2[i%2].reference_paiement,ds2[i%2].montant_total]));
+  console.log('Même avoir réservé par 2 commandes payées en même temps (20 confirmations) : services',(await q('select count(*)::int n from fournitures_service where entreprise_id=$1',[f]))[0].n,', solde de l\'avoir de départ',(await q(`select fn_solde_avoir(id) v from avoirs where entreprise_id=$1 and origine='geste_commercial'`,[f]))[0].v,', avoirs rendus',(await q(`select count(*)::int n from avoirs where entreprise_id=$1 and origine='avoir_deja_utilise'`,[f]))[0].n);
+  const es2=[]; for(let i=0;i<20;i++) es2.push(await ent());
+  console.log('RCCM, 20 certifications en même temps :',compter(await lancer(20,i=>q(`update entreprises set certifiee=true, rccm=$2 where id=$1`,[es2[i],i%2?'NE-NIM-01-2021-B12-01617':'NE NIM 01 2021 B12 01617']).then(()=>'certifiée'))));
+}
 // 3 ter. point 36 : changement de nom et réponse de l'IA au même instant, 50 fois
 {
   const etats=[]; const eR=await ent();
@@ -42,6 +59,5 @@ for (const produit of ['certif_entreprise','abonnement_bronze']) {
   console.log('Nom changé pendant la réponse, identité encore validée (attendu : jamais) :',compter(etats));
 }
 // 4. console
-const u=(await q(`select fn_creer_super_admin('f@t.local','F') v`))[0].v;
 console.log('Console, 200 essais en même temps, autorisés :',compter(await lancer(200,()=>q('select fn_console_totp_essai($1) v',[u]).then(r=>r[0].v))));
 await pool.end();

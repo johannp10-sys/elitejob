@@ -445,6 +445,73 @@ test('34.1 : ancienne commande chez un agrégateur retiré : la nouvelle se paie
   assert.equal(r.statut, 200, r.corps.erreur);
 });
 
+test('Avoir déplacé vers une autre commande, ancienne page payée : service non livré, argent reçu rendu en avoir', async () => {
+  const e = await recruteur('avoir-1@batir.sn');
+  await un('select fn_admin_emettre_avoir((select id from utilisateurs_plateforme limit 1), null, $1, 3000, $2) as v', [e.entrepriseId, 'Avoir de test']);
+  const c1 = await commanderEntreprise(e.entrepriseId, CERTIF);
+  const page = jetonDe((await appel('recruteur', e.recruteurId, 'payer', { commandeId: c1 })).corps.urlPaiement);
+  assert.equal(factureDe(page).montant, 21900);
+  const c2 = await commanderEntreprise(e.entrepriseId, BRONZE); // prend l'avoir, et le dépense
+  await encaisser(jetonDe((await appel('recruteur', e.recruteurId, 'payer', { commandeId: c2 })).corps.urlPaiement));
+  await encaisser(page);
+  await encaisser(page);
+  assert.equal(await fournituresDe(e.entrepriseId, 'certif_entreprise'), 0);
+  assert.equal(await un('select fn_certification_entreprise_payee($1) as v', [e.entrepriseId]), false);
+  assert.deepEqual(await anomaliesDe(e.entrepriseId), ['avoir_deja_utilise']);
+  assert.deepEqual(await avoirsDe(e.entrepriseId), [3000, 21900]);
+  const vu = await appel('recruteur', e.recruteurId, 'paiement-verifier', { commandeId: c1 });
+  assert.deepEqual(vu.corps, { statut: 'reussi', renduEnAvoir: 21900 });
+  // La liste des commandes le dit aussi, même si la confirmation arrive après le retour du client.
+  for (const route of ['espace', 'historique']) {
+    const r = (await appel('recruteur', e.recruteurId, route, { type: 'commandes' })).corps;
+    const liste = (r.commandes ?? r.elements) as { id: string; renduEnAvoir?: number }[];
+    assert.equal(liste.find((x) => x.id === c1)?.renduEnAvoir, 21900, route);
+    assert.equal(liste.find((x) => x.id === c2)?.renduEnAvoir, undefined, route);
+  }
+  // La certification se rachète avec le nouvel avoir.
+  const c3 = await commanderEntreprise(e.entrepriseId, CERTIF);
+  assert.equal(await nombre('select montant_total as v from commandes where id = $1', [c3]), 3000);
+  await encaisser(jetonDe((await appel('recruteur', e.recruteurId, 'payer', { commandeId: c3 })).corps.urlPaiement));
+  assert.equal(await fournituresDe(e.entrepriseId, 'certif_entreprise'), 1);
+  assert.deepEqual((await appel('recruteur', e.recruteurId, 'paiement-verifier', { commandeId: c3 })).corps, { statut: 'reussi' });
+});
+
+test('Avoir seulement réservé par une commande non payée : la première commande payée le garde et son service est livré', async () => {
+  const e = await recruteur('avoir-2@batir.sn');
+  await un('select fn_admin_emettre_avoir((select id from utilisateurs_plateforme limit 1), null, $1, 3000, $2) as v', [e.entrepriseId, 'Avoir de test']);
+  const c1 = await commanderEntreprise(e.entrepriseId, CERTIF);
+  const p1 = jetonDe((await appel('recruteur', e.recruteurId, 'payer', { commandeId: c1 })).corps.urlPaiement);
+  const c2 = await commanderEntreprise(e.entrepriseId, BRONZE); // réserve l'avoir, page ouverte, non payée
+  const p2 = jetonDe((await appel('recruteur', e.recruteurId, 'payer', { commandeId: c2 })).corps.urlPaiement);
+  await encaisser(p1);
+  assert.equal(await fournituresDe(e.entrepriseId, 'certif_entreprise'), 1);
+  assert.deepEqual(await anomaliesDe(e.entrepriseId), []);
+  assert.equal(await nombre('select sum(fn_solde_avoir(id)) as v from avoirs where entreprise_id = $1', [e.entrepriseId]), 0, 'avoir dépensé une seule fois');
+  // L'autre page, au prix réduit par le même avoir, ne livre plus rien : l'argent reçu est rendu.
+  const recu = factureDe(p2).montant;
+  await encaisser(p2);
+  assert.deepEqual(await anomaliesDe(e.entrepriseId), ['avoir_deja_utilise']);
+  assert.deepEqual(await avoirsDe(e.entrepriseId), [3000, recu]);
+});
+
+test('Avoir déplacé : dans un panier, seule la ligne que l’avoir payait n’est pas livrée', async () => {
+  const c = await candidat();
+  await un('select fn_admin_emettre_avoir((select id from utilisateurs_plateforme limit 1), $1, null, 1000, $2) as v', [c, 'Avoir de test']);
+  const panier = await un<string>(`select fn_creer_commande($1, null, $2::jsonb) as v`, [c, JSON.stringify([{ produit: 'lettre_motivation' }, { produit: 'mail_recruteur' }])]);
+  const page = jetonDe((await appel('candidat', c, 'payer', { commandeId: panier })).corps.urlPaiement);
+  const autre = await commanderCandidat(c, 'cv_personnalise');
+  await encaisser(jetonDe((await appel('candidat', c, 'payer', { commandeId: autre })).corps.urlPaiement));
+  await encaisser(page);
+  const lignes = (await db.query<{ avoir: string; du: string; livre: boolean }>(
+    `select montant_avoir as avoir, montant_du as du, exists (select 1 from fournitures_service f where f.transaction_id = t.id) as livre
+       from transactions t where commande_id = $1`, [panier])).rows;
+  for (const l of lignes) assert.equal(l.livre, Number(l.avoir) === 0);
+  assert.equal(lignes.filter((l) => l.livre).length, 1);
+  assert.equal((await appel('candidat', c, 'paiement-verifier', { commandeId: panier })).corps.renduEnAvoir !== undefined, true, 'le client est prévenu, même sans argent à rendre');
+  const rendu = lignes.filter((l) => !l.livre).reduce((s, l) => s + Number(l.du) - Number(l.avoir), 0);
+  assert.equal(await nombre(`select sum(montant) as v from avoirs where candidat_id = $1 and origine = 'avoir_deja_utilise'`, [c]), rendu);
+});
+
 test('34.9 : deux paliers identiques d’un candidat : une seule page', async () => {
   const c = await candidat();
   const [c1, c2] = [await commanderCandidat(c, 'bronze'), await commanderCandidat(c, 'bronze')];
@@ -616,6 +683,21 @@ test('C11 : un IFU déjà certifié est refusé à un autre compte, même écrit
   assert.equal(await estCertifiee(a.entrepriseId), true);
 });
 
+test('C11 : un numéro RCCM confirmé ne sert pas à deux comptes (Niger)', async () => {
+  const demander = (entrepriseId: string, nif: string, rccm: string) => certifierEtEnregistrerStructure({
+    entrepriseId, denominationDeclaree: 'Bâtir SA', paysDeclare: 'NE', type: 'entreprise', ifuUrl: 'https://stockage.test/ifu.jpg', rccm,
+  }, {
+    routeur: creerRouteurDeTest([{ lisible: true, numero: nif, denomination: 'Bâtir SA', radie: false, suspicionFalsification: false, motif: null }]).deps,
+    ifuEnLigne: { verifier: async () => 'registre_actif' },
+  });
+  const [a, b] = [await recruteur('rccm-a@batir.sn'), await recruteur('rccm-b@batir.sn')];
+  assert.equal((await demander(a.entrepriseId, '11111', 'NE-NIM-01-2021-B12-01617')).statut, 'certifiee');
+  const refus = await demander(b.entrepriseId, '22222', 'NE NIM 01 2021 B12 01617');
+  assert.equal(refus.statut, 'a_corriger');
+  assert.match(refus.motifs[0], /déjà utilisé par un autre compte/);
+  assert.equal(await estCertifiee(b.entrepriseId), false);
+});
+
 test('C11 : deux demandes simultanées avec le même IFU : un seul compte certifié', async () => {
   const comptes = await Promise.all([1, 2, 3].map((i) => recruteur(`ifu-sim${i}@batir.sn`)));
   const r = await Promise.all(comptes.map((c) => demanderCertification(c.entrepriseId, '777888999A')));
@@ -727,7 +809,7 @@ async function pretACertifier(email: string): Promise<{ recruteurId: string; ent
 }
 let ifuP36 = 9000;
 /** Demande complète (base, #6, décision) ; `pendant` se joue pendant la vérification en ligne. */
-async function demande(r: { recruteurId: string; entrepriseId: string }, pendant: () => Promise<unknown> = async () => undefined, enLigne: 'actif' | 'desactive' = 'actif') {
+async function demande(r: { recruteurId: string; entrepriseId: string }, pendant: () => Promise<unknown> = async () => undefined, enLigne: 'actif' | 'desactive' | 'registre_actif' = 'actif', rccm: string | null = null) {
   const lecture = { lisible: true, numero: `P36X${ifuP36++}`, denomination: 'Bâtir SA', radie: false, suspicionFalsification: false, motif: null };
   return creerCertificationEntreprise({
     lirePiece: async () => undefined,
@@ -735,9 +817,32 @@ async function demande(r: { recruteurId: string; entrepriseId: string }, pendant
     certification: { routeur: creerRouteurDeTest([lecture]).deps, ifuEnLigne: { verifier: async () => { await pendant(); return enLigne; } } },
   })({
     entrepriseId: r.entrepriseId, recruteurId: r.recruteurId, denomination: 'Bâtir SA', type: 'entreprise',
-    cheminIfu: 'x', cheminAgrement: null, cheminStatuts: null, paysDeclare: 'SN',
+    cheminIfu: 'x', cheminAgrement: null, cheminStatuts: null, paysDeclare: 'SN', rccm,
   });
 }
+
+test('Un IFU ou un RCCM non confirmé, puis une certification sur papiers (ONG), ne bloque pas le vrai titulaire', async () => {
+  const [x, y] = [await pretACertifier('squat-x@batir.sn'), await pretACertifier('squat-y@batir.sn')];
+  const numero = 'NE-NIM-01-2023-B12-00077';
+  const verifier = async (r: { entrepriseId: string; recruteurId: string }, type: string, v: Record<string, unknown>) => {
+    const d = await un<string>(`select fn_ouvrir_demande_certification_structure($1, $2, $3, 'x', 'x', 'x') as v`, [r.entrepriseId, r.recruteurId, type]);
+    return un<boolean>(`select fn_enregistrer_verification_demande($1, 'Bâtir SA', 'SN', $2::jsonb) as v`, [d, JSON.stringify(v)]);
+  };
+  await verifier(x, 'entreprise', { certifiee: false, ifu: 'SQUAT777', rccm: numero });
+  await verifier(x, 'association_ong', { certifiee: true });
+  assert.equal(await estCertifiee(x.entrepriseId), true);
+  assert.equal(await verifier(y, 'entreprise', { certifiee: true, ifu: 'SQUAT777', rccm: numero, ifuStatut: 'actif' }), true);
+  assert.equal(await estCertifiee(y.entrepriseId), true);
+});
+
+test('Numéro RCCM confirmé : gardé sur la fiche par la vraie demande, et réservé à ce compte', async () => {
+  const [a, b] = [await pretACertifier('rccm-c@batir.sn'), await pretACertifier('rccm-d@batir.sn')];
+  const numero = 'NE-NIM-01-2022-B12-00042';
+  assert.equal((await demande(a, undefined, 'registre_actif', numero)).statut, 'certifiee');
+  assert.equal(await un('select rccm as v from entreprises where id = $1', [a.entrepriseId]), numero);
+  assert.equal((await demande(b, undefined, 'registre_actif', numero)).statut, 'a_corriger');
+  assert.equal(await estCertifiee(b.entrepriseId), false);
+});
 const statutsDemandes = async (entrepriseId: string) => (await db.query<{ statut: string }>(
   'select statut from demandes_certification_entreprise where entreprise_id = $1 order by rang', [entrepriseId])).rows.map((x) => x.statut);
 

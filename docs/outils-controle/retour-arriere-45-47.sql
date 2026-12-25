@@ -7,7 +7,7 @@
 begin;
 do $$ begin
   if exists (select 1 from anomalies_paiement where nature in ('double_paiement', 'entreprise_non_certifiee'))
-     or exists (select 1 from avoirs where origine in ('double_paiement', 'entreprise_non_certifiee', 'analyse_deja_reglee')) then
+     or exists (select 1 from avoirs where origine in ('double_paiement', 'entreprise_non_certifiee', 'analyse_deja_reglee', 'avoir_deja_utilise')) then
     raise exception 'Retour arrière refusé : des paiements ont été enregistrés avec les nouvelles règles';
   end if;
 end $$;
@@ -19,6 +19,7 @@ drop function fn_admin_lire_referentiels(uuid) cascade;
 drop function fn_ajouter_nom_terme(text,text,text) cascade;
 drop function fn_basculer_avoirs_commande(uuid,uuid) cascade;
 drop function fn_commandes_concurrentes(uuid) cascade;
+drop function fn_commandes_non_livrees(uuid[]) cascade;
 drop function fn_commencer_identite_recruteur(uuid,text,text) cascade;
 drop function fn_confirmer_paiement(text,text,text,numeric,text,text,text) cascade;
 drop function fn_console_totp_essai(uuid) cascade;
@@ -31,6 +32,7 @@ drop function fn_enregistrer_verification_demande(uuid,text,text,jsonb) cascade;
 drop function fn_entreprise_certifiee_active(uuid) cascade;
 drop function fn_entreprises_ifu_certifie() cascade;
 drop function fn_liberer_ouverture_paiement(uuid) cascade;
+drop function fn_ligne_avoir_deja_utilise(uuid) cascade;
 drop function fn_nettoyer_diplome(text) cascade;
 drop function fn_normaliser_terme(text) cascade;
 drop function fn_noter_double_paiement(uuid) cascade;
@@ -47,14 +49,15 @@ drop function fn_verrouiller_client(uuid,uuid) cascade;
 alter table anomalies_paiement drop constraint if exists anomalies_paiement_nature_check;
 alter table avoirs drop constraint if exists avoirs_origine_check;
 alter table demandes_certification_entreprise drop column rang;
-alter table commandes drop column ouverture_reservee_le;
-alter table utilisateurs_plateforme drop column totp_essais;
-alter table comptes_recruteurs drop column identite_version;
 alter table entreprises drop column ifu_certifie;
+alter table commandes drop column ouverture_reservee_le;
 alter table ouvertures_paiement drop column regle_le;
+alter table comptes_recruteurs drop column identite_version;
+alter table utilisateurs_plateforme drop column totp_essais;
+alter table entreprises drop column rccm_certifie;
 alter table commandes alter column created_at set default now();
-alter table avoirs add constraint avoirs_origine_check CHECK ((origine = ANY (ARRAY['palier_deja_depasse'::text, 'delta_perime'::text, 'revelation_deja_faite'::text, 'profil_non_visible'::text, 'quota_introuvable'::text, 'geste_commercial'::text])));
 alter table anomalies_paiement add constraint anomalies_paiement_nature_check CHECK ((nature = ANY (ARRAY['palier_deja_depasse'::text, 'delta_perime'::text, 'revelation_deja_faite'::text, 'profil_non_visible'::text, 'quota_introuvable'::text, 'analyse_deja_reglee'::text, 'avoir_deja_utilise'::text])));
+alter table avoirs add constraint avoirs_origine_check CHECK ((origine = ANY (ARRAY['palier_deja_depasse'::text, 'delta_perime'::text, 'revelation_deja_faite'::text, 'profil_non_visible'::text, 'quota_introuvable'::text, 'geste_commercial'::text])));
 CREATE OR REPLACE FUNCTION public.fn_activer_ligne(p_transaction uuid)
  RETURNS void
  LANGUAGE plpgsql
@@ -135,6 +138,28 @@ begin
   end if;
 end;
 $function$;
+CREATE OR REPLACE FUNCTION public.fn_analyse_multi_cv_payee()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare l record; v_tx uuid;
+begin
+  if new.statut = 'reussi' and old.statut is distinct from 'reussi' then
+    for l in select a.id, a.statut from commandes_analyses_multi_cv x join analyses_multi_cv a on a.id = x.analyse_id
+              where x.commande_id = new.id for update of a loop
+      if l.statut = 'a_payer' then
+        update analyses_multi_cv set statut = 'prete', commande_id = new.id where id = l.id;
+      else
+        select id into v_tx from transactions where commande_id = new.id and produit = 'analyse_multi_cv' limit 1;
+        insert into anomalies_paiement (commande_id, transaction_id, nature, detail)
+        values (new.id, v_tx, 'analyse_deja_reglee', jsonb_build_object('analyse', l.id, 'statut_analyse', l.statut));
+      end if;
+    end loop;
+  end if;
+  return new;
+end;
+$function$;
 CREATE OR REPLACE FUNCTION public.fn_avoir_sur_anomalie()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -170,6 +195,15 @@ begin
   end if;
   return null;
 end;
+$function$;
+CREATE OR REPLACE FUNCTION public.fn_certification_entreprise_payee(p_entreprise uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select exists (select 1 from transactions
+                  where entreprise_id = p_entreprise and produit = 'certif_entreprise' and statut = 'reussi' and not simulee)
 $function$;
 CREATE OR REPLACE FUNCTION public.fn_confirmer_paiement(p_agregateur text, p_reference text, p_statut text, p_montant numeric, p_devise text, p_moyen text DEFAULT NULL::text)
  RETURNS text

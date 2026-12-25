@@ -40,6 +40,7 @@ import {
   type StockagePieces,
   type TypeOrganisation,
   modifierProfilRecruteur,
+  commandesNonLivrees,
   demanderChangementEmailRecruteur,
   confirmerChangementEmailRecruteur,
   deciderDemandeCertification,
@@ -57,6 +58,8 @@ import {
 } from '../agents/transversal/agent-21-supabase';
 import {
   certifierEtEnregistrerStructure,
+  numeroRccmSaisi,
+  PAYS_AVEC_RCCM,
   CodeResponsableInvalideError,
   confirmerCodeTelephoneResponsable,
   envoyerCodeTelephoneResponsable,
@@ -158,6 +161,7 @@ const TYPES_REACTION: TypeReaction[] = ['vue', 'like', 'favori', 'commentaire'];
 
 /** Accès base utilisés par les espaces (Agent #21 en production, simulés en test). */
 export interface BaseEspaces {
+  commandesNonLivrees: typeof commandesNonLivrees;
   modifierProfilRecruteur: typeof modifierProfilRecruteur;
   demanderChangementEmailRecruteur: typeof demanderChangementEmailRecruteur;
   confirmerChangementEmailRecruteur: typeof confirmerChangementEmailRecruteur;
@@ -186,6 +190,7 @@ export interface BaseEspaces {
 }
 
 const baseParDefaut: BaseEspaces = {
+  commandesNonLivrees,
   modifierProfilRecruteur,
   demanderChangementEmailRecruteur,
   confirmerChangementEmailRecruteur,
@@ -274,6 +279,8 @@ export interface DemandeCertificationEntreprise {
   cheminStatuts: string | null;
   /** Pays déclaré à l'inscription (DT-053) : pays tarifaire et pays où l'IFU est vérifié. */
   paysDeclare: string;
+  /** Numéro RCCM, dans les pays vérifiés au registre du commerce ; null ailleurs. */
+  rccm: string | null;
 }
 
 export interface PieceResponsableSoumise {
@@ -326,6 +333,7 @@ export function creerCertificationEntreprise(
         paysDeclare: d.paysDeclare,
         type: d.type,
         ifuUrl: d.type === 'entreprise' ? urls[0].url : null,
+        rccm: d.rccm,
         agrementUrl: d.type === 'association_ong' ? urls[0].url : null,
         statutsUrl: d.type === 'association_ong' ? urls[1].url : null,
       }, {
@@ -863,7 +871,17 @@ async function verifierPaiement(
   } catch {
     // L'agrégateur ne répond pas : rien n'est décidé.
   }
-  return json(200, { statut });
+  // Avoir prévu déjà utilisé ailleurs : le service n'est pas livré, le client doit le savoir.
+  const rendu = statut === 'reussi' ? (await base.commandesNonLivrees([commandeId]))[commandeId] : undefined;
+  return json(200, { statut, ...(rendu !== undefined ? { renduEnAvoir: rendu } : {}) });
+}
+
+/** Liste de commandes : `renduEnAvoir` ajouté à celles dont un service n'a pas été livré. */
+async function avecNonLivrees(liste: unknown, base: BaseEspaces): Promise<unknown> {
+  if (!Array.isArray(liste)) return liste;
+  const commandes = liste as { id: string; statut: string }[];
+  const rendus = await base.commandesNonLivrees(commandes.filter((c) => c.statut === 'reussi').map((c) => c.id));
+  return commandes.map((c) => (rendus[c.id] === undefined ? c : { ...c, renduEnAvoir: rendus[c.id] }));
 }
 
 /** Commande de certification d'entreprise qui attend encore son paiement (la plus récente), s'il y en a une. */
@@ -901,7 +919,7 @@ async function routeCandidat(
         services.lireAvisPublies(12),
       ]);
       return json(200, {
-        ...espaceCandidat, statistiques, offres, monAvis, avisPublies,
+        ...espaceCandidat, commandes: await avecNonLivrees(espaceCandidat.commandes, base), statistiques, offres, monAvis, avisPublies,
         lienDepotPieces: lienDepotPieces(candidat, maintenant).lien,
       });
     }
@@ -1084,7 +1102,7 @@ async function routeRecruteur(
         // Lecture en échec : null (l'écran montre alors l'envoi des pièces, que la base refuse s'il n'est pas réglé).
         ent?.certifiee ? Promise.resolve(true) : typeof ent?.id === 'string' ? base.certificationEntreprisePayee(ent.id).catch(() => null) : Promise.resolve(false),
       ]);
-      return json(200, { ...espaceRecruteur, certificationPayee, referentiel, monAvis, avisPublies });
+      return json(200, { ...espaceRecruteur, commandes: await avecNonLivrees(espaceRecruteur.commandes, base), certificationPayee, referentiel, monAvis, avisPublies });
     }
     // Analyse multi-CV (DT-041) : création (prix de la grille, ou incluse dans l'abonnement).
     case 'analyse': {
@@ -1220,8 +1238,8 @@ async function routeRecruteur(
       return json(200, { etat: r.etat, message });
     }
     // Certification de la structure (R1, DT-047 ; pièces selon DT-059) : photos envoyées directement
-    // dans l'espace privé, puis lues par l'Agent #6. Entreprise : attestation IFU ; ONG ou
-    // association : agrément (ou procès-verbal d'ouverture) et statuts. Plus de RCCM.
+    // dans l'espace privé, puis lues par l'Agent #6. Entreprise : attestation IFU (et
+    // numéro RCCM au Niger, DT-065) ; ONG ou association : agrément (ou procès-verbal d'ouverture) et statuts. Plus de RCCM.
     case 'certification-depot': {
       const entrepriseId = await entreprise(recruteur, base);
       const type = typeOrganisation(corps.type);
@@ -1245,6 +1263,11 @@ async function routeRecruteur(
       // DT-053 : on certifie ce qui est déclaré ; sans pays déclaré, rien à vérifier.
       if (!ent.paysTarif) return json(409, { erreur: 'Pays de votre structure inconnu : contactez le support.' });
       const type = typeOrganisation(corps.type);
+      let rccm: string | null = null;
+      if (type === 'entreprise' && PAYS_AVEC_RCCM.includes(ent.paysTarif)) {
+        rccm = numeroRccmSaisi(corps.rccm, ent.paysTarif);
+        if (!rccm) throw new RequeteInvalideError('Numéro RCCM invalide : recopiez-le comme sur votre extrait, par exemple NE-NIM-01-2021-B12-01234');
+      }
       const pieces: [PieceStructure, string][] = type === 'entreprise'
         ? [['ifu', exige(corps.ifu, 'Attestation IFU', 300)]]
         : [['agrement', exige(corps.agrement, 'Agrément ou procès-verbal', 300)], ['statuts', exige(corps.statuts, 'Statuts', 300)]];
@@ -1263,6 +1286,7 @@ async function routeRecruteur(
         cheminAgrement: chemin('agrement'),
         cheminStatuts: chemin('statuts'),
         paysDeclare: ent.paysTarif,
+        rccm,
       });
       return json(200, { statut: decision.statut, motifs: decision.motifs });
     }
@@ -1318,7 +1342,7 @@ async function routeRecruteur(
         decalage: corps.decalage === undefined ? 0 : entier(corps.decalage, 'Décalage', 0, 100_000),
         limite: corps.limite === undefined ? 20 : entier(corps.limite, 'Limite', 1, 100),
       });
-      return json(200, page);
+      return json(200, type === 'commandes' ? { ...page, elements: await avecNonLivrees(page.elements, base) } : page);
     }
     // Assistant d'aide (#14).
     case 'aide': {

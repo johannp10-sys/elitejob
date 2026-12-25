@@ -15,21 +15,24 @@ import {
 import { domaineDe, rechercheWebParDefaut, surDomaine, type SourceRechercheWeb } from '../../transversal/recherche-web';
 import { normaliserTexte } from '../../../shared/normalisation';
 import type { PaysCode } from '../../../shared/types';
-import { champDenomination, formulaireDeVerification, requeteurParDefaut, soumettreNumero, type Requeteur } from './formulaire';
+import { champRccm, formulaireDeVerification, requeteurParDefaut, soumettreNumero, type Requeteur } from './formulaire';
 import { texteBrut } from '../../sourcing/agent-24-sourcing/flux';
 
 // Vérification de l'IFU en ligne, par pays (Agent #6 ; décision du fondateur du 17/12/2026 : la
 // vérification du numéro IFU existe en ligne dans l'espace francophone). Ordre :
-//  1. lien de vérification imprimé sur l'attestation (ou dans son code QR), s'il mène à un site
-//     officiel du pays ;
+//  1. lien de vérification imprimé sur l'attestation (ou dans son code QR), s'il mène à la page de
+//     vérification déjà connue du pays (jamais une autre page, même gouvernementale : l'entreprise
+//     écrit elle-même l'attestation, et une page de recherche peut répéter ce qu'on lui envoie) ;
 //  2. page de vérification de l'administration du pays (table services_officiels) : le numéro y
 //     est saisi et la fiche affichée est lue ;
 //  3. pays sans page connue : l'orchestrateur la cherche (recherche web), en n'acceptant qu'un
 //     domaine gouvernemental du pays ou un site officiel déjà connu, qui a bien un formulaire.
 //  4. pays sans page de vérification fiscale mais avec une page publique du registre du commerce
-//     (portail RCCM de l'OHADA, 21/12/2026, demande du fondateur) : l'entreprise y est cherchée par
-//     son nom ; trouvée et immatriculée dans le pays = « registre_actif » (le numéro fiscal reste
-//     contrôlé sur l'attestation seulement).
+//     (portail RCCM de l'OHADA, demande du fondateur) : le numéro RCCM donné par l'entreprise y est
+//     cherché ; ce numéro affiché, à son nom et immatriculé = « registre_actif » (le numéro fiscal
+//     reste contrôlé sur l'attestation seulement).
+// Règle du fondateur (25/12/2026) : une entreprise se vérifie par son NUMÉRO officiel, confirmé par
+// le site officiel. Le nom est un contrôle en plus ; seul, il ne certifie jamais (DT-065).
 // L'IA lit la page de résultat ; le code vérifie que le numéro et la dénomination y figurent
 // réellement, que ce sont ceux de l'entreprise et que l'activité est affirmée. S'il manque une de
 // ces preuves, rien n'est confirmé (point 35, DT-064). Seul le numéro fiscal de l'entreprise part : jamais
@@ -42,13 +45,16 @@ export type StatutIfuEnLigne =
   | 'sans_service'
   | 'non_disponible'
   | 'registre_actif'
-  | 'registre_introuvable';
+  | 'registre_introuvable'
+  | 'rccm_manquant';
 
 export interface ContexteIfu {
   /** Dénomination déclarée par l'entreprise. */
   denomination?: string;
   /** Lien de vérification lu sur l'attestation. */
   lienVerification?: string;
+  /** Numéro RCCM donné par l'entreprise (pays vérifiés au registre du commerce). */
+  rccm?: string;
 }
 
 export interface VerificateurIfuEnLigne {
@@ -97,6 +103,7 @@ type JugementRegistre = 'registre_actif' | 'registre_introuvable' | 'desactive' 
 async function jugerRegistre(
   page: string,
   pays: string,
+  rccm: string,
   denomination: string,
   routeur: DependancesRouteurIA
 ): Promise<JugementRegistre> {
@@ -109,7 +116,7 @@ async function jugerRegistre(
         agent: '#6',
         candidatId: null,
         prompt: PROMPT_VERIFICATION_REGISTRE,
-        contenu: { texte: `DÉNOMINATION RECHERCHÉE : ${denomination}\nPAYS : ${pays}\n\nPAGE DU REGISTRE\n${texte}` },
+        contenu: { texte: `NUMÉRO RCCM RECHERCHÉ : ${rccm}\nPAYS : ${pays}\n\nPAGE DU REGISTRE\n${texte}` },
         suffisant: (x) => x.trouve === true || x.trouve === false || x.trouve === null,
       },
       routeur
@@ -120,11 +127,16 @@ async function jugerRegistre(
   }
   if (r.trouve === false) return 'registre_introuvable';
   if (r.trouve !== true || typeof r.denomination !== 'string' || typeof r.numeroRccm !== 'string') return null;
-  // Le code contrôle ce que l'IA rapporte : même nom, numéro RCCM du pays, tous deux sur la page.
+  // Le code contrôle ce que l'IA rapporte : le numéro donné par l'entreprise, du pays, sur la page ;
+  // puis le nom, pour qu'on ne se serve pas du numéro d'une autre entreprise.
+  const numero = alnum(rccm);
+  if (alnum(r.numeroRccm) !== numero) return null;
+  if (!codesRccm(pays).some((c) => numero.startsWith(c)) || numero.length < 8) return null;
+  const lignes = autourDuNumero(texte, numero);
+  if (lignes.length === 0) return null;
   if (!denominationsConcordent(r.denomination, denomination)) return 'registre_introuvable';
-  const numero = alnum(r.numeroRccm);
-  if (!numero.startsWith(pays.toUpperCase()) || numero.length < 8 || !alnum(texte).includes(numero)) return null;
-  if (!figureSur(texte, r.denomination)) return null;
+  const nom = r.denomination;
+  if (!lignes.some((l) => figureSur(l, nom))) return null;
   if (r.actif === false) return 'desactive';
   // Point 35 : une immatriculation que la page ne dit pas en cours n'est pas une preuve.
   return r.actif === true ? 'registre_actif' : null;
@@ -138,6 +150,37 @@ export interface DependancesIfuEnLigne {
   recherche?: SourceRechercheWeb | null;
   requeteur?: Requeteur;
   routeur?: DependancesRouteurIA;
+}
+
+/** Codes du pays en tête d'un numéro RCCM : les numéros anciens du Niger commencent par « NI ». */
+export function codesRccm(pays: string): string[] {
+  const p = pays.toUpperCase();
+  return p === 'NE' ? ['NE', 'NI'] : [p];
+}
+
+/** Passages de la page autour de ce numéro exact (jamais un numéro plus long qui le contient). */
+function autourDuNumero(page: string, numero: string): string[] {
+  const t = page.toUpperCase();
+  const motif = new RegExp(`(?<![A-Z0-9])${[...numero].join('[^A-Z0-9]*')}(?![0-9])`, 'g');
+  return [...t.matchAll(motif)].map((m) => page.slice(Math.max(0, m.index - 300), m.index + m[0].length + 300));
+}
+
+/**
+ * L'adresse est la page de vérification connue, ou une page rangée dessous (référence, numéro).
+ * Quand la page connue est l'accueil du site, tout le site serait « dessous » : seul l'accueil passe.
+ * Quand elle est choisie par un paramètre (index.php?page=…), le lien doit porter le même.
+ */
+function sousPageConnue(url: string, pageConnue: string): boolean {
+  try {
+    const [u, p] = [new URL(url), new URL(pageConnue)];
+    const base = p.pathname.replace(/\/+$/, '');
+    if (/%2f|%5c/i.test(u.pathname) || (base === '' && (u.pathname !== '/' || u.search !== ''))) return false;
+    if ([...new Set(p.searchParams.keys())].some((k) => u.searchParams.getAll(k).join('\n') !== p.searchParams.getAll(k).join('\n'))) return false;
+    return domaineDe(url) !== null && domaineDe(url) === domaineDe(pageConnue) && u.port === p.port &&
+      u.username === '' && (u.pathname === base || u.pathname.startsWith(`${base}/`));
+  } catch {
+    return false;
+  }
 }
 
 type Jugement = 'actif' | 'desactive' | 'non_confirme' | null;
@@ -192,11 +235,14 @@ export function creerVerificateurIfuOfficiel(deps: DependancesIfuEnLigne = {}): 
         return d !== null && (surDomaine(url, domainesConnus) || domaineGouvernemental(d, pays));
       };
 
+      let pages = services.filter((s) => s.type === 'verification_ifu' && s.urlVerification).map((s) => s.urlVerification as string);
+      const pageDeVerification = (url: string) => pages.some((p) => sousPageConnue(url, p));
+
       // 1. Lien imprimé sur l'attestation.
-      if (contexte.lienVerification && officiel(contexte.lienVerification)) {
+      if (contexte.lienVerification && pageDeVerification(contexte.lienVerification)) {
         try {
           const page = await requeteur(contexte.lienVerification);
-          if (page.status < 400 && officiel(page.url)) {
+          if (page.status < 400 && pageDeVerification(page.url)) {
             const j = await juger(page.texte, ifu, contexte, routeur);
             if (j === 'actif' || j === 'desactive') return j;
           }
@@ -206,16 +252,17 @@ export function creerVerificateurIfuOfficiel(deps: DependancesIfuEnLigne = {}): 
       }
 
       // 2. Page de vérification du pays (ou 3. trouvée par recherche, ou 4. registre du commerce).
-      let pages = services.filter((s) => s.type === 'verification_ifu' && s.urlVerification).map((s) => s.urlVerification as string);
       const registres = services
         .filter((s) => s.type === 'registre_entreprises' && s.urlVerification)
         .map((s) => s.urlVerification as string);
-      if (pages.length === 0 && registres.length > 0 && contexte.denomination) {
+      if (pages.length === 0 && registres.length > 0) {
+        if (!contexte.rccm) return 'rccm_manquant';
+        if (!contexte.denomination) return 'non_disponible';
         for (const url of registres) {
           try {
-            const reponse = await soumettreNumero(url, contexte.denomination, officiel, requeteur, champDenomination);
+            const reponse = await soumettreNumero(url, contexte.rccm, officiel, requeteur, champRccm);
             if (reponse === null) continue;
-            const j = await jugerRegistre(reponse, pays, contexte.denomination, routeur);
+            const j = await jugerRegistre(reponse, pays, contexte.rccm, contexte.denomination, routeur);
             if (j) return j;
           } catch {
             continue;

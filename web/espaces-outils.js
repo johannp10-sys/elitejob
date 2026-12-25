@@ -31,7 +31,13 @@ export const LIBELLES_STATUTS_NIVEAU = {
   rejete: 'Non validé',
 };
 
-export const LIBELLES_STATUTS_COMMANDE = { en_attente: 'À payer', reussi: 'Payée' };
+const LIBELLES_STATUTS_COMMANDE = { en_attente: 'À payer', reussi: 'Payée' };
+
+/** Statut d'une commande ; dit aussi quand un service payé par un avoir déjà utilisé n'est pas activé. */
+export function statutCommande(commande) {
+  if (commande.renduEnAvoir === undefined) return LIBELLES_STATUTS_COMMANDE[commande.statut] ?? commande.statut;
+  return `Payée, service non activé (à commander à nouveau)${commande.renduEnAvoir > 0 ? ` : ${formatMontant(commande.renduEnAvoir, commande.devise)} rendus en avoir` : ''}`;
+}
 
 export function libelleProduit(code) {
   return LIBELLES_PRODUITS[code] ?? code;
@@ -267,10 +273,17 @@ export async function verifierRetourPaiement(espace, recherche) {
   }
   if (!retenu || retenu.espace !== espace) return base;
   const r = await appeler(`${espace}/paiement-verifier`, { commandeId: retenu.commandeId }, espace);
-  return messagePaiementVerifie(r.ok ? r.corps.statut : null) ?? base;
+  return messagePaiementVerifie(r.ok ? r.corps.statut : null, r.ok ? r.corps.renduEnAvoir : null) ?? base;
 }
 
-export function messagePaiementVerifie(statut) {
+export function messagePaiementVerifie(statut, renduEnAvoir = null) {
+  if (statut === 'reussi' && renduEnAvoir !== null && renduEnAvoir !== undefined) {
+    return {
+      texte: `Paiement reçu, mais l’avoir prévu pour cette commande est déjà pris par une autre ou a expiré : le service qu’il payait n’est pas activé. ${renduEnAvoir > 0 ? `${formatMontant(renduEnAvoir)} sont ajoutés à vos avoirs, utilisables tout de suite pour le commander à nouveau.` : 'Commandez-le à nouveau.'}`,
+      type: 'erreur',
+      regle: true,
+    };
+  }
   if (statut === 'reussi') return { texte: 'Paiement confirmé : votre service est actif.', type: 'succes', regle: true };
   if (statut === 'en_attente') {
     return { texte: 'Notre partenaire n’a pas encore confirmé le paiement. Votre service s’active dès sa confirmation : inutile de payer une seconde fois.', type: 'succes' };

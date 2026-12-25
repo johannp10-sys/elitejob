@@ -109,6 +109,7 @@ function environnement(surcharge: Partial<BaseEspaces> = {}) {
       return commandeId === COMMANDE;
     },
     async preparerReprisePaiement() {},
+    async commandesNonLivrees() { return {}; },
     async dernierCvCandidat() { return null; },
     async lireDocumentCandidat() { return null; },
     ...surcharge,
@@ -609,9 +610,10 @@ test('C1 (DT-046) : code SMS demandé puis confirmé depuis l\'espace ; code fau
 test('R1 (DT-047, DT-059) : IFU seul pour une entreprise, agrément et statuts pour une ONG ; chemins étrangers refusés', async () => {
   const demandes: Record<string, unknown>[] = [];
   let certifiee = false;
+  let pays = 'SN';
   const { deps } = environnement({
     async lireEspaceRecruteur() {
-      return { recruteur: { prenoms: 'Issa', nom: 'Sawadogo' }, entreprise: { id: ENTREPRISE, nom: 'Bâtir SA', certifiee, paysTarif: 'SN' } };
+      return { recruteur: { prenoms: 'Issa', nom: 'Sawadogo' }, entreprise: { id: ENTREPRISE, nom: 'Bâtir SA', certifiee, paysTarif: pays } };
     },
   });
   deps.services = {
@@ -635,8 +637,15 @@ test('R1 (DT-047, DT-059) : IFU seul pour une entreprise, agrément et statuts p
   assert.equal((await corpsDe(r)).statut, 'a_corriger');
   assert.deepEqual(demandes[0], {
     entrepriseId: ENTREPRISE, recruteurId: RECRUTEUR, denomination: 'Bâtir SA', type: 'entreprise',
-    cheminIfu: depot.ifu.chemin, cheminAgrement: null, cheminStatuts: null, paysDeclare: 'SN',
+    cheminIfu: depot.ifu.chemin, cheminAgrement: null, cheminStatuts: null, paysDeclare: 'SN', rccm: null,
   });
+  // Niger : numéro RCCM exigé en plus de l'attestation (l'OHADA doit le confirmer) ; ailleurs, ignoré.
+  pays = 'NE';
+  const niger = (rccm?: unknown) => appel('certification-soumettre', { type: 'entreprise', ifu: depot.ifu.chemin, rccm });
+  for (const faux of [undefined, '', 'Sahel Mining', 'TG-LFW-01-2010-B12-01504', 12]) assert.equal((await niger(faux)).status, 400, String(faux));
+  assert.equal((await niger(' ne-nim-01-2021-b12-01617 ')).status, 200);
+  assert.equal(demandes.pop()?.rccm, 'NE-NIM-01-2021-B12-01617');
+  pays = 'SN';
   assert.equal((await appel('certification-soumettre', { type: 'entreprise', ifu: depot.ifu.chemin.replace(ENTREPRISE, CANDIDAT) })).status, 400);
 
   const ong = await corpsDe(await appel('certification-depot', { type: 'association_ong', format: 'jpeg' }));

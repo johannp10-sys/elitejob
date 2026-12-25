@@ -83,6 +83,22 @@ test('M4 : seconde commande refusée tant que la première attend ; confirmation
   assert.equal(Number(await un(`select count(*) as v from anomalies_paiement where commande_id = $1`, [c1])), 0);
 });
 
+test('Avoir déplacé vers une autre commande, analyse payée par l’ancienne page : analyse non livrée, un seul avoir', async () => {
+  const { recruteurId, entrepriseId } = await recruteur('avoir@sahel.bf');
+  await un(`select fn_admin_emettre_avoir((select id from utilisateurs_plateforme limit 1), null, $1, 500, 'Avoir de test') as v`, [entrepriseId]);
+  const a = await analyse(recruteurId, 20);
+  const c1 = await commander(entrepriseId, a.id);
+  const recu = Number(await un(`select montant_total as v from commandes where id = $1`, [c1]));
+  await confirmer(await un(`select fn_creer_commande(null, $1, '[{"produit":"abonnement_bronze"}]'::jsonb, 'wave') as v`, [entrepriseId]));
+  await confirmer(c1);
+  assert.equal(await un(`select statut as v from analyses_multi_cv where id = $1`, [a.id]), 'a_payer');
+  assert.deepEqual(await un(`select array_agg(nature) as v from anomalies_paiement where commande_id = $1`, [c1]), ['avoir_deja_utilise']);
+  assert.equal(Number(await un(`select sum(montant) as v from avoirs where entreprise_id = $1 and origine <> 'geste_commercial'`, [entrepriseId])), recu);
+  const c2 = await commander(entrepriseId, a.id); // l'analyse se commande à nouveau
+  await confirmer(c2);
+  assert.equal(await un(`select statut as v from analyses_multi_cv where id = $1`, [a.id]), 'prete');
+});
+
 test('M4 : paire de commandes héritée, confirmation tardive de l\'ancienne = analyse livrée, puis l\'autre signalée', async () => {
   const { recruteurId, entrepriseId } = await recruteur('m4b@sahel.bf');
   const a = await analyse(recruteurId, 2);

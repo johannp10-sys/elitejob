@@ -1,5 +1,5 @@
 import { getSupabaseClient } from './client';
-import { IfuDejaUtiliseError, type VerificationEntreprisePersistee } from './repository';
+import { estNumeroDejaCertifie, IfuDejaUtiliseError, type VerificationEntreprisePersistee } from './repository';
 
 // Certification de l'entreprise depuis l'espace recruteur (R1, audit du 19/12/2026, DT-047)
 // et historiques complets du recruteur (R2). Règles dans la base (fonctions fn_*).
@@ -86,16 +86,16 @@ export class DemandeDepasseeError extends Error {}
 export async function enregistrerVerificationDemande(
   demandeId: string,
   verifie: { denomination: string; pays: string },
-  v: Pick<VerificationEntreprisePersistee, 'certifiee' | 'ifu' | 'ifuStatut'>
+  v: Pick<VerificationEntreprisePersistee, 'certifiee' | 'ifu' | 'rccm' | 'ifuStatut'>
 ): Promise<void> {
   let ecrit: boolean | null;
   try {
     ecrit = await appeler<boolean | null>('fn_enregistrer_verification_demande', {
       p_demande: demandeId, p_denomination: verifie.denomination, p_pays: verifie.pays,
-      p_verification: { certifiee: v.certifiee, ...(v.ifu ? { ifu: v.ifu } : {}), ...(v.ifuStatut ? { ifuStatut: v.ifuStatut } : {}) },
+      p_verification: { certifiee: v.certifiee, ...(v.ifu ? { ifu: v.ifu } : {}), ...(v.rccm ? { rccm: v.rccm } : {}), ...(v.ifuStatut ? { ifuStatut: v.ifuStatut } : {}) },
     });
   } catch (e) {
-    if (e instanceof Error && e.message.includes('uq_entreprises_ifu_certifie')) throw new IfuDejaUtiliseError();
+    if (e instanceof Error && estNumeroDejaCertifie(e.message)) throw new IfuDejaUtiliseError();
     throw e;
   }
   if (ecrit !== true) throw new DemandeDepasseeError('Demande de certification dépassée');

@@ -45,6 +45,8 @@ export interface ChampFormulaire {
   valeur: string;
   type: string;
   indice: string;
+  /** Texte du <label for> du champ, s'il y en a un. */
+  libelle: string;
 }
 
 export interface Formulaire {
@@ -72,6 +74,11 @@ export function formulairesDePage(html: string, base: string): Formulaire[] {
       continue;
     }
     const methode = (attribut(m[1], 'method') ?? 'get').toUpperCase() === 'POST' ? 'POST' : 'GET';
+    const libelles = new Map<string, string>();
+    for (const l of m[2].matchAll(/<label\b([^>]*)>([\s\S]*?)<\/label>/gi)) {
+      const pour = attribut(l[1], 'for');
+      if (pour) libelles.set(pour, l[2].replace(/<[^>]*>/g, ' ').trim());
+    }
     const champs: ChampFormulaire[] = [];
     for (const c of m[2].matchAll(/<input\b[^>]*>/gi)) {
       const nom = attribut(c[0], 'name');
@@ -79,7 +86,7 @@ export function formulairesDePage(html: string, base: string): Formulaire[] {
       const type = (attribut(c[0], 'type') ?? 'text').toLowerCase();
       if (['submit', 'button', 'image', 'reset', 'file', 'checkbox', 'radio'].includes(type)) continue;
       const indice = [nom, attribut(c[0], 'id'), attribut(c[0], 'placeholder'), attribut(c[0], 'aria-label')].filter(Boolean).join(' ');
-      champs.push({ nom, valeur: attribut(c[0], 'value') ?? '', type, indice });
+      champs.push({ nom, valeur: attribut(c[0], 'value') ?? '', type, indice, libelle: libelles.get(attribut(c[0], 'id') ?? '') ?? '' });
     }
     formulaires.push({ action, methode, champs });
   }
@@ -97,12 +104,9 @@ export function champNumero(f: Formulaire): string | null {
   return saisie.length === 1 ? saisie[0].nom : null;
 }
 
-const INDICE_DENOMINATION = /denomination|raison|nom|name|libelle/i;
-
-/** Le champ où saisir le nom d'une entreprise (registre du commerce) : celui dont le nom l'évoque. */
-export function champDenomination(f: Formulaire): string | null {
-  const saisie = f.champs.filter((c) => TEXTE.includes(c.type));
-  return saisie.find((c) => INDICE_DENOMINATION.test(c.indice) && !/commercial|sigle/i.test(c.indice))?.nom ?? null;
+/** Le champ où saisir un numéro RCCM (registre du commerce) : celui dont le nom ou le libellé le dit. */
+export function champRccm(f: Formulaire): string | null {
+  return f.champs.find((c) => TEXTE.includes(c.type) && /rccm/i.test(`${c.indice} ${c.libelle}`))?.nom ?? null;
 }
 
 /** Formulaire de la page qui prend un numéro, ou null (aucun, ou test anti-robot). */
