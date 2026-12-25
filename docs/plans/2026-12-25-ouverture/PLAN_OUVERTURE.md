@@ -187,16 +187,16 @@ Aujourd'hui : la base sait enregistrer un service offert (`fn_admin_offrir_servi
 
 Migration à soumettre. Contrôle : candidat Bronze avec bonus Argent, passage à Argent sans paiement ; second usage refusé, même par 20 clics simultanés ; bonus d'un autre candidat, expiré ou retiré refusé ; mauvaise pièce toujours refusée ; membre sans le droit refusé ; recettes inchangées ; affichage aux 4 largeurs.
 
-## Évaluation de la plateforme par des investisseurs
+## Bonus pour des investisseurs, des amis ou d'autres invités
 
-> Précision de Patrick du 25/12/2026 : le bonus est nécessaire pour faire évaluer la plateforme par des investisseurs qui veulent vérifier le parcours candidat ou recruteur.
+> Précision de Patrick du 25/12/2026 : le bonus est nécessaire pour faire évaluer la plateforme par des investisseurs qui veulent vérifier le parcours candidat ou recruteur, ou pour l'offrir à des amis.
 
 1. **Deux façons d'évaluer** : essai libre sur la base de démonstration séparée (décision du 10/12/2026, `supabase/demo/`), avec des données inventées et des pièces fictives fournies ; parcours réel avec un bonus sur la plateforme ouverte.
 2. **Côté recruteur** : même bonus pour la certification d'entreprise et pour un abonnement (niveau et durée choisis par l'administrateur, quota de révélations compris), affiché à 0 FCFA avec le montant réel barré, et annoncé par email. Contrôles identiques : la certification exige toujours un vrai IFU, donc un investisseur sans entreprise immatriculée fait ce parcours sur la base de démonstration.
    - **Parcours candidat à vérifier** : inscription, bonus, dépôt des pièces, certification, profil visible, offres recommandées.
    - **Parcours recruteur à vérifier** : inscription, bonus, certification d'entreprise, recherche à filtres, profils anonymes, révélation, offre publiée.
    - Contrôle : les deux parcours joués de bout en bout à 0 FCFA avant toute invitation, sur ordinateur et sur téléphone.
-3. **Comptes d'évaluation marqués** : exclus de la CVthèque réelle, des recommandations et de tous les chiffres d'activité ; date de fin, puis suppression des pièces.
+3. **Type choisi à l'attribution** : « Cadeau » (ami, partenaire : vrai compte, visible et compté comme les autres, bonus à part des recettes) ou « Évaluation » (investisseur, testeur). **Comptes d'évaluation marqués** : exclus de la CVthèque réelle, des recommandations et de tous les chiffres d'activité ; date de fin, puis suppression des pièces.
 4. **Chiffres montrés à un investisseur** : bonus et essais toujours séparés des clients payants et des recettes ; export daté depuis la console.
 5. **Étiquette « Démonstration »** visible sur chaque page de la base de démonstration.
 6. **Condition** : une préproduction en ligne. À avancer juste après le lot 3 si Patrick l'accepte (l'ordre du plan ne bouge qu'avec son accord).
