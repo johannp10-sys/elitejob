@@ -89,7 +89,7 @@ test('Avoir déplacé vers une autre commande, analyse payée par l’ancienne p
   const a = await analyse(recruteurId, 20);
   const c1 = await commander(entrepriseId, a.id);
   const recu = Number(await un(`select montant_total as v from commandes where id = $1`, [c1]));
-  await un(`select fn_creer_commande(null, $1, '[{"produit":"abonnement_bronze"}]'::jsonb, 'wave') as v`, [entrepriseId]);
+  await confirmer(await un(`select fn_creer_commande(null, $1, '[{"produit":"abonnement_bronze"}]'::jsonb, 'wave') as v`, [entrepriseId]));
   await confirmer(c1);
   assert.equal(await un(`select statut as v from analyses_multi_cv where id = $1`, [a.id]), 'a_payer');
   assert.deepEqual(await un(`select array_agg(nature) as v from anomalies_paiement where commande_id = $1`, [c1]), ['avoir_deja_utilise']);

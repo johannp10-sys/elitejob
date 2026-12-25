@@ -330,16 +330,16 @@ export async function enregistrerOuverturePaiement(commandeId: string, jeton: st
   await appeler<null>('fn_enregistrer_ouverture_paiement', { p_commande: commandeId, p_jeton: jeton, p_url: urlPaiement });
 }
 
-/** Jetons connus d'une commande, du plus récent au plus ancien. */
 /**
- * Argent reçu et rendu en avoir parce qu'un service de cette commande n'a pas été livré (DT-065) ;
- * 0 si l'avoir déjà pris payait tout ce service, null si tout a été livré.
+ * Parmi ces commandes, celles dont un service payé par un avoir déjà utilisé n'a pas été livré, avec
+ * l'argent rendu en avoir (DT-065) ; 0 si l'avoir payait tout ce service.
  */
-export async function montantRenduEnAvoir(commandeId: string): Promise<number | null> {
-  const v = await appeler<number | string | null>('fn_montant_rendu_en_avoir', { p_commande: commandeId });
-  return v === null ? null : Number(v);
+export async function commandesNonLivrees(commandeIds: string[]): Promise<Record<string, number>> {
+  if (commandeIds.length === 0) return {};
+  return (await appeler<Record<string, number> | null>('fn_commandes_non_livrees', { p_commandes: commandeIds })) ?? {};
 }
 
+/** Jetons connus d'une commande, du plus récent au plus ancien. */
 export async function jetonsPaiement(commandeId: string): Promise<string[]> {
   return (await appeler<string[] | null>('fn_jetons_paiement', { p_commande: commandeId })) ?? [];
 }

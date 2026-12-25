@@ -239,15 +239,17 @@ set search_path = public, pg_temp as $$
      where t.id = p_transaction and t.montant_avoir > 0 and r.motif = 'avoir_deja_utilise');
 $$;
 
--- Argent reçu et rendu en avoir pour ces lignes, dit au client au retour du paiement ; null si tout
--- est livré, 0 si l'avoir payait toute la ligne (rien à rendre).
-create or replace function fn_montant_rendu_en_avoir(p_commande uuid)
-returns numeric
+-- Parmi ces commandes, celles dont un service n'est pas livré pour cette raison, avec l'argent rendu en
+-- avoir (0 si l'avoir payait toute la ligne) : {"<commande>": montant}. Dit au client.
+create or replace function fn_commandes_non_livrees(p_commandes uuid[])
+returns jsonb
 language sql stable
 set search_path = public, pg_temp as $$
-  select sum(coalesce(a.montant, 0))
-    from anomalies_paiement x left join avoirs a on a.anomalie_id = x.id
-   where x.commande_id = p_commande and x.nature = 'avoir_deja_utilise';
+  select coalesce(jsonb_object_agg(s.commande_id, s.montant), '{}'::jsonb)
+    from (select x.commande_id, sum(coalesce(a.montant, 0)) as montant
+            from anomalies_paiement x left join avoirs a on a.anomalie_id = x.id
+           where x.commande_id = any(p_commandes) and x.nature = 'avoir_deja_utilise'
+           group by x.commande_id) s;
 $$;
 
 -- Une certification non livrée pour cette raison n'est pas payée : elle peut se commander à nouveau.
@@ -293,7 +295,7 @@ create function fn_confirmer_paiement(
 returns text
 language plpgsql
 set search_path = public, pg_temp as $$
-declare c commandes%rowtype; v_tx uuid;
+declare c commandes%rowtype; v_tx uuid; v_repris boolean;
 begin
   perform fn_verrouiller_client(candidat_id, entreprise_id) from commandes
    where agregateur = p_agregateur and reference_paiement = p_reference;
@@ -311,8 +313,18 @@ begin
   end if;
   if c.statut = 'en_attente' and p_statut = 'reussi'
      and exists (select 1 from reservations_avoirs_liberees where commande_id = c.id) then
+    v_repris := fn_reprendre_avoirs_commande(c.id);
+    if not v_repris then
+      -- Avoir seulement réservé par une commande non payée du même client : la première payée le garde.
+      perform fn_liberer_avoirs_commande(x.id, 'nouvelle_commande') from commandes x
+       where x.id <> c.id and x.statut = 'en_attente'
+         and exists (select 1 from avoirs_mouvements m join avoirs_mouvements n on n.avoir_id = m.avoir_id
+                      where m.commande_id = c.id and m.nature = 'utilisation'
+                        and n.commande_id = x.id and n.nature = 'utilisation');
+      v_repris := fn_reprendre_avoirs_commande(c.id);
+    end if;
     -- Noté avant l'activation : les lignes que cet avoir payait ne sont pas livrées (DT-065).
-    if not fn_reprendre_avoirs_commande(c.id) then
+    if not v_repris then
       update reservations_avoirs_liberees set motif = 'avoir_deja_utilise' where commande_id = c.id;
     end if;
   end if;
@@ -787,7 +799,7 @@ begin
                          'fn_commencer_identite_recruteur', 'fn_enregistrer_identite_recruteur',
                          'fn_enregistrer_verification_demande',
                          'fn_creer_commande', 'fn_activer_ligne', 'fn_entreprises_ifu_certifie',
-                         'fn_ligne_avoir_deja_utilise', 'fn_montant_rendu_en_avoir',
+                         'fn_ligne_avoir_deja_utilise', 'fn_commandes_non_livrees',
                          'fn_certification_entreprise_payee', 'fn_analyse_multi_cv_payee')
   loop
     execute format('revoke execute on function %s from public', r.sig);

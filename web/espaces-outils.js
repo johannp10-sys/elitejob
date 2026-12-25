@@ -31,7 +31,13 @@ export const LIBELLES_STATUTS_NIVEAU = {
   rejete: 'Non validé',
 };
 
-export const LIBELLES_STATUTS_COMMANDE = { en_attente: 'À payer', reussi: 'Payée' };
+const LIBELLES_STATUTS_COMMANDE = { en_attente: 'À payer', reussi: 'Payée' };
+
+/** Statut d'une commande ; dit aussi quand un service payé par un avoir déjà utilisé n'est pas activé. */
+export function statutCommande(commande) {
+  if (commande.renduEnAvoir === undefined) return LIBELLES_STATUTS_COMMANDE[commande.statut] ?? commande.statut;
+  return `Payée, service non activé (à commander à nouveau)${commande.renduEnAvoir > 0 ? ` : ${formatMontant(commande.renduEnAvoir, commande.devise)} rendus en avoir` : ''}`;
+}
 
 export function libelleProduit(code) {
   return LIBELLES_PRODUITS[code] ?? code;

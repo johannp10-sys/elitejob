@@ -6,7 +6,7 @@ import { installerChat } from './chat-aide.js';
 import { capturerPiece } from './capture-guidee.js';
 import {
   associerFichiersAuxNumeros,
-  LIBELLES_STATUTS_COMMANDE,
+  statutCommande,
   TAILLE_MAX_CV,
   affichables,
   afficherMessage,
@@ -712,7 +712,7 @@ function ligneRevelation(r) {
 }
 
 function ligneCommande(x) {
-  const li = element('li', {}, element('div', { classe: 'titre' }, `${formatMontant(x.montant, x.devise)} · ${LIBELLES_STATUTS_COMMANDE[x.statut] ?? x.statut}`), element('div', { classe: 'detail' }, `Référence ${x.reference} · ${formatDate(x.le)}`));
+  const li = element('li', {}, element('div', { classe: 'titre' }, `${formatMontant(x.montant, x.devise)} · ${statutCommande(x)}`), element('div', { classe: 'detail' }, `Référence ${x.reference} · ${formatDate(x.le)}`));
   if (x.statut === 'en_attente' && x.montant > 0) {
     const bouton = element('button', { type: 'button', classe: 'action secondaire' }, 'Payer');
     bouton.addEventListener('click', async () => {

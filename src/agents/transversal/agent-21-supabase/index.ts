@@ -140,7 +140,7 @@ export {
   lireFilActivite,
   lireAnomaliesPaiement,
   lireAvoirsClient,
-  montantRenduEnAvoir,
+  commandesNonLivrees,
   lireAvoirsConsole,
   emettreAvoirGeste,
   expirerAvoirs,

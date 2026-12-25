@@ -228,6 +228,23 @@ test('#6 : lien imprimé : quand la page connue est l’accueil du site (Sénég
   }
 });
 
+test('#6 : lien imprimé : quand la page connue est choisie par un paramètre, ce paramètre doit être le même', async () => {
+  const services = async () => [{ type: 'verification_ifu' as const, domaine: 'dgi.gouv.ml', urlVerification: 'https://dgi.gouv.ml/index.php?page=verif-nif' }];
+  const lit = async (lien: string) => {
+    const vus: string[] = [];
+    const v = creerVerificateurIfuOfficiel({
+      services, recherche: null, routeur: creerRouteurDeTest([]).deps,
+      requeteur: async (url) => { vus.push(url); throw new Error('panne'); },
+    });
+    await v.verifier('ML', '1234567', { denomination: 'Ma Société', lienVerification: lien });
+    return vus.includes(lien);
+  };
+  assert.equal(await lit('https://dgi.gouv.ml/index.php?page=recherche&q=1234567+MA+SOCIETE+actif'), false);
+  assert.equal(await lit('https://dgi.gouv.ml/index.php?page=verif-nif&page=recherche'), false);
+  assert.equal(await lit('https://dgi.gouv.ml/index.php'), false);
+  assert.equal(await lit('https://dgi.gouv.ml/index.php?page=verif-nif&nif=1234567'), true);
+});
+
 test('#6 : numéro RCCM saisi : écritures courantes acceptées, autre pays refusé', () => {
   for (const [saisie, attendu] of [
     [' rccm-ne-nim-01-2021-b12-01617', 'NE-NIM-01-2021-B12-01617'], ['RCCM : NE NIM 01 2021 B12 01617', 'NE-NIM-01-2021-B12-01617'],

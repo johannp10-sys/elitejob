@@ -168,12 +168,14 @@ function autourDuNumero(page: string, numero: string): string[] {
 /**
  * L'adresse est la page de vérification connue, ou une page rangée dessous (référence, numéro).
  * Quand la page connue est l'accueil du site, tout le site serait « dessous » : seul l'accueil passe.
+ * Quand elle est choisie par un paramètre (index.php?page=…), le lien doit porter le même.
  */
 function sousPageConnue(url: string, pageConnue: string): boolean {
   try {
     const [u, p] = [new URL(url), new URL(pageConnue)];
     const base = p.pathname.replace(/\/+$/, '');
     if (/%2f|%5c/i.test(u.pathname) || (base === '' && (u.pathname !== '/' || u.search !== ''))) return false;
+    if ([...new Set(p.searchParams.keys())].some((k) => u.searchParams.getAll(k).join('\n') !== p.searchParams.getAll(k).join('\n'))) return false;
     return domaineDe(url) !== null && domaineDe(url) === domaineDe(pageConnue) && u.port === p.port &&
       u.username === '' && (u.pathname === base || u.pathname.startsWith(`${base}/`));
   } catch {

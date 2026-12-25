@@ -40,7 +40,7 @@ import {
   type StockagePieces,
   type TypeOrganisation,
   modifierProfilRecruteur,
-  montantRenduEnAvoir,
+  commandesNonLivrees,
   demanderChangementEmailRecruteur,
   confirmerChangementEmailRecruteur,
   deciderDemandeCertification,
@@ -161,7 +161,7 @@ const TYPES_REACTION: TypeReaction[] = ['vue', 'like', 'favori', 'commentaire'];
 
 /** Accès base utilisés par les espaces (Agent #21 en production, simulés en test). */
 export interface BaseEspaces {
-  montantRenduEnAvoir: typeof montantRenduEnAvoir;
+  commandesNonLivrees: typeof commandesNonLivrees;
   modifierProfilRecruteur: typeof modifierProfilRecruteur;
   demanderChangementEmailRecruteur: typeof demanderChangementEmailRecruteur;
   confirmerChangementEmailRecruteur: typeof confirmerChangementEmailRecruteur;
@@ -190,7 +190,7 @@ export interface BaseEspaces {
 }
 
 const baseParDefaut: BaseEspaces = {
-  montantRenduEnAvoir,
+  commandesNonLivrees,
   modifierProfilRecruteur,
   demanderChangementEmailRecruteur,
   confirmerChangementEmailRecruteur,
@@ -872,8 +872,16 @@ async function verifierPaiement(
     // L'agrégateur ne répond pas : rien n'est décidé.
   }
   // Avoir prévu déjà utilisé ailleurs : le service n'est pas livré, le client doit le savoir.
-  const rendu = statut === 'reussi' ? await base.montantRenduEnAvoir(commandeId) : null;
-  return json(200, { statut, ...(rendu !== null ? { renduEnAvoir: rendu } : {}) });
+  const rendu = statut === 'reussi' ? (await base.commandesNonLivrees([commandeId]))[commandeId] : undefined;
+  return json(200, { statut, ...(rendu !== undefined ? { renduEnAvoir: rendu } : {}) });
+}
+
+/** Liste de commandes : `renduEnAvoir` ajouté à celles dont un service n'a pas été livré. */
+async function avecNonLivrees(liste: unknown, base: BaseEspaces): Promise<unknown> {
+  if (!Array.isArray(liste)) return liste;
+  const commandes = liste as { id: string; statut: string }[];
+  const rendus = await base.commandesNonLivrees(commandes.filter((c) => c.statut === 'reussi').map((c) => c.id));
+  return commandes.map((c) => (rendus[c.id] === undefined ? c : { ...c, renduEnAvoir: rendus[c.id] }));
 }
 
 /** Commande de certification d'entreprise qui attend encore son paiement (la plus récente), s'il y en a une. */
@@ -911,7 +919,7 @@ async function routeCandidat(
         services.lireAvisPublies(12),
       ]);
       return json(200, {
-        ...espaceCandidat, statistiques, offres, monAvis, avisPublies,
+        ...espaceCandidat, commandes: await avecNonLivrees(espaceCandidat.commandes, base), statistiques, offres, monAvis, avisPublies,
         lienDepotPieces: lienDepotPieces(candidat, maintenant).lien,
       });
     }
@@ -1094,7 +1102,7 @@ async function routeRecruteur(
         // Lecture en échec : null (l'écran montre alors l'envoi des pièces, que la base refuse s'il n'est pas réglé).
         ent?.certifiee ? Promise.resolve(true) : typeof ent?.id === 'string' ? base.certificationEntreprisePayee(ent.id).catch(() => null) : Promise.resolve(false),
       ]);
-      return json(200, { ...espaceRecruteur, certificationPayee, referentiel, monAvis, avisPublies });
+      return json(200, { ...espaceRecruteur, commandes: await avecNonLivrees(espaceRecruteur.commandes, base), certificationPayee, referentiel, monAvis, avisPublies });
     }
     // Analyse multi-CV (DT-041) : création (prix de la grille, ou incluse dans l'abonnement).
     case 'analyse': {
@@ -1334,7 +1342,7 @@ async function routeRecruteur(
         decalage: corps.decalage === undefined ? 0 : entier(corps.decalage, 'Décalage', 0, 100_000),
         limite: corps.limite === undefined ? 20 : entier(corps.limite, 'Limite', 1, 100),
       });
-      return json(200, page);
+      return json(200, type === 'commandes' ? { ...page, elements: await avecNonLivrees(page.elements, base) } : page);
     }
     // Assistant d'aide (#14).
     case 'aide': {
