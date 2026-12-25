@@ -340,6 +340,16 @@ export async function derniereOuverturePaiement(commandeId: string): Promise<{ j
   return appeler<{ jeton: string | null; urlPaiement: string } | null>('fn_derniere_ouverture_paiement', { p_commande: commandeId });
 }
 
+/** Autres commandes payables du même service qui ont déjà une page (point 34), la plus récente d'abord. */
+export async function pagesConcurrentes(commandeId: string): Promise<string[]> {
+  return (await appeler<string[] | null>('fn_pages_concurrentes', { p_commande: commandeId })) ?? [];
+}
+
+/** L'avoir réservé suit le client vers l'autre commande ; faux s'il n'est plus libre. */
+export async function basculerAvoirs(deCommandeId: string, versCommandeId: string): Promise<boolean> {
+  return (await appeler<boolean | null>('fn_basculer_avoirs_commande', { p_de: deCommandeId, p_vers: versCommandeId })) === true;
+}
+
 /** Vrai si l'appelant est seul à ouvrir la page de cette commande (deux clics simultanés). */
 export async function reserverOuverturePaiement(commandeId: string): Promise<boolean> {
   return (await appeler<boolean | null>('fn_reserver_ouverture_paiement', { p_commande: commandeId })) === true;

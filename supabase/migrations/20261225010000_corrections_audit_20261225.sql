@@ -1,6 +1,7 @@
 -- Corrections de l'audit du 25/12/2026 (DT-062). Plan : docs/plans/2026-12-25-corrections-audit.
 -- À RELIRE PAR LE FONDATEUR AVANT TOUT ENVOI EN BASE. Rien n'est supprimé, aucun prix ni pays modifié.
---   Lot 1 : un service déjà payé ne se repaie pas ; une seule page de paiement par commande.
+--   Lot 1 : un service déjà payé ne se repaie pas ; une seule page de paiement par commande, et
+--           par service quand deux commandes sont ouvertes (point 34, DT-064).
 --   Lot 2 : console, 5 essais au plus pour le code de l'application d'authentification.
 --   Lot 3 : seule une entreprise certifiée révèle un candidat.
 --   Lot 4 : un même numéro IFU ne sert pas à plusieurs comptes.
@@ -21,7 +22,7 @@ alter table anomalies_paiement add constraint anomalies_paiement_nature_check ch
 alter table avoirs drop constraint avoirs_origine_check;
 alter table avoirs add constraint avoirs_origine_check check (origine in
   ('palier_deja_depasse', 'delta_perime', 'revelation_deja_faite', 'profil_non_visible', 'quota_introuvable',
-   'geste_commercial', 'double_paiement', 'entreprise_non_certifiee'));
+   'geste_commercial', 'double_paiement', 'entreprise_non_certifiee', 'analyse_deja_reglee'));
 
 -- Entreprise certifiée et IFU non désactivé : la condition déjà exigée pour publier une offre.
 -- Une ONG certifiée sur ses papiers la remplit aussi (son statut IFU reste « actif » par défaut).
@@ -30,6 +31,64 @@ returns boolean
 language sql stable
 set search_path = public, pg_temp as $$
   select coalesce((select certifiee and ifu_statut = 'actif' from entreprises where id = p_entreprise), false);
+$$;
+
+-- Point 34 : ouvertures, confirmations et commandes d'un même client passent l'une après l'autre.
+-- Toujours pris avant le verrou d'une commande (même ordre partout : pas d'interblocage).
+create or replace function fn_verrouiller_client(p_candidat uuid, p_entreprise uuid)
+returns void
+language plpgsql
+set search_path = public, pg_temp as $$
+begin
+  perform 1 from candidats where id = p_candidat for no key update;
+  perform 1 from entreprises where id = p_entreprise for no key update;
+end;
+$$;
+
+-- Heure réelle de la commande, prise une fois le client verrouillé : une commande qui attendait la fin
+-- d'un paiement est bien datée d'après lui.
+alter table commandes alter column created_at set default clock_timestamp();
+
+-- Certification ou abonnement déjà livré par un AUTRE paiement depuis cette commande : les deux
+-- commandes étaient ouvertes ensemble, la seconde serait un double paiement. Une commande passée
+-- après la livraison est un renouvellement normal (une recertification payante resterait possible).
+create or replace function fn_service_livre_depuis_commande(p_transaction uuid)
+returns boolean
+language sql stable
+set search_path = public, pg_temp as $$
+  select exists (
+    select 1
+      from transactions t
+      join commandes c on c.id = t.commande_id
+      join transactions o on o.entreprise_id = t.entreprise_id and o.produit = t.produit
+                         and o.pays = t.pays and o.simulee = t.simulee and o.id <> t.id
+      join fournitures_service f on f.transaction_id = o.id
+     where t.id = p_transaction
+       and (t.produit = 'certif_entreprise' or t.produit like 'abonnement\_%')
+       and f.created_at > c.created_at);
+$$;
+
+-- Autres commandes en attente du même client pour exactement les mêmes services. Les rédactions et
+-- simulations peuvent s'acheter plusieurs fois : elles n'y entrent jamais.
+create or replace function fn_commandes_concurrentes(p_commande uuid)
+returns setof uuid
+language sql stable
+set search_path = public, pg_temp as $$
+  with services as (
+    select t.commande_id, array_agg(t.produit || ':' || coalesce(t.cible_candidat_id::text, '') order by t.produit, t.cible_candidat_id) as liste,
+           bool_and(fn_palier_rank(t.produit) is not null
+                    or t.produit in ('certif_entreprise', 'revelation_profil')
+                    or t.produit like 'abonnement\_%') as uniques
+      from transactions t
+      join commandes c on c.id = p_commande
+      join commandes x on x.id = t.commande_id
+     where x.id = c.id
+        or (x.statut = 'en_attente' and x.candidat_id is not distinct from c.candidat_id
+            and x.entreprise_id is not distinct from c.entreprise_id)
+     group by t.commande_id)
+  select a.commande_id
+    from services a join services c on c.commande_id = p_commande
+   where a.commande_id <> p_commande and c.uniques and a.liste = c.liste;
 $$;
 
 -- Raison de refuser le paiement d'une commande, ou null si elle est payable. Une commande créée
@@ -55,6 +114,10 @@ begin
     elsif t.produit = 'certif_entreprise' then
       if fn_certification_entreprise_payee(t.entreprise_id) then
         return 'La certification de cette entreprise est déjà payée';
+      end if;
+    elsif t.produit like 'abonnement\_%' then
+      if fn_service_livre_depuis_commande(t.id) then
+        return 'Cet abonnement a été payé depuis cette commande : refaites votre commande pour le renouveler';
       end if;
     elsif t.produit = 'revelation_profil' then
       if exists (select 1 from revelations_profil
@@ -96,6 +159,12 @@ returns boolean
 language plpgsql
 set search_path = public, pg_temp as $$
 begin
+  perform fn_verrouiller_client(candidat_id, entreprise_id) from commandes where id = p_commande;
+  -- Point 34 : une autre commande du même service est en train d'ouvrir sa page.
+  if exists (select 1 from commandes c join fn_commandes_concurrentes(p_commande) x on x = c.id
+              where c.ouverture_reservee_le >= clock_timestamp() - interval '60 seconds') then
+    return false;
+  end if;
   update commandes set ouverture_reservee_le = clock_timestamp()
    where id = p_commande and statut = 'en_attente'
      and (ouverture_reservee_le is null or ouverture_reservee_le < clock_timestamp() - interval '60 seconds');
@@ -119,6 +188,36 @@ set search_path = public, pg_temp as $$
    order by o.ouvert_le desc, o.id desc limit 1;
 $$;
 
+-- Point 34 : commandes concurrentes encore payables qui ont une page ouverte, la plus récente d'abord.
+create or replace function fn_pages_concurrentes(p_commande uuid)
+returns uuid[]
+language sql stable
+set search_path = public, pg_temp as $$
+  select coalesce(array_agg(x.id order by x.le desc), '{}')
+    from (select c as id, max(o.ouvert_le) as le
+            from fn_commandes_concurrentes(p_commande) c
+            join ouvertures_paiement o on o.commande_id = c
+           where fn_refus_paiement_commande(c) is null
+           group by c) x;
+$$;
+
+-- Le client est renvoyé vers la page d'une autre commande : l'avoir réservé la suit. Faux si cet
+-- avoir n'est plus libre (la page n'aurait plus le bon montant) ; rien n'est alors changé.
+create or replace function fn_basculer_avoirs_commande(p_de uuid, p_vers uuid)
+returns boolean
+language plpgsql
+set search_path = public, pg_temp as $$
+begin
+  perform fn_verrouiller_client(candidat_id, entreprise_id) from commandes where id = p_de;
+  perform fn_liberer_avoirs_commande(p_de, 'nouvelle_commande');
+  if fn_reprendre_avoirs_commande(p_vers) then
+    return true;
+  end if;
+  perform fn_reprendre_avoirs_commande(p_de);
+  return false;
+end;
+$$;
+
 -- Confirmation : reçoit aussi le jeton de la page réglée. Le premier jeton réglé livre la commande ;
 -- un autre jeton réglé ensuite est un second encaissement, tracé une seule fois. L'argent est déjà
 -- pris par l'agrégateur : l'avoir automatique de DT-021 s'applique.
@@ -131,6 +230,8 @@ language plpgsql
 set search_path = public, pg_temp as $$
 declare c commandes%rowtype; v_ecart boolean := false; v_res text; v_tx uuid;
 begin
+  perform fn_verrouiller_client(candidat_id, entreprise_id) from commandes
+   where agregateur = p_agregateur and reference_paiement = p_reference;
   select * into c from commandes where agregateur = p_agregateur and reference_paiement = p_reference for update;
   if found and p_statut = 'reussi' and p_jeton is not null then
     update ouvertures_paiement set regle_le = now()
@@ -169,7 +270,8 @@ declare
   v_montant numeric := 0; v_palier_pays text; v_prix_produit numeric; v_prix_actuel numeric;
 begin
   select * into t from transactions where id = new.transaction_id;
-  if new.nature in ('palier_deja_depasse', 'revelation_deja_faite', 'profil_non_visible', 'entreprise_non_certifiee') then
+  if new.nature in ('palier_deja_depasse', 'revelation_deja_faite', 'profil_non_visible', 'entreprise_non_certifiee',
+                    'analyse_deja_reglee') then
     v_montant := t.montant_du;
   elsif new.nature = 'double_paiement' then
     v_montant := coalesce((new.detail ->> 'montant')::numeric, 0);  -- encaissé une seconde fois
@@ -339,6 +441,7 @@ begin
      and p_entreprise is not null and not fn_entreprise_certifiee_active(p_entreprise) then
     raise exception 'Seule une entreprise certifiée peut révéler un profil';
   end if;
+  perform fn_verrouiller_client(p_candidat, p_entreprise);
   -- F3 : le nouveau panier remplace l'ancien pour la réservation des avoirs.
   for v_c in select id from commandes
               where statut = 'en_attente'
@@ -348,6 +451,20 @@ begin
   end loop;
   return fn_creer_commande_base(p_candidat, p_entreprise, p_lignes, p_moyen);
 end;
+$$;
+
+-- Second paiement du même service par une autre commande : tracé, et rendu par un avoir (DT-021).
+-- La part d'avoir de cette commande déjà utilisée ailleurs n'a pas été versée : elle n'est pas rendue.
+create or replace function fn_noter_double_paiement(p_transaction uuid)
+returns void
+language sql
+set search_path = public, pg_temp as $$
+  insert into anomalies_paiement (commande_id, transaction_id, nature, detail)
+  select t.commande_id, t.id, 'double_paiement',
+         jsonb_build_object('produit', t.produit, 'montant',
+           t.montant_du - case when exists (select 1 from reservations_avoirs_liberees r where r.commande_id = t.commande_id)
+                               then t.montant_avoir else 0 end)
+    from transactions t where t.id = p_transaction;
 $$;
 
 create or replace function fn_activer_ligne(p_transaction uuid)
@@ -399,10 +516,19 @@ begin
         v_livre := false;
       end if;
     end if;
+    if v_livre and fn_service_livre_depuis_commande(t.id) then
+      v_livre := false;
+      perform fn_noter_double_paiement(t.id);
+    end if;
     if v_livre then
       insert into abonnements_recruteurs (entreprise_id, pays, niveau, transaction_id, debut, fin, quota_cv, quota_illimite)
       values (t.entreprise_id, t.pays, t.produit, t.id, now(), now() + interval '30 days',
               case when coalesce(v_illimite, false) then null else v_quota end, coalesce(v_illimite, false));
+    end if;
+  elsif t.produit = 'certif_entreprise' then
+    if fn_service_livre_depuis_commande(t.id) then
+      v_livre := false;
+      perform fn_noter_double_paiement(t.id);
     end if;
   elsif t.produit = 'revelation_profil' then
     -- Certification retirée depuis la commande : aucune identité livrée, le montant devient un avoir.
@@ -430,8 +556,9 @@ begin
   -- Fourniture : seulement si ce paiement a réellement rendu le service ; sinon le paiement
   -- apparaît aussi dans les contrôles « paiement sans service » en plus de l'anomalie.
   if v_livre then
-    insert into fournitures_service (produit, candidat_id, entreprise_id, transaction_id)
-    values (t.produit, t.candidat_id, t.entreprise_id, t.id);
+    -- Heure réelle, et non celle du début de la transaction : comparée à celle des commandes (point 34).
+    insert into fournitures_service (produit, candidat_id, entreprise_id, transaction_id, created_at)
+    values (t.produit, t.candidat_id, t.entreprise_id, t.id, clock_timestamp());
   end if;
 end;
 $$;
@@ -480,6 +607,8 @@ begin
                          'fn_liberer_ouverture_paiement', 'fn_derniere_ouverture_paiement', 'fn_confirmer_paiement',
                          'fn_avoir_sur_anomalie', 'fn_console_totp_essai', 'fn_console_totp_accepter',
                          'fn_verifier_code_connexion', 'fn_entreprise_certifiee_active', 'fn_reveler_profil_quota',
+                         'fn_verrouiller_client', 'fn_service_livre_depuis_commande', 'fn_commandes_concurrentes',
+                         'fn_pages_concurrentes', 'fn_basculer_avoirs_commande', 'fn_noter_double_paiement',
                          'fn_creer_commande', 'fn_activer_ligne', 'fn_entreprises_ifu_certifie')
   loop
     execute format('revoke execute on function %s from public', r.sig);

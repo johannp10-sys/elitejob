@@ -124,6 +124,8 @@ export {
   enregistrerOuverturePaiement,
   jetonsPaiement,
   derniereOuverturePaiement,
+  pagesConcurrentes,
+  basculerAvoirs,
   reserverOuverturePaiement,
   libererOuverturePaiement,
   commandesARelancer,

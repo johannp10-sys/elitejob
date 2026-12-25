@@ -251,9 +251,9 @@ type Recruteur = { recruteurId: string; entrepriseId: string };
 /** Deux commandes du même service, chacune avec sa page : la première est dite annulée, puis encaisse quand même. */
 async function deuxPages(e: Recruteur, ligne: Json): Promise<[string, string]> {
   const c1 = await commanderEntreprise(e.entrepriseId, ligne);
-  const c2 = await commanderEntreprise(e.entrepriseId, ligne);
   const a = jetonDe((await appel('recruteur', e.recruteurId, 'payer', { commandeId: c1 })).corps.urlPaiement);
   factureDe(a).statut = 'cancelled';
+  const c2 = await commanderEntreprise(e.entrepriseId, ligne);
   const b = jetonDe((await appel('recruteur', e.recruteurId, 'payer', { commandeId: c2 })).corps.urlPaiement);
   assert.notEqual(a, b);
   return [a, b];
@@ -378,7 +378,7 @@ test('34.4 : l’avoir du double paiement ne recrédite pas une part d’avoir d
   const e = await recruteur('p34-4c@batir.sn');
   await un('select fn_admin_emettre_avoir((select id from utilisateurs_plateforme limit 1), null, $1, 4900, $2) as v', [e.entrepriseId, 'Avoir de test']);
   const [a, b] = await deuxPages(e, CERTIF); // la seconde commande reprend l'avoir de la première
-  assert.deepEqual([factureDe(a).montant, factureDe(b).montant].sort(), [20000, 24900]);
+  assert.deepEqual([factureDe(a).montant, factureDe(b).montant], [20000, 20000]);
   await encaisser(b);
   await encaisser(a);
   const encaisse = factureDe(a).montant + factureDe(b).montant;

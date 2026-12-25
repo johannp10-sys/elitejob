@@ -706,7 +706,7 @@ function ligneCommande(x) {
     bouton.addEventListener('click', async () => {
       bouton.disabled = true;
       const r = await appeler('recruteur/payer', { commandeId: x.id }, 'recruteur');
-      if (r.ok && r.corps.urlPaiement) return allerPayer('recruteur', x.id, r.corps.urlPaiement);
+      if (r.ok && r.corps.urlPaiement) return allerPayer('recruteur', r.corps.commandeId ?? x.id, r.corps.urlPaiement);
       afficherMessage(message, r.ok ? r.corps.message : r.corps.erreur ?? 'Le paiement n’a pas pu être ouvert.', r.ok ? 'succes' : 'erreur');
       bouton.disabled = false;
     });

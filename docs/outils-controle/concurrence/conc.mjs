@@ -2,7 +2,7 @@ import pg from 'pg'; import {readdirSync,readFileSync} from 'node:fs';
 const o={host:'/tmp',port:5544,user:'postgres'}; const a=new pg.Client(o); await a.connect(); await a.query('drop database if exists ej'); await a.query('create database ej'); await a.end();
 const pool=new pg.Pool({...o,database:'ej',max:20}); const q=(s,p)=>pool.query(s,p).then(r=>r.rows);
 await q(`do $$ begin create role anon; create role authenticated; create role service_role bypassrls; exception when duplicate_object then null; end $$`);
-const d='/home/claude/elitejob/supabase/migrations/'; let n=0; for(const f of readdirSync(d).sort()){ try{await q(readFileSync(d+f,'utf8'));n++;}catch(e){console.log('ECHEC',f,e.message);process.exit(1);} }
+const d=new URL('../../../supabase/migrations/',import.meta.url).pathname; let n=0; for(const f of readdirSync(d).sort()){ try{await q(readFileSync(d+f,'utf8'));n++;}catch(e){console.log('ECHEC',f,e.message);process.exit(1);} }
 console.log('migrations rejouées sur PostgreSQL', (await q('show server_version'))[0].server_version, ':', n);
 const lancer=(k,f)=>Promise.all(Array.from({length:k},(_, i)=>f(i).then(v=>v,e=>'refus: '+e.message)));
 const compter=r=>r.reduce((m,x)=>(m[x]=(m[x]??0)+1,m),{});
@@ -19,6 +19,17 @@ for(const j of ['A','B']) await q('select fn_enregistrer_ouverture_paiement($1,$
 const k=(await q('select * from commandes where id=$1',[c]))[0];
 await lancer(20,i=>q(`select fn_confirmer_paiement('agg',$1,'reussi',$2,'XOF','wave',$3)`,[k.reference_paiement,k.montant_total,i%2?'A':'B']));
 console.log('2 pages réglées, 20 notifications en même temps : abonnements',(await q('select count(*)::int n from abonnements_recruteurs'))[0].n,', anomalies',(await q('select nature,count(*)::int n from anomalies_paiement group by 1')),', avoirs',(await q('select montant from avoirs')).map(x=>x.montant));
+// 3 bis. point 34 : deux commandes distinctes du même service
+for (const produit of ['certif_entreprise','abonnement_bronze']) {
+  const e=await ent(); const lignes=JSON.stringify([{produit}]);
+  const cs=[]; for(let i=0;i<2;i++) cs.push((await q('select fn_creer_commande(null,$1,$2) v',[e,lignes]))[0].v);
+  console.log(produit+', 2 commandes, 20 ouvertures en même temps :',compter(await lancer(20,i=>q('select fn_reserver_ouverture_paiement($1) v',[cs[i%2]]).then(r=>r[0].v))));
+  const ks=[]; for(const x of cs){ await q('select fn_enregistrer_ouverture_paiement($1,$2,$3)',[x,'P'+x,'https://x/'+x]); ks.push((await q('select * from commandes where id=$1',[x]))[0]); }
+  const r=compter(await lancer(20,i=>q(`select fn_confirmer_paiement('agg',$1,'reussi',$2,'XOF','wave',$3) v`,[ks[i%2].reference_paiement,ks[i%2].montant_total,'P'+cs[i%2]]).then(r=>r[0].v)));
+  console.log(produit+', 2 commandes réglées, 20 confirmations en même temps :',r,', services',(await q('select count(*)::int n from fournitures_service where entreprise_id=$1',[e]))[0].n,', anomalies',(await q('select a.nature,count(*)::int n from anomalies_paiement a join commandes c on c.id=a.commande_id where c.entreprise_id=$1 group by 1',[e])),', avoirs',(await q('select montant from avoirs where entreprise_id=$1',[e])).map(x=>x.montant));
+  const m=compter(await lancer(20,i=>i%2?q('select fn_creer_commande(null,$1,$2) v',[e,JSON.stringify([{produit:'abonnement_bronze'}])]).then(()=>'commande'):q(`select fn_confirmer_paiement('agg',$1,'reussi',$2,'XOF','wave',$3) v`,[ks[i%4/2].reference_paiement,ks[i%4/2].montant_total,'P'+cs[i%4/2]]).then(()=>'confirmation')));
+  console.log(produit+', commandes et confirmations mêlées :',m);
+}
 // 4. console
 const u=(await q(`select fn_creer_super_admin('f@t.local','F') v`))[0].v;
 console.log('Console, 200 essais en même temps, autorisés :',compter(await lancer(200,()=>q('select fn_console_totp_essai($1) v',[u]).then(r=>r[0].v))));

@@ -487,6 +487,7 @@ const MESSAGES_BASE: [RegExp, string, number][] = [
   [/non proposé aux/i, 'Service inconnu.', 422],
   [/Un seul palier par commande/i, 'Un seul palier par commande.', 422],
   [/Un seul abonnement par commande/i, 'Un seul abonnement par commande.', 422],
+  [/abonnement a été payé depuis cette commande/i, 'Cet abonnement a déjà été payé : refaites votre commande si vous voulez le renouveler.', 409],
   [/certification de cette entreprise est déjà payée/i, 'La certification de votre entreprise est déjà payée.', 409],
   [/commande est déjà réglée/i, 'Cette commande est déjà réglée : vous n’avez rien à repayer.', 409],
   [/Montant calculé avant un autre paiement/i, 'Le montant a changé depuis votre dernier paiement : refaites votre commande.', 409],
@@ -815,8 +816,7 @@ async function payer(
   if (facture.statut !== 'en_attente') return json(409, { erreur: "Cette commande n'est plus à payer." });
   // F3 : un avoir rendu (nouveau panier, délai dépassé) est repris s'il est encore libre.
   await base.preparerReprisePaiement(commandeId);
-  const { urlPaiement } = await ouvrirPaiement(paiement, facture, undefined, esp);
-  return json(200, { urlPaiement, commandeId });
+  return json(200, await ouvrirPaiement(paiement, facture, undefined, esp));
 }
 
 /**
