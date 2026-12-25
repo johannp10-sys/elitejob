@@ -132,6 +132,9 @@ test('37 : diplôme abandonné, interrompu, en cours, prévu ou non obtenu : jam
     ['Je prépare un Master 2', null], ['Master 2 (2025 - aujourd\'hui)', null], ['Admis en Master 2', null], ['Élève ingénieur de conception', null],
     ['Master 2 (in progress)', null], ['Master 2 dropped out', null], ['Master 2, not completed', null], ['Master 2 expected', null], ['Master 2 ongoing', null],
     ['Licence en droit, stage en cours', 'bac3'], ['BTS, permis de conduire en cours', 'bac2'], ['Licence, Master, en cours', 'bac3'],
+    ['Licence avec projet de fin d\'études', 'bac3'], ['Master 2 en droit, inscrit au barreau', 'bac5'], ['Inscrit au barreau, Master 2 en droit', 'bac5'],
+    ['Licence, actuellement comptable', 'bac3'], ['Doctorat (PhD)', 'doctorat'], ['Master 2 validé, mémoire soutenu', 'bac5'], ['Bachelor (Licence) - 2015', 'bac3'],
+    ['BTS comptabilité (2010-2012), Licence (2012-2013), Master 2 (en cours)', 'bac3'], ['BTS / Licence en cours', 'bac2'], ['Licence, interrompue', null],
     ['Licence en droit et économie en cours', null], ['Master 2 en cours, BTS obtenu', 'bac2'], ['En cours : Master 2', null],
   ];
   const faux: string[] = [];

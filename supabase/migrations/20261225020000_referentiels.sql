@@ -172,38 +172,18 @@ set search_path = public, pg_temp as $$
    where n.liste = p_liste and n.nom_norm = fn_normaliser_terme(p_texte)
 $$;
 
--- Texte d'un CV préparé pour y chercher un diplôme : ce qui n'est pas un diplôme obtenu est retiré
--- (« Master en cours », « BAC + 2 ans d'expérience », « Scrum Master »).
-create or replace function fn_texte_diplome(p_texte text)
-returns text
-language plpgsql immutable
-set search_path = public, pg_temp as $$
-declare v text := coalesce(fn_normaliser_texte(normalize(p_texte, NFC)), '');
-begin
-  v := regexp_replace(v, '\s*[,;(]\s*(en cours|non obtenu|non valide|inacheve)', ' \1', 'g');
-  select fn_normaliser_terme(string_agg(s, ' , ')) into v
-    from regexp_split_to_table(v, '[,;|•]') s
-   where s !~ '\m(en cours|en preparation|non obtenue?|non validee?|inachevee?)\M';
-  v := regexp_replace(v, '\+[0-9]+ ans?( [a-z]+){0,3} experience', ' ', 'g');
-  v := regexp_replace(v, '\m(scrum|web) master\M|\mmaster class\M', ' ', 'g');
-  v := regexp_replace(v, '\m(licence|master)([1-3])\M', '\1 \2', 'g');
-  v := regexp_replace(v, '\m(licence|master) 1 (et |a |2 )*([23])\M', '\1 \3', 'g');
-  return fn_normaliser_texte(v);
-end;
-$$;
-
 -- Diplôme écrit dans un CV. Les intitulés connus sont cherchés en mots entiers ; un intitulé compris
 -- dans un autre est écarté (« Brevet de technicien supérieur » = BTS, pas BT ; « Licence 1 » n'est pas
 -- « Licence »). S'il en reste plusieurs, le niveau le plus élevé compte ; un intitulé « à faire
 -- préciser » ne compte que s'il est seul. Une fiche désactivée n'est jamais remplacée par une autre.
 -- « Licence de… » et « maîtrise de… » ne sont des diplômes que devant une spécialité connue
 -- (« licence de droit », pas « licence de cariste » ni « maîtrise d'Excel »).
-create or replace function fn_diplome_reconnu(p_texte text)
+create or replace function fn_diplome_dans(p_texte_nettoye text)
 returns text
 language sql stable
 set search_path = public, pg_temp as $$
   with texte as (
-    select ' ' || fn_texte_diplome(p_texte) || ' ' as v
+    select ' ' || p_texte_nettoye || ' ' as v
   ), trouves as (
     select t.code, t.actif, r.rang, n.nom_norm
       from texte x
@@ -225,6 +205,125 @@ set search_path = public, pg_temp as $$
                         and position(' ' || a.nom_norm || ' ' in ' ' || b.nom_norm || ' ') > 0)
    order by a.rang desc nulls last, length(a.nom_norm) desc, a.nom_norm
    limit 1
+$$;
+
+-- Texte prêt pour la recherche d'intitulés : ce qui ressemble à un diplôme sans en être un est retiré
+-- (« BAC + 2 ans d'expérience », « Scrum Master »).
+create or replace function fn_nettoyer_diplome(p_texte text)
+returns text
+language plpgsql immutable
+set search_path = public, pg_temp as $$
+declare v text := fn_normaliser_terme(p_texte);
+begin
+  v := regexp_replace(v, '\+[0-9]+ ans?( [a-z]+){0,3} experience', ' ', 'g');
+  v := regexp_replace(v, '\m(scrum|web) master\M|\mmaster class\M', ' ', 'g');
+  v := regexp_replace(v, '\m(licence|master)([1-3])\M', '\1 \2', 'g');
+  v := regexp_replace(v, '\m(licence|master) 1 (et |a |2 )*([23])\M', '\1 \3', 'g');
+  return fn_normaliser_texte(v);
+end;
+$$;
+
+-- Morceaux d'un texte de CV et statut de chacun (point 37, DT-064) : seul « obtenu » compte. Une
+-- mention isolée (« Master 2, finance, en cours ») porte sur le diplôme écrit juste avant, ou à défaut
+-- juste après. Rien d'écrit = obtenu. Dans le doute, un diplôme n'est pas compté : il est à préciser.
+create or replace function fn_segments_diplome(p_texte text)
+returns table (ordre integer, segment text, statut text)
+language plpgsql stable
+set search_path = public, pg_temp as $$
+declare
+  c_intitules constant text := '(master|bachelor|licence|maitrise|doctorat|these|phd|ingenieur|bac|baccalaureat|bts|dut|dts|deug|dess|dea|bep|bepc|bfem|cap|bt|brevet|diplome|m[12]|l[123])';
+  v           text;
+  v_morceaux  text[];
+  v_statuts   text[] := '{}';
+  v_statut    text;
+  v_diplome   boolean;
+  v_dernier   integer;          -- dernier morceau portant un diplôme
+  v_attente   text;             -- mention lue avant tout diplôme
+  v_futur     boolean;
+begin
+  -- Séparateurs : ponctuation, retour à la ligne, tiret entouré d'espaces, « puis », « mais », et « et »
+  -- devant un autre diplôme (« droit et économie » reste entier).
+  v := replace(regexp_replace(normalize(coalesce(p_texte, ''), NFC), '[\n\r;|•()–—]+|\s-\s|\s/\s', ' , ', 'g'), '’', '''');
+  v := coalesce(fn_normaliser_texte(v), '');
+  v := regexp_replace(v, '([a-z0-9]{3,})\. ', '\1 , ', 'g');
+  v := regexp_replace(v, ' (puis|mais|ensuite|then|but) ', ' , ', 'g');
+  v := regexp_replace(v, ' (et|and) (?=((un|une|le|la) )?' || c_intitules || '\M|(inscrite?|actuellement|currently|prepar))', ' , ', 'g');
+  v_morceaux := regexp_split_to_array(v, '\s*,\s*');
+
+  for i in 1 .. coalesce(array_length(v_morceaux, 1), 0) loop
+    v := v_morceaux[i];
+    v_futur := exists (select 1 from regexp_matches(v, '\m(20[0-9]{2})\M', 'g') m
+                        where m[1]::integer > extract(year from current_date));
+    v_statut := case
+      when v ~ '\m(abandon(ne|nee|nes|nees)?|abandoned|drop(ped)? out)\M' then 'abandonne'
+      when v ~ '\m(interromp(u|ue|us|ues)|interruption|interrupted|arretee?s?|suspendue?s?)\M' then 'interrompu'
+      when v ~ '\m(non|pas|pas encore|jamais|not|not yet) (obtenu|valide|termine|acheve|fini|soutenu|delivre|completed|obtained|finished|awarded)(e|s|es)?\M'
+        or v ~ '\m(inacheve(e|s|es)?|echoue(e|s|es)?|echec|ajourne(e|s|es)?|unfinished|incomplete|failed)\M'
+        or v ~ '\msans (obtenir|obtention|soutenance|soutenir|valider|validation|terminer)\M' then 'non_obtenu'
+      when v_futur or v ~ '\m(prevue?s?|a venir|envisagee?s?|planifiee?s?|expected|planned|anticipated)\M' then 'prevu'
+      when v ~ '\m(en cours|en preparation|preparation (d|de|du|des)|preparant|je prepare|prepare (un|une|le|la|mon|ma|son|sa|actuellement)|commencee?s?)\M'
+        or v ~ '\m(inscrite?s?|admise?s?|etudiante?s?) (en|au|a)\M|\meleve ingenieure?\M|\maujourd''hui\M|\ma ce jour\M'
+        or v ~ '\m(in progress|ongoing|pursuing|currently|student|candidate|to date)\M|^present\M|[0-9] (a|to) present\M' then 'en_cours'
+      when v ~ ('\mniveau ((de|du|d|en) )?(bac ?(\+|plus)|(?!bac\M|bep\M|bepc\M|bfem\M|cap\M|bt\M)' || c_intitules || '\M)') then 'incertain'
+      else 'obtenu'
+    end;
+    v_diplome := v ~ ('\m' || c_intitules || '[0-9]?\M') or fn_diplome_dans(fn_nettoyer_diplome(v)) is not null;
+    v_statuts := v_statuts || v_statut;
+
+    if v_diplome then
+      if v_attente is not null and v_statut = 'obtenu' then
+        v_statuts[i] := v_attente;
+      end if;
+      v_attente := null;
+      v_dernier := i;
+    elsif v_statut <> 'obtenu'
+      and (v_futur and v ~ '^[0-9 :/-]+$'
+           or v !~ '^(stage|permis|projet|contrat|mission|emploi|poste|travail|formation|certificat|certification|langue|anglais)\M'
+          and v ~ ('^((actuellement|toujours|encore|memoire|soutenance|etudes?|cursus|annee|cycle|statut|obtention|est|a ete) )*' ||
+                   '(en|non|pas|jamais|not|abandon|abandoned|drop|dropped|inter|arrete|suspend|inach|echou|echec|ajourn|unfinished|incomplete|failed|sans|prev|a venir|envisag|planif|expected|planned|anticipated|prepar|commenc|(inscrite?s?|admise?s?) (en|depuis) [0-9]|in progress|ongoing|pursuing|currently|to date|present|aujourd|a ce jour)')) then
+      if v_dernier is not null then
+        v_statuts[v_dernier] := v_statut;
+      else
+        v_attente := v_statut;
+      end if;
+    end if;
+  end loop;
+
+  return query
+    select g::integer, v_morceaux[g], v_statuts[g]
+      from generate_series(1, coalesce(array_length(v_morceaux, 1), 0)) g;
+end;
+$$;
+
+-- Texte d'un CV réduit à ses diplômes obtenus.
+create or replace function fn_texte_diplome(p_texte text)
+returns text
+language sql stable
+set search_path = public, pg_temp as $$
+  select coalesce(fn_nettoyer_diplome(string_agg(s.segment, ' , ' order by s.ordre)), '')
+    from fn_segments_diplome(p_texte) s
+   where s.statut = 'obtenu'
+$$;
+
+-- Diplôme obtenu le plus élevé d'un texte de CV, ou null.
+create or replace function fn_diplome_reconnu(p_texte text)
+returns text
+language sql stable
+set search_path = public, pg_temp as $$
+  select fn_diplome_dans(fn_texte_diplome(p_texte))
+$$;
+
+-- Tous les diplômes lus dans un texte, avec leur statut : obtenu, en_cours, prevu, interrompu,
+-- abandonne, non_obtenu, incertain. Sert à demander une précision ; seul « obtenu » compte.
+create or replace function fn_diplomes_lus(p_texte text)
+returns table (segment text, diplome text, statut text)
+language sql stable
+set search_path = public, pg_temp as $$
+  select x.segment, x.diplome, x.statut
+    from (select s.ordre, s.segment, s.statut, fn_diplome_dans(fn_nettoyer_diplome(s.segment)) as diplome
+            from fn_segments_diplome(p_texte) s) x
+   where x.diplome is not null
+   order by x.ordre
 $$;
 
 create or replace function fn_rang_diplome(p_texte text)
@@ -406,6 +505,7 @@ begin
       from pg_proc p join pg_namespace n on n.oid = p.pronamespace
      where n.nspname = 'public' and p.prokind = 'f'
        and p.proname in ('fn_normaliser_terme', 'fn_ajouter_nom_terme', 'fn_termes_nom_officiel', 'fn_terme_reconnu',
+                         'fn_nettoyer_diplome', 'fn_segments_diplome', 'fn_diplome_dans', 'fn_diplomes_lus',
                          'fn_texte_diplome', 'fn_diplome_reconnu', 'fn_rang_diplome', 'fn_admin_lire_referentiels', 'fn_admin_enregistrer_terme')
   loop
     execute format('revoke execute on function %s from public', r.sig);
