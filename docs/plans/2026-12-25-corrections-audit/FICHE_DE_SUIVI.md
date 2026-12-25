@@ -38,4 +38,4 @@ Go du fondateur le 25/12/2026 à 20 h 12 UTC. Branche `claude/project-thread-dzl
 | 25 | Exception : une ONG ou association est certifiée sur ses documents, sans numéro (DT-059) | Choix du fondateur, à revoir s'il le souhaite | |
 | 26 | Relectures et contrôles des lignes 22 à 24 | Fait le 25/12/2026 : relectures SQL, TypeScript et du code, remarques corrigées ; 733 tests verts ; simultanéité, copie 44 vers 47 et retour arrière vérifiés sur PostgreSQL 16 | `docs/outils-controle/` |
 | 27 | Essai réel de la recherche par numéro RCCM sur le site de l'OHADA | À faire avant l'ouverture au Niger, avec la ligne 19 | `AVANT_PRODUCTION.md`, point 38 |
-| 28 | Pull request des lignes 22 à 24 | PRNUM | |
+| 28 | Pull request des lignes 22 à 24 | Ouverte le 25/12/2026, fusion à décider par le fondateur | [PR 12](https://github.com/johannp10-sys/elitejob/pull/12) |
