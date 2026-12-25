@@ -34,6 +34,7 @@ const secretAvant = process.env.ELITEJOB_SECRET_JETONS;
 interface FactureFictive { reference: string; montant: number; statut: string }
 const factures = new Map<string, FactureFictive>();
 let payDunyaEnPanne = false;
+let lectureEnPanne = false;
 const payDunya = (async (url: string | URL, init?: RequestInit) => {
   if (payDunyaEnPanne) return new Response('{}', { status: 503 });
   const adresse = String(url);
@@ -43,6 +44,7 @@ const payDunya = (async (url: string | URL, init?: RequestInit) => {
     factures.set(jeton, { reference: b.custom_data.reference, montant: b.invoice.total_amount, statut: 'pending' });
     return new Response(JSON.stringify({ response_code: '00', response_text: `https://paydunya.com/checkout/${jeton}`, token: jeton }));
   }
+  if (lectureEnPanne) return new Response('{}', { status: 503 });
   const f = factures.get(adresse.split('/').pop() as string);
   if (!f) return new Response('{}', { status: 404 });
   return new Response(JSON.stringify({
@@ -237,6 +239,159 @@ test('C7 : second encaissement malgré tout : service livré une fois, paiement 
   assert.deepEqual(anomalies, [{ nature: 'double_paiement' }]);
   const avoirs = (await db.query<{ montant: string }>('select montant from avoirs where entreprise_id = $1', [e.entrepriseId])).rows;
   assert.deepEqual(avoirs.map((x) => Number(x.montant)), [199000]);
+});
+
+// ------------------------------------------------- Point 34 : même service, commandes distinctes
+
+const CERTIF = { produit: 'certif_entreprise' };
+const BRONZE = { produit: 'abonnement_bronze' };
+const factureDe = (jeton: string) => factures.get(jeton) as FactureFictive;
+type Recruteur = { recruteurId: string; entrepriseId: string };
+
+/** Deux commandes du même service, chacune avec sa page : la première est dite annulée, puis encaisse quand même. */
+async function deuxPages(e: Recruteur, ligne: Json): Promise<[string, string]> {
+  const c1 = await commanderEntreprise(e.entrepriseId, ligne);
+  const c2 = await commanderEntreprise(e.entrepriseId, ligne);
+  const a = jetonDe((await appel('recruteur', e.recruteurId, 'payer', { commandeId: c1 })).corps.urlPaiement);
+  factureDe(a).statut = 'cancelled';
+  const b = jetonDe((await appel('recruteur', e.recruteurId, 'payer', { commandeId: c2 })).corps.urlPaiement);
+  assert.notEqual(a, b);
+  return [a, b];
+}
+const anomaliesDe = async (entrepriseId: string) => (await db.query<{ nature: string }>(
+  'select a.nature from anomalies_paiement a join commandes c on c.id = a.commande_id where c.entreprise_id = $1', [entrepriseId]
+)).rows.map((x) => x.nature);
+const avoirsDe = async (entrepriseId: string) => (await db.query<{ montant: string }>(
+  'select montant from avoirs where entreprise_id = $1 order by created_at', [entrepriseId]
+)).rows.map((x) => Number(x.montant));
+const fournituresDe = (entrepriseId: string, produit: string) =>
+  nombre('select count(*) as v from fournitures_service where entreprise_id = $1 and produit = $2', [entrepriseId, produit]);
+
+test('34.1 : une page déjà ouverte pour la certification : la seconde commande renvoie vers elle', async () => {
+  const e = await recruteur('p34-1@batir.sn');
+  const c1 = await commanderEntreprise(e.entrepriseId, CERTIF);
+  const c2 = await commanderEntreprise(e.entrepriseId, CERTIF);
+  const a = await appel('recruteur', e.recruteurId, 'payer', { commandeId: c1 });
+  const avant = factures.size;
+  const b = await appel('recruteur', e.recruteurId, 'payer', { commandeId: c2 });
+  assert.equal(b.statut, 200);
+  assert.equal(b.corps.urlPaiement, a.corps.urlPaiement);
+  assert.equal(b.corps.commandeId, c1, 'l’écran suit la commande réellement payée');
+  assert.equal(factures.size, avant);
+});
+
+test('34.1 : deux commandes de certification payées au même instant : une seule page', async () => {
+  const e = await recruteur('p34-1b@batir.sn');
+  const commandes = [await commanderEntreprise(e.entrepriseId, CERTIF), await commanderEntreprise(e.entrepriseId, CERTIF)];
+  const avant = factures.size;
+  const r = await Promise.all(commandes.map((commandeId) => appel('recruteur', e.recruteurId, 'payer', { commandeId })));
+  assert.equal(factures.size, avant + 1);
+  assert.ok(r.some((x) => x.statut === 200));
+  for (const x of r) assert.ok(x.statut === 200 || x.statut === 409, `statut ${x.statut}`);
+});
+
+test('34.1 : un autre service garde sa propre page', async () => {
+  const e = await recruteur('p34-1c@batir.sn');
+  const a = await appel('recruteur', e.recruteurId, 'payer', { commandeId: await commanderEntreprise(e.entrepriseId, CERTIF) });
+  const b = await appel('recruteur', e.recruteurId, 'payer', { commandeId: await commanderEntreprise(e.entrepriseId, BRONZE) });
+  assert.equal(b.statut, 200);
+  assert.notEqual(b.corps.urlPaiement, a.corps.urlPaiement);
+});
+
+test('34.2 : première page annulée : une nouvelle page s’ouvre et se paie', async () => {
+  const e = await recruteur('p34-2@batir.sn');
+  const [, b] = await deuxPages(e, CERTIF);
+  assert.equal(await encaisser(b), 'reussi');
+  assert.deepEqual(await anomaliesDe(e.entrepriseId), []);
+});
+
+test('34.3 : PayDunya ne répond pas : la seconde commande n’ouvre aucune page', async () => {
+  const e = await recruteur('p34-3@batir.sn');
+  const c1 = await commanderEntreprise(e.entrepriseId, CERTIF);
+  const c2 = await commanderEntreprise(e.entrepriseId, CERTIF);
+  await appel('recruteur', e.recruteurId, 'payer', { commandeId: c1 });
+  const avant = factures.size;
+  // Seule la lecture de statut est en panne : l'ouverture d'une seconde page resterait possible.
+  lectureEnPanne = true;
+  try {
+    assert.equal((await appel('recruteur', e.recruteurId, 'payer', { commandeId: c2 })).statut, 503);
+  } finally {
+    lectureEnPanne = false;
+  }
+  assert.equal(factures.size, avant);
+});
+
+test('34.3 : première commande réglée sans notification : elle est confirmée, la seconde ne se paie pas', async () => {
+  const e = await recruteur('p34-3b@batir.sn');
+  const c1 = await commanderEntreprise(e.entrepriseId, CERTIF);
+  const c2 = await commanderEntreprise(e.entrepriseId, CERTIF);
+  factureDe(jetonDe((await appel('recruteur', e.recruteurId, 'payer', { commandeId: c1 })).corps.urlPaiement)).statut = 'completed';
+  const avant = factures.size;
+  assert.equal((await appel('recruteur', e.recruteurId, 'payer', { commandeId: c2 })).statut, 409);
+  assert.equal(factures.size, avant);
+  assert.equal(await un('select statut as v from commandes where id = $1', [c1]), 'reussi');
+});
+
+for (const inverse of [false, true]) {
+  test(`34.4, 34.5 : deux commandes de certification encaissées${inverse ? ' (ordre inverse)' : ''}, notifications répétées : un service, un avoir`, async () => {
+    const e = await recruteur(`p34-4${inverse}@batir.sn`);
+    const pages = await deuxPages(e, CERTIF);
+    if (inverse) pages.reverse();
+    await encaisser(pages[0]);
+    assert.deepEqual(await avoirsDe(e.entrepriseId), []);
+    for (let i = 0; i < 3; i++) await encaisser(pages[1]);
+    await encaisser(pages[0]);
+    assert.equal(await fournituresDe(e.entrepriseId, 'certif_entreprise'), 1);
+    assert.deepEqual(await anomaliesDe(e.entrepriseId), ['double_paiement']);
+    assert.deepEqual(await avoirsDe(e.entrepriseId), [24900]);
+  });
+}
+
+test('34.7 : deux commandes du même abonnement encaissées : un abonnement, un avoir', async () => {
+  const e = await recruteur('p34-7@batir.sn');
+  for (const page of await deuxPages(e, BRONZE)) await encaisser(page);
+  assert.equal(await nombre('select count(*) as v from abonnements_recruteurs where entreprise_id = $1', [e.entrepriseId]), 1);
+  assert.deepEqual(await anomaliesDe(e.entrepriseId), ['double_paiement']);
+  assert.deepEqual(await avoirsDe(e.entrepriseId), [199000]);
+});
+
+test('34.8 : renouvellement commandé après le premier paiement : accepté, sans avoir', async () => {
+  const e = await recruteur('p34-8@batir.sn');
+  await abonner(e);
+  await abonner(e);
+  assert.equal(await nombre('select count(*) as v from abonnements_recruteurs where entreprise_id = $1', [e.entrepriseId]), 2);
+  assert.deepEqual(await anomaliesDe(e.entrepriseId), []);
+});
+
+test('34.7 : une ancienne commande du même abonnement ne se paie plus après un paiement', async () => {
+  const e = await recruteur('p34-7b@batir.sn');
+  const ancienne = await commanderEntreprise(e.entrepriseId, BRONZE);
+  await abonner(e);
+  const avant = factures.size;
+  const r = await appel('recruteur', e.recruteurId, 'payer', { commandeId: ancienne });
+  assert.equal(r.statut, 409);
+  assert.match(r.corps.erreur, /refaites votre commande/);
+  assert.equal(factures.size, avant);
+});
+
+test('34.4 : l’avoir du double paiement ne recrédite pas une part d’avoir déjà utilisée ailleurs', async () => {
+  const e = await recruteur('p34-4c@batir.sn');
+  await un('select fn_admin_emettre_avoir((select id from utilisateurs_plateforme limit 1), null, $1, 4900, $2) as v', [e.entrepriseId, 'Avoir de test']);
+  const [a, b] = await deuxPages(e, CERTIF); // la seconde commande reprend l'avoir de la première
+  assert.deepEqual([factureDe(a).montant, factureDe(b).montant].sort(), [20000, 24900]);
+  await encaisser(b);
+  await encaisser(a);
+  const encaisse = factureDe(a).montant + factureDe(b).montant;
+  const utilise = await nombre('select montant - fn_solde_avoir(id) as v from avoirs where entreprise_id = $1 and origine = $2', [e.entrepriseId, 'geste_commercial']);
+  const rendu = (await avoirsDe(e.entrepriseId)).slice(1).reduce((x, y) => x + y, 0);
+  assert.equal(rendu, encaisse + utilise - 24900, 'rendu = tout ce qui a été versé, moins un seul service');
+});
+
+test('34.9 : deux paliers identiques d’un candidat : une seule page', async () => {
+  const c = await candidat();
+  const [c1, c2] = [await commanderCandidat(c, 'bronze'), await commanderCandidat(c, 'bronze')];
+  const a = await appel('candidat', c, 'payer', { commandeId: c1 });
+  assert.equal((await appel('candidat', c, 'payer', { commandeId: c2 })).corps.urlPaiement, a.corps.urlPaiement);
 });
 
 test('Lot 1 : certification d’entreprise déjà payée : une ancienne commande ne se paie plus', async () => {
