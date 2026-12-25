@@ -198,7 +198,7 @@ async function preparer(): Promise<void> {
     certifierEntreprise: creerCertificationEntreprise({
       lirePiece: async () => undefined,
       documentPourLecture: async ({ chemin }) => ({ url: `http://localhost:${PORT}/recette/piece/${chemin}` }),
-      certification: { routeur: creerRouteurDeTest([IFU]).deps, ifuEnLigne: { verifier: async () => ({ statut: 'actif' }) } },
+      certification: { routeur: creerRouteurDeTest([IFU]).deps, ifuEnLigne: { verifier: async () => ({ statut: 'actif', statutSite: { texte: 'En sommeil', aVerifier: true, domaine: 'dgi.bf' } }) } },
     }),
   };
   depsEspaces.recommander = (offreId) => recommanderCandidats(offreId, {

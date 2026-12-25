@@ -478,7 +478,10 @@ export async function certifierStructure(
   const decision = evaluerIfuSeul(dossier, ifu);
   if (decision.statut !== 'en_attente' || !decision.pays || !decision.ifu) return decision;
   const avecRccm = dossier.rccm ? { ...decision, rccm: dossier.rccm } : decision;
-  return appliquerIfuEnLigne(avecRccm, dossier.denominationDeclaree, ifu?.lienVerification, deps, routeur);
+  const finale = await appliquerIfuEnLigne(avecRccm, dossier.denominationDeclaree, ifu?.lienVerification, deps, routeur);
+  // Confirmée par les impôts : rien n'a confirmé le numéro du registre saisi. Le garder le réserverait
+  // à ce compte (un numéro certifié = un seul compte) et le refuserait à son vrai titulaire.
+  return finale.niveauPreuve === 'administration_fiscale' ? { ...finale, rccm: undefined } : finale;
 }
 
 const numeroNomme = (d: DecisionCertificationEntreprise) =>

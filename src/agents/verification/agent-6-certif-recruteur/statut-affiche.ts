@@ -27,18 +27,24 @@ export type ClasseStatut = 'fin_activite' | 'sans_effet' | 'inconnu';
 const alternance = (termes: readonly string[]) => termes.map((t) => t.replace(/ /g, '\\s+')).join('|');
 // « non radiée », « n'est pas en liquidation », « jamais dissoute » : le terme est nié. Seuls de petits
 // mots peuvent séparer la négation du terme (« pas active, radiée » reste une radiation).
-const NEGATION = String.raw`\b(?:non|pas|jamais|ni|aucune?|sans)(?:\s+(?:en|de|d|du|la|l|une?|ete|encore|fait|objet))*\s+`;
-// « Radiée : non », « Date de cessation : néant ».
-const REPONSE_NEGATIVE = String.raw`\s*:\s*(?:non|neant|aucune?)\b`;
+const NEGATION = String.raw`\b(?:non|pas|jamais|ni|aucune?|sans)(?:[\s-]+(?:en|de|d|du|la|l|une?|ete|encore|fait|objet))*[\s-]+`;
+// « Radiée : non », « Date de cessation : néant », « Cessation d'activité : - ». Dans un statut, « non »
+// doit finir la réponse : « Radiation : non-paiement » est une radiation. Dans un passage de page, où
+// les cases se suivent (« Radié Non Régime réel »), il suffit qu'il ne soit pas lié au mot suivant.
+const reponseNegative = (finDeNon: string) =>
+  String.raw`(?:\s+d\s+activite)?\s*:?\s*(?:neant\b|aucune?\b|-+(?=\s|$)|non${finDeNon})`;
 
 const FIN = alternance(TERMES_FIN_ACTIVITE);
-const FIN_NIEE = new RegExp(String.raw`${NEGATION}(?:${FIN})\b|\b(?:${FIN})${REPONSE_NEGATIVE}`, 'g');
+const finNiee = (finDeNon: string) => new RegExp(String.raw`${NEGATION}(?:${FIN})\b|\b(?:${FIN})\b${reponseNegative(finDeNon)}`, 'g');
+const FIN_NIEE_STATUT = finNiee(String.raw`(?=\s*(?:$|[,;.|()/]))`);
+const FIN_NIEE_PAGE = finNiee(String.raw`(?![a-z-])`);
 const FIN_DITE = new RegExp(String.raw`\b(?:${FIN})\b`);
 const SANS_EFFET = new RegExp(String.raw`\b(?:${alternance(TERMES_SANS_EFFET)})\b`);
 
+const simplifier = (t: string) => normaliserTexte(t.replace(/['’_]/g, ' ')) ?? '';
+
 export function classerStatut(statut: string): ClasseStatut {
-  const t = (normaliserTexte(statut.replace(/['’_-]/g, ' ')) ?? '').replace(/\s+/g, ' ');
-  const sansNegations = t.replace(FIN_NIEE, ' @ ');
+  const sansNegations = simplifier(statut).replace(FIN_NIEE_STATUT, ' @ ');
   if (FIN_DITE.test(sansNegations)) return 'fin_activite';
   return sansNegations.includes('@') || SANS_EFFET.test(sansNegations) ? 'sans_effet' : 'inconnu';
 }
@@ -48,6 +54,5 @@ const FIN_SANS_AMBIGUITE = /\b(?:radie[es]*|radiation|dissou(?:s|t|te)|dissoluti
 
 /** Un passage de page parle d'une fin d'activité que l'IA n'a pas rapportée. */
 export function mentionneFinActivite(passage: string): boolean {
-  const t = (normaliserTexte(passage.replace(/['’_-]/g, ' ')) ?? '').replace(/\s+/g, ' ').replace(FIN_NIEE, ' @ ');
-  return FIN_SANS_AMBIGUITE.test(t);
+  return FIN_SANS_AMBIGUITE.test(simplifier(passage).replace(FIN_NIEE_PAGE, ' @ '));
 }

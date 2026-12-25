@@ -550,10 +550,12 @@ test('Point 35 : le niveau de preuve distingue confirmation officielle et contr�
 // ------------------------------------------------- DT-066 (25/12/2026) : numéro + nom sur un site officiel suffisent
 
 test('DT-066 : le mot affiché décide : fin d’activité bloque, « inactif » jamais, inconnu signalé', () => {
-  for (const t of ['Radiée', 'RADIÉ', 'Dissoute', 'En liquidation judiciaire', 'Fermé', 'Cessation d’activité', 'Radiée le 12/03/2024', 'Non active, radiée', 'Inactif (cessation)', 'Clôturée']) {
+  for (const t of ['Radiée', 'RADIÉ', 'Dissoute', 'En liquidation judiciaire', 'Fermé', 'Cessation d’activité', 'Radiée le 12/03/2024', 'Non active, radiée', 'Inactif (cessation)', 'Clôturée',
+    'Radiée : non-déclaration fiscale', 'Radiation : non-paiement', 'Radiation : non paiement des impôts']) {
     assert.equal(classerStatut(t), 'fin_activite', t);
   }
-  for (const t of ['Actif', 'INACTIF', 'Inactive', 'Immatriculée', 'En règle', 'Non radiée', 'N’est pas en liquidation', 'Radiée : non', 'Date de cessation : néant', 'Jamais dissoute']) {
+  for (const t of ['Actif', 'INACTIF', 'Inactive', 'Immatriculée', 'En règle', 'Non radiée', 'N’est pas en liquidation', 'Radiée : non', 'Date de cessation : néant', 'Jamais dissoute',
+    'Cessation d’activité : néant', 'Cessation d’activité : non', 'Date de cessation : -', 'Radié Non', 'Non-radiée']) {
     assert.equal(classerStatut(t), 'sans_effet', t);
   }
   for (const t of ['Suspendu', 'Désactivé', 'Régime R', 'En sommeil', '']) assert.equal(classerStatut(t), 'inconnu', t);
@@ -568,6 +570,7 @@ test('DT-066 : impôts : inactif ou statut absent : confirmé ; radiée : non ; 
   // L'IA se contredit avec la page : ni certifiée ni refusée.
   assert.equal((await verifierBf({ ...FICHE, statut: 'Radié' }, page('Actif'))).statut, 'non_disponible', 'radiation absente de la page');
   assert.equal((await verifierBf({ ...FICHE, statut: null }, page('Radié'))).statut, 'non_disponible', 'radiation oubliée par l’IA');
+  assert.equal((await verifierBf(FICHE, page('Actif Date de cessation : - Radié Non Régime réel'))).statut, 'actif', 'cases vides de la fiche');
   assert.equal((await verifierBf({ ...FICHE, denomination: 'Ferme du Sahel', statut: null }, '<p>00012345X Ferme du Sahel</p>', 'Ferme du Sahel')).statut, 'actif', 'le nom n’est pas un statut');
 });
 
@@ -588,6 +591,13 @@ test('DT-066 : la décision garde le statut affiché pour l’administrateur, ja
   assert.ok(!d.motifs.some((m) => /inactif/i.test(m)));
   assert.equal((await certifierStructure(STRUCTURE, { routeur: creerRouteurDeTest([{ ...IFU, statut: 'Suspendu' }]).deps, ifuEnLigne: enLigne('actif') })).statut, 'certifiee');
   assert.equal((await certifierStructure(STRUCTURE, { routeur: creerRouteurDeTest([{ ...IFU, statut: 'Radié' }]).deps, ifuEnLigne: enLigne('actif') })).statut, 'a_corriger');
+});
+
+test('DT-066 : confirmée par les impôts : le numéro RCCM saisi, que rien n’a confirmé, n’est pas gardé', async () => {
+  const structure = { ...STRUCTURE, rccm: 'BF-OUA-2016-M-0794', paysDeclare: 'BF' };
+  const essai = (statut: StatutIfuEnLigne) => certifierStructure(structure, { routeur: creerRouteurDeTest([IFU]).deps, ifuEnLigne: enLigne(statut) });
+  assert.equal((await essai('actif')).rccm, undefined, 'sinon il serait réservé à ce compte et refusé à son vrai titulaire');
+  assert.equal((await essai('registre_actif')).rccm, 'BF-OUA-2016-M-0794');
 });
 
 // Côte d'Ivoire : e-impots a un test anti-robot ; l'annuaire IDU cherche par numéro IDU. Formulaire relevé
@@ -673,9 +683,11 @@ test('DT-066 : lien imprimé qui contient déjà le nom de l’entreprise : jama
     services: async () => [{ type: 'verification_ifu' as const, domaine: 'e-ninea.ansd.sn', urlVerification: 'https://e-ninea.ansd.sn/searchannuaire' }],
     recherche: null, routeur: creerRouteurDeTest([]).deps, requeteur: async (url) => { vus.push(url); throw new Error('panne'); },
   });
-  const lien = 'https://e-ninea.ansd.sn/searchannuaire?recherche=1234567+Ma+Soci%C3%A9t%C3%A9+actif';
-  assert.equal((await v.verifier('SN', '1234567', { denomination: 'Ma Société', lienVerification: lien })).statut, 'non_disponible');
-  assert.deepEqual(vus, ['https://e-ninea.ansd.sn/searchannuaire']);
+  for (const nom of ['Soci%C3%A9t%C3%A9+Bits+Genius+SARL', 'Bits+Genius']) {
+    const lien = `https://e-ninea.ansd.sn/searchannuaire?recherche=1234567+${nom}+actif`;
+    assert.equal((await v.verifier('SN', '1234567', { denomination: 'Bits Genius SARL', lienVerification: lien })).statut, 'non_disponible');
+  }
+  assert.deepEqual([...new Set(vus)], ['https://e-ninea.ansd.sn/searchannuaire']);
 });
 
 test('DT-066 : numéro saisi : IDU en Côte d’Ivoire, RCCM au Burkina et au Niger', () => {

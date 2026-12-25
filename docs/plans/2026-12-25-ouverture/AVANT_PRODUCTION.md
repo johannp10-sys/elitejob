@@ -67,7 +67,8 @@
 
 **Certification des entreprises (25/12/2026, DT-065)**
 
-- [ ] 38. Essayer depuis le serveur les sites officiels des cinq pays, dont la recherche par numéro RCCM de l'OHADA (Niger) — Claude
+- [ ] 38. Essayer depuis le serveur les sites officiels des cinq pays, dont la recherche par numéro RCCM de l'OHADA et les impôts (Niger), l'annuaire IDU (Côte d'Ivoire) et le fichier national RCCM (Burkina Faso) — Claude
+- [ ] 39. Migration 48 (`20261225040000`, DT-066) : relecture et accord d'envoi, avec les 45, 46 et 47 — Patrick
 
 # Détail des règles
 

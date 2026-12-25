@@ -39,6 +39,10 @@ Go du fondateur le 25/12/2026 à 20 h 12 UTC. Branche `claude/project-thread-dzl
 | 26 | Relectures et contrôles des lignes 22 à 24 | Fait le 25/12/2026 : relectures SQL, TypeScript et du code, remarques corrigées ; 733 tests verts ; simultanéité, copie 44 vers 47 et retour arrière vérifiés sur PostgreSQL 16 | `docs/outils-controle/` |
 | 27 | Essai réel de la recherche par numéro RCCM sur le site de l'OHADA | À faire avant l'ouverture au Niger, avec la ligne 19 Le 25/12/2026, le champ « N° RCCM du siège » est bien sur la page ; la recherche par numéro n'a pas pu être confirmée. | `AVANT_PRODUCTION.md`, point 38 |
 | 28 | Pull request des lignes 22 à 24 | Fusionnée le 25/12/2026, décision du fondateur (« Fusionner seulement » : migrations non envoyées) | [PR 12](https://github.com/johannp10-sys/elitejob/pull/12) |
+| 29 | Numéro et nom sur un site officiel suffisent ; statut affiché : seule une fin d'activité bloque (décisions du fondateur) | **Codé le 25/12/2026**. Remplace l'activité exigée des lignes 24 et du point 35 | DT-066, `certif-recruteur.test.ts` |
+| 30 | Sites ajoutés : annuaire IDU, impôts du Niger, fichier RCCM du Burkina Faso, recherche du Sénégal | **Codé le 25/12/2026** ; migration 48 à relire, non envoyée | `20261225040000_sites_officiels_numero.sql` |
+| 31 | Statut affiché visible par l'administrateur seulement | **Codé le 25/12/2026** : onglet « Entreprises » de la console | DT-066 |
+| 32 | Relectures et contrôles des lignes 29 à 31 | @@CONTROLES@@ | |
 
 ## Sites officiels (recherche du 25/12/2026)
 

@@ -908,6 +908,31 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 - **Limites** : la recherche par numéro sur le site de l'OHADA n'a pas été essayée en vrai (le champ « N° RCCM » y existe, vu à la lecture de la page) ; s'il n'est pas reconnu, les entreprises du Niger restent en attente. Numéro et nom sont publics : une fausse attestation au nom d'une vraie entreprise pas encore inscrite reste possible ; l'identité du responsable est vérifiée, pas son lien avec l'entreprise. Une entreprise pourrait se déclarer ONG pour éviter le numéro. Le même numéro écrit avec `NE` ou `NI` compte pour deux.
 - **Ce qui ferait revenir sur cette décision** : l'essai réel du site de l'OHADA qui échoue, ou une fraude par le parcours ONG.
 
+## DT-066 — Un numéro et un nom sur un site officiel suffisent (25/12/2026)
+
+- **Décisions du fondateur (25/12/2026)** : « le principe cest de prendre tous les sites offciels qui affiche le nom de l entreprise en saisissant le rccm ou le ifu ». Sur le statut : « svt il disent ca pout mettre la pression en cas d impaye fiscal », « inactif ne veut pas dire que cest fermé », « sinon ils aurait dis fermer , dissous ou en liquidation ».
+- **Décision (codée)** :
+  1. **Preuve** : numéro trouvé sur un site officiel et nom de l'entreprise correspondant. L'activité n'est plus exigée.
+  2. **Statut affiché** : le mot décide, pas le site. Fin d'activité claire (radiée, dissoute, en liquidation, fermée, en cessation et variantes) : non certifiée. « Inactif » : sans effet. Terme inconnu (« suspendu », « désactivé », « en sommeil ») : sans effet, signalé à l'administrateur. Négations comprises (« non radiée »). Même règle pour l'attestation envoyée. Listes à compléter : `agent-6-certif-recruteur/statut-affiche.ts`.
+  3. **Statut visible dans la console seulement** (onglet « Entreprises », droit `console.lire`) : jamais montré au recruteur ni aux candidats.
+  4. **Numéro non trouvé, nom différent, site en panne ou test anti-robot** : en attente. Un test anti-robot n'est jamais contourné.
+  5. **Sites** : impôts d'abord ; s'ils ne répondent pas, registre du pays. Si les impôts disent que le numéro n'est pas à cette entreprise, le registre n'est pas interrogé.
+
+| Pays | D'abord | Ensuite | Numéro demandé en plus de l'attestation |
+|---|---|---|---|
+| Côte d'Ivoire | e-impots (test anti-robot : passé) | annuaire IDU | IDU, obligatoire |
+| Sénégal | e-ninea, page de recherche | | aucun |
+| Burkina Faso | dgi.bf | fichier national RCCM | RCCM, facultatif |
+| Mali | dgi.gouv.ml/nif | | aucun |
+| Niger | impots.ne, par NIF | OHADA | RCCM, obligatoire (inchangé) |
+
+- **Choix techniques, faciles à changer** : le numéro IDU est gardé dans la colonne `rccm` ; le RCCM reste obligatoire au Niger ; le site du tribunal de commerce d'Abidjan n'est pas ajouté (recherche par numéro non confirmée).
+- **Remplace** le point 35 de DT-064 et, dans DT-065, l'immatriculation « en cours » exigée au Niger. **ONG et associations : inchangé** (DT-059), le fondateur se renseigne.
+- **Migration** : `20261225040000_sites_officiels_numero.sql` (48e), **à relire par le fondateur, non envoyée en base** ; à envoyer avec le code. Retour arrière : `docs/outils-controle/retour-arriere-48.sql`.
+- **Tests** : `certif-recruteur.test.ts`, `corrections-audit-2026-12-25.test.ts`, `espaces.test.ts`.
+- **Limites** : aucun site essayé depuis le serveur. Par un lecteur web, l'annuaire IDU, le fichier du Burkina et les impôts du Niger ont répondu à un vrai numéro ; pas l'OHADA. Numéro et nom sont publics : ils prouvent que l'entreprise existe, pas que le recruteur en fait partie.
+- **Ce qui ferait revenir sur cette décision** : des entreprises fermées certifiées parce qu'un site n'affiche pas leur statut.
+
 ## Modèle d'entrée pour les futures décisions
 
 ```

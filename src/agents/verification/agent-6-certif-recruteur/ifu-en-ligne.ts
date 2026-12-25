@@ -85,9 +85,11 @@ export const verificateurIfuNonBranche: VerificateurIfuEnLigne = {
 
 const MOTS_FORME = /\b(sarl|sa|sas|sasu|suarl|snc|scs|gie|ets|etablissements?|societe|ste|groupe|cie|compagnie|et)\b/g;
 
+/** Dénomination sans ponctuation, accents ni forme juridique. */
+const simplifier = (t: string | undefined) =>
+  (normaliserTexte((t ?? '').replace(/[.,'’&()-]/g, ' ')) ?? '').replace(MOTS_FORME, ' ').replace(/\s+/g, ' ').trim();
+
 export function denominationsConcordent(a: string | undefined, b: string | undefined): boolean {
-  const simplifier = (t: string | undefined) =>
-    (normaliserTexte((t ?? '').replace(/[.,'’&()-]/g, ' ')) ?? '').replace(MOTS_FORME, ' ').replace(/\s+/g, ' ').trim();
   const x = simplifier(a);
   const y = simplifier(b);
   return x !== '' && x === y;
@@ -197,9 +199,10 @@ export function estNumeroIdu(numero: string): boolean {
 }
 
 function contientLeNom(url: string, denomination: string | undefined): boolean {
-  if (!denomination) return false;
+  const nom = simplifier(denomination);
+  if (nom === '') return true;
   try {
-    return figureSur(decodeURIComponent(url.replace(/\+/g, ' ')), denomination);
+    return figureSur(decodeURIComponent(url.replace(/\+/g, ' ')), nom);
   } catch {
     return true;
   }
