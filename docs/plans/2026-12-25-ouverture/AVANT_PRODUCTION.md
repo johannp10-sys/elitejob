@@ -65,6 +65,10 @@
 - [x] 36. Identité du recruteur validée après un changement de nom — Claude (corrigé et testé, DT-064 ; en service seulement après l'envoi des migrations 45 et 46)
 - [x] 37. Diplômes abandonnés ou en cours comptés comme obtenus — Claude (corrigé et testé, DT-064 ; en service seulement après l'envoi des migrations 45 et 46)
 
+**Certification des entreprises (25/12/2026, DT-065)**
+
+- [ ] 38. Essayer depuis le serveur les sites officiels des cinq pays, dont la recherche par numéro RCCM de l'OHADA (Niger) — Claude
+
 # Détail des règles
 
 ## Contre-audit ChatGPT Astra : constats rejoués (corrections en attente de l'accord de Patrick)

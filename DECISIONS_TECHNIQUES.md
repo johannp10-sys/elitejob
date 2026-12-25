@@ -892,6 +892,22 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
 - **Limites** : les sites officiels n'ont jamais été essayés depuis le serveur ; si l'un d'eux n'affiche jamais l'activité, ses entreprises resteront toutes en attente. Une entreprise en attente relance elle-même la vérification : aucune reprise automatique n'est codée.
 - **Ce qui ferait revenir sur cette décision** : un site officiel qui n'affiche jamais l'activité (réglage à ajouter par site, avec le menu de la console).
 
+## DT-065 — Avoir déjà utilisé, lien imprimé et numéro RCCM au Niger (25/12/2026)
+
+- **Décisions du fondateur (25/12/2026)** : « Corriger les deux » (avoir déjà utilisé : service non livré, l'argent reçu devient un avoir ; lien d'attestation : sites de vérification connus seulement). « le site de l ohada doit confirmer le numero rccm », « sinon cest pas la peine », « les entreprises ce sont les numero qu on regarde ».
+- **Lecture retenue** : une entreprise n'est certifiée que si un site officiel confirme son **numéro**. Le nom est un contrôle en plus, il ne certifie jamais seul. Demander le numéro RCCM au Niger, en plus de l'attestation, est un choix technique tiré de ces messages, facile à changer.
+- **Décision (codée)** :
+  1. **Avoir déjà utilisé** : si l'avoir prévu a été dépensé par une autre commande payée ou a expiré, les lignes qu'il payait ne sont pas livrées ; l'argent reçu devient un avoir (anomalie `avoir_deja_utilise`). Un avoir seulement réservé par une commande non payée revient à la première commande payée. Le client est prévenu au retour du paiement et dans sa liste de commandes.
+  2. **Lien imprimé sur l'attestation** : lu seulement s'il mène à la page de vérification connue du pays, ou à une page rangée dessous ; l'adresse d'arrivée après redirection est contrôlée aussi.
+  3. **Niger** : le recruteur saisit le numéro RCCM (débuts `NE` et `NI` acceptés). Le registre de l'OHADA est interrogé par ce numéro ; numéro exact, nom et immatriculation en cours doivent y figurer, sinon l'entreprise reste en attente.
+  4. **Un numéro RCCM certifié = un seul compte**, comme l'IFU. Un numéro jamais confirmé n'est réservé à personne.
+- **Autres pays** : Burkina Faso, Côte d'Ivoire, Sénégal et Mali exigeaient déjà le numéro sur la page officielle. **Exception** : une ONG ou association est certifiée sur ses documents, sans numéro (DT-059).
+- **Modifie** DT-060 (Niger : recherche par numéro, plus par nom) et DT-064 (point 35, Niger).
+- **Migration** : `20261225010000` (45e) modifiée avant envoi, **non envoyée en base**.
+- **Tests** : `corrections-audit-2026-12-25.test.ts`, `certif-recruteur.test.ts`, `audit-lot3-multi-cv.test.ts`, `audit-lot4-services.test.ts` ; simultanéité : `docs/outils-controle/concurrence/conc.mjs`.
+- **Limites** : la recherche par numéro sur le site de l'OHADA n'a pas été essayée en vrai (le champ « N° RCCM » y existe, vu à la lecture de la page) ; s'il n'est pas reconnu, les entreprises du Niger restent en attente. Numéro et nom sont publics : une fausse attestation au nom d'une vraie entreprise pas encore inscrite reste possible ; l'identité du responsable est vérifiée, pas son lien avec l'entreprise. Une entreprise pourrait se déclarer ONG pour éviter le numéro. Le même numéro écrit avec `NE` ou `NI` compte pour deux.
+- **Ce qui ferait revenir sur cette décision** : l'essai réel du site de l'OHADA qui échoue, ou une fraude par le parcours ONG.
+
 ## Modèle d'entrée pour les futures décisions
 
 ```
