@@ -168,23 +168,24 @@ Contrôle : après chaque parcours, un test cherche dans toute la base et dans l
 
 Contrôle : `/admin` ouvre la console et `/console.html` répond « introuvable » ; un candidat, un recruteur ou un visiteur n'y obtient rien ; chaque seuil du tableau est atteint puis dépassé, y compris par 200 essais simultanés ; le client sur son appareil mémorisé entre pendant qu'un tiers est bloqué ; un appareil déconnecté à distance perd l'accès aussitôt ; un code de secours ne sert qu'une fois. Empreinte : appareil inconnu, défi rejoué, autre domaine et appareil retiré sont refusés ; aucune donnée biométrique en base ; essai réel sur un téléphone Android et un ordinateur.
 
-## Vérification gratuite lancée par l'administrateur (lot 3)
+## Bonus de certification offert par l'administrateur (lot 3)
 
-> Règle de Patrick du 25/12/2026 : l'administrateur a la possibilité de lancer la vérification gratuite d'un candidat.
+> Règle de Patrick du 25/12/2026 : l'administrateur recherche un candidat sur son tableau de bord et lui offre un bonus pour un type de certification. Le bonus apparaît sur le tableau de bord du candidat, qui reçoit aussi un email. Un candidat certifié Bronze qui souhaite passer Argent peut utiliser ce bonus. (Remplace la première version, où l'administrateur lançait lui-même la vérification.)
 
-Aujourd'hui : la base sait enregistrer un service offert (`fn_admin_offrir_service` : super-administrateur seul, motif obligatoire, journalisé), mais aucun écran ne l'appelle et, pour un niveau de certification, elle n'ouvre pas le niveau (`palier_paye` reste inchangé) ni ne lance la vérification. La console n'a pas d'écran des candidats. On complète cette fonction au lieu d'en créer une autre.
+Aujourd'hui : la base sait enregistrer un service offert (`fn_admin_offrir_service` : super-administrateur seul, motif obligatoire, journalisé), mais sans écran, sans bonus en attente et sans ouvrir le niveau. On part de cette fonction.
 
-1. **Écran « Candidats »** de la console : recherche par nom, email ou téléphone, niveau payé, niveau validé, pièces reçues. Chaque consultation d'une fiche est notée au journal (#28).
-2. **Bouton « Offrir la vérification »** : choix du niveau (Bronze, Argent, Or, Diamant), motif obligatoire, confirmation.
-3. **Lancement** : pièces déjà reçues, la vérification part aussitôt ; sinon le candidat reçoit le lien de dépôt, et elle part à la réception des pièces.
-4. **Seul le prix change** : mêmes contrôles, mêmes refus que pour un candidat payant. L'administrateur ne peut ni valider un niveau ni passer un contrôle. Compte existant et CGU acceptées exigés.
-5. **Droit séparé** `certification.offrir` : super-administrateur, puis les membres qu'il désigne, avec un plafond mensuel par membre réglé par lui.
-6. **Comptabilité** : 0 F encaissé, valeur au prix de la grille, comptée à part dans « services offerts » (`fn_admin_services_offerts`), jamais dans les recettes ; ni avoir ni remboursement.
-7. **Suite** (hypothèse retenue) : un niveau offert compte comme un niveau payé ; pour monter, le candidat paie la différence.
-8. **Refus** : niveau déjà payé ou offert, égal ou supérieur. Une commande ouverte du même niveau est fermée pour éviter un paiement inutile. Annulation possible tant qu'aucune pièce n'a été analysée, par une écriture séparée : une fourniture ne se modifie ni ne se supprime.
-9. **Trace** : qui a offert, à qui, quel niveau, quand, pourquoi ; mention interne « offert », invisible du recruteur.
+1. **Administrateur** : recherche du candidat (nom, email, téléphone), fiche avec niveau payé et niveau validé, bouton « Offrir un bonus », type de certification (Bronze, Argent, Or, Diamant), motif obligatoire, date de fin (12 mois proposés).
+2. **Candidat, tableau de bord** : carte « Bonus : certification Argent offerte », date de fin, bouton « Utiliser mon bonus ».
+3. **Candidat, email** : envoyé à l'attribution, avec le lien vers son espace ; rappel avant la fin de validité. Le bonus reste visible si l'email échoue.
+4. **Utilisation** : décidée par le candidat seul. Elle ouvre le niveau à 0 F, puis il dépose ses pièces ; contrôles et refus identiques à ceux d'un candidat payant.
+5. **Page de paiement** : si le candidat s'apprête à payer un niveau pour lequel il a un bonus, le bonus lui est proposé d'abord.
+6. **Règles du bonus** : personnel, un seul usage, pour le niveau indiqué ; ni argent, ni avoir, ni remboursement. Refusé si le candidat a déjà ce niveau ou un niveau supérieur. L'administrateur peut le retirer tant qu'il n'est pas utilisé.
+7. **Hypothèses retenues** : pour un candidat sans certification, un bonus Argent couvre aussi le Bronze, comme l'achat d'Argent ; une fois utilisé, le niveau compte comme payé et le candidat règle la différence pour monter encore.
+8. **Droit** `certification.offrir` : super-administrateur, puis les membres qu'il désigne, avec un plafond mensuel par membre.
+9. **Comptabilité** : 0 F encaissé, valeur au prix de la grille, à part dans « services offerts » ; suivi des bonus donnés, utilisés, expirés.
+10. **Trace** au journal (#28) : attribution, email, utilisation, retrait. Jamais visible du recruteur.
 
-Migration à soumettre. Contrôle : un membre sans le droit est refusé ; plafond dépassé refusé, même par demandes simultanées ; une mauvaise pièce reste refusée ; recettes inchangées ; montée de niveau au prix de la différence.
+Migration à soumettre. Contrôle : candidat Bronze avec bonus Argent, passage à Argent sans paiement ; second usage refusé, même par 20 clics simultanés ; bonus d'un autre candidat, expiré ou retiré refusé ; mauvaise pièce toujours refusée ; membre sans le droit refusé ; recettes inchangées ; affichage aux 4 largeurs.
 
 **À trancher par Patrick** : recours humain sur un rejet définitif (aujourd'hui 100 % IA sans réexamen, DT-053) ; budget des vérifications à la source, sur devis.
 
