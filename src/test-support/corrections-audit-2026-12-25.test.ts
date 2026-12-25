@@ -9,7 +9,8 @@ import { creerCompteCandidat } from '../agents/transversal/agent-21-supabase';
 import { AgregateurPayDunya, recevoirNotification, type DependancesPaiement } from '../agents/transversal/agent-17-paiement';
 import { depotPaiementsServeur } from '../agents/transversal/agent-17-paiement/depot-serveur';
 import { creerRouteurDeTest } from '../agents/transversal/agent-22-deepseek/routeur-de-test';
-import { certifierEtEnregistrerStructure } from '../agents/verification/agent-6-certif-recruteur';
+import { certifierEtEnregistrerStructure, verifierEtEnregistrerPieceResponsable } from '../agents/verification/agent-6-certif-recruteur';
+import { creerCertificationEntreprise } from '../api/espaces';
 import { traiterRequeteEspaces } from '../api/espaces';
 import { traiterRequeteConsole } from '../api/console';
 import { signerJeton } from '../shared/jetons';
@@ -587,4 +588,135 @@ test('C11 : même suite de chiffres dans deux pays : deux numéros différents',
 test('C12 : Mali, Burkina Faso et Niger inchangés', async () => {
   const etats = (await db.query<{ code: string; etat: string }>(`select code, etat from pays where code in ('BF', 'ML', 'NE') order by code`)).rows;
   assert.deepEqual(etats, ['BF', 'ML', 'NE'].map((code) => ({ code, etat: 'ouvert' })));
+});
+
+// ------------------------------------------------- Point 36 : aucune validation devenue obsolète
+
+const face = (url: string) => ({ url, largeur: 1600, hauteur: 1000, format: 'jpeg' as const, octets: 500_000, empreinte: url, sourceCapture: 'camera_guidee' as const });
+const PIECE = { typePiece: 'cni' as const, recto: face('https://stockage.test/r.jpg'), verso: face('https://stockage.test/v.jpg') };
+const lue = (i: { nom: string; prenoms: string }) =>
+  ({ lisible: true, confiance: 0.97, ...i, lieuNaissance: 'Dakar', sexe: 'F' as const, suspicionFalsification: false });
+const identiteDe = (id: string) => un<boolean>('select identite_verifiee as v from comptes_recruteurs where id = $1', [id]);
+const renommer = (id: string, nom: string) => db.query('update comptes_recruteurs set nom = $2 where id = $1', [id, nom]);
+
+/** Lecture d'une pièce mise en pause : `repondre` rend la réponse de l'IA quand le test le décide. */
+function lectureEnPause(recruteurId: string, nom = 'Ouédraogo', prenoms = 'Awa') {
+  let commencee = (): void => {};
+  let repondre: (lu: { nom: string; prenoms: string }) => void = () => {};
+  const enCours = new Promise<void>((r) => { commencee = r; });
+  const reponse = new Promise<{ nom: string; prenoms: string }>((r) => { repondre = r; });
+  const resultat = verifierEtEnregistrerPieceResponsable(recruteurId, PIECE, { nom, prenoms }, {
+    lire: async () => { commencee(); return lue(await reponse); },
+  });
+  return { enCours: Promise.race([enCours, resultat.then(() => undefined)]), repondre, resultat };
+}
+
+test('36.1, 36.3 : nom changé pendant la lecture, même remis ensuite : réponse refusée', async () => {
+  for (const suite of [['Ndiaye'], ['Ndiaye', 'Ouédraogo']]) {
+    const r = await recruteur(`p36-1-${suite.length}@batir.sn`);
+    const l = lectureEnPause(r.recruteurId);
+    await l.enCours;
+    for (const nom of suite) await renommer(r.recruteurId, nom);
+    l.repondre({ nom: 'Ouédraogo', prenoms: 'Awa' });
+    assert.equal((await l.resultat).etat, 'depassee');
+    assert.equal(await identiteDe(r.recruteurId), false);
+  }
+});
+
+test('36.2 : une réponse négative en retard ne retire pas une identité vérifiée depuis', async () => {
+  const r = await recruteur('p36-2@batir.sn');
+  const ancienne = lectureEnPause(r.recruteurId);
+  await ancienne.enCours;
+  const nouvelle = lectureEnPause(r.recruteurId);
+  nouvelle.repondre({ nom: 'Ouédraogo', prenoms: 'Awa' });
+  assert.equal((await nouvelle.resultat).etat, 'conforme');
+  ancienne.repondre({ nom: 'Traoré', prenoms: 'Issa' });
+  assert.equal((await ancienne.resultat).etat, 'depassee');
+  assert.equal(await identiteDe(r.recruteurId), true);
+});
+
+test('36.4 : nouvelle pièce envoyée pendant l’ancienne lecture : seule la dernière compte', async () => {
+  const r = await recruteur('p36-4@batir.sn');
+  const ancienne = lectureEnPause(r.recruteurId);
+  await ancienne.enCours;
+  const nouvelle = lectureEnPause(r.recruteurId);
+  await nouvelle.enCours;
+  ancienne.repondre({ nom: 'Ouédraogo', prenoms: 'Awa' });
+  assert.equal((await ancienne.resultat).etat, 'depassee');
+  assert.equal(await identiteDe(r.recruteurId), false);
+  nouvelle.repondre({ nom: 'Traoré', prenoms: 'Issa' });
+  assert.equal((await nouvelle.resultat).etat, 'incoherente');
+  assert.equal(await identiteDe(r.recruteurId), false);
+});
+
+test('36.1 : profil déjà modifié avant la lecture : l’IA n’est pas appelée', async () => {
+  const r = await recruteur('p36-1b@batir.sn');
+  await renommer(r.recruteurId, 'Ndiaye');
+  let lectures = 0;
+  const res = await verifierEtEnregistrerPieceResponsable(r.recruteurId, PIECE, { nom: 'Ouédraogo', prenoms: 'Awa' }, {
+    lire: async () => { lectures += 1; return lue({ nom: 'Ouédraogo', prenoms: 'Awa' }); },
+  });
+  assert.equal(res.etat, 'depassee');
+  assert.equal(lectures, 0);
+});
+
+/** Recruteur dont le responsable est vérifié et la certification payée. */
+async function pretACertifier(email: string): Promise<{ recruteurId: string; entrepriseId: string }> {
+  const r = await recruteur(email);
+  await db.query('update comptes_recruteurs set email_verifie = true, telephone_verifie = true, identite_verifiee = true where id = $1', [r.recruteurId]);
+  const commandeId = await commanderEntreprise(r.entrepriseId, CERTIF);
+  await encaisser(jetonDe((await appel('recruteur', r.recruteurId, 'payer', { commandeId })).corps.urlPaiement));
+  return r;
+}
+let ifuP36 = 9000;
+/** Demande complète (base, #6, décision) ; `pendant` se joue pendant la vérification en ligne. */
+async function demande(r: { recruteurId: string; entrepriseId: string }, pendant: () => Promise<unknown> = async () => undefined, enLigne: 'actif' | 'desactive' = 'actif') {
+  const lecture = { lisible: true, numero: `P36X${ifuP36++}`, denomination: 'Bâtir SA', radie: false, suspicionFalsification: false, motif: null };
+  return creerCertificationEntreprise({
+    lirePiece: async () => undefined,
+    documentPourLecture: async () => ({ url: 'https://stockage.test/ifu.jpg' }),
+    certification: { routeur: creerRouteurDeTest([lecture]).deps, ifuEnLigne: { verifier: async () => { await pendant(); return enLigne; } } },
+  })({
+    entrepriseId: r.entrepriseId, recruteurId: r.recruteurId, denomination: 'Bâtir SA', type: 'entreprise',
+    cheminIfu: 'x', cheminAgrement: null, cheminStatuts: null, paysDeclare: 'SN',
+  });
+}
+const statutsDemandes = async (entrepriseId: string) => (await db.query<{ statut: string }>(
+  'select statut from demandes_certification_entreprise where entreprise_id = $1 order by rang', [entrepriseId])).rows.map((x) => x.statut);
+
+test('36.5 : deux demandes : seule la dernière certifie ; une ancienne réponse négative ne retire rien', async () => {
+  const e = await pretACertifier('p36-5@batir.sn');
+  const ancienne = await demande(e, async () => { assert.equal((await demande(e)).statut, 'certifiee'); }, 'desactive');
+  assert.equal(ancienne.statut, 'en_attente');
+  assert.match(ancienne.motifs[0], /rien n'a été validé/);
+  assert.equal(await estCertifiee(e.entrepriseId), true);
+  assert.deepEqual(await statutsDemandes(e.entrepriseId), ['en_attente', 'certifiee']);
+
+  const f = await pretACertifier('p36-5b@batir.sn');
+  await demande(f, async () => { assert.equal((await demande(f, undefined, 'desactive')).statut, 'a_corriger'); });
+  assert.equal(await estCertifiee(f.entrepriseId), false, 'la dernière demande a été refusée : l’ancienne ne certifie pas');
+});
+
+for (const [cas, sql] of [
+  ['nom de l’entreprise changé', `update entreprises set nom = 'Autre SA' where id = $1`],
+  ['responsable qui n’est plus vérifié', `update comptes_recruteurs set nom = 'Ndiaye' where entreprise_id = $1`],
+]) {
+  test(`36.6 : ${cas} pendant la lecture : aucune certification`, async () => {
+    const e = await pretACertifier(`p36-6-${cas.length}@batir.sn`);
+    const d = await demande(e, () => db.query(sql, [e.entrepriseId]));
+    assert.equal(d.statut, 'en_attente');
+    assert.equal(await estCertifiee(e.entrepriseId), false);
+    assert.equal(await un('select ifu as v from entreprises where id = $1', [e.entrepriseId]), null);
+  });
+}
+
+test('36.8 : cas normal : identité vérifiée puis entreprise certifiée', async () => {
+  const r = await recruteur('p36-8@batir.sn');
+  const l = lectureEnPause(r.recruteurId);
+  l.repondre({ nom: 'Ouédraogo', prenoms: 'Awa' });
+  assert.equal((await l.resultat).etat, 'conforme');
+  assert.equal(await identiteDe(r.recruteurId), true);
+  const e = await pretACertifier('p36-8b@batir.sn');
+  assert.equal((await demande(e)).statut, 'certifiee');
+  assert.equal(await estCertifiee(e.entrepriseId), true);
 });
