@@ -9,6 +9,7 @@
 1. Un même numéro IFU ne peut pas servir à plusieurs comptes.
 2. Un second paiement de la même commande est refusé. Un candidat Or ne peut payer ni Bronze, ni Argent, ni Or.
 3. Mali, Burkina Faso et Niger : on ne touche à rien.
+4. Une entreprise non certifiée peut prendre un abonnement, mais ne révèle aucun candidat : elle ne voit que des profils anonymes (précisé après l'exécution).
 
 ## 2. Faits constatés avant correction (rejoués en local)
 
