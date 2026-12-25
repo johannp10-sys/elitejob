@@ -1,0 +1,230 @@
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import type { PGlite } from '@electric-sql/pglite';
+import { creerBaseDeTest } from './base-de-test';
+
+// Lot T1 du Plan 2 du 25/12/2026 (DT-063) : listes de référence. Grille des diplômes et règles
+// du type d'expérience dictées par le fondateur le 25/12/2026.
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Json = Record<string, any>;
+
+let db: PGlite;
+let admin: string;
+let lecteur: string;
+let sansDroit: string;
+
+async function un<T>(sql: string, params: unknown[] = []): Promise<T> {
+  return (await db.query<{ v: T }>(sql, params)).rows[0].v;
+}
+const rang = (diplome: string) => un<number | null>(`select fn_rang_diplome($1) as v`, [diplome]);
+const metier = (texte: string) => un<string | null>(`select fn_terme_reconnu('metier', $1) as v`, [texte]);
+const cadres = async (code: string) =>
+  (await db.query<{ cadre: string; plus_riche: boolean }>(
+    `select cadre, plus_riche from referentiel_metiers_cadres where metier = $1 order by cadre`, [code])).rows;
+
+interface Fiche { code?: string | null; libelle?: string; synonymes?: string[]; actif?: boolean; niveau?: string | null; pays?: string | null;
+  citp?: string | null; secteurs?: string[] | null; cadres?: Json[] | null }
+const enregistrer = (acteur: string, liste: string, f: Fiche) =>
+  un<string>(`select fn_admin_enregistrer_terme($1, $2, $3, $4, $5::text[], $6, $7, $8, $9, $10::text[], $11::jsonb) as v`, [
+    acteur, liste, f.code ?? null, f.libelle ?? 'Essai', f.synonymes ?? [], f.actif ?? true, f.niveau ?? null, f.pays ?? null,
+    f.citp ?? null, f.secteurs ?? null, f.cadres === undefined || f.cadres === null ? null : JSON.stringify(f.cadres),
+  ]);
+
+before(async () => {
+  db = await creerBaseDeTest();
+  admin = await un(`select fn_creer_super_admin('admin@t.local', 'Admin') as v`);
+  lecteur = await un(`select fn_admin_creer_utilisateur($1, 'lecteur@t.local', 'Lecteur', array['referentiels.lire']) as v`, [admin]);
+  sansDroit = await un(`select fn_admin_creer_utilisateur($1, 'autre@t.local', 'Autre', array['finance.lire']) as v`, [admin]);
+});
+after(async () => { await db.close(); });
+
+// ---------------------------------------------------------------- Diplômes
+
+test('diplômes : grille du fondateur, un rang par niveau', async () => {
+  const memeNiveau: Record<string, string[]> = {
+    primaire: ['Sans diplôme', 'Niveau primaire', 'CEPE', 'CFEE'],
+    bepc: ['BEPC', 'BFEM', 'CAP', 'Qualification avant bac'],
+    bac: ['BAC', 'Baccalauréat', 'BEP', 'BT', 'Brevet de technicien', 'Niveau terminale'],
+    bac1: ['BAC+1'],
+    bac2: ['BAC+2', 'BTS', 'DUT', 'DTS', 'Brevet de technicien supérieur', 'Diplôme de technicien supérieur'],
+    bac3: ['BAC+3', 'Licence', 'Ingénieur des travaux'],
+    bac4: ['BAC+4', 'Maîtrise', 'Master I', 'Master 1'],
+    bac5: ['BAC+5', 'DESS', 'DEA', 'Master II', 'Master 2', 'Ingénieur de conception'],
+    doctorat: ['Doctorat', 'PhD'],
+  };
+  let precedent = -1;
+  for (const [niveau, intitules] of Object.entries(memeNiveau)) {
+    const attendu = await un<number>(`select rang as v from referentiel_niveaux_diplome where code = $1`, [niveau]);
+    assert.ok(attendu > precedent, `${niveau} doit être au-dessus du niveau précédent`);
+    for (const i of intitules) assert.equal(await rang(i), attendu, i);
+    precedent = attendu;
+  }
+});
+
+test('diplômes : l\'intitulé complet écrit dans un CV est rattaché à son niveau', async () => {
+  const r = async (n: string) => un<number>(`select rang as v from referentiel_niveaux_diplome where code = $1`, [n]);
+  assert.equal(await rang('BTS Gestion commerciale'), await r('bac2'));
+  assert.equal(await rang('Licence professionnelle en comptabilité'), await r('bac3'));
+  assert.equal(await rang('Bac + 2 en électricité'), await r('bac2'));
+  assert.equal(await rang('BAC série D'), await r('bac'));
+  assert.equal(await rang('MASTER 1 Finance'), await r('bac4'));
+  assert.equal(await rang('Brevet de Technicien Supérieur en froid'), await r('bac2'), 'BTS, pas BT');
+  assert.equal(await rang('Ingénieur de conception en génie civil'), await r('bac5'));
+});
+
+test('diplômes : jamais de niveau deviné', async () => {
+  for (const t of ['Ingénieur', 'Diplôme d\'ingénieur', 'Ingénieur des travaux publics', 'Diplôme de coiffure', 'BTP', '', '   ']) {
+    assert.equal(await rang(t), null, t);
+  }
+  assert.equal(await un(`select fn_rang_diplome(null) as v`), null);
+});
+
+test('diplômes : « BAC+2 minimum » accepte BTS, DUT, DTS ; « niveau BAC » accepte un BEP', async () => {
+  const accepte = async (diplome: string, minimum: string) => (await rang(diplome))! >= (await rang(minimum))!;
+  for (const d of ['BTS', 'DUT', 'DTS', 'Licence']) assert.equal(await accepte(d, 'BAC+2'), true, d);
+  for (const d of ['BAC', 'BT', 'BEP', 'BAC+1']) assert.equal(await accepte(d, 'BAC+2'), false, d);
+  assert.equal(await accepte('BEP', 'Niveau BAC'), true);
+  assert.equal(await accepte('CAP', 'Niveau BAC'), false);
+});
+
+// ---------------------------------------------------------------- Métiers
+
+test('métiers : les synonymes de l\'étude mènent au même métier', async () => {
+  const groupes: Record<string, string[]> = {
+    magasinier: ['Magasinier', 'Storekeeper', 'Gestionnaire de stock'],
+    electricien: ['Électricien', 'Electrician', 'ELECTRICIEN'],
+    conseiller_clientele: ['Conseiller client', 'Chargé de clientèle', 'Chargé(e) de clientèle H/F', 'Chargée de clientèle'],
+    mecanicien_automobile: ['Mécanicien automobile', 'Technicien en mécanique automobile'],
+    chef_d_atelier: ['Chef d\'atelier', 'Chef d’atelier', 'Workshop manager'],
+    comptable: ['Comptable', 'Accountant', 'comptable (H/F)'],
+  };
+  for (const [code, noms] of Object.entries(groupes)) for (const n of noms) assert.equal(await metier(n), code, n);
+});
+
+test('métiers : la forme féminine est reconnue comme la forme masculine', async () => {
+  for (const [f, m] of [['Technicienne de maintenance', 'Technicien de maintenance'], ['Ingénieure en génie civil', 'Ingénieur en génie civil'],
+    ['Cheffe de projet', 'Chef de projet'], ['Mécanicienne automobile', 'Mécanicien automobile'], ['Directrice commerciale', 'Directeur commercial'],
+    ['Développeuse web', 'Développeur web'], ['Infirmière', 'Infirmier'], ['Vendeuse', 'Vendeur'], ['Coordinatrice de projet', 'Chef de projet']]) {
+    assert.ok(await metier(m), m);
+    assert.equal(await metier(f), await metier(m), f);
+  }
+});
+
+test('métiers : un métier voisin n\'est pas confondu, un inconnu n\'est pas deviné', async () => {
+  assert.notEqual(await metier('Assistant comptable'), 'comptable');
+  assert.notEqual(await metier('Chef comptable'), 'comptable');
+  assert.equal(await metier('Dompteur de lions'), null);
+  assert.equal(await metier(''), null);
+});
+
+test('métiers : chacun a au moins un secteur, un cadre d\'expérience et un groupe CITP', async () => {
+  assert.ok((await un<number>(`select count(*)::int as v from referentiel_termes where liste = 'metier'`)) >= 100);
+  const incomplets = await db.query<{ code: string }>(`
+    select code from referentiel_termes t where liste = 'metier'
+       and (citp is null
+        or not exists (select 1 from referentiel_metiers_secteurs s where s.metier = t.code)
+        or not exists (select 1 from referentiel_metiers_cadres c where c.metier = t.code))`);
+  assert.deepEqual(incomplets.rows, []);
+  const secteursVides = await db.query<{ libelle: string }>(`
+    select libelle from referentiel_offres o where type = 'secteur' and not exists
+      (select 1 from referentiel_metiers_secteurs s where s.secteur = o.libelle)`);
+  assert.deepEqual(secteursVides.rows, [], 'aucun secteur sans métier');
+});
+
+test('type d\'expérience : règles du fondateur (comptable, juriste, informaticien)', async () => {
+  assert.deepEqual((await cadres('comptable')).map((c) => c.cadre), ['cabinet', 'entreprise', 'ong']);
+  assert.deepEqual(await cadres('juriste'), [{ cadre: 'cabinet', plus_riche: true }, { cadre: 'entreprise', plus_riche: false }]);
+  const info = await cadres('informaticien');
+  assert.equal(info.find((c) => c.cadre === 'societe_specialisee')?.plus_riche, true);
+  assert.equal(info.find((c) => c.cadre === 'entreprise')?.plus_riche, false);
+});
+
+test('compétences, langues, permis : une seule orthographe', async () => {
+  const t = (liste: string, x: string) => un<string | null>(`select fn_terme_reconnu($1, $2) as v`, [liste, x]);
+  assert.equal(await t('competence', 'MS Excel'), 'excel');
+  assert.equal(await t('competence', 'Microsoft Excel'), 'excel');
+  assert.equal(await t('competence', 'C++'), 'c++');
+  assert.notEqual(await t('competence', 'C#'), await t('competence', 'C++'));
+  assert.equal(await t('langue', 'Wolof'), 'wolof');
+  assert.equal(await t('permis', 'Permis B'), 'b');
+  assert.equal(await t('certificat', 'BOSIET'), 'bosiet');
+  const niveaux = await db.query<{ code: string }>(`select code from referentiel_termes where liste = 'niveau_langue' order by ordre`);
+  assert.deepEqual(niveaux.rows.map((n) => n.code), ['notions', 'intermediaire', 'bon_niveau', 'courant', 'maternelle']);
+});
+
+// ---------------------------------------------------------------- Règles tenues par la base
+
+test('un nom ne peut désigner qu\'un seul terme d\'une même liste', async () => {
+  await assert.rejects(enregistrer(admin, 'competence', { libelle: 'Tableur maison', synonymes: ['ms  EXCEL'] }), /« ms {2}EXCEL » désigne déjà « Excel »/);
+  await assert.rejects(enregistrer(admin, 'competence', { libelle: 'excel' }), /désigne déjà/);
+  assert.equal(await un(`select count(*)::int as v from referentiel_termes where libelle = 'Tableur maison'`), 0);
+});
+
+test('un terme désactivé n\'est plus reconnu, sans être supprimé', async () => {
+  const code = await enregistrer(admin, 'competence', { libelle: 'Télex' });
+  const lire = () => un(`select fn_terme_reconnu('competence', 'telex') as v`);
+  assert.equal(await lire(), code);
+  await enregistrer(admin, 'competence', { code, libelle: 'Télex', actif: false });
+  assert.equal(await lire(), null);
+  assert.equal(await un(`select actif as v from referentiel_termes where liste = 'competence' and code = $1`, [code]), false);
+});
+
+// ---------------------------------------------------------------- Console
+
+test('console : lecture et modification soumises aux droits', async () => {
+  await assert.rejects(db.query(`select fn_admin_lire_referentiels($1)`, [sansDroit]), /Droit referentiels.lire requis/);
+  await assert.rejects(enregistrer(lecteur, 'competence', { libelle: 'Interdit' }), /Droit referentiels.modifier requis/);
+  const r = await un<Json>(`select fn_admin_lire_referentiels($1) as v`, [lecteur]);
+  assert.equal(r.niveaux.length, 9);
+  assert.equal(r.secteurs.length, 25);
+  const c = r.termes.find((t: Json) => t.liste === 'metier' && t.code === 'comptable');
+  assert.ok(c.synonymes.includes('Accountant') && !c.synonymes.includes('Comptable'));
+  assert.deepEqual(c.cadres.map((x: Json) => x.code).sort(), ['cabinet', 'entreprise', 'ong']);
+});
+
+test('console : ajouter un métier, puis changer ses cadres et sa marque « plus riche »', async () => {
+  const code = await enregistrer(admin, 'metier', {
+    libelle: 'Fiscaliste', synonymes: ['Tax specialist', '', 'Tax specialist'], citp: '241', secteurs: ['Comptabilité et audit'],
+    cadres: [{ code: 'cabinet', plusRiche: true, libelle: 'Cabinet fiscal' }, { code: 'entreprise' }],
+  });
+  assert.equal(code, 'fiscaliste');
+  assert.equal(await metier('tax specialist'), code);
+  assert.deepEqual(await cadres(code), [{ cadre: 'cabinet', plus_riche: true }, { cadre: 'entreprise', plus_riche: false }]);
+  await enregistrer(admin, 'metier', { code, libelle: 'Conseiller fiscal', synonymes: [], citp: '241',
+    secteurs: ['Juridique'], cadres: [{ code: 'entreprise', plusRiche: true }] });
+  assert.deepEqual(await cadres(code), [{ cadre: 'entreprise', plus_riche: true }]);
+  assert.equal(await metier('Conseiller fiscal'), code);
+  assert.equal(await metier('tax specialist'), null, 'synonyme retiré');
+  assert.ok((await un<number>(`select count(*)::int as v from journal_admin where action = 'referentiel_modifie' and detail->>'code' = $1`, [code])) === 2);
+});
+
+test('console : fiches incomplètes ou fausses refusées avec un motif clair', async () => {
+  const m = { citp: '241', secteurs: ['Juridique'], cadres: [{ code: 'entreprise' }] };
+  await assert.rejects(enregistrer(admin, 'metier', { ...m, libelle: 'Essai A', secteurs: [] }), /au moins un secteur/);
+  await assert.rejects(enregistrer(admin, 'metier', { ...m, libelle: 'Essai B', cadres: [] }), /au moins un type d'expérience/);
+  await assert.rejects(enregistrer(admin, 'metier', { ...m, libelle: 'Essai C', secteurs: ['Inconnu'] }), /Secteur inconnu : Inconnu/);
+  await assert.rejects(enregistrer(admin, 'metier', { ...m, libelle: 'Essai D', cadres: [{ code: 'lune' }] }), /Type d'expérience inconnu : lune/);
+  await assert.rejects(enregistrer(admin, 'metier', { ...m, code: 'inexistant', libelle: 'Essai E' }), /Fiche inconnue/);
+  await assert.rejects(enregistrer(admin, 'planete', { libelle: 'Mars' }), /Liste inconnue/);
+  await assert.rejects(enregistrer(admin, 'diplome', { libelle: 'Diplôme X', niveau: 'bac12' }), /Niveau de diplôme inconnu/);
+  await assert.rejects(enregistrer(admin, 'competence', { libelle: ' ' }), /Nom obligatoire/);
+  assert.equal(await un(`select count(*)::int as v from referentiel_termes where libelle like 'Essai _'`), 0, 'tout ou rien');
+});
+
+test('console : ajouter un intitulé de diplôme', async () => {
+  await enregistrer(admin, 'diplome', { libelle: 'DEF', synonymes: ['Diplôme d\'études fondamentales'], niveau: 'bepc', pays: 'ML' });
+  assert.equal(await rang('DEF'), await rang('BEPC'));
+});
+
+// ---------------------------------------------------------------- Accès
+
+test('accès : tables fermées, fonctions réservées au serveur', async () => {
+  const ouvertes = await db.query(`select relname from pg_class where relname like 'referentiel_%' and relkind = 'r' and not relrowsecurity`);
+  assert.deepEqual(ouvertes.rows, []);
+  const publiques = await db.query(`
+    select p.proname from pg_proc p where p.proname in ('fn_normaliser_terme', 'fn_terme_reconnu', 'fn_rang_diplome', 'fn_diplome_reconnu',
+      'fn_admin_lire_referentiels', 'fn_admin_enregistrer_terme', 'fn_termes_nom_officiel', 'fn_ajouter_nom_terme')
+      and has_function_privilege('public', p.oid, 'execute')`);
+  assert.deepEqual(publiques.rows, []);
+});

@@ -1,0 +1,357 @@
+-- ============================================================================
+-- Elite Job — Lot T1 du Plan 2 du 25/12/2026 (DT-063) : listes de référence
+-- ============================================================================
+-- À RELIRE PAR LE FONDATEUR avant tout envoi. Aucune table existante n'est modifiée.
+-- Le contenu des listes est dans la migration suivante (20261225030000).
+--
+-- 1. referentiel_niveaux_diplome : la grille des diplômes, un rang par niveau pour comparer.
+-- 2. referentiel_termes : métiers, intitulés de diplômes, compétences, langues, permis,
+--    certificats, spécialités et types d'expérience. Un code et un nom officiel par terme.
+-- 3. referentiel_termes_noms : tous les noms qui désignent un terme (nom officiel compris).
+--    Un nom ne désigne qu'un seul terme dans une liste.
+-- 4. referentiel_metiers_secteurs, referentiel_metiers_cadres : les secteurs d'un métier et les
+--    types d'expérience possibles (cabinet, entreprise, ONG…), avec la marque « expérience plus
+--    riche » (règle du fondateur : travailler pour plusieurs clients enrichit l'expérience).
+-- 5. fn_terme_reconnu, fn_diplome_reconnu, fn_rang_diplome : reconnaître un texte. Ce qui n'est
+--    pas reconnu rend « rien », jamais une valeur devinée.
+-- 6. Console : lire et modifier les listes, avec deux droits et le journal d'administration.
+-- ============================================================================
+
+insert into droits_plateforme (code, description) values
+  ('referentiels.lire',     'Consulter les listes de référence (métiers, diplômes, compétences…)'),
+  ('referentiels.modifier', 'Ajouter et modifier les listes de référence (métiers, diplômes, compétences…)')
+on conflict (code) do nothing;
+
+-- ----------------------------------------------------------------------------
+-- Tables
+-- ----------------------------------------------------------------------------
+
+create table referentiel_niveaux_diplome (
+  code     text primary key check (code ~ '^[a-z0-9_]{2,40}$'),
+  rang     smallint not null unique check (rang > 0),
+  libelle  text not null check (length(trim(libelle)) between 2 and 120),
+  cite     smallint check (cite between 0 and 8)   -- équivalent international (CITE 2011), indicatif
+);
+
+create table referentiel_termes (
+  liste       text not null check (liste in ('metier', 'diplome', 'specialite', 'competence', 'certificat',
+                                             'langue', 'niveau_langue', 'permis', 'cadre')),
+  code        text not null check (length(code) between 1 and 60 and code = lower(code) and code !~ '\s'),
+  libelle     text not null check (length(trim(libelle)) between 1 and 120),
+  ordre       integer not null default 0,
+  actif       boolean not null default true,
+  citp        text check (citp ~ '^[0-9]{3}$'),      -- métiers : groupe CITP-08, socle d'ESCO
+  niveau      text references referentiel_niveaux_diplome(code),  -- diplômes ; vide = à faire préciser
+  pays        text references pays(code),            -- diplômes propres à un pays
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now(),
+  primary key (liste, code),
+  constraint chk_terme_citp    check (citp is null or liste = 'metier'),
+  constraint chk_terme_diplome check ((niveau is null and pays is null) or liste = 'diplome')
+);
+
+create index idx_referentiel_termes_niveau on referentiel_termes (niveau) where niveau is not null;
+create index idx_referentiel_termes_pays on referentiel_termes (pays) where pays is not null;
+
+create trigger trg_referentiel_termes_updated_at before update on referentiel_termes
+  for each row execute function fn_set_updated_at();
+
+-- Forme comparable d'un nom : minuscules, sans accents, sans ponctuation, sans « H/F » ni « (e) ».
+-- « + » et « # » sont gardés (BAC+2, C++, C#) et « Bac + 2 » devient « bac+2 ».
+create or replace function fn_normaliser_terme(t text)
+returns text
+language sql immutable as $$
+  select fn_normaliser_texte(
+    regexp_replace(
+      regexp_replace(
+        regexp_replace(
+          regexp_replace(
+            replace(replace(coalesce(fn_normaliser_texte(t), ''), 'œ', 'oe'), 'æ', 'ae'),
+            '\((e|s|es|ne|se|euse|rice|trice)\)', '', 'g'),
+          '\m(h ?[/-] ?f|f ?[/-] ?h|m ?/ ?f)\M', ' ', 'g'),
+        '\s*\+\s*([0-9])', '+\1', 'g'),
+      '[^a-z0-9+#]+', ' ', 'g'))
+$$;
+
+create table referentiel_termes_noms (
+  liste      text not null,
+  code       text not null,
+  nom        text not null check (length(trim(nom)) between 1 and 120),
+  nom_norm   text not null generated always as (coalesce(fn_normaliser_terme(nom), '')) stored check (nom_norm <> ''),
+  primary key (liste, nom_norm),
+  foreign key (liste, code) references referentiel_termes (liste, code)
+);
+create index idx_referentiel_termes_noms_terme on referentiel_termes_noms (liste, code);
+
+create table referentiel_metiers_secteurs (
+  liste         text not null generated always as ('metier') stored,
+  metier        text not null,
+  type_secteur  text not null generated always as ('secteur') stored,
+  secteur       text not null,
+  primary key (metier, secteur),
+  foreign key (liste, metier) references referentiel_termes (liste, code),
+  foreign key (type_secteur, secteur) references referentiel_offres (type, libelle)
+);
+create index idx_referentiel_metiers_secteurs_secteur on referentiel_metiers_secteurs (secteur);
+
+create table referentiel_metiers_cadres (
+  liste        text not null generated always as ('metier') stored,
+  metier       text not null,
+  liste_cadre  text not null generated always as ('cadre') stored,
+  cadre        text not null,
+  libelle      text check (length(trim(libelle)) between 1 and 120),  -- nom propre à ce métier (« Cabinet d'avocats »)
+  plus_riche   boolean not null default false,
+  ordre        integer not null default 0,
+  primary key (metier, cadre),
+  foreign key (liste, metier) references referentiel_termes (liste, code),
+  foreign key (liste_cadre, cadre) references referentiel_termes (liste, code)
+);
+create index idx_referentiel_metiers_cadres_cadre on referentiel_metiers_cadres (cadre);
+
+alter table referentiel_niveaux_diplome  enable row level security;
+alter table referentiel_termes           enable row level security;
+alter table referentiel_termes_noms      enable row level security;
+alter table referentiel_metiers_secteurs enable row level security;
+alter table referentiel_metiers_cadres   enable row level security;
+
+-- ----------------------------------------------------------------------------
+-- Noms : un nom ne désigne qu'un seul terme d'une liste
+-- ----------------------------------------------------------------------------
+
+create or replace function fn_ajouter_nom_terme(p_liste text, p_code text, p_nom text)
+returns void
+language plpgsql as $$
+declare
+  v_code text;
+  v_norm text := fn_normaliser_terme(p_nom);
+begin
+  if v_norm is null then
+    raise exception 'Nom illisible : « % »', left(p_nom, 80);
+  end if;
+  insert into referentiel_termes_noms (liste, code, nom) values (p_liste, p_code, trim(p_nom))
+    on conflict (liste, nom_norm) do nothing;
+  select n.code into v_code from referentiel_termes_noms n where n.liste = p_liste and n.nom_norm = v_norm;
+  if v_code is distinct from p_code then
+    raise exception '« % » désigne déjà « % »', left(trim(p_nom), 80),
+      (select t.libelle from referentiel_termes t where t.liste = p_liste and t.code = v_code);
+  end if;
+end;
+$$;
+
+-- Le nom officiel est toujours reconnu.
+create or replace function fn_termes_nom_officiel()
+returns trigger
+language plpgsql as $$
+begin
+  perform fn_ajouter_nom_terme(new.liste, new.code, new.libelle);
+  return new;
+end;
+$$;
+
+create trigger trg_referentiel_termes_nom_officiel after insert or update of libelle on referentiel_termes
+  for each row execute function fn_termes_nom_officiel();
+
+-- ----------------------------------------------------------------------------
+-- Reconnaître un texte
+-- ----------------------------------------------------------------------------
+
+-- Correspondance exacte (aux accents, majuscules et ponctuation près) : « Assistant comptable »
+-- n'est pas « Comptable ».
+create or replace function fn_terme_reconnu(p_liste text, p_texte text)
+returns text
+language sql stable as $$
+  select t.code
+    from referentiel_termes_noms n
+    join referentiel_termes t on t.liste = n.liste and t.code = n.code and t.actif
+   where n.liste = p_liste and n.nom_norm = fn_normaliser_terme(p_texte)
+$$;
+
+-- Diplôme écrit dans un CV : l'intitulé connu le plus long contenu en mots entiers
+-- (« BTS Gestion commerciale » → BTS ; « Brevet de technicien supérieur » → BTS, pas BT).
+create or replace function fn_diplome_reconnu(p_texte text)
+returns text
+language sql stable as $$
+  select t.code
+    from referentiel_termes_noms n
+    join referentiel_termes t on t.liste = n.liste and t.code = n.code and t.actif
+   where n.liste = 'diplome'
+     and position(' ' || n.nom_norm || ' ' in ' ' || fn_normaliser_terme(p_texte) || ' ') > 0
+   order by length(n.nom_norm) desc, n.nom_norm
+   limit 1
+$$;
+
+create or replace function fn_rang_diplome(p_texte text)
+returns smallint
+language sql stable as $$
+  select v.rang
+    from referentiel_termes t
+    join referentiel_niveaux_diplome v on v.code = t.niveau
+   where t.liste = 'diplome' and t.code = fn_diplome_reconnu(p_texte)
+$$;
+
+-- ----------------------------------------------------------------------------
+-- Console
+-- ----------------------------------------------------------------------------
+
+create or replace function fn_admin_lire_referentiels(p_acteur uuid)
+returns jsonb
+language plpgsql stable as $$
+begin
+  perform fn_exiger_droit(p_acteur, 'referentiels.lire');
+  return jsonb_build_object(
+    'niveaux', (select coalesce(jsonb_agg(jsonb_build_object('code', code, 'rang', rang, 'libelle', libelle) order by rang), '[]'::jsonb)
+                  from referentiel_niveaux_diplome),
+    'secteurs', (select coalesce(jsonb_agg(libelle order by ordre), '[]'::jsonb) from referentiel_offres where type = 'secteur' and actif),
+    'termes', (
+      select coalesce(jsonb_agg(jsonb_build_object(
+          'liste', t.liste, 'code', t.code, 'libelle', t.libelle, 'actif', t.actif,
+          'citp', t.citp, 'niveau', t.niveau, 'pays', t.pays,
+          'synonymes', coalesce(n.noms, '[]'::jsonb), 'secteurs', coalesce(s.secteurs, '[]'::jsonb),
+          'cadres', coalesce(c.cadres, '[]'::jsonb)) order by t.liste, t.ordre, t.libelle), '[]'::jsonb)
+        from referentiel_termes t
+        left join (select x.liste, x.code, jsonb_agg(x.nom order by x.nom) as noms
+                     from referentiel_termes_noms x
+                     join referentiel_termes y on y.liste = x.liste and y.code = x.code
+                    where x.nom_norm <> fn_normaliser_terme(y.libelle)
+                    group by x.liste, x.code) n on n.liste = t.liste and n.code = t.code
+        left join (select metier, jsonb_agg(secteur order by secteur) as secteurs
+                     from referentiel_metiers_secteurs group by metier) s on t.liste = 'metier' and s.metier = t.code
+        left join (select m.metier, jsonb_agg(jsonb_build_object('code', m.cadre, 'libelle', coalesce(m.libelle, g.libelle),
+                            'plusRiche', m.plus_riche) order by m.ordre, m.cadre) as cadres
+                     from referentiel_metiers_cadres m
+                     join referentiel_termes g on g.liste = 'cadre' and g.code = m.cadre
+                    group by m.metier) c on t.liste = 'metier' and c.metier = t.code));
+end;
+$$;
+
+-- Ajoute (code absent) ou remplace une fiche : nom, synonymes et, pour un métier, secteurs et types
+-- d'expérience. Tout ou rien. Rien n'est supprimé : une fiche se désactive.
+create or replace function fn_admin_enregistrer_terme(
+  p_acteur     uuid,
+  p_liste      text,
+  p_code       text,
+  p_libelle    text,
+  p_synonymes  text[],
+  p_actif      boolean,
+  p_niveau     text default null,
+  p_pays       text default null,
+  p_citp       text default null,
+  p_secteurs   text[] default null,
+  p_cadres     jsonb default null
+)
+returns text
+language plpgsql as $$
+declare
+  v_code     text := p_code;
+  v_libelle  text := trim(coalesce(p_libelle, ''));
+  v_inconnu  text;
+  v_nom      text;
+begin
+  perform fn_exiger_droit(p_acteur, 'referentiels.modifier');
+  if p_liste is null or p_liste not in ('metier', 'diplome', 'specialite', 'competence', 'certificat', 'langue', 'permis', 'cadre') then
+    raise exception 'Liste inconnue';
+  end if;
+  if fn_normaliser_terme(v_libelle) is null then
+    raise exception 'Nom obligatoire';
+  end if;
+  if p_liste = 'diplome' and not exists (select 1 from referentiel_niveaux_diplome where code = p_niveau) then
+    raise exception 'Niveau de diplôme inconnu';
+  end if;
+  if p_liste = 'diplome' and p_pays is not null and not exists (select 1 from pays where code = p_pays) then
+    raise exception 'Pays inconnu : %', p_pays;
+  end if;
+  if p_liste = 'metier' then
+    if coalesce(cardinality(p_secteurs), 0) = 0 then
+      raise exception 'Choisissez au moins un secteur';
+    end if;
+    select s into v_inconnu from unnest(p_secteurs) s
+     where not exists (select 1 from referentiel_offres o where o.type = 'secteur' and o.libelle = s) limit 1;
+    if v_inconnu is not null then
+      raise exception 'Secteur inconnu : %', v_inconnu;
+    end if;
+    if p_cadres is null or jsonb_typeof(p_cadres) <> 'array' or jsonb_array_length(p_cadres) = 0 then
+      raise exception 'Choisissez au moins un type d''expérience';
+    end if;
+    select coalesce(c->>'code', '?') into v_inconnu from jsonb_array_elements(p_cadres) c
+     where not exists (select 1 from referentiel_termes t where t.liste = 'cadre' and t.code = c->>'code') limit 1;
+    if v_inconnu is not null then
+      raise exception 'Type d''expérience inconnu : %', v_inconnu;
+    end if;
+  end if;
+
+  if v_code is null then
+    v_code := left(replace(fn_normaliser_terme(v_libelle), ' ', '_'), 60);
+    if exists (select 1 from referentiel_termes where liste = p_liste and code = v_code) then
+      raise exception '« % » désigne déjà « % »', v_libelle,
+        (select libelle from referentiel_termes where liste = p_liste and code = v_code);
+    end if;
+    insert into referentiel_termes (liste, code, libelle, actif, citp, niveau, pays, ordre)
+      values (p_liste, v_code, v_libelle, p_actif,
+              case when p_liste = 'metier' then p_citp end,
+              case when p_liste = 'diplome' then p_niveau end,
+              case when p_liste = 'diplome' then p_pays end,
+              (select coalesce(max(ordre), 0) + 1 from referentiel_termes where liste = p_liste));
+  else
+    perform 1 from referentiel_termes where liste = p_liste and code = v_code for update;
+    if not found then
+      raise exception 'Fiche inconnue';
+    end if;
+    -- Les synonymes sont remplacés par la liste reçue ; le nom officiel est remis par le trigger.
+    delete from referentiel_termes_noms where liste = p_liste and code = v_code;
+    update referentiel_termes
+       set libelle = v_libelle, actif = p_actif,
+           citp   = case when p_liste = 'metier' then p_citp end,
+           niveau = case when p_liste = 'diplome' then p_niveau end,
+           pays   = case when p_liste = 'diplome' then p_pays end
+     where liste = p_liste and code = v_code;
+  end if;
+
+  foreach v_nom in array coalesce(p_synonymes, '{}') loop
+    if fn_normaliser_terme(v_nom) is not null then
+      perform fn_ajouter_nom_terme(p_liste, v_code, v_nom);
+    end if;
+  end loop;
+
+  if p_liste = 'metier' then
+    delete from referentiel_metiers_secteurs where metier = v_code;
+    insert into referentiel_metiers_secteurs (metier, secteur) select distinct v_code, s from unnest(p_secteurs) s;
+    delete from referentiel_metiers_cadres where metier = v_code;
+    insert into referentiel_metiers_cadres (metier, cadre, libelle, plus_riche, ordre)
+      select distinct on (c.valeur->>'code') v_code, c.valeur->>'code', nullif(trim(c.valeur->>'libelle'), ''),
+             coalesce((c.valeur->>'plusRiche')::boolean, false), c.position::integer
+        from jsonb_array_elements(p_cadres) with ordinality as c(valeur, position)
+       order by c.valeur->>'code', c.position;
+  end if;
+
+  insert into journal_admin (acteur_id, action, detail)
+    values (p_acteur, 'referentiel_modifie', jsonb_build_object(
+      'liste', p_liste, 'code', v_code, 'libelle', v_libelle, 'actif', p_actif, 'synonymes', to_jsonb(coalesce(p_synonymes, '{}')),
+      'niveau', p_niveau, 'pays', p_pays, 'citp', p_citp, 'secteurs', to_jsonb(p_secteurs), 'cadres', p_cadres));
+  return v_code;
+end;
+$$;
+
+-- ----------------------------------------------------------------------------
+-- Droits : serveur seulement
+-- ----------------------------------------------------------------------------
+
+do $$
+declare r record;
+begin
+  for r in
+    select p.oid::regprocedure as sig
+      from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+     where n.nspname = 'public' and p.prokind = 'f'
+       and p.proname in ('fn_normaliser_terme', 'fn_ajouter_nom_terme', 'fn_termes_nom_officiel', 'fn_terme_reconnu',
+                         'fn_diplome_reconnu', 'fn_rang_diplome', 'fn_admin_lire_referentiels', 'fn_admin_enregistrer_terme')
+  loop
+    execute format('revoke execute on function %s from public', r.sig);
+    if exists (select 1 from pg_roles where rolname = 'anon') then
+      execute format('revoke execute on function %s from anon, authenticated', r.sig);
+    end if;
+    if exists (select 1 from pg_roles where rolname = 'service_role') then
+      execute format('grant execute on function %s to service_role', r.sig);
+    end if;
+  end loop;
+end;
+$$;
