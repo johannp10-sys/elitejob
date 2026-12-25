@@ -52,7 +52,7 @@ Skills : `superpowers:writing-plans`, `engineering:system-design`, `supabase:sup
 Skills : `engineering:system-design`, `supabase:supabase-postgres-best-practices`, `small-business:hiring-screener` (lecture d'un CV du point de vue du recruteur), `superpowers:test-driven-development`.
 
 1. `candidat_diplomes` : candidat, intitulé tel qu'écrit, diplôme du référentiel, niveau, spécialité, établissement, ville, pays, année, mention, **statut de vérification** (déclaré sur le CV / prouvé par une pièce validée au niveau 2), lien vers la pièce.
-2. `candidat_experiences` : candidat, intitulé tel qu'écrit, métier du référentiel, employeur, secteur de l'employeur, ville, pays, début et fin (mois), en cours, type (emploi, stage, bénévolat, mission), **statut de vérification** (déclaré / prouvé par attestation au niveau 3), lien vers l'attestation.
+2. `candidat_experiences` : candidat, intitulé tel qu'écrit, métier du référentiel, employeur, secteur de l'employeur, cadre (cabinet, entreprise, ONG, administration… ; demandé par la recherche T2b), ville, pays, début et fin (mois), en cours, type (emploi, stage, bénévolat, mission), **statut de vérification** (déclaré / prouvé par attestation au niveau 3), lien vers l'attestation.
 3. `candidat_competences` (n-n avec le référentiel, niveau facultatif, années calculées), `candidat_langues` (langue, niveau), `candidat_permis` (catégorie), `candidat_certifications` (certificat, date, expiration).
 4. Valeurs calculées par la base, jamais saisies : niveau de diplôme le plus haut (déclaré et prouvé), mois d'expérience total (postes qui se chevauchent comptés une fois ; stages et bénévolat exclus du total ; année sans mois = milieu d'année et marque « approximatif »), mois d'expérience par secteur et par métier. `niveau_seniorite` (3 tranches) devient une conséquence de ce total.
 5. Titre du poste visé (ce que les CV SN/RCI mettent sous le nom) et ville ou commune de résidence sur le profil.
@@ -62,13 +62,13 @@ Skills : `engineering:system-design`, `supabase:supabase-postgres-best-practices
 
 ## Lot T2b : recherche de profils par filtres (espace recruteur)
 
-> Règle de Patrick du 25/12 : le recruteur voit des candidats « à partir de la recherche de profil basée sur des filtres, par exemple des profils de comptable avec 2 ans d'expérience » ; une entreprise non certifiée ne peut pas publier, peut prendre un abonnement, ne voit que des profils anonymes et ne révèle personne.
+> Règle de Patrick du 25/12 : le recruteur voit des candidats « à partir de la recherche de profil basée sur des filtres, par exemple des profils de comptable avec 2 ans d'expérience », « ou comptable niveau licence, 2 ans d'expérience en cabinet » ; une entreprise non certifiée ne peut pas publier, peut prendre un abonnement, ne voit que des profils anonymes et ne révèle personne.
 
 **Constat** : cette recherche est prévue (`BACKEND_SPEC.md`, `rechercher-candidats`, #12) et annoncée sur l'accueil (« Recherche par métier, compétences, pays et niveau de certification »), mais n'est pas codée. Le CV est lu avec ses postes et ses dates, mais la base ne garde ni le métier ni les années : ce lot dépend de T1 (métiers et synonymes) et de T2 (mois d'expérience par métier).
 
-1. **Filtres**, tous facultatifs et combinables : métier (synonymes compris : « comptable » trouve aussi « accountant »), années d'expérience minimum **dans ce métier**, compétences, pays, niveau de certification.
+1. **Filtres**, tous facultatifs et combinables : métier (synonymes compris : « comptable » trouve aussi « accountant »), années d'expérience minimum **dans ce métier**, **cadre de cette expérience** (« en cabinet », en entreprise, en ONG…), **niveau de diplôme** minimum (grille de T1), compétences, pays, niveau de certification. Les années se comptent sur les postes qui remplissent à la fois le métier et le cadre demandés.
 2. **Base** : `fn_rechercher_profils`, par pages, sans offre et sans IA. Profils visibles seulement (Or et Diamant, règle existante).
-3. **Résultat anonyme** : référence, métier, années d'expérience, compétences, niveau de certification, score du profil. Jamais le nom, les coordonnées, l'employeur, l'école ni un texte libre du CV.
+3. **Résultat anonyme** : référence, métier, années d'expérience et leur cadre, niveau de diplôme, compétences, niveau de certification, score du profil. Jamais le nom, les coordonnées, l'employeur, l'école ni un texte libre du CV.
 4. **Accès** : tout recruteur connecté, certifié ou non. « Révéler » reste refusé par la base sans certification (DT-062) ; l'écran l'explique et mène à la certification.
 5. **API et écran** : route `recruteur/rechercher-profils` (#12) ; bloc « Rechercher des profils » dans l'espace recruteur, sur ordinateur et téléphone.
 

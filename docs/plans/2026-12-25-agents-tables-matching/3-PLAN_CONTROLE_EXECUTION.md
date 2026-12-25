@@ -28,6 +28,7 @@ Aucun lot n'est déclaré terminé sans preuve : tests verts relancés, données
 2. **T2 candidat** : un test par champ rempli, vérifié en base (diplôme avec niveau et spécialité, expérience avec secteur et dates, compétence liée au référentiel, langue avec niveau, permis) ; calcul des mois d'expérience vérifié sur des cas faits exprès (postes qui se chevauchent, stage, année sans mois, poste en cours) ; reprise des `declarations_cv` existantes vérifiée sur la base de test (même nombre de diplômes et d'expériences avant et après).
    **T2b recherche de profils** :
    - « comptable, 2 ans » trouve un comptable de 2 ans et un « accountant » de 5 ans ; pas un comptable de 1 an, ni un caissier de 10 ans dont 1 an comme comptable ;
+   - « comptable, licence, 2 ans en cabinet » trouve un comptable licencié (ou de niveau supérieur) avec 2 ans en cabinet ; pas un BTS, ni un licencié avec 5 ans en entreprise et 1 an en cabinet ;
    - chaque filtre seul, puis tous ensemble ; aucun résultat = message clair ; pages sans doublon ;
    - candidat Bronze ou Argent jamais affiché ;
    - réponse de l'API relue champ par champ : ni nom, ni email, ni téléphone, ni employeur, ni école ;
