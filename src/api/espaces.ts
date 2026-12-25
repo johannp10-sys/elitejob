@@ -872,8 +872,8 @@ async function verifierPaiement(
     // L'agrégateur ne répond pas : rien n'est décidé.
   }
   // Avoir prévu déjà utilisé ailleurs : le service n'est pas livré, le client doit le savoir.
-  const rendu = statut === 'reussi' ? await base.montantRenduEnAvoir(commandeId) : 0;
-  return json(200, { statut, ...(rendu > 0 ? { renduEnAvoir: rendu } : {}) });
+  const rendu = statut === 'reussi' ? await base.montantRenduEnAvoir(commandeId) : null;
+  return json(200, { statut, ...(rendu !== null ? { renduEnAvoir: rendu } : {}) });
 }
 
 /** Commande de certification d'entreprise qui attend encore son paiement (la plus récente), s'il y en a une. */

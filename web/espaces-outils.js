@@ -267,13 +267,13 @@ export async function verifierRetourPaiement(espace, recherche) {
   }
   if (!retenu || retenu.espace !== espace) return base;
   const r = await appeler(`${espace}/paiement-verifier`, { commandeId: retenu.commandeId }, espace);
-  return messagePaiementVerifie(r.ok ? r.corps.statut : null, r.ok ? r.corps.renduEnAvoir : 0) ?? base;
+  return messagePaiementVerifie(r.ok ? r.corps.statut : null, r.ok ? r.corps.renduEnAvoir : null) ?? base;
 }
 
-export function messagePaiementVerifie(statut, renduEnAvoir = 0) {
-  if (statut === 'reussi' && renduEnAvoir > 0) {
+export function messagePaiementVerifie(statut, renduEnAvoir = null) {
+  if (statut === 'reussi' && renduEnAvoir !== null && renduEnAvoir !== undefined) {
     return {
-      texte: `Paiement reçu, mais l’avoir prévu pour cette commande avait déjà servi à une autre : le service concerné n’est pas activé. ${formatMontant(renduEnAvoir)} sont ajoutés à vos avoirs, utilisables tout de suite pour le commander à nouveau.`,
+      texte: `Paiement reçu, mais l’avoir prévu pour cette commande est déjà pris par une autre ou a expiré : le service qu’il payait n’est pas activé. ${renduEnAvoir > 0 ? `${formatMontant(renduEnAvoir)} sont ajoutés à vos avoirs, utilisables tout de suite pour le commander à nouveau.` : 'Commandez-le à nouveau.'}`,
       type: 'erreur',
       regle: true,
     };

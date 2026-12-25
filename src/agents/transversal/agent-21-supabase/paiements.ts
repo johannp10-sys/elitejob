@@ -331,9 +331,13 @@ export async function enregistrerOuverturePaiement(commandeId: string, jeton: st
 }
 
 /** Jetons connus d'une commande, du plus récent au plus ancien. */
-/** Argent reçu pour cette commande et rendu en avoir, son service n'ayant pas été livré (DT-065). */
-export async function montantRenduEnAvoir(commandeId: string): Promise<number> {
-  return Number(await appeler<number | string | null>('fn_montant_rendu_en_avoir', { p_commande: commandeId }) ?? 0);
+/**
+ * Argent reçu et rendu en avoir parce qu'un service de cette commande n'a pas été livré (DT-065) ;
+ * 0 si l'avoir déjà pris payait tout ce service, null si tout a été livré.
+ */
+export async function montantRenduEnAvoir(commandeId: string): Promise<number | null> {
+  const v = await appeler<number | string | null>('fn_montant_rendu_en_avoir', { p_commande: commandeId });
+  return v === null ? null : Number(v);
 }
 
 export async function jetonsPaiement(commandeId: string): Promise<string[]> {

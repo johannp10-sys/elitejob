@@ -131,9 +131,12 @@ async function jugerRegistre(
   // puis le nom, pour qu'on ne se serve pas du numéro d'une autre entreprise.
   const numero = alnum(rccm);
   if (alnum(r.numeroRccm) !== numero) return null;
-  if (!numero.startsWith(pays.toUpperCase()) || numero.length < 8 || !alnum(texte).includes(numero)) return null;
+  if (!codesRccm(pays).some((c) => numero.startsWith(c)) || numero.length < 8) return null;
+  const lignes = autourDuNumero(texte, numero);
+  if (lignes.length === 0) return null;
   if (!denominationsConcordent(r.denomination, denomination)) return 'registre_introuvable';
-  if (!figureSur(texte, r.denomination)) return null;
+  const nom = r.denomination;
+  if (!lignes.some((l) => figureSur(l, nom))) return null;
   if (r.actif === false) return 'desactive';
   // Point 35 : une immatriculation que la page ne dit pas en cours n'est pas une preuve.
   return r.actif === true ? 'registre_actif' : null;
@@ -149,11 +152,28 @@ export interface DependancesIfuEnLigne {
   routeur?: DependancesRouteurIA;
 }
 
-/** L'adresse est la page de vérification connue, ou une page rangée dessous (référence, numéro). */
+/** Codes du pays en tête d'un numéro RCCM : les numéros anciens du Niger commencent par « NI ». */
+export function codesRccm(pays: string): string[] {
+  const p = pays.toUpperCase();
+  return p === 'NE' ? ['NE', 'NI'] : [p];
+}
+
+/** Passages de la page autour de ce numéro exact (jamais un numéro plus long qui le contient). */
+function autourDuNumero(page: string, numero: string): string[] {
+  const t = page.toUpperCase();
+  const motif = new RegExp(`(?<![A-Z0-9])${[...numero].join('[^A-Z0-9]*')}(?![0-9])`, 'g');
+  return [...t.matchAll(motif)].map((m) => page.slice(Math.max(0, m.index - 300), m.index + m[0].length + 300));
+}
+
+/**
+ * L'adresse est la page de vérification connue, ou une page rangée dessous (référence, numéro).
+ * Quand la page connue est l'accueil du site, tout le site serait « dessous » : seul l'accueil passe.
+ */
 function sousPageConnue(url: string, pageConnue: string): boolean {
   try {
     const [u, p] = [new URL(url), new URL(pageConnue)];
     const base = p.pathname.replace(/\/+$/, '');
+    if (/%2f|%5c/i.test(u.pathname) || (base === '' && (u.pathname !== '/' || u.search !== ''))) return false;
     return domaineDe(url) !== null && domaineDe(url) === domaineDe(pageConnue) && u.port === p.port &&
       u.username === '' && (u.pathname === base || u.pathname.startsWith(`${base}/`));
   } catch {

@@ -239,13 +239,15 @@ set search_path = public, pg_temp as $$
      where t.id = p_transaction and t.montant_avoir > 0 and r.motif = 'avoir_deja_utilise');
 $$;
 
--- Argent reçu et rendu en avoir pour ces lignes : dit au client au retour du paiement.
+-- Argent reçu et rendu en avoir pour ces lignes, dit au client au retour du paiement ; null si tout
+-- est livré, 0 si l'avoir payait toute la ligne (rien à rendre).
 create or replace function fn_montant_rendu_en_avoir(p_commande uuid)
 returns numeric
 language sql stable
 set search_path = public, pg_temp as $$
-  select coalesce(sum(a.montant), 0) from avoirs a join transactions t on t.id = a.transaction_id
-   where t.commande_id = p_commande and a.origine = 'avoir_deja_utilise';
+  select sum(coalesce(a.montant, 0))
+    from anomalies_paiement x left join avoirs a on a.anomalie_id = x.id
+   where x.commande_id = p_commande and x.nature = 'avoir_deja_utilise';
 $$;
 
 -- Une certification non livrée pour cette raison n'est pas payée : elle peut se commander à nouveau.
@@ -748,8 +750,12 @@ begin
   end if;
   update entreprises
      set certifiee = coalesce((p_verification ->> 'certifiee')::boolean, false),
-         ifu = coalesce(p_verification ->> 'ifu', ifu),
-         rccm = coalesce(p_verification ->> 'rccm', rccm),
+         -- Certifiée : seuls les numéros de CETTE vérification restent. Un numéro d'une demande
+         -- précédente, jamais confirmé, ne doit pas être réservé à ce compte.
+         ifu = case when (p_verification ->> 'certifiee')::boolean then p_verification ->> 'ifu'
+                    else coalesce(p_verification ->> 'ifu', ifu) end,
+         rccm = case when (p_verification ->> 'certifiee')::boolean then p_verification ->> 'rccm'
+                     else coalesce(p_verification ->> 'rccm', rccm) end,
          ifu_statut = coalesce(p_verification ->> 'ifuStatut', ifu_statut),
          ifu_derniere_verif = case when p_verification ? 'ifuStatut' then now() else ifu_derniere_verif end
    where id = e.id;

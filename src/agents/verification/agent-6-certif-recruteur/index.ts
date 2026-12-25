@@ -16,6 +16,7 @@ import {
 import { normaliserTexte } from '../../../shared/normalisation';
 import type { PaysCode } from '../../../shared/types';
 import {
+  codesRccm,
   creerVerificateurIfuOfficiel,
   denominationsConcordent,
   type VerificateurIfuEnLigne,
@@ -157,8 +158,9 @@ export const PAYS_AVEC_RCCM: readonly string[] = ['NE'];
 /** Numéro RCCM saisi, remis en forme (« NE-NIM-01-2021-B12-01617 »), ou null s'il n'est pas du pays. */
 export function numeroRccmSaisi(saisie: unknown, pays: string): string | null {
   if (typeof saisie !== 'string' || saisie.length > 60) return null;
-  const n = saisie.toUpperCase().replace(/^\s*RCCM\s*[:.]?\s*/, '').trim().replace(/[\s./-]+/g, '-');
-  return /^[A-Z]{2}-[A-Z]{2,4}(-\d{1,2})?-\d{4}-[A-Z]\d{0,2}-\d{1,7}$/.test(n) && n.startsWith(`${pays.toUpperCase()}-`) ? n : null;
+  const n = saisie.toUpperCase().replace(/^\s*RCCM[\s:./-]*/, '').trim().replace(/[\s./-]+/g, '-');
+  const codes = codesRccm(pays);
+  return /^[A-Z]{2}-[A-Z]{2,4}(-\d{1,2})?-\d{4}-[A-Z](\d{0,2}-)?\d{1,7}$/.test(n) && codes.some((c) => n.startsWith(`${c}-`)) ? n : null;
 }
 
 function jetonsNom(t: string | undefined): string[] {
