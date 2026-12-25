@@ -117,13 +117,15 @@ Les points 4 à 8 sont d'abord vérifiés dans le code : ce qui existe déjà es
 
 1. **Adresse `/admin`** : elle ouvre la console existante (`web/console.html`) ; l'ancienne adresse `/console.html` n'est plus servie. Aucun lien vers elle dans les pages publiques, page non indexée. L'adresse n'est pas une protection : elle se devine.
 2. **Protection de `/admin`** : code par email puis application d'authentification, 5 essais, session de 2 heures (déjà codés) ; à ajouter : limite par adresse IP, alerte email à chaque connexion et à chaque série d'échecs, codes de secours à usage unique en cas de perte du téléphone. Application d'authentification activée dès la mise en ligne, avant toute annonce de l'adresse.
+   - **Empreinte biométrique** (exigence de Patrick du 25/12/2026 : « authentification 2FA ou empreinte biométrique ») : clé d'accès WebAuthn, empreinte ou visage vérifiés par l'appareil. L'empreinte ne quitte jamais l'appareil ; la base ne garde que la clé publique (une table, migration à soumettre). Elle remplace les deux codes ; l'email et l'application d'authentification restent le second chemin. Vérification de l'utilisateur exigée, défi à usage unique, domaine contrôlé.
+   - Au moins deux appareils enregistrés pour le super-administrateur ; ajout ou retrait d'un appareil seulement après une double vérification, avec alerte email. La double vérification est obligatoire pour toute l'équipe : aucun accès à la console sans elle.
 3. **Équipe** : même adresse, chacun ne voit que ce que ses droits permettent ; seul le super-administrateur gère l'équipe et les prix.
 4. **Candidats et recruteurs** : pas de mot de passe (code par email). « Rester connecté 30 jours sur cet appareil », décoché par défaut ; liste des appareils et déconnexion à distance (sessions suivies en base). Jamais pour la console.
 5. **Nouveau code demandé** pour changer d'email ou de téléphone et pour révéler un candidat, même sur un appareil mémorisé.
 6. **Email perdu** : code sur le WhatsApp déjà confirmé ; sinon pièce d'identité contrôlée par l'équipe. Ancien email prévenu, action notée au journal.
 7. **Code non reçu par email** : second envoi possible par WhatsApp, une fois le compte Meta ouvert.
 
-Contrôle : `/admin` ouvre la console et `/console.html` répond « introuvable » ; un candidat, un recruteur ou un visiteur n'y obtient rien ; 5 codes faux bloquent ; un appareil déconnecté à distance perd l'accès aussitôt ; un code de secours ne sert qu'une fois.
+Contrôle : `/admin` ouvre la console et `/console.html` répond « introuvable » ; un candidat, un recruteur ou un visiteur n'y obtient rien ; 5 codes faux bloquent ; un appareil déconnecté à distance perd l'accès aussitôt ; un code de secours ne sert qu'une fois. Empreinte : appareil inconnu, défi rejoué, autre domaine et appareil retiré sont refusés ; aucune donnée biométrique en base ; essai réel sur un téléphone Android et un ordinateur.
 
 **À trancher par Patrick** : recours humain sur un rejet définitif (aujourd'hui 100 % IA sans réexamen, DT-053) ; budget des vérifications à la source, sur devis.
 
