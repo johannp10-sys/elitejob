@@ -60,7 +60,8 @@ create trigger trg_referentiel_termes_updated_at before update on referentiel_te
 -- « + » et « # » sont gardés (BAC+2, C++, C#) et « Bac + 2 » devient « bac+2 ».
 create or replace function fn_normaliser_terme(t text)
 returns text
-language sql immutable as $$
+language sql immutable
+set search_path = public, pg_temp as $$
   select fn_normaliser_texte(
     regexp_replace(
       regexp_replace(
@@ -120,7 +121,8 @@ alter table referentiel_metiers_cadres   enable row level security;
 
 create or replace function fn_ajouter_nom_terme(p_liste text, p_code text, p_nom text)
 returns void
-language plpgsql as $$
+language plpgsql
+set search_path = public, pg_temp as $$
 declare
   v_code text;
   v_norm text := fn_normaliser_terme(p_nom);
@@ -141,7 +143,8 @@ $$;
 -- Le nom officiel est toujours reconnu.
 create or replace function fn_termes_nom_officiel()
 returns trigger
-language plpgsql as $$
+language plpgsql
+set search_path = public, pg_temp as $$
 begin
   perform fn_ajouter_nom_terme(new.liste, new.code, new.libelle);
   return new;
@@ -159,7 +162,8 @@ create trigger trg_referentiel_termes_nom_officiel after insert or update of lib
 -- n'est pas « Comptable ».
 create or replace function fn_terme_reconnu(p_liste text, p_texte text)
 returns text
-language sql stable as $$
+language sql stable
+set search_path = public, pg_temp as $$
   select t.code
     from referentiel_termes_noms n
     join referentiel_termes t on t.liste = n.liste and t.code = n.code and t.actif
@@ -170,7 +174,8 @@ $$;
 -- (« BTS Gestion commerciale » → BTS ; « Brevet de technicien supérieur » → BTS, pas BT).
 create or replace function fn_diplome_reconnu(p_texte text)
 returns text
-language sql stable as $$
+language sql stable
+set search_path = public, pg_temp as $$
   select t.code
     from referentiel_termes_noms n
     join referentiel_termes t on t.liste = n.liste and t.code = n.code and t.actif
@@ -182,7 +187,8 @@ $$;
 
 create or replace function fn_rang_diplome(p_texte text)
 returns smallint
-language sql stable as $$
+language sql stable
+set search_path = public, pg_temp as $$
   select v.rang
     from referentiel_termes t
     join referentiel_niveaux_diplome v on v.code = t.niveau
@@ -195,7 +201,8 @@ $$;
 
 create or replace function fn_admin_lire_referentiels(p_acteur uuid)
 returns jsonb
-language plpgsql stable as $$
+language plpgsql stable
+set search_path = public, pg_temp as $$
 begin
   perform fn_exiger_droit(p_acteur, 'referentiels.lire');
   return jsonb_build_object(
@@ -240,7 +247,8 @@ create or replace function fn_admin_enregistrer_terme(
   p_cadres     jsonb default null
 )
 returns text
-language plpgsql as $$
+language plpgsql
+set search_path = public, pg_temp as $$
 declare
   v_code     text := p_code;
   v_libelle  text := trim(coalesce(p_libelle, ''));
@@ -254,7 +262,8 @@ begin
   if fn_normaliser_terme(v_libelle) is null then
     raise exception 'Nom obligatoire';
   end if;
-  if p_liste = 'diplome' and not exists (select 1 from referentiel_niveaux_diplome where code = p_niveau) then
+  if p_liste = 'diplome' and p_niveau is not null
+     and not exists (select 1 from referentiel_niveaux_diplome where code = p_niveau) then
     raise exception 'Niveau de diplôme inconnu';
   end if;
   if p_liste = 'diplome' and p_pays is not null and not exists (select 1 from pays where code = p_pays) then

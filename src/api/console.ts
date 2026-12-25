@@ -259,6 +259,52 @@ async function authentifier(
 }
 
 // ----------------------------------------------------------------------------
+// Listes de référence (DT-063) : métiers, types d'expérience, diplômes, compétences…
+
+const LISTES_REFERENCE = ['metier', 'diplome', 'specialite', 'competence', 'certificat', 'langue', 'permis', 'cadre'] as const;
+
+function codeTerme(v: unknown, quoi: string): string {
+  const c = texte(v, quoi, 60);
+  if (/\s/.test(c)) throw new RequeteInvalideError(`${quoi} : code invalide`);
+  return c;
+}
+
+function listeTextes(v: unknown, quoi: string, max: number): string[] {
+  if (!Array.isArray(v) || v.length > max) throw new RequeteInvalideError(`${quoi} : liste de ${max} au plus`);
+  return v.map((x) => texte(x, quoi, 120));
+}
+
+function lireFicheReference(corps: Record<string, unknown>): Record<string, unknown> {
+  const liste = choix(corps.liste, 'Liste', LISTES_REFERENCE);
+  const metier = liste === 'metier';
+  const citp = texteFacultatif(corps.citp, 'Groupe CITP', 3);
+  if (citp !== null && !/^[0-9]{3}$/.test(citp)) throw new RequeteInvalideError('Groupe CITP : 3 chiffres');
+  if (metier && (!Array.isArray(corps.cadres) || corps.cadres.length > 20)) throw new RequeteInvalideError("Types d'expérience : liste attendue");
+  return {
+    p_liste: liste,
+    p_code: corps.code === undefined || corps.code === null ? null : codeTerme(corps.code, 'Fiche'),
+    p_libelle: texte(corps.nom, 'Nom', 120),
+    p_synonymes: listeTextes(corps.synonymes, 'Autres noms', 100),
+    p_actif: booleen(corps.actif, 'Actif'),
+    p_niveau: corps.niveau ? code(corps.niveau, 'Niveau') : null,
+    p_pays: corps.pays ? code(corps.pays, 'Pays').toUpperCase() : null,
+    p_citp: citp,
+    p_secteurs: metier ? listeTextes(corps.secteurs, 'Secteurs', 25) : null,
+    p_cadres: metier
+      ? (corps.cadres as unknown[]).map((c) => {
+          if (!c || typeof c !== 'object') throw new RequeteInvalideError("Type d'expérience : invalide");
+          const x = c as Record<string, unknown>;
+          return {
+            code: codeTerme(x.code, "Type d'expérience"),
+            libelle: texteFacultatif(x.nom, "Nom du type d'expérience", 120),
+            plusRiche: x.plusRiche === undefined ? false : booleen(x.plusRiche, 'Expérience plus riche'),
+          };
+        })
+      : null,
+  };
+}
+
+// ----------------------------------------------------------------------------
 // Actions de la console (une fonction fn_admin_* chacune, droits vérifiés en base)
 
 type Appel = (f: FonctionConsole, params?: Record<string, unknown>) => Promise<unknown>;
@@ -462,6 +508,11 @@ async function action(
       });
       return json(200, { ok: true, id });
     }
+
+    case 'referentiels':
+      return json(200, await appel('fn_admin_lire_referentiels'));
+    case 'referentiel-enregistrer':
+      return json(200, { ok: true, code: await appel('fn_admin_enregistrer_terme', lireFicheReference(corps)) });
 
     case 'journal':
       return json(200, await appel('fn_admin_lire_journal', { p_limite: 200 }));

@@ -187,6 +187,8 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .formulaire .ligne,.service .ligne{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 14px}
 .formulaire .case{display:flex;gap:10px;align-items:flex-start;font-weight:400;margin-top:16px}
 .formulaire .case input{width:auto;margin-top:5px}
+.formulaire fieldset{border:1px solid var(--ligne);border-radius:10px;margin:18px 0 0;padding:6px 14px 14px;min-width:0}
+.formulaire legend{font-weight:600;padding:0 6px}
 .formulaire .actions,.service .actions{margin-top:16px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .code-saisie{font-size:1.6rem;letter-spacing:.4em;text-align:center;max-width:220px}
 .fichier-choisi{font-size:.9rem;color:var(--gris)}

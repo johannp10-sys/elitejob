@@ -164,3 +164,40 @@ test('console : la fonction Lambda envoie /api/console/ à la console', async ()
   });
   assert.equal(r.statusCode, 401);
 });
+
+test('console : listes de référence, lecture et fiche de métier transmises à la base (DT-063)', async () => {
+  const { appeler, appels } = environnement();
+  const s = signerJeton(ADMIN, 'session-console', new Date(MAINTENANT.getTime() + 3600_000));
+  assert.equal((await appeler('referentiels', {}, s)).statut, 200);
+  assert.equal(appels.at(-1)?.f, 'fn_admin_lire_referentiels');
+
+  const metier = { liste: 'metier', nom: ' Fiscaliste ', synonymes: ['Tax specialist'], actif: true, citp: '241', secteurs: ['Juridique'],
+    cadres: [{ code: 'cabinet', nom: 'Cabinet fiscal', plusRiche: true }, { code: 'entreprise' }] };
+  assert.equal((await appeler('referentiel-enregistrer', metier, s)).statut, 200);
+  assert.equal(appels.at(-1)?.f, 'fn_admin_enregistrer_terme');
+  assert.equal(appels.at(-1)?.acteur, ADMIN);
+  assert.deepEqual(appels.at(-1)?.params, {
+    p_liste: 'metier', p_code: null, p_libelle: 'Fiscaliste', p_synonymes: ['Tax specialist'], p_actif: true, p_niveau: null, p_pays: null,
+    p_citp: '241', p_secteurs: ['Juridique'],
+    p_cadres: [{ code: 'cabinet', libelle: 'Cabinet fiscal', plusRiche: true }, { code: 'entreprise', libelle: null, plusRiche: false }],
+  });
+
+  // Une compétence n'a ni secteur ni type d'expérience ; son code peut contenir « + » ou « # ».
+  assert.equal((await appeler('referentiel-enregistrer', { liste: 'competence', code: 'c++', nom: 'C++', synonymes: [], actif: true }, s)).statut, 200);
+  assert.equal(appels.at(-1)?.params.p_code, 'c++');
+  assert.equal(appels.at(-1)?.params.p_cadres, null);
+});
+
+test('console : fiche de référence mal remplie refusée avant la base', async () => {
+  const { appeler, appels } = environnement();
+  const s = signerJeton(ADMIN, 'session-console', new Date(MAINTENANT.getTime() + 3600_000));
+  const bon = { liste: 'competence', nom: 'Essai', synonymes: [], actif: true };
+  const n = appels.length;
+  for (const faux of [{ nom: '' }, { liste: 'niveau_langue' }, { synonymes: 'Excel' }, { synonymes: Array(101).fill('x') }, { synonymes: [3] },
+    { actif: 'oui' }, { citp: '24' }, { liste: 'metier', cadres: 'cabinet' }, { liste: 'metier', cadres: [null] }, { code: 'a b' }]) {
+    const r = await appeler('referentiel-enregistrer', { ...bon, ...faux }, s);
+    assert.equal(r.statut, 400, JSON.stringify(faux));
+  }
+  assert.equal(appels.length, n);
+  assert.equal((await appeler('referentiels', {})).statut, 401);
+});

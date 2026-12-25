@@ -111,6 +111,15 @@ test('métiers : la forme féminine est reconnue comme la forme masculine', asyn
   }
 });
 
+test('métiers : les formes féminines sont bien accordées', async () => {
+  const fautes = await db.query<{ nom: string }>(`
+    select nom from referentiel_termes_noms where liste = 'metier' and (nom ~
+      '^(Chargée|Conseillère|Technicienne|Assistante|Ingénieure|Directrice|Agente|Déléguée|Attachée|Ouvrière|Enseignante|Dessinatrice|Électricienne|Mécanicienne) ([^ ]+ et )?(administratif|financier|général|commercial|médical|social|civil|minier|industriel|supérieur|électricien|électrotechnicien|électromécanicien|chercheur|projeteur|accountant|biomédical)( |$)'
+      or nom in ('Cheffe cuisinier') or nom like '%génie civile%')`);
+  assert.deepEqual(fautes.rows, []);
+  for (const f of ['Directrice générale', 'Assistante administrative', 'Agente commerciale', 'Assistante sociale']) assert.ok(await metier(f), f);
+});
+
 test('métiers : un métier voisin n\'est pas confondu, un inconnu n\'est pas deviné', async () => {
   assert.notEqual(await metier('Assistant comptable'), 'comptable');
   assert.notEqual(await metier('Chef comptable'), 'comptable');
@@ -215,6 +224,12 @@ test('console : fiches incomplètes ou fausses refusées avec un motif clair', a
 test('console : ajouter un intitulé de diplôme', async () => {
   await enregistrer(admin, 'diplome', { libelle: 'DEF', synonymes: ['Diplôme d\'études fondamentales'], niveau: 'bepc', pays: 'ML' });
   assert.equal(await rang('DEF'), await rang('BEPC'));
+});
+
+test('console : une fiche de diplôme « à faire préciser » se modifie sans recevoir de niveau', async () => {
+  await enregistrer(admin, 'diplome', { code: 'ingenieur_a_preciser', libelle: 'Ingénieur (à préciser)', synonymes: ['Ingénieur'], niveau: null });
+  assert.equal(await un(`select fn_diplome_reconnu('Ingénieur') as v`), 'ingenieur_a_preciser');
+  assert.equal(await rang('Ingénieur'), null);
 });
 
 // ---------------------------------------------------------------- Accès

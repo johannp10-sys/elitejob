@@ -109,6 +109,7 @@ const ONGLETS = [
   { id: 'finance', titre: 'Finance', droit: 'finance.lire', afficher: ongletFinance },
   { id: 'anomalies', titre: 'Anomalies et avoirs', droit: 'console.lire', afficher: ongletAnomalies },
   { id: 'equipe', titre: 'Équipe', droit: null, afficher: ongletEquipe },
+  { id: 'referentiels', titre: 'Métiers et listes', droit: 'referentiels.lire', afficher: ongletReferentiels },
   { id: 'pays', titre: 'Pays et paiement', droit: 'pays.lire', afficher: ongletPays },
   { id: 'ia', titre: 'IA', droit: 'ia.journal.lire', afficher: ongletIa },
   { id: 'avis', titre: 'Avis et commentaires', droit: 'commentaires.moderer', afficher: ongletAvis },
@@ -557,6 +558,115 @@ function formulairesAgregateurs(pays, agregateurs) {
     if (await executer('agregateur-pays', { agregateur: choixAg.value, pays: choixPays.value }, 'Pays relié à l’agrégateur.')) ongletPays();
   });
   return [ajout, lien];
+}
+
+// Listes de référence (DT-063) : métiers et types d'expérience, diplômes, compétences…
+const LISTES_REFERENCE = {
+  metier: 'Métiers', diplome: 'Diplômes', specialite: 'Spécialités de diplôme', competence: 'Compétences',
+  certificat: 'Certificats', langue: 'Langues', permis: 'Permis de conduire', cadre: 'Types d’expérience',
+};
+let listeReference = 'metier';
+
+/** Forme comparable pour la recherche : sans accents ni majuscules. */
+const sansAccents = (t) => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+async function ongletReferentiels() {
+  const r = await appelerConsole('referentiels');
+  if (!r.ok) return contenu.replaceChildren(erreurLecture(r));
+  const { termes, niveaux, secteurs } = r.corps;
+  const niveau = Object.fromEntries(niveaux.map((n) => [n.code, n.libelle]));
+  const choix = element('select', {}, ...Object.entries(LISTES_REFERENCE).map(([code, nom]) => element('option', { value: code, selected: code === listeReference }, nom)));
+  const recherche = element('input', { type: 'search', placeholder: 'comptable, accountant…' });
+  const nombre = element('p', { classe: 'aide', role: 'status' });
+  const zone = element('div', {});
+  const zoneFiche = element('div', {});
+  const ouvrir = (t) => {
+    zoneFiche.replaceChildren(ficheReference(listeReference, t, { cadres: termes.filter((x) => x.liste === 'cadre'), niveaux, secteurs }, () => zoneFiche.replaceChildren()));
+    zoneFiche.scrollIntoView({ block: 'start' });
+    zoneFiche.querySelector('input')?.focus();
+  };
+  const ajouter = element('button', { type: 'button', classe: 'action', onclick: () => ouvrir(null) }, 'Ajouter');
+
+  const afficher = () => {
+    const q = sansAccents(recherche.value.trim());
+    const lignes = termes.filter((t) => t.liste === listeReference && (!q || [t.libelle, ...t.synonymes].some((n) => sansAccents(n).includes(q))));
+    nombre.textContent = `${LISTES_REFERENCE[listeReference]} : ${lignes.length}`;
+    const colonnes = [{ titre: 'Nom', cle: 'libelle' }];
+    if (listeReference === 'metier') {
+      colonnes.push(
+        { titre: 'Types d’expérience (★ = plus riche)', rendu: (t) => t.cadres.map((c) => `${c.libelle}${c.plusRiche ? ' ★' : ''}`).join(', ') },
+        { titre: 'Secteurs', rendu: (t) => t.secteurs.join(', ') });
+    }
+    if (listeReference === 'diplome') colonnes.push({ titre: 'Niveau', rendu: (t) => niveau[t.niveau] ?? 'À faire préciser' }, { titre: 'Pays', rendu: (t) => t.pays ?? 'Tous' });
+    colonnes.push({ titre: 'Autres noms', rendu: (t) => t.synonymes.join(', ') || '—' }, { titre: 'Actif', rendu: ouiNon('actif') });
+    if (peut('referentiels.modifier')) {
+      colonnes.push({ titre: 'Fiche', rendu: (t) => element('button', { type: 'button', classe: 'secondaire', 'aria-label': `Modifier ${t.libelle}`, onclick: () => ouvrir(t) }, 'Modifier') });
+    }
+    zone.replaceChildren(tableau(colonnes, lignes, 'Aucune fiche ne porte ce nom.'));
+  };
+  choix.addEventListener('change', () => { listeReference = choix.value; zoneFiche.replaceChildren(); afficher(); });
+  recherche.addEventListener('input', afficher);
+  afficher();
+  contenu.replaceChildren(...affichables(
+    element('h2', {}, 'Métiers et listes'),
+    element('p', { classe: 'aide' }, 'Ces listes servent à lire les CV et à chercher des profils. Un nom ne peut désigner qu’une seule fiche. « Plus riche » : à diplôme et années égaux, ce type d’expérience passe devant.'),
+    element('div', { classe: 'formulaire' }, element('div', { classe: 'ligne' }, element('label', {}, 'Liste', choix), element('label', {}, 'Rechercher un nom', recherche))),
+    peut('referentiels.modifier') ? element('div', { classe: 'actions' }, ajouter) : null,
+    zoneFiche, nombre, zone,
+  ));
+}
+
+function ficheReference(liste, t, { cadres, niveaux, secteurs }, fermer) {
+  const nom = element('input', { required: true, maxlength: '120', value: t?.libelle ?? '' });
+  const synonymes = element('textarea', { rows: '4' });
+  synonymes.value = (t?.synonymes ?? []).join('\n');
+  const actif = element('input', { type: 'checkbox', checked: t?.actif ?? true });
+  const blocs = [];
+  let lire = () => ({});
+  if (liste === 'metier') {
+    const casesSecteurs = secteurs.map((s) => element('input', { type: 'checkbox', value: s, checked: Boolean(t?.secteurs.includes(s)) }));
+    const lignes = cadres.filter((c) => c.actif || t?.cadres.some((x) => x.code === c.code)).map((c) => {
+      const a = t?.cadres.find((x) => x.code === c.code);
+      return {
+        code: c.code, defaut: c.libelle,
+        choisi: element('input', { type: 'checkbox', checked: Boolean(a) }),
+        nom: element('input', { maxlength: '120', value: a?.libelle ?? c.libelle, 'aria-label': `Nom affiché pour « ${c.libelle} »` }),
+        riche: element('input', { type: 'checkbox', checked: Boolean(a?.plusRiche) }),
+      };
+    });
+    // L'ordre choisi dans la fiche existante est gardé.
+    const rang = (l) => { const i = (t?.cadres ?? []).findIndex((x) => x.code === l.code); return i < 0 ? 99 : i; };
+    lignes.sort((x, y) => rang(x) - rang(y));
+    blocs.push(
+      element('fieldset', {}, element('legend', {}, 'Types d’expérience de ce métier'),
+        ...lignes.map((l) => element('div', { classe: 'ligne' },
+          element('label', { classe: 'case' }, l.choisi, l.defaut), l.nom, element('label', { classe: 'case' }, l.riche, 'Expérience plus riche')))),
+      element('fieldset', {}, element('legend', {}, 'Secteurs'), element('div', { classe: 'ligne' }, ...casesSecteurs.map((c) => element('label', { classe: 'case' }, c, c.value)))));
+    lire = () => ({
+      citp: t?.citp ?? null,
+      secteurs: casesSecteurs.filter((c) => c.checked).map((c) => c.value),
+      cadres: lignes.filter((l) => l.choisi.checked).map((l) => ({ code: l.code, nom: l.nom.value.trim() === l.defaut ? null : l.nom.value.trim(), plusRiche: l.riche.checked })),
+    });
+  }
+  if (liste === 'diplome') {
+    const choixNiveau = element('select', {}, element('option', { value: '' }, 'À faire préciser par le candidat'), ...niveaux.map((n) => element('option', { value: n.code, selected: n.code === t?.niveau }, n.libelle)));
+    blocs.push(element('label', {}, 'Niveau', choixNiveau));
+    lire = () => ({ niveau: choixNiveau.value || null, pays: t?.pays ?? null });
+  }
+  const form = element('form', { classe: 'formulaire' },
+    element('h3', {}, t ? `Modifier « ${t.libelle} »` : `Ajouter : ${LISTES_REFERENCE[liste]}`),
+    element('label', {}, 'Nom officiel', nom),
+    element('label', {}, 'Autres noms reconnus, un par ligne (français, anglais, féminin)', synonymes),
+    ...blocs,
+    element('label', { classe: 'case' }, actif, 'Fiche active'),
+    element('div', { classe: 'actions' }, element('button', { type: 'submit', classe: 'action' }, 'Enregistrer'), element('button', { type: 'button', classe: 'action secondaire', onclick: fermer }, 'Annuler')));
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const corps = { liste, code: t?.code ?? null, nom: nom.value, synonymes: synonymes.value.split('\n').map((x) => x.trim()).filter(Boolean), actif: actif.checked, ...lire() };
+    const ok = await executer('referentiel-enregistrer', corps, `« ${nom.value.trim()} » enregistré à ${heure()}.`);
+    if (ok) ongletReferentiels();
+  });
+  return form;
 }
 
 async function ongletIa() {
