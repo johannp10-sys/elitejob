@@ -33,12 +33,12 @@ Skills : `superpowers:writing-plans`, `engineering:system-design`, `supabase:sup
    - Niveau BEPC : BEPC (RCI) = BFEM (SN) ; CAP
    - Niveau BAC : BAC (avec série) ; BEP ; BT (brevet de technicien) ; niveau terminale ; « qualification avant bac » des sites d'emploi rattachée au niveau BEPC
    - BAC+1
-   - BAC+2 : BTS (brevet de technicien supérieur), DUT
+   - BAC+2 : BTS (brevet de technicien supérieur), DUT, DTS (diplôme de technicien supérieur)
    - BAC+3 : licence, ingénieur des travaux
    - BAC+4 : maîtrise, master I
    - BAC+5 : DESS, DEA, master II, ingénieur de conception
    - Doctorat
-   Corrections de Patrick du 25/12 (05:08-05:09) : BEP = niveau BAC ; CAP = niveau BEPC ; BTS et DUT restent BAC+2. BT au niveau BAC et ESCO en français comme base des métiers : décidés le 25/12.
+   Corrections de Patrick du 25/12 (05:08-05:09) : BEP = niveau BAC ; CAP = niveau BEPC ; BTS, DUT et DTS sont BAC+2. BT au niveau BAC et ESCO en français comme base des métiers : décidés le 25/12.
 2. **Intitulés de diplômes** (`referentiel_diplomes`) : intitulé tel qu'écrit (« BTS Gestion commerciale », « DUT », « Licence professionnelle »), pays, niveau rattaché, spécialités ; sert à l'Agent #8a pour normaliser ce qu'il lit et à #2 pour reconnaître les modèles connus.
 3. **Certificats et grades** : certificats professionnels (BOSIET, H2S, habilitation électrique, CACES…) dans une table à part ; grades d'organisations (« Grade C », « P-2 ») traités comme une mention de l'offre, pas comme un niveau.
 4. **Métiers et synonymes** (`referentiel_metiers`, `referentiel_metiers_synonymes`) : un nom officiel par métier, ses synonymes français et anglais relevés dans l'étude (magasinier = storekeeper = gestionnaire de stock ; électricien = electrician ; conseiller client = chargé de clientèle ; mécanicien automobile = technicien en mécanique automobile ; chef d'atelier = workshop manager…), rattachement à un ou plusieurs des 25 secteurs. Base de départ : ESCO en français, complété des intitulés relevés au Sénégal et en Côte d'Ivoire (décidé le 25/12).

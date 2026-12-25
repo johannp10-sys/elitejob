@@ -20,7 +20,7 @@
 | N° | Étape | Attend |
 |---|---|---|
 | 1 | OK de Patrick sur les trois plans | Patrick |
-| 2 | Grille des diplômes corrigée par Patrick le 25/12 (BEP = niveau BAC, CAP = niveau BEPC, BT au niveau BAC, BTS et DUT à BAC+2) et métiers sur base ESCO : intégrés au Plan 2, plus de question | — |
+| 2 | Grille des diplômes corrigée par Patrick le 25/12 (BEP = niveau BAC, CAP = niveau BEPC, BT au niveau BAC, BTS, DUT et DTS à BAC+2) et métiers sur base ESCO : intégrés au Plan 2, plus de question | — |
 | 3 | Questions ouvertes des corrections de certification : montant de l'avoir à l'arrêt ; une attestation par expérience ; qui fournit les modèles de diplômes ; correction 15 en premier ou à la fin | Patrick |
 | 4 | Document de recherche sur l'IA gratuite pour les services gratuits (avant le lot A1) | à rédiger |
 | 5 | Exécution lot par lot : T1 → T2 → T3 → T4, avec les agents correspondants (A1 à A9), selon le Plan 3 | OK de Patrick lot par lot |
