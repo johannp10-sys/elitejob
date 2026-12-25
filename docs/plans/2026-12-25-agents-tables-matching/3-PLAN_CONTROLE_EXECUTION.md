@@ -31,6 +31,7 @@ Aucun lot n'est déclaré terminé sans preuve : tests verts relancés, données
    - « comptable, licence, 2 ans en cabinet » trouve un comptable licencié (ou de niveau supérieur) avec 2 ans en cabinet ; pas un BTS, ni un licencié avec 5 ans en entreprise et 1 an en cabinet ;
    - « comptable, 2 ans en entreprise, licence minimum, 40 ans au plus » trouve un licencié et un titulaire de master ; un candidat de 40 ans passe, un candidat de 41 ans non, testé la veille et le jour de l'anniversaire ; la date de naissance n'est jamais rendue ;
    - même diplôme, cadre différent : pour « juriste d'entreprise, 2 ans », un juriste avec 5 ans en cabinet ne sort pas ;
+   - richesse de l'expérience : à diplôme et années égaux, l'informaticien de société informatique sort avant celui de PME, et le juriste de cabinet avant celui d'entreprise quand aucun cadre n'est demandé ; avec le filtre « PME », seuls les profils de PME sortent ;
    - années par cadre : un comptable avec 3 ans en ONG et 1 an en entreprise est trouvé pour « 2 ans en ONG », pas pour « 2 ans en entreprise » ; son profil montre « ONG : 3 ans, entreprise : 1 an » ; cadre absent du CV = « à préciser », jamais compté dans un cadre ;
    - chaque filtre seul, puis tous ensemble ; aucun résultat = message clair ; pages sans doublon ;
    - candidat Bronze ou Argent jamais affiché ;
