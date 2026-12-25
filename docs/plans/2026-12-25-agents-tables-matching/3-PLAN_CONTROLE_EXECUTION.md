@@ -26,6 +26,13 @@ Aucun lot n'est déclaré terminé sans preuve : tests verts relancés, données
 
 1. **T1 référentiels** : un test par niveau de la grille de Patrick qui vérifie le rang en base : BEPC = BFEM = CAP ; BAC = BEP = BT = niveau terminale ; BAC+1 ; BTS = DUT = DTS au niveau BAC+2 ; licence = ingénieur des travaux au niveau BAC+3 ; maîtrise = master I ; DESS = DEA = master II = ingénieur de conception ; une offre « BAC+2 minimum » accepte un candidat titulaire d'un BTS, d'un DUT ou d'un DTS, une offre « niveau BAC » accepte un BEP ; un test par synonyme de métier relevé dans l'étude (magasinier, storekeeper, gestionnaire de stock → même métier).
 2. **T2 candidat** : un test par champ rempli, vérifié en base (diplôme avec niveau et spécialité, expérience avec secteur et dates, compétence liée au référentiel, langue avec niveau, permis) ; calcul des mois d'expérience vérifié sur des cas faits exprès (postes qui se chevauchent, stage, année sans mois, poste en cours) ; reprise des `declarations_cv` existantes vérifiée sur la base de test (même nombre de diplômes et d'expériences avant et après).
+   **T2b recherche de profils** :
+   - « comptable, 2 ans » trouve un comptable de 2 ans et un « accountant » de 5 ans ; pas un comptable de 1 an, ni un caissier de 10 ans dont 1 an comme comptable ;
+   - chaque filtre seul, puis tous ensemble ; aucun résultat = message clair ; pages sans doublon ;
+   - candidat Bronze ou Argent jamais affiché ;
+   - réponse de l'API relue champ par champ : ni nom, ni email, ni téléphone, ni employeur, ni école ;
+   - entreprise non certifiée : recherche permise, abonnement permis, révélation refusée ; entreprise certifiée : révélation permise ;
+   - test de charge sur 1 000 candidats ; écran vérifié sur ordinateur et téléphone.
 3. **T3 offres** : jeu d'essai tiré des 39 offres relevées en détail dans l'étude du 25/12 (plages de niveaux, « ou équivalent », minimum et fourchette d'expérience, exigences éliminatoires BOSIET/H2S/permis, offre réservée aux femmes, limite d'âge, offre sans date limite, offre à deux dates) ; chaque cas vérifié en base après écriture.
 4. **T4 matching** :
    - test du garde-fou : jamais plus de 50 candidats notés, aucun appel IA au-delà (DT-001 / DT-010) ;

@@ -13,5 +13,5 @@ Mise à jour à chaque étape terminée, avant de commencer la suivante.
 | 7 | Lot 3 : révélation aux entreprises certifiées | Fait le 25/12/2026 : C9 et C10 passés. Données fictives de 5 tests et du script de démonstration mises en règle | même fichier de tests |
 | 8 | Lot 4 : un IFU = un compte | Fait le 25/12/2026 : C11 passé, y compris trois demandes simultanées. 642 tests verts | même fichier de tests |
 | 9 | Lot 5 : clôture, contrôle et rapport d'exécution | Fait le 25/12/2026 : C12 à C14 passés, 643 tests verts, 8 protections sabotées toutes détectées, simultanéité vérifiée sur PostgreSQL 16 | `EliteJob_Rapport_Execution_Corrections.pdf`, DT-062 |
-| 10 | Règle précisée : entreprise non certifiée = abonnement permis, aucune révélation, profils anonymes seulement | Notée le 25/12/2026. Abonnement et révélation : déjà conformes (C9). Profils anonymes sans offre publiée : à faire, go attendu | `DECISIONS_TECHNIQUES.md` DT-062 |
+| 10 | Règle précisée : entreprise non certifiée = abonnement permis, aucune révélation, profils anonymes seulement | Notée le 25/12/2026. Abonnement et révélation : déjà conformes (C9). Profils anonymes par recherche à filtres : à coder, lot T2b du Plan 2 du 25/12 | `DECISIONS_TECHNIQUES.md` DT-062 |
 | 11 | Envoi de la migration dans Supabase | À faire, accord du fondateur requis | |

@@ -197,7 +197,7 @@
 ## Paiement PayDunya (18/12/2026, DT-044)
 
 - **25/12/2026 (DT-062)** : à essayer avec le vrai PayDunya avant l'ouverture : page rouverte tant qu'elle est en attente, page annulée ou expirée, second paiement. La tâche de relance ne relit pas les commandes déjà réglées : un second encaissement dont la notification se perd ne serait vu qu'au rapprochement.
-- **25/12/2026 (DT-062), règle du fondateur** : une entreprise non certifiée peut prendre un abonnement, ne révèle aucun candidat et ne voit que des profils anonymes. Reste : la liste des profils anonymes passe aujourd'hui par une offre publiée, et publier exige la certification ; une entreprise jamais certifiée ne voit donc encore aucun profil. Écran à prévoir, go du fondateur attendu.
+- **25/12/2026 (DT-062), règle du fondateur** : une entreprise non certifiée peut prendre un abonnement, ne révèle aucun candidat et ne voit que des profils anonymes. Reste : la recherche de profils par filtres n'est pas codée (aujourd'hui, les profils ne s'affichent qu'à partir d'une offre publiée) : lot T2b, `docs/plans/2026-12-25-agents-tables-matching/2-PLAN_CORRECTION_TABLES_ET_MATCHING.md`.
 - **25/12/2026 (DT-062)** : la règle « un numéro = un compte » porte sur l'IFU ; l'agrément d'une ONG n'est pas contrôlé de la même façon.
 
 - Relance d'un paiement dont la notification s'est perdue : PayDunya ne retrouve un paiement que par son jeton, que la base ne garde pas encore (colonne à ajouter à `commandes`, migration à proposer). En attendant, seule la notification confirme.

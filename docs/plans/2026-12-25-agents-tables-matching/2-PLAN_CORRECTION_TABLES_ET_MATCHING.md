@@ -60,6 +60,18 @@ Skills : `engineering:system-design`, `supabase:supabase-postgres-best-practices
 7. Lien avec la certification : une pièce validée au niveau 2 ou 3 passe le diplôme ou l'expérience au statut « prouvé » ; un écart CV/pièce suit la règle « la pièce fait foi, l'erreur vient du CV » (corrections 1 à 14).
 8. Menu Profil (remarque de Patrick du 25/12) : le candidat voit et met à jour ces informations ; un nouveau diplôme ou une nouvelle attestation déclenche la recertification du niveau concerné, payante (« moi j'encaisse les sous ») ; prix lus dans la grille.
 
+## Lot T2b : recherche de profils par filtres (espace recruteur)
+
+> Règle de Patrick du 25/12 : le recruteur voit des candidats « à partir de la recherche de profil basée sur des filtres, par exemple des profils de comptable avec 2 ans d'expérience » ; une entreprise non certifiée ne peut pas publier, peut prendre un abonnement, ne voit que des profils anonymes et ne révèle personne.
+
+**Constat** : cette recherche est prévue (`BACKEND_SPEC.md`, `rechercher-candidats`, #12) et annoncée sur l'accueil (« Recherche par métier, compétences, pays et niveau de certification »), mais n'est pas codée. Le CV est lu avec ses postes et ses dates, mais la base ne garde ni le métier ni les années : ce lot dépend de T1 (métiers et synonymes) et de T2 (mois d'expérience par métier).
+
+1. **Filtres**, tous facultatifs et combinables : métier (synonymes compris : « comptable » trouve aussi « accountant »), années d'expérience minimum **dans ce métier**, compétences, pays, niveau de certification.
+2. **Base** : `fn_rechercher_profils`, par pages, sans offre et sans IA. Profils visibles seulement (Or et Diamant, règle existante).
+3. **Résultat anonyme** : référence, métier, années d'expérience, compétences, niveau de certification, score du profil. Jamais le nom, les coordonnées, l'employeur, l'école ni un texte libre du CV.
+4. **Accès** : tout recruteur connecté, certifié ou non. « Révéler » reste refusé par la base sans certification (DT-062) ; l'écran l'explique et mène à la certification.
+5. **API et écran** : route `recruteur/rechercher-profils` (#12) ; bloc « Rechercher des profils » dans l'espace recruteur, sur ordinateur et téléphone.
+
 ## Lot T3 : offres structurées
 
 Skills : `engineering:system-design`, `supabase:supabase-postgres-best-practices`, `superpowers:test-driven-development`.
@@ -106,7 +118,7 @@ Skills : `engineering:architecture`, `engineering:system-design`, `supabase:supa
 
 ## Ordre d'exécution et dépendances
 
-1. T1 référentiels → 2. T2 candidat → 3. T3 offres → 4. T4 matching.
+1. T1 référentiels → 2. T2 candidat → 3. T2b recherche de profils → 4. T3 offres → 5. T4 matching.
 Chaque lot ne démarre qu'après l'OK de Patrick sur le lot (et la relecture de sa migration). Les corrections des agents qui remplissent ces tables (Plan 1) avancent en parallèle du lot de table correspondant.
 
 ## Hypothèses retenues (choix secondaires, réglables)
