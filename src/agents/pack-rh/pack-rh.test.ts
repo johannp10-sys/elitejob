@@ -214,7 +214,8 @@ test('#26a (contre-audit du 26/12/2026) : conseil sans contenu -> en attente ; c
   }
   for (const c of ['Préparez un exemple de clôture comptable.', 'Soyez ponctuel', 'Relisez votre CV', 'Préparez vos questions sur le poste', 'Renseignez-vous sur l’entreprise',
     'En tant qu’assistant comptable, maîtrisez la clôture mensuelle', 'Je ne sais pas est une réponse à éviter : reformulez la question', 'Désolé n’est pas un mot à dire en entretien',
-    'Je n’ai pas d’expérience : comment répondre ?', 'Rien à préparer à la dernière minute, anticipez', 'Rien de particulier à apporter sauf votre CV']) {
+    'Je n’ai pas d’expérience : comment répondre ?', 'Rien à préparer à la dernière minute, anticipez', 'Rien de particulier à apporter sauf votre CV',
+    'Je n’ai pas assez d’expérience est une phrase à éviter', 'Je ne sais pas répondre à une question : que faire ?']) {
     assert.equal(await statut(c), 'ok', c);
   }
 });

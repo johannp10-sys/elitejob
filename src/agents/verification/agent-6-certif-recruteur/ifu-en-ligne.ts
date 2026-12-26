@@ -16,7 +16,7 @@ import { domaineDe, rechercheWebParDefaut, surDomaine, type SourceRechercheWeb }
 import { normaliserTexte } from '../../../shared/normalisation';
 import type { PaysCode } from '../../../shared/types';
 import { champIdu, champRccm, formulaireDeVerification, NUMERO_INCONNU, requeteurParDefaut, soumettreNumero, type Requeteur } from './formulaire';
-import { ficheOfficielle, nomSimplifie } from './fiche-officielle';
+import { ficheOfficielle, nettoyer, nomSimplifie } from './fiche-officielle';
 import { classerStatut, mentionneFinActivite } from './statut-affiche';
 import { texteBrut } from '../../sourcing/agent-24-sourcing/flux';
 
@@ -62,6 +62,8 @@ export interface StatutSite {
 export interface ResultatEnLigne {
   statut: StatutIfuEnLigne;
   statutSite?: StatutSite;
+  /** Rien de sûr, mais la page parle d'une fin d'activité : ne pas se contenter d'une autre confirmation. */
+  finPossible?: boolean;
   /** « actif » seulement : le registre officiel a confirmé lui aussi le numéro donné. */
   registreConfirme?: boolean;
 }
@@ -118,6 +120,7 @@ type JugementRegistre = 'registre_actif' | 'registre_introuvable' | 'desactive' 
 interface Conclusion<J extends StatutIfuEnLigne> {
   statut: J;
   statutLu?: { texte: string; aVerifier: boolean };
+  finPossible?: boolean;
 }
 
 /**
@@ -136,9 +139,9 @@ function conclure<J extends StatutIfuEnLigne>(
   const texte = typeof statutRapporte === 'string' ? statutRapporte.trim().slice(0, 200) : '';
   const surPage = texte !== '' && figureSur(page, texte);
   const classe = texte === '' ? null : classerStatut(texte);
-  if (classe === 'fin_activite') return figureSur(fiche, texte) ? { statut: 'desactive', statutLu: { texte, aVerifier: false } } : { statut: 'non_disponible' };
-  const sansNom = (p: string) => (normaliserTexte(p) ?? '').split(normaliserTexte(nom) || '\n').join(' ');
-  if ([fiche, ...passages].some((p) => mentionneFinActivite(sansNom(p)))) return { statut: 'non_disponible' };
+  if (classe === 'fin_activite') return figureSur(fiche, texte) ? { statut: 'desactive', statutLu: { texte, aVerifier: false } } : { statut: 'non_disponible', finPossible: true };
+  const sansNom = (p: string) => nettoyer(p).split(nettoyer(nom) || '\n').join(' ');
+  if ([fiche, ...passages].some((p) => mentionneFinActivite(sansNom(p)))) return { statut: 'non_disponible', finPossible: true };
   return surPage ? { statut: trouvee, statutLu: { texte, aVerifier: classe === 'inconnu' } } : { statut: trouvee };
 }
 
@@ -180,7 +183,11 @@ async function jugerRegistre(
   const nom = r.denomination;
   // Point 35 (DT-067) : numéro exact et nom complet sur la même fiche.
   const fiche = ficheOfficielle(page, numero, nom);
-  return fiche === null ? null : conclure('registre_actif', r.statut, texte, fiche, lignes, nom);
+  if (fiche === null) {
+    const dite = typeof r.statut === 'string' && classerStatut(r.statut) === 'fin_activite';
+    return dite || lignes.some((l) => mentionneFinActivite(l)) ? { statut: 'non_disponible', finPossible: true } : null;
+  }
+  return conclure('registre_actif', r.statut, texte, fiche, lignes, nom);
 }
 
 export interface DependancesIfuEnLigne {
@@ -303,6 +310,7 @@ export function creerVerificateurIfuOfficiel(deps: DependancesIfuEnLigne = {}): 
 
       const resultat = <J extends StatutIfuEnLigne>(c: Conclusion<J>, url: string): ResultatEnLigne => ({
         statut: c.statut,
+        ...(c.finPossible ? { finPossible: true } : {}),
         ...(c.statutLu ? { statutSite: { ...c.statutLu, domaine: domaineDe(url) ?? '' } } : {}),
       });
 
@@ -330,7 +338,7 @@ export function creerVerificateurIfuOfficiel(deps: DependancesIfuEnLigne = {}): 
       const completer = async (fiscal: ResultatEnLigne): Promise<ResultatEnLigne> => {
         if (fiscal.statut !== 'actif' || !contexte.rccm || !contexte.denomination) return fiscal;
         const registre = await chercherAuRegistre(contexte.rccm, contexte.denomination);
-        if (registre.statut === 'desactive') return registre;
+        if (registre.statut === 'desactive' || registre.finPossible) return registre;
         return registre.statut === 'registre_actif' ? { ...fiscal, registreConfirme: true } : fiscal;
       };
 

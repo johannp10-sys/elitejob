@@ -178,6 +178,12 @@ test('37 : diplôme abandonné, interrompu, en cours, prévu ou non obtenu : jam
     ['Licence et désir de faire un Master', 'bac3'], ['Mon objectif est d’obtenir un Master 2', null], ['I would like to do a Master', null], ['Licence, projet Master 2', 'bac3'],
     ['Formation souhaitée : Master 2', null], ['Diplôme préparé : Master 2', null], ['Recherche une alternance pour un Master 2', null], ['Inscription au Master 2', null],
     ['Préinscrit en Master 2', null], ['Master 2 en prévision', null], ['Master 2 - en attente des résultats', null], ['Projet professionnel\nMaster 2 Finance', null],
+    ['BTS obtenu, Master 2 visé en 2026', 'bac2'], ['Master 2 souhaité en 2025', null], ['Master 2 en projet pour 2026', null], ['Master 2 en attente de réponse', null],
+    ['Master 2 à faire en 2026', null], ['Titulaire d’un BTS intéressé par un Master 2', 'bac2'], ['BTS obtenu futur Master 2', 'bac2'], ['BTS obtenu demande de Master 2', 'bac2'],
+    ['Titulaire d’un BTS en attente d’un Master 2', 'bac2'], ['Master 2, Finance, souhaité', null], ['Master 2 (Finance), visé', null],
+    ['Coordinateur de projet : Master 2', 'bac5'], ['Ingénieur projet : diplôme ingénieur de conception', 'bac5'], ['Master 2 gestion des projets d’école', 'bac5'],
+    ['Master 2\nCandidature', 'bac5'], ['OBJECTIF PROFESSIONNEL\nLicence en droit 2019', 'bac3'], ['Diplôme visé Bac+5', 'bac5'], ['Diplôme visé bac+5 par le Ministère', 'bac5'],
+    ['Développeur application BTS', 'bac2'], ['BTS développement application Licence', 'bac3'],
     ['Licence en droit et économie en cours', null], ['Master 2 en cours, BTS obtenu', 'bac2'], ['En cours : Master 2', null],
   ];
   const faux: string[] = [];
