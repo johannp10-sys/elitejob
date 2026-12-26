@@ -39,14 +39,23 @@ const SUJET = '(?:informations?|donnees?|reponses?|conseils?|questions?|elements
 const CHIFFRE = '(?:\\d+|un|une|deux|trois|quatre|cinq|six|premier|premiere|deuxieme|troisieme)';
 const ANNONCE = `(?:(?:${SUJET}|titre) )?(?:(?:n|no|numero) )?(?:${CHIFFRE} )?`;
 const ABSENT =
-  '(?:a (?:venir|completer|definir|preciser|determiner|fournir|remplir|renseigner)|(?:non|pas|in)(?: encore)? ?(?:disponibles?|fournie?s?|renseignee?s?|precisee?s?|definie?s?|applicables?|communiquee?s?|trouvee?s?)|indisponibles?|insuffisante?s?|manquante?s?|en attente|en cours(?: de redaction)?|vides?)';
+  '(?:a (?:venir|completer|definir|preciser|determiner|fournir|remplir|renseigner)|(?:non|pas|in)(?: encore)? ?(?:disponibles?|fournie?s?|renseignee?s?|precisee?s?|definie?s?|applicables?|communiquee?s?|trouvee?s?)|indisponibles?|insuffisante?s?|manquante?s?|en attente|en cours(?: de [a-z]+)?|vides?)';
+const PLUS_TARD = '(?: (?:ulterieurement|plus tard|bientot|prochainement|pour (?:le moment|l instant|ce poste)))?';
 const SANS_CONTENU = [
-  `${ANNONCE}(?:(?:est|sont|sera|seront) )?${ABSENT}(?: (?:ulterieurement|plus tard|bientot|prochainement|pour (?:le moment|l instant|ce poste)))?`,
+  `(?:les |l |des |cette |ce )?${ANNONCE}(?:(?:n |ne )?(?:est|sont|sera|seront) )?${ABSENT}${PLUS_TARD}`,
+  `(?:les |l |aucune? )?${SUJET} (?:(?:n |ne )?(?:est|sont|sera|seront) )?(?:(?:non |pas |in)disponibles?|insuffisante?s?)(?: pour .*)?`,
+  `(?:aucune? ${SUJET} n est|(?:les |la |le )?${SUJET} (?:sera|seront)) disponibles?${PLUS_TARD}(?: pour .*)?`,
   `(?:conseil|question|element|point|exemple)s? (?:(?:n|no|numero) )?${CHIFFRE}`,
-  `(?:il n y a |je n ai )?(?:pas d|pas de|aucune?|sans) (?:autres? )?${SUJET}(?: (?:particuli(?:er|ere)s?|specifiques?|supplementaires?|disponibles?|a (?:donner|fournir|signaler|ajouter)|fournie?s?|pertinente?s?|trouvee?s?|pour (?:ce poste|le moment|l instant)|sur ce poste))*`,
-  '(?:sans|hors) (?:objet|contenu|sujet|reponse)|rien (?:a (?:signaler|ajouter|dire|preciser|preparer)|de (?:particulier|special))(?: .{0,30})?',
+  `(?:il n y a |je n ai )?(?:pas d|pas de|aucune?|sans) (?:autres? )?${SUJET}(?: (?:particuli(?:er|ere)s?|specifiques?|supplementaires?|disponibles?|a (?:donner|fournir|signaler|ajouter|proposer)|fournie?s?|pertinente?s?|trouvee?s?))*(?: (?:pour|sur) (?:ce|cette|le moment|l instant)(?: [a-z]+)?)?`,
+  '(?:sans|hors) (?:objet|contenu|sujet|reponse)',
+  '(?:il n y a )?rien (?:a (?:signaler|ajouter|dire|preciser|preparer)|de (?:particulier|special))(?: (?:de plus|a (?:signaler|ajouter|dire|preciser|preparer)|pour (?:ce poste|le moment|l instant)))?',
   '(?:voir|cf|idem|comme|meme chose)(?: que)? (?:ci dessus|ci dessous|plus haut|precedemment|precedente?|le precedent)',
-  '(?:desolee? )?(?:je|nous) (?:ne|n) (?:sais|savons|peux|pouvons|suis|dispose|disposons|connais|ai|avons) (?:pas|aucune?)(?: .*)?|(?:desolee?|en tant qu (?:ia|intelligence artificielle|assistant|modele))(?: .*)?',
+  '(?:(?:je suis |nous sommes )?desolee?s? )?(?:je|nous) (?:ne|n) (?:sais|savons|peux|pouvons|connais) pas(?: (?:vous )?(?:aider|repondre|donner|fournir|generer|proposer)(?: .*)?)?',
+  '(?:(?:je suis |nous sommes )?desolee?s? )?(?:je|nous) (?:ne|n) (?:dispose|disposons|ai|avons) pas (?:assez|suffisamment|d information|de donnee|des information|les information).*',
+  '(?:je suis |nous sommes )?desolee?s?',
+  'en tant qu (?:ia|intelligence artificielle|assistant virtuel|assistant ia|modele de langage)(?: .*)?|en tant que modele de langage(?: .*)?',
+  'impossible de (?:generer|donner|fournir|proposer|repondre)(?: .*)?|(?:veuillez |merci de )?re ?essaye[rz](?: .*)?',
+  'to be (?:completed|defined|determined|confirmed)|no (?:data|information|advice)(?: available)?|not available',
 ].map((m) => new RegExp(`^(?:${m})$`));
 
 /** Le texte ne dit rien ; un simple titre devant (« Conseil n° 1 : à définir ») n'y change rien. */

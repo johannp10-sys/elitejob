@@ -762,6 +762,15 @@ test('DT-067 : impôts : numéro et nom de deux fiches, numéro ou nom plus long
     '<p>IFU : 00012345X</p><p>Raison sociale : Autre Société</p><p>Sigle : Bits Genius</p>',
     '<table><tr><th>IFU</th><th>Raison sociale</th><th>Gérant</th></tr><tr><td>00012345X</td><td>Autre Société</td><td>Bits Genius</td></tr></table>',
     '<table><tr><td>Autre</td><td>00012345X</td><td>Bits Genius</td></tr></table>',
+    // Relecture du code : autre nom sans forme juridique à côté du numéro, nom qui finit par un mot de rubrique, page qui répète la recherche.
+    '<p>Sahel Trading</p><p>00012345X</p><p>Bits Genius</p>', '<ul><li><b>Bits Genius</b></li><li>00012345X</li><li>Sahel</li></ul>',
+    '<div><p>Bits Genius</p><p>IFU: en cours</p></div><div><p>00012345X</p><p>Sahel</p></div>', '<header><p>Bits Genius</p></header><main><p>IFU : 00012345X</p><p>Sahel Trading</p></main>',
+    '<p>Raison sociale : Bits Genius Date Palmier</p><p>IFU : 00012345X</p>', '<p>Raison sociale : Bits Genius Etat Major Services</p><p>IFU : 00012345X</p>',
+    '<table><tr><td>IFU</td><td>00012345X</td></tr><tr><td>Raison sociale</td><td>Bits Genius<br>Distribution</td></tr></table>',
+    '<p>Raison sociale : Sahel</p><p>IFU : 00099999B</p><p>Société mère IFU 00012345X : Bits Genius</p>',
+    '{"query":{"ifu":"00012345X","nom":"Bits Genius"},"results":[]}', '{"recherche":"00012345X","raisonSociale":"Bits Genius","found":false,"message":"introuvable"}',
+    '{"a":{"ifu":"00012345X","raisonSociale":"Bits Genius"},"b":{"ifu":"00012345X","libelle":"Sahel"}}', '<p>Résultat de la recherche : Bits Genius 00012345X</p><p>Aucun contribuable trouvé</p>',
+    ...['00012345X 12', '00012345X.B', '00012345X B'].map((n) => `<p>Raison sociale : Bits Genius</p><p>IFU : ${n}</p>`),
     '<p>IFU de la maison mère : 00012345X</p><p>Raison sociale : Bits Genius</p>',
     '<p>IFU : 00012345X</p><p>Raison sociale : Bits Genius & Fils</p>',
     '{"recherche":"00012345X","raison_sociale":"Bits Genius","ifu":"99999999Z"}', '{"ifu":"00012345X","gerant":"Bits Genius"}',
@@ -780,6 +789,8 @@ test('DT-067 : impôts : bonne fiche, dans les présentations courantes : certif
     '{"data":[{"IFU":"00012345X","REGIME":"R","RAISON_SOCIALE":"BITS GENIUS","VILLE":"Ouagadougou"}]}',
     '<h3>Bits Genius</h3><p>IFU : 00012345X</p><p>Commerce général</p>',
     '<table><thead><tr><th>IFU</th><th>Raison sociale</th><th></th></tr></thead><tbody><tr><td>00012345X</td><td>BITS GENIUS</td><td><a>Voir</a></td></tr></tbody></table>',
+    '<p>Raison sociale : BITS GENIUS SARL U</p><p>IFU : 00012345X</p>', '<p>Le numéro IFU 00012345X est attribué à BITS GENIUS SARL.</p>',
+    '{"companyName":"Bits Genius","idu":"00012345X"}',
     '<nav><a>Accueil</a></nav><h1>Direction générale des impôts</h1><h2>Résultat</h2><p>IFU : 00012345X<br>Nom / Raison sociale : Bits Genius<br>Adresse : Ouaga</p>',
   ]) assert.equal((await verifierBf({ ...FICHE, statut: null }, page)).statut, 'actif', page.slice(0, 160));
 });

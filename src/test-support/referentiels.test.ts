@@ -166,6 +166,18 @@ test('37 : diplôme abandonné, interrompu, en cours, prévu ou non obtenu : jam
     ['Titulaire d’un Master 2, je souhaite évoluer', 'bac5'], ['Titulaire d’un Master 2 souhaite un poste', 'bac5'], ['Projet tutoré, BTS', 'bac2'],
     ['Je vise un poste de DAF après mon Master 2', 'bac5'], ['Diplômé d’un Master, candidature spontanée', 'bac5'], ['Master 2 visé par le ministère', 'bac5'],
     ['Master 2, chef de projet, objectif atteint', 'bac5'], ['PROJETS\nMaster 2 Finance', 'bac5'], ['Licence obtenue avec un projet de recherche', 'bac3'],
+    // Relecture SQL : titres de rubrique, diplôme déjà obtenu, « visé » par l'État, élisions.
+    ['Master 2 Finance\nOBJECTIF\nTrouver un poste de DAF', 'bac5'], ['Licence en droit 2019\nObjectif :\nEvoluer', 'bac3'], ['BTS\nOBJECTIF\nMaster 2', 'bac2'],
+    ['Master 2, stage en vue', 'bac5'], ['Licence, poste de DG en vue', 'bac3'], ['Admission au BEPC en 2010', 'bepc'], ['Admission au baccalauréat 2012', 'bac'],
+    ['Dossier : Licence obtenue en 2019', 'bac3'], ['Diplôme visé : Master 2 obtenu en 2020', 'bac5'], ['Licence professionnelle, diplôme visé', 'bac3'],
+    ['Je souhaite mettre à profit mon Master 2', 'bac5'], ['J’aimerais valoriser mon Master 2', 'bac5'], ['Je souhaite, fort de mon Master 2, intégrer votre équipe', 'bac5'],
+    ['Je souhaite valoriser mon BTS', 'bac2'], ['Projet de thèse de doctorat soutenu en 2020', 'doctorat'], ['Projet professionnel de Licence validé', 'bac3'],
+    ['Projet d’obtenir un Master 2', null], ['J’ai pour projet d’obtenir un Master 2', null], ['Projet d’un Master 2', null], ['Projet d’études : Master 2', null],
+    ['Licence, projet d’obtenir un Master', 'bac3'], ['Je veux faire un Master 2', null], ['J’ambitionne un Master 2', null], ['Désireux d’obtenir un Master', null],
+    ['Intéressé par un Master 2', null], ['Je prévois de faire un Master 2', null], ['Titulaire d’une Licence, je compte préparer un Master', 'bac3'],
+    ['Licence et désir de faire un Master', 'bac3'], ['Mon objectif est d’obtenir un Master 2', null], ['I would like to do a Master', null], ['Licence, projet Master 2', 'bac3'],
+    ['Formation souhaitée : Master 2', null], ['Diplôme préparé : Master 2', null], ['Recherche une alternance pour un Master 2', null], ['Inscription au Master 2', null],
+    ['Préinscrit en Master 2', null], ['Master 2 en prévision', null], ['Master 2 - en attente des résultats', null], ['Projet professionnel\nMaster 2 Finance', null],
     ['Licence en droit et économie en cours', null], ['Master 2 en cours, BTS obtenu', 'bac2'], ['En cours : Master 2', null],
   ];
   const faux: string[] = [];
