@@ -16,6 +16,7 @@ import { domaineDe, rechercheWebParDefaut, surDomaine, type SourceRechercheWeb }
 import { normaliserTexte } from '../../../shared/normalisation';
 import type { PaysCode } from '../../../shared/types';
 import { champIdu, champRccm, formulaireDeVerification, NUMERO_INCONNU, requeteurParDefaut, soumettreNumero, type Requeteur } from './formulaire';
+import { ficheOfficielle, nomSimplifie } from './fiche-officielle';
 import { classerStatut, mentionneFinActivite } from './statut-affiche';
 import { texteBrut } from '../../sourcing/agent-24-sourcing/flux';
 
@@ -85,15 +86,9 @@ export const verificateurIfuNonBranche: VerificateurIfuEnLigne = {
   },
 };
 
-const MOTS_FORME = /\b(sarl|sa|sas|sasu|suarl|snc|scs|gie|ets|etablissements?|societe|ste|groupe|cie|compagnie|et)\b/g;
-
-/** Dénomination sans ponctuation, accents ni forme juridique. */
-const simplifier = (t: string | undefined) =>
-  (normaliserTexte((t ?? '').replace(/[.,'’&()-]/g, ' ')) ?? '').replace(MOTS_FORME, ' ').replace(/\s+/g, ' ').trim();
-
 export function denominationsConcordent(a: string | undefined, b: string | undefined): boolean {
-  const x = simplifier(a);
-  const y = simplifier(b);
+  const x = nomSimplifie(a);
+  const y = nomSimplifie(b);
   return x !== '' && x === y;
 }
 
@@ -134,15 +129,16 @@ function conclure<J extends StatutIfuEnLigne>(
   trouvee: J,
   statutRapporte: unknown,
   page: string,
+  fiche: string,
   passages: string[],
   nom: string
 ): Conclusion<J | 'desactive' | 'non_disponible'> {
   const texte = typeof statutRapporte === 'string' ? statutRapporte.trim().slice(0, 200) : '';
   const surPage = texte !== '' && figureSur(page, texte);
   const classe = texte === '' ? null : classerStatut(texte);
-  if (classe === 'fin_activite') return surPage ? { statut: 'desactive', statutLu: { texte, aVerifier: false } } : { statut: 'non_disponible' };
+  if (classe === 'fin_activite') return figureSur(fiche, texte) ? { statut: 'desactive', statutLu: { texte, aVerifier: false } } : { statut: 'non_disponible' };
   const sansNom = (p: string) => (normaliserTexte(p) ?? '').split(normaliserTexte(nom) || '\n').join(' ');
-  if (passages.some((p) => mentionneFinActivite(sansNom(p)))) return { statut: 'non_disponible' };
+  if ([fiche, ...passages].some((p) => mentionneFinActivite(sansNom(p)))) return { statut: 'non_disponible' };
   return surPage ? { statut: trouvee, statutLu: { texte, aVerifier: classe === 'inconnu' } } : { statut: trouvee };
 }
 
@@ -182,8 +178,9 @@ async function jugerRegistre(
   if (lignes.length === 0) return null;
   if (!denominationsConcordent(r.denomination, denomination)) return { statut: 'registre_introuvable' };
   const nom = r.denomination;
-  if (!lignes.some((l) => figureSur(l, nom))) return null;
-  return conclure('registre_actif', r.statut, texte, lignes, nom);
+  // Point 35 (DT-067) : numéro exact et nom complet sur la même fiche.
+  const fiche = ficheOfficielle(page, numero, nom);
+  return fiche === null ? null : conclure('registre_actif', r.statut, texte, fiche, lignes, nom);
 }
 
 export interface DependancesIfuEnLigne {
@@ -202,7 +199,7 @@ export function estNumeroIdu(numero: string): boolean {
 }
 
 function contientLeNom(url: string, denomination: string | undefined): boolean {
-  const nom = simplifier(denomination);
+  const nom = nomSimplifie(denomination);
   if (nom === '') return true;
   try {
     return figureSur(decodeURIComponent(url.replace(/\+/g, ' ')), nom);
@@ -277,10 +274,10 @@ async function juger(page: string, ifu: string, contexte: ContexteIfu, routeur: 
   if (typeof r.numeroAffiche !== 'string' || alnum(r.numeroAffiche) !== numero) return null;
   const nomAffiche = typeof r.denomination === 'string' ? r.denomination.trim() : '';
   if (contexte.denomination && nomAffiche && !denominationsConcordent(nomAffiche, contexte.denomination)) return { statut: 'non_confirme' };
-  // Point 35 : le nom de l'entreprise doit être lu sur la page (près du numéro quand il est très court).
-  if (!contexte.denomination || !figureSur(texte, nomAffiche)) return null;
-  if (numero.length < 5 && !passages.some((p) => figureSur(p, nomAffiche))) return null;
-  return conclure('actif', r.statut, texte, passages, nomAffiche);
+  // Point 35 (DT-067) : numéro exact et nom complet sur la même fiche.
+  if (!contexte.denomination) return null;
+  const fiche = ficheOfficielle(page, numero, nomAffiche);
+  return fiche === null ? null : conclure('actif', r.statut, texte, fiche, passages, nomAffiche);
 }
 
 export function creerVerificateurIfuOfficiel(deps: DependancesIfuEnLigne = {}): VerificateurIfuEnLigne {
