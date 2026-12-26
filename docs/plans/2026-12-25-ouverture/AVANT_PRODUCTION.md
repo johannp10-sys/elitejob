@@ -61,9 +61,9 @@
 **Contre-audit ChatGPT Astra (25/12/2026)**
 
 - [x] 34. Bloquant : double paiement de la certification d'entreprise — Claude (corrigé et testé, DT-064 ; en service seulement après l'envoi des migrations 45 et 46)
-- [x] 35. Bloquant : entreprise certifiée sans preuve de l'IFU — Claude (corrigé et testé, DT-064 ; en service seulement après l'envoi des migrations 45 et 46)
+- [x] 35. Bloquant : entreprise certifiée sans preuve de l'IFU — Claude (corrigé et testé, DT-064 puis DT-067 ; en service seulement après l'envoi des migrations 45 et 46)
 - [x] 36. Identité du recruteur validée après un changement de nom — Claude (corrigé et testé, DT-064 ; en service seulement après l'envoi des migrations 45 et 46)
-- [x] 37. Diplômes abandonnés ou en cours comptés comme obtenus — Claude (corrigé et testé, DT-064 ; en service seulement après l'envoi des migrations 45 et 46)
+- [x] 37. Diplômes abandonnés ou en cours comptés comme obtenus — Claude (corrigé et testé, DT-064 puis DT-067 ; en service seulement après l'envoi des migrations 45 et 46)
 
 **Certification des entreprises (25/12/2026, DT-065)**
 

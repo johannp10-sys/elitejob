@@ -45,7 +45,10 @@ Go du fondateur le 25/12/2026 à 20 h 12 UTC. Branche `claude/project-thread-dzl
 | 32 | Relectures et contrôles des lignes 29 à 31 | **Fait le 25/12/2026** : 747 tests verts, 48 migrations rejouées sur PostgreSQL 16 avec retour arrière, écrans vus à 390 et 1280 px ; relectures SQL, TypeScript et code : 13 constats corrigés (dont une radiation écrite « Radiée - 12/03/2024 » et un registre qui rattrapait une radiation affichée par les impôts) | |
 | 33 | Pull request des lignes 29 à 32 | Fusionnée le 26/12/2026, décision du fondateur (« Fusionner seulement » : migrations non envoyées) | [PR 13](https://github.com/johannp10-sys/elitejob/pull/13) |
 | 34 | Contre-audit du 26/12/2026 (version `39ca6adb`) : points 35, 37 et 26a partiels | Cas rejoués et confirmés le 26/12/2026 ; 747 tests sur 747 deux fois ; migrations 45 à 48 absentes de la base (vérifié) | `docs/plans/2026-12-26-contre-audit/` |
-| 35 | Plan d'exécution et plan de contrôle de ces corrections | Écrits le 26/12/2026, **« go » du fondateur attendu** ; aucun code modifié | même dossier |
+| 35 | Plan d'exécution et plan de contrôle de ces corrections | Écrits le 26/12/2026, **« go » du fondateur le 26/12/2026 à 09:20 UTC** | même dossier |
+| 36 | Corrections 35, 37 et 26a (DT-067) | **Codées le 26/12/2026** : tests écrits d'abord et vus en échec ; numéro exact et nom complet sur la même fiche officielle ; diplômes en projet non comptés ; conseils creux refusés | `fiche-officielle.ts`, migration 46, agent 26a |
+| 37 | Contrôles C1 à C19 de ces corrections | Relectures TypeScript, SQL et deux relectures du code : une cinquantaine de cas ratés trouvés en plus, corrigés, presque tous avec un test ; 48 migrations rejouées sur PostgreSQL 16 avec retour arrière. Résultat de la suite complète : dans la demande de fusion | |
+| 38 | Fusion, puis envoi des migrations 45 à 48 avec le code | **Accord du fondateur attendu**, chacun séparément | |
 
 ## Sites officiels (recherche du 25/12/2026)
 

@@ -184,6 +184,10 @@ test('37 : diplôme abandonné, interrompu, en cours, prévu ou non obtenu : jam
     ['Coordinateur de projet : Master 2', 'bac5'], ['Ingénieur projet : diplôme ingénieur de conception', 'bac5'], ['Master 2 gestion des projets d’école', 'bac5'],
     ['Master 2\nCandidature', 'bac5'], ['OBJECTIF PROFESSIONNEL\nLicence en droit 2019', 'bac3'], ['Diplôme visé Bac+5', 'bac5'], ['Diplôme visé bac+5 par le Ministère', 'bac5'],
     ['Développeur application BTS', 'bac2'], ['BTS développement application Licence', 'bac3'],
+    ['Admission en Master 2 obtenue', null], ['Inscription en Master 2 validée', null], ['Candidature au Master 2 validée', null], ['Projet de Master 2 après une Licence obtenue', 'bac3'],
+    ['Je souhaite faire un Master 2 après mon BTS obtenu', 'bac2'], ['BTS obtenu avec une admission en Master 2', 'bac2'], ['BTS obtenu avec inscription en Master 2', 'bac2'],
+    ['BTS obtenu dans l’attente d’un Master 2', 'bac2'], ['Licence obtenue en 2019 demande admission Master 2', 'bac3'], ['Diplômes visés : Licence et Master 2', null],
+    ['Objectifs : Licence, Master 2', null], ['Licence obtenue, prochaine étape : Master 2', 'bac3'], ['Objectif : Master 2\nLicence en droit', 'bac3'], ['Objectif : devenir DAF, Master 2', 'bac5'],
     ['Licence en droit et économie en cours', null], ['Master 2 en cours, BTS obtenu', 'bac2'], ['En cours : Master 2', null],
   ];
   const faux: string[] = [];

@@ -16,7 +16,7 @@ import { domaineDe, rechercheWebParDefaut, surDomaine, type SourceRechercheWeb }
 import { normaliserTexte } from '../../../shared/normalisation';
 import type { PaysCode } from '../../../shared/types';
 import { champIdu, champRccm, formulaireDeVerification, NUMERO_INCONNU, requeteurParDefaut, soumettreNumero, type Requeteur } from './formulaire';
-import { ficheOfficielle, nettoyer, nomSimplifie } from './fiche-officielle';
+import { ficheOfficielle, nettoyer, nomSimplifie, type FicheLue } from './fiche-officielle';
 import { classerStatut, mentionneFinActivite } from './statut-affiche';
 import { texteBrut } from '../../sourcing/agent-24-sourcing/flux';
 
@@ -89,8 +89,9 @@ export const verificateurIfuNonBranche: VerificateurIfuEnLigne = {
 };
 
 export function denominationsConcordent(a: string | undefined, b: string | undefined): boolean {
-  const x = nomSimplifie(a);
-  const y = nomSimplifie(b);
+  // Sans espaces : « A.B. Conseil » et « A B Conseil » sont le même nom.
+  const x = nomSimplifie(a).replace(/ /g, '');
+  const y = nomSimplifie(b).replace(/ /g, '');
   return x !== '' && x === y;
 }
 
@@ -132,17 +133,27 @@ function conclure<J extends StatutIfuEnLigne>(
   trouvee: J,
   statutRapporte: unknown,
   page: string,
-  fiche: string,
+  fiche: FicheLue,
   passages: string[],
   nom: string
 ): Conclusion<J | 'desactive' | 'non_disponible'> {
   const texte = typeof statutRapporte === 'string' ? statutRapporte.trim().slice(0, 200) : '';
   const surPage = texte !== '' && figureSur(page, texte);
   const classe = texte === '' ? null : classerStatut(texte);
-  if (classe === 'fin_activite') return figureSur(fiche, texte) ? { statut: 'desactive', statutLu: { texte, aVerifier: false } } : { statut: 'non_disponible', finPossible: true };
-  const sansNom = (p: string) => nettoyer(p).split(nettoyer(nom) || '\n').join(' ');
-  if ([fiche, ...passages].some((p) => mentionneFinActivite(sansNom(p)))) return { statut: 'non_disponible', finPossible: true };
+  if (classe === 'fin_activite') return figureSur(fiche.texte, texte) ? { statut: 'desactive', statutLu: { texte, aVerifier: false } } : { statut: 'non_disponible', finPossible: true };
+  // Fiche sur une ligne : les lignes voisines sont celles d'autres entreprises.
+  if (parleDeFin([fiche.texte, ...(fiche.surUneLigne ? [] : passages)], nom)) return { statut: 'non_disponible', finPossible: true };
   return surPage ? { statut: trouvee, statutLu: { texte, aVerifier: classe === 'inconnu' } } : { statut: trouvee };
+}
+
+/** Une fin d'activité est écrite, ailleurs que dans le nom de l'entreprise. */
+const parleDeFin = (textes: string[], nom: string) =>
+  textes.some((t) => mentionneFinActivite(nettoyer(t).split(nettoyer(nom) || '\n').join(' ')));
+
+/** Fiche non reconnue : on cherche ailleurs, sauf si l'IA ou la page parle d'une fin d'activité. */
+function sansFiche(statutRapporte: unknown, passages: string[], nom: string): Conclusion<'non_disponible'> | null {
+  const dite = typeof statutRapporte === 'string' && classerStatut(statutRapporte) === 'fin_activite';
+  return dite || parleDeFin(passages, nom) ? { statut: 'non_disponible', finPossible: true } : null;
 }
 
 async function jugerRegistre(
@@ -183,10 +194,7 @@ async function jugerRegistre(
   const nom = r.denomination;
   // Point 35 (DT-067) : numéro exact et nom complet sur la même fiche.
   const fiche = ficheOfficielle(page, numero, nom);
-  if (fiche === null) {
-    const dite = typeof r.statut === 'string' && classerStatut(r.statut) === 'fin_activite';
-    return dite || lignes.some((l) => mentionneFinActivite(l)) ? { statut: 'non_disponible', finPossible: true } : null;
-  }
+  if (fiche === null) return sansFiche(r.statut, lignes, nom);
   return conclure('registre_actif', r.statut, texte, fiche, lignes, nom);
 }
 
@@ -284,7 +292,8 @@ async function juger(page: string, ifu: string, contexte: ContexteIfu, routeur: 
   // Point 35 (DT-067) : numéro exact et nom complet sur la même fiche.
   if (!contexte.denomination) return null;
   const fiche = ficheOfficielle(page, numero, nomAffiche);
-  return fiche === null ? null : conclure('actif', r.statut, texte, fiche, passages, nomAffiche);
+  if (fiche === null) return sansFiche(r.statut, passages, nomAffiche);
+  return conclure('actif', r.statut, texte, fiche, passages, nomAffiche);
 }
 
 export function creerVerificateurIfuOfficiel(deps: DependancesIfuEnLigne = {}): VerificateurIfuEnLigne {

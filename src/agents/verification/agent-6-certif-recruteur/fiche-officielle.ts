@@ -31,13 +31,16 @@ const MOTS_NEUTRES = new Set([
 const neutre = (t: string): boolean => mots(t).every((m) => MOTS_NEUTRES.has(m) || /^\d+$/.test(m));
 const aUneForme = (t: string): boolean => mots(t).some((m) => FORMES.has(m) && m !== 'et');
 
+/** Mots de statut qui finissent aussi des noms (« Bits Genius Fermeture ») : dans le doute, en attente. */
+const AUSSI_DES_NOMS = new Set(['ferme', 'fermeture', 'liquide', 'arret', 'fin']);
+
 /** Ce qui peut suivre un nom complet : rien, un statut, une rubrique de la fiche ou un numéro. */
 function suiteAdmise(suite: string[]): boolean {
   const [m, m2] = suite;
   if (m === undefined || /^\d{5,}[a-z]?$/.test(m)) return true;
   // « Bits Genius Date Palmier », « Bits Genius Actif Conseil » : un nom plus long, pas une rubrique.
   if (!suite.slice(1, 4).every((x) => x.length === 1 || neutre(x) || /\d/.test(x))) return false;
-  if (MOTS_STATUT.has(m)) return true;
+  if (MOTS_STATUT.has(m)) return !AUSSI_DES_NOMS.has(m);
   if (m === 'en') return ['regle', 'activite', 'sommeil', 'liquidation', 'cessation'].includes(m2);
   return ['regime', 'statut', 'etat', 'date', 'suspendu', 'suspendue'].includes(m);
 }
@@ -87,17 +90,17 @@ const NUMERO_D_AUTRUI = new RegExp(
 
 type Rubrique = 'nom' | 'nom_possible' | 'numero' | 'autre';
 
-const NOM_FORT = '(?:raison sociale|denomination(?: sociale)?(?! commerciale))';
+const NOM_FORT = '(?:raison sociale|denomination(?: sociale)?(?! commerciale))(?: (?:du|de la|de l) (?:contribuable|entreprise|societe))?';
 const OU = '(?: ?(?:ou|et|/) ?(?:la )?)';
-const NOM = String.raw`(?:nom(?: ?(?:,|et|/) ?prenoms?)?(?:${OU}| ))?${NOM_FORT}(?:${OU}(?:${NOM_FORT}|nom\b(?! commercial)))*|nom (?:de |du )?(?:l )?(?:entreprise|societe|contribuable)`;
-const IDENTIFIANT = String.raw`(?:(?:numero|num|code|n ?[°o]?) ?(?:de |d )?)?\b(?:ifu|nif|ninea|ncc|rccm|idu)`;
+const NOM = String.raw`(?:nom(?: ?(?:,|et|/) ?prenoms?)?(?:${OU}| ))?${NOM_FORT}(?:${OU}(?:${NOM_FORT}|nom\b(?! commercial)))*|nom (?:de |du )?(?:l |la )?(?:entreprise|societe|contribuable)`;
+const IDENTIFIANT = String.raw`(?:(?:numero|num|code|n ?[°o]?) ?(?:de |d )?)?\b(?:ifu|nif|ninea|ncc|rccm|idu|compte contribuable)`;
 const AUTRE = String.raw`nom commercial|denomination commerciale|sigle|enseigne|gerante?|dirigeante?|representant(?: legal)?|promoteur|adresse|ville|commune|telephone|tel|email|activite(?: principale)?|secteur|forme(?: juridique)?|regime|statut|etat|capital|date(?: d| de)?(?: [a-z]+)?|centre(?: des impots)?|pays`;
 const NOM_POSSIBLE = 'nom|entreprise|societe|contribuable|libelle|designation|(?:company |business |legal )?name|company';
 // « Raison sociale » et « IFU » se reconnaissent sans deux-points ; les autres rubriques, avec.
 const RUBRIQUE = new RegExp(String.raw`\b(${NOM})\b\s*[:=]?|(${IDENTIFIANT})\b\s*[:=]?|\b(${AUTRE})\s*:|\b(${NOM_POSSIBLE})\s*:`, 'g');
 const entier = (motif: string) => new RegExp(String.raw`^(?:${motif})\s*:?$`);
 /** Titre d'une colonne ou d'une donnée qui porte le numéro de l'entreprise. */
-const NUMERO_PRECIS = /\b(?:ifu|nif|ninea|ncc|rccm|idu)\b/;
+const NUMERO_PRECIS = /\b(?:ifu|nif|ninea|ncc|rccm|idu|compte contribuable)\b/;
 const NUMERO_GENERAL = /^(?:numero|num|n ?°|identifiant|matricule)(?: (?:d |de |du |l )*(?:immatriculation|contribuable|entreprise|identification|fiscale?|unique))*$|^immatriculation$/;
 const [NOM_SEUL, NUMERO_SEUL, AUTRE_SEUL, NOM_POSSIBLE_SEUL] = [NOM, `${IDENTIFIANT}(?: ?(?:/|ou|et) ?${IDENTIFIANT})*`, AUTRE, NOM_POSSIBLE].map(entier);
 
@@ -166,7 +169,7 @@ function decouper(page: string): { cases: Case[]; colonnes: Map<number, number> 
       if (cache.niveau === 0) cache = null;
       continue;
     }
-    if (!fermante && !SANS_FIN.has(nom) && /\shidden(?=[\s=>/])(?!\s*=\s*["']?false)|display\s*:\s*none/i.test(morceau.replace(/aria-hidden/gi, ''))) {
+    if (!fermante && !SANS_FIN.has(nom) && /\shidden(?=[\s=>/])(?!\s*=\s*["']?false)|display\s*:\s*none|class\s*=\s*["'](?:[^"']*\s)?(?:hidden|hide|d-none|invisible|sr-only|visually-hidden)(?=[\s"'])/i.test(morceau.replace(/aria-hidden/gi, ''))) {
       cache = { nom, niveau: 1 };
       continue;
     }
@@ -310,14 +313,14 @@ const texteDe = (c: { etiquette: string; texte: string }[]) => c.map((x) => (x.e
 /** La fiche ne va pas au-delà : un menu ou un lien plus loin ne dit rien de l'entreprise. */
 const ETENDUE = 400;
 
-function examiner(champs: Champ[], i: number, numero: RegExp, memeSorte: RegExp | null, titrees: Titrees, nom: string): { avis: Avis; fiche: string } {
+function examiner(champs: Champ[], i: number, numero: RegExp, memeSorte: RegExp | null, titrees: Titrees, nom: string): { avis: Avis; fiche: FicheLue } {
   const ici = champs[i];
   const ligne = ici.case.ligne;
   const surLigne = ligne === null ? [] : champs.filter((c) => c.case.ligne === ligne);
   const autreNumero = (c: Champ) => porteUnAutreNumero(c, numero, memeSorte);
   if (ligne !== null && titrees.has(ligne)) {
     const lisible = titrees.get(ligne) !== null && numeroASaPlace(surLigne, numero) && !surLigne.some(autreNumero);
-    return { avis: lisible ? avisDesRubriques(surLigne, nom, numero) : 'incertain', fiche: texteDe(surLigne) };
+    return { avis: lisible ? avisDesRubriques(surLigne, nom, numero) : 'incertain', fiche: { texte: texteDe(surLigne), surUneLigne: true } };
   }
   const [avantIci, ...finIci] = ici.texte.split(numero);
   const apresIci = finIci.join(' ');
@@ -343,11 +346,11 @@ function examiner(champs: Champ[], i: number, numero: RegExp, memeSorte: RegExp 
     let taille = 0;
     return c.filter((x) => (taille += x.texte.length + x.etiquette.length) <= ETENDUE);
   };
-  const fiche = texteDe([...proches(avant).reverse(), ici, ...proches(apres)]);
+  const fiche: FicheLue = { texte: texteDe([...proches(avant).reverse(), ici, ...proches(apres)]), surUneLigne: parLigne };
   // « IFU de la maison mère : … » : le numéro d'une autre entreprise.
   const precedente = i > 0 && !/\d/.test(champs[i - 1].case.texte) && IDENTIFIANT_LU.test(champs[i - 1].case.texte) ? champs[i - 1].case.texte : '';
   const annonce = `${precedente.slice(-80)} ${ici.case.texte.split(numero)[0].slice(-80)}`;
-  if (autreNumero(ici) || NUMERO_D_AUTRUI.test(annonce) || RIEN_TROUVE.test(fiche)) return { avis: 'incertain', fiche };
+  if (autreNumero(ici) || NUMERO_D_AUTRUI.test(annonce) || RIEN_TROUVE.test(fiche.texte)) return { avis: 'incertain', fiche };
 
   const annonces = avisDesRubriques([...avant, ici, ...apres], nom, numero);
   if (annonces === 'confirme' && [...avant, ...apres].some((c) => c.rubrique?.startsWith('nom') && coupe(champs, champs.indexOf(c)))) {
@@ -391,22 +394,53 @@ function coupe(champs: Champ[], i: number): boolean {
 }
 
 const RECHERCHE = /quer|recherch|request|requete|param|criter|input|search/i;
+/** Ce que la réponse répète de la recherche n'est pas une fiche ; ses résultats, si. */
+const estRecherche = (cle: string) => RECHERCHE.test(cle) && !/resul/i.test(cle);
 
-/** Objets d'une réponse de données, avec leurs valeurs simples. */
-function objets(v: unknown): Record<string, unknown>[] {
-  if (Array.isArray(v)) return v.flatMap(objets);
-  if (v === null || typeof v !== 'object') return [];
-  // Ce que la réponse répète de la recherche n'est pas une fiche.
-  return [v as Record<string, unknown>, ...Object.entries(v).flatMap(([cle, x]) => (RECHERCHE.test(cle) ? [] : objets(x)))];
+type AvisLu = { avis: Avis; fiche: FicheLue };
+
+/** Fiche reconnue : son texte, et si elle tient sur une ligne (les lignes voisines sont d'autres entreprises). */
+export interface FicheLue {
+  texte: string;
+  surUneLigne: boolean;
 }
 
-function donnees(page: string): Record<string, unknown>[] | null {
-  if (!/^\s*[[{]/.test(page)) return null;
-  try {
-    return objets(JSON.parse(page));
-  } catch {
-    return null;
+function examinerObjet(o: Record<string, unknown>, numero: RegExp, memeSorte: RegExp | null, nom: string): AvisLu[] {
+  const champs = Object.entries(o)
+    .filter(([cle, v]) => !estRecherche(cle) && ((typeof v === 'string' && v.trim() !== '') || typeof v === 'number'))
+    .map(([cle, v]) => {
+      const etiquette = nettoyer(cle.replace(/([a-z])([A-Z])/g, '$1 $2'));
+      return { etiquette, rubrique: rubriqueSeule(etiquette) ?? ('autre' as const), texte: nettoyer(String(v)) };
+    });
+  if (!numeroASaPlace(champs, numero)) return [];
+  const refuse =
+    champs.some((c) => porteUnAutreNumero(c, numero, memeSorte) || RIEN_TROUVE.test(c.texte)) ||
+    Object.entries(o).some(([cle, v]) => v === false && /found|trouve|succe|exist/i.test(cle));
+  return [{ avis: refuse ? 'incertain' : avisDesRubriques(champs, nom, numero), fiche: { texte: texteDe(champs), surUneLigne: true } }];
+}
+
+function examinerPage(page: string, numero: RegExp, memeSorte: RegExp | null, nom: string): AvisLu[] {
+  const { cases, colonnes } = decouper(page);
+  const titrees = lignesTitrees(cases, colonnes, numero);
+  const champs = lireChamps(cases, titrees, numero);
+  const places = champs.flatMap((c, i) => (numero.test(c.texte) ? [i] : []));
+  if (places.length > REPETITIONS_MAX) return [];
+  return places.map((i) => examiner(champs, i, numero, memeSorte, titrees, nom));
+}
+
+/** Réponse de données : objets, lignes de valeurs (« [numéro, nom, statut] ») et morceaux de page. */
+function examinerDonnees(v: unknown, numero: RegExp, memeSorte: RegExp | null, nom: string): AvisLu[] {
+  const suite = (x: unknown) => examinerDonnees(x, numero, memeSorte, nom);
+  if (typeof v === 'string') return /<[a-z]/i.test(v) ? examinerPage(v, numero, memeSorte, nom) : [];
+  if (v === null || typeof v !== 'object') return [];
+  if (Array.isArray(v)) {
+    if (v.length > 1 && v.every((x) => x === null || typeof x !== 'object')) {
+      return examinerPage(`<table><tr>${v.map((x) => `<td>${String(x ?? '')}</td>`).join('')}</tr></table>`, numero, memeSorte, nom);
+    }
+    return v.flatMap(suite);
   }
+  const o = v as Record<string, unknown>;
+  return [...examinerObjet(o, numero, memeSorte, nom), ...Object.entries(o).flatMap(([cle, x]) => (estRecherche(cle) ? [] : suite(x)))];
 }
 
 const TAILLE_MAX = 1_000_000;
@@ -414,38 +448,24 @@ const TAILLE_MAX = 1_000_000;
 const REPETITIONS_MAX = 20;
 
 /**
- * Texte de la fiche où figurent ce numéro exact et ce nom complet, ou null si la page ne le montre pas
- * clairement. Une page qui donne aussi un autre nom à ce numéro ne confirme rien.
+ * Fiche où figurent ce numéro exact et ce nom complet, ou null si la page ne le montre pas clairement.
+ * Une page qui donne aussi un autre nom à ce numéro ne confirme rien.
  */
-export function ficheOfficielle(page: string, numero: string, denomination: string): string | null {
+export function ficheOfficielle(page: string, numero: string, denomination: string): FicheLue | null {
   const nom = nomSimplifie(denomination);
   if (nom === '' || !/^[a-z0-9]+$/i.test(numero) || page.length > TAILLE_MAX) return null;
   const motif = motifNumero(numero);
-  const lus: { avis: Avis; fiche: string }[] = [];
   const memeSorte = motifMemeSorte(numero);
-  const json = donnees(page);
-  if (json) {
-    for (const o of json) {
-      const champs = Object.entries(o)
-        .filter(([cle, v]) => !RECHERCHE.test(cle) && ((typeof v === 'string' && v.trim() !== '') || typeof v === 'number'))
-        .map(([cle, v]) => {
-          const rubrique = nettoyer(cle.replace(/([a-z])([A-Z])/g, '$1 $2'));
-          return { etiquette: rubrique, rubrique: rubriqueSeule(rubrique) ?? ('autre' as const), texte: nettoyer(String(v)) };
-        });
-      if (!numeroASaPlace(champs, motif)) continue;
-      const autre = champs.some((c) => porteUnAutreNumero(c, motif, memeSorte));
-      const refuse = Object.entries(o).some(([cle, v]) => v === false && /found|trouve|succe|exist/i.test(cle)) || champs.some((c) => RIEN_TROUVE.test(c.texte));
-      lus.push({ avis: autre || refuse ? 'incertain' : avisDesRubriques(champs, nom, motif), fiche: texteDe(champs) });
+  let donnees: unknown = null;
+  if (/^\s*[[{]/.test(page)) {
+    try {
+      donnees = JSON.parse(page);
+    } catch {
+      donnees = null; // une page ordinaire qui commence par une accolade
     }
-  } else {
-    const { cases, colonnes } = decouper(page);
-    const titrees = lignesTitrees(cases, colonnes, motif);
-    const champs = lireChamps(cases, titrees, motif);
-    const places = champs.flatMap((c, i) => (motif.test(c.texte) ? [i] : []));
-    if (places.length > REPETITIONS_MAX) return null;
-    lus.push(...places.map((i) => examiner(champs, i, motif, memeSorte, titrees, nom)));
   }
+  const lus = donnees === null ? examinerPage(page, motif, memeSorte, nom) : examinerDonnees(donnees, motif, memeSorte, nom);
   if (lus.some((l) => l.avis === 'contredit')) return null;
-  const fiches = lus.filter((l) => l.avis === 'confirme');
-  return fiches.length > 0 ? fiches.map((l) => l.fiche).join(' ; ') : null;
+  const fiches = lus.filter((l) => l.avis === 'confirme').map((l) => l.fiche);
+  return fiches.length === 0 ? null : { texte: fiches.map((x) => x.texte).join(' ; '), surUneLigne: fiches.every((x) => x.surUneLigne) };
 }

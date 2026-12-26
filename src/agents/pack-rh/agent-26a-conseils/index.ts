@@ -53,8 +53,9 @@ const SANS_CONTENU = [
   '(?:(?:je suis |nous sommes )?desolee?s? )?(?:je|nous) (?:ne|n) (?:sais|savons|peux|pouvons|connais) pas(?: (?:vous )?(?:aider|repondre(?: a (?:cette|votre|la) (?:question|demande))?|(?:donner|fournir|generer|proposer)(?: (?:de |des |un )?(?:conseils?|informations?|reponses?|questions?|contenu))?)(?: (?:pour|sur) (?:ce|cette) [a-z]+)?)?',
   '(?:(?:je suis |nous sommes )?desolee?s? )?(?:je|nous) (?:ne|n) (?:dispose|disposons|ai|avons) pas (?:(?:assez|suffisamment) )?(?:d |de |des |les )(?:informations?|donnees?|elements?)(?: .{0,60})?',
   '(?:je suis |nous sommes )?desolee?s?',
-  'en tant qu (?:ia|intelligence artificielle|assistant virtuel|assistant ia|modele de langage)(?: .*)?|en tant que modele de langage(?: .*)?',
-  'impossible de (?:generer|donner|fournir|proposer|repondre)(?: .*)?|(?:veuillez |merci de )?re ?essaye[rz](?: .*)?',
+  'en tant qu (?:ia|intelligence artificielle|assistant virtuel|assistant ia) (?:je|nous) (?:ne|n) .*|en tant que modele de langage(?: .*)?',
+  'impossible de (?:generer|donner|fournir|proposer|repondre)(?: (?:de |des |un |une )?(?:conseils?|informations?|reponses?|questions?))?(?: (?:pour|sur|a) (?:ce|cette|la|votre) [a-z]+)?',
+  '(?:veuillez |merci de )?re ?essaye[rz](?: (?:plus tard|ulterieurement|dans quelques (?:instants|minutes)))?',
   'to be (?:completed|defined|determined|confirmed)|no (?:data|information|advice)(?: available)?|not available',
 ].map((m) => new RegExp(`^(?:${m})$`));
 

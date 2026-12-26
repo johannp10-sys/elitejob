@@ -773,6 +773,7 @@ test('DT-067 : impôts : numéro et nom de deux fiches, numéro ou nom plus long
     '{"a":{"ifu":"00012345X","raisonSociale":"Bits Genius"},"b":{"ifu":"00012345X","libelle":"Sahel"}}', '<p>Résultat de la recherche : Bits Genius 00012345X</p><p>Aucun contribuable trouvé</p>',
     '<table><tr><th>IFU</th><th>Raison sociale</th><th>IFU maison mère</th></tr><tr><td>99999999Z</td><td>Bits Genius</td><td>00012345X</td></tr></table>',
     '{"ref":"00012345X","ifu":"123","raison_sociale":"Bits Genius"}',
+    '<p>00012345X Bits Genius Fermeture</p>',
     ...['Information Bits Genius', '2 Bits Genius', 'Bits Genius Active', 'Bits Genius Valide'].map((n) => `<p>IFU : 00012345X</p><p>Raison sociale : ${n}</p>`),
     ...['00012345X 12', '00012345X.B', '00012345X B'].map((n) => `<p>Raison sociale : Bits Genius</p><p>IFU : ${n}</p>`),
     '<p>IFU de la maison mère : 00012345X</p><p>Raison sociale : Bits Genius</p>',
@@ -795,6 +796,9 @@ test('DT-067 : impôts : bonne fiche, dans les présentations courantes : certif
     '<table><thead><tr><th>IFU</th><th>Raison sociale</th><th></th></tr></thead><tbody><tr><td>00012345X</td><td>BITS GENIUS</td><td><a>Voir</a></td></tr></tbody></table>',
     '<p>Raison sociale : BITS GENIUS SARL U</p><p>IFU : 00012345X</p>', '<p>Le numéro IFU 00012345X est attribué à BITS GENIUS SARL.</p>',
     '<table><tr><td>N&deg; IFU</td><td>00012345X</td></tr><tr><td>D&eacute;nomination sociale</td><td>Bits Genius</td></tr></table>',
+    '{"searchResults":[{"ifu":"00012345X","raisonSociale":"Bits Genius"}]}', '{"data":[["00012345X","Bits Genius","Actif"]]}', '{"html":"<p>IFU : 00012345X</p><p>Raison sociale : Bits Genius</p>"}',
+    '<p>IFU : 00012345X</p><p>Raison sociale : Bits Genius</p><div class="alert hidden">Aucun résultat</div>',
+    ...['Nom de la société', 'Raison sociale du contribuable', 'Dénomination de l’entreprise'].map((n) => `<table><tr><td>Numéro de compte contribuable</td><td>00012345X</td></tr><tr><td>${n}</td><td>Bits Genius</td></tr></table>`),
     ...['Dénomination ou raison sociale', 'Dénomination / Raison sociale', 'Raison sociale / Nom', 'Nom/Raison sociale', 'Nom ou raison sociale'].map((n) => `<table><tr><th>IFU</th><th>${n}</th></tr><tr><td>00012345X</td><td>Bits Genius</td></tr></table>`),
     `<p>IFU : 00012345X</p><p>Raison sociale : Bits Genius</p>${'<p>Texte du site.</p>'.repeat(60)}<p>Déclarer une cessation d’activité</p>`,
     '<p>IFU : 00012345X</p><p>Raison sociale : Bits Genius</p><div style="display:none"><div>Aucun résultat</div></div>',
@@ -816,6 +820,14 @@ test('DT-067 : « Statut : Radiée » lu avec sa rubrique ; le registre qui parl
   const ia = { ...FICHE_REGISTRE_BF, statut: 'Radiée' };
   assert.equal((await impotsEtRegistre(PAGE_FICHE, { ...FICHE, statut: null }, fiche('<tr><td>Etat</td><td>Radiée</td></tr>'), ia)).statut, 'desactive');
   assert.equal((await impotsEtRegistre(PAGE_FICHE, { ...FICHE, statut: null }, `${fiche('')}<h3>Situation</h3><p>Radiée</p>`, ia)).statut, 'non_disponible');
+});
+
+test('DT-067 : radiation près d’une fiche non reconnue : le registre ne rattrape pas ; radiation d’une autre ligne : sans effet', async () => {
+  const lignes = (nom: string) => `<table><tr><td>BF-OUA-2016-M-0794</td><td>${nom}</td><td>Actif</td></tr><tr><td>BF-OUA-2017-M-0111</td><td>Autre</td><td>Radiée</td></tr></table>`;
+  const impots = '<p>IFU : 00012345X</p><p>Raison sociale : Bits Genius (BG)</p><p>Etat : Radiée</p>';
+  assert.equal((await impotsEtRegistre(impots, { ...FICHE, statut: 'Radiée' }, PAGE_REGISTRE_BF, FICHE_REGISTRE_BF)).statut, 'non_disponible');
+  assert.deepEqual(await impotsEtRegistre(PAGE_FICHE, { ...FICHE, statut: null }, lignes('Bits Genius'), FICHE_REGISTRE_BF), { statut: 'actif', registreConfirme: true });
+  assert.ok(denominationsConcordent('A.B. Conseil', 'A B CONSEIL'));
 });
 
 test('DT-067 : nom avec apostrophe et mot de fin d’activité ; IDU avec son RCCM ; NIF tout en chiffres', async () => {

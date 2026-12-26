@@ -228,3 +228,4 @@
 - ~~**25/12/2026 (DT-064)** : exception par site officiel qui n'affiche jamais l'activité d'une entreprise~~ : réglé le 25/12/2026 (DT-066), l'activité n'est plus exigée.
 - **25/12/2026 (DT-064)** : reprise automatique des certifications d'entreprise restées en attente (site officiel injoignable) : aujourd'hui le recruteur relance lui-même.
 - **25/12/2026 (DT-064)** : un abonnement renouvelé en avance commence tout de suite ; les jours restants de l'ancien ne sont pas ajoutés (comportement d'avant, non modifié).
+- **26/12/2026 (DT-067)** : la lecture des diplômes d'un CV très long (20 000 caractères) prend environ 2,7 secondes en base, contre 0,3 avant ; environ 0,5 seconde pour un CV courant. Aucune fonction de l'application ne s'en sert encore : à accélérer au moment de la CVthèque.
