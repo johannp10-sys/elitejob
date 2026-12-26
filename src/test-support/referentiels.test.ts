@@ -149,6 +149,17 @@ test('37 : diplôme abandonné, interrompu, en cours, prévu ou non obtenu : jam
     ['Master 2 Finance, en cours d\'obtention', null], ['Master 2 (en cours d’obtention)', null], ['Licence, Master 2, en cours.', 'bac3'],
     ['Master 2, prévu.', null], ['Master 2 Finance, diplôme non obtenu', null], ['Master 2 (diplôme en cours)', null],
     ['Master 2 non diplômé', null], ['Master 2, non diplômé', null], ['Licence, diplôme obtenu.', 'bac3'], ['Master 2.', 'bac5'],
+    // Contre-audit du 26/12/2026 (DT-067) : un projet, une candidature ou un souhait n'est pas un diplôme.
+    ['BTS obtenu, candidature au Master 2', 'bac2'], ['Projet de Master 2', null], ['BTS, projet de Master 2', 'bac2'], ['Candidature Master 2', null],
+    ['Souhaite faire un Master 2', null], ['Dossier déposé pour un Master 2', null], ['En attente d’admission en Master 2', null], ['Objectif : Master 2', null],
+    ['BTS, postule à un Master', 'bac2'], ['Master 2 visé', null], ['Recherche un Master 2', null], ['BTS avec projet de Master 2', 'bac2'],
+    ['BTS obtenu et candidature au Master 2', 'bac2'], ['Projet professionnel : obtenir un Master 2', null], ['Licence, Master 2 souhaité', 'bac3'],
+    ['Licence, Master 2 (candidature)', 'bac3'], ['Je souhaite intégrer un Master 2', null], ['Licence obtenue, je voudrais poursuivre en Master', 'bac3'],
+    ['Demande d’admission en Master 2', null], ['Projet de Master 2, Licence obtenue', 'bac3'], ['Futur Master 2', null], ['Applying for a Master', null],
+    ['Master 2 en gestion de projet', 'bac5'], ['Master 2 management de projets', 'bac5'], ['Chef de projet, Master 2', 'bac5'], ['Chef de projet Master 2', 'bac5'],
+    ['Master 2, projet de fin d’études', 'bac5'], ['Projet de fin d’études de Master 2 soutenu', 'bac5'], ['Candidature : comptable. Master 2', 'bac5'],
+    ['Candidature au poste de comptable, Master 2 obtenu', 'bac5'], ['Master 2 recherche', 'bac5'], ['Master 2, recherche d’emploi', 'bac5'],
+    ['Objectif : devenir chef comptable. Licence', 'bac3'], ['Titulaire d’un Master, objectif Doctorat', 'bac5'], ['Master 2 en projet urbain', 'bac5'],
     ['Licence en droit et économie en cours', null], ['Master 2 en cours, BTS obtenu', 'bac2'], ['En cours : Master 2', null],
   ];
   const faux: string[] = [];

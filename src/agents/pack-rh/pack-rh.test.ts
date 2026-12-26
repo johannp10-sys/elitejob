@@ -200,3 +200,17 @@ test('#26b (base) : une session par paiement, réponses ajoutées une à une, se
     await db.close();
   }
 });
+
+test('#26a (contre-audit du 26/12/2026) : conseil sans contenu -> en attente ; conseil court mais utile gardé', async () => {
+  const statut = async (conseil: string) => (await conseillerEntretien(CANDIDAT, { titre: 'Comptable' }, {
+    routeur: creerRouteurDeTest([{ conseils: [conseil], questionsProbables: ['Comment établissez-vous un bilan ?'], aPreparer: [] }]).deps,
+    lireProfil: async () => null,
+  })).statut;
+  for (const c of ['Aucune information disponible', 'Réponse à venir', 'Conseil numéro un', 'Sans objet', 'Pas de conseil particulier', 'Information non disponible',
+    'Données insuffisantes', 'Voir ci-dessus', 'Je ne sais pas', 'Je ne peux pas donner de conseil pour ce poste', 'Contenu à compléter ultérieurement', 'Conseil n° 1 : à définir']) {
+    assert.equal(await statut(c), 'en_attente', c);
+  }
+  for (const c of ['Préparez un exemple de clôture comptable.', 'Soyez ponctuel', 'Relisez votre CV', 'Préparez vos questions sur le poste', 'Renseignez-vous sur l’entreprise']) {
+    assert.equal(await statut(c), 'ok', c);
+  }
+});
