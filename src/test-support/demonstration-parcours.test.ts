@@ -41,7 +41,7 @@ const stockage: StockagePieces = {
   async lienDepot(chemin) { return `https://stockage.elitejob.test/depot/${chemin}`; },
 };
 
-const IFU = { lisible: true, numero: '00012345X', denomination: 'Bits Genius', radie: false, suspicionFalsification: false, motif: null };
+const IFU = { lisible: true, numero: '00012345X', denomination: 'Bits Genius', statut: null, suspicionFalsification: false, motif: null };
 const EMAIL = 'awa.ouedraogo@bitsgenius.bf';
 
 async function un<T = Json>(sql: string, params: unknown[] = []): Promise<T> {
@@ -118,7 +118,7 @@ before(async () => {
       certifierEntreprise: creerCertificationEntreprise({
         lirePiece: async () => undefined,
         documentPourLecture: async ({ chemin }) => ({ url: `https://stockage.elitejob.test/${chemin}` }),
-        certification: { routeur: creerRouteurDeTest([IFU]).deps, ifuEnLigne: { verifier: async () => 'actif' } },
+        certification: { routeur: creerRouteurDeTest([IFU]).deps, ifuEnLigne: { verifier: async () => ({ statut: 'actif' }) } },
       }),
     },
     recommander: (offreId) => recommanderCandidats(offreId, {

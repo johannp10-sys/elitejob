@@ -101,6 +101,16 @@ export async function enregistrerVerificationDemande(
   if (ecrit !== true) throw new DemandeDepasseeError('Demande de certification dépassée');
 }
 
+/** Statut affiché par le site officiel, gardé sur la demande pour l'administrateur seulement (DT-066). */
+export async function noterStatutSiteDemande(
+  demandeId: string,
+  s: { texte: string; aVerifier: boolean; domaine: string }
+): Promise<void> {
+  await appeler<null>('fn_noter_statut_site', {
+    p_demande: demandeId, p_statut: s.texte, p_a_verifier: s.aVerifier, p_domaine: s.domaine,
+  });
+}
+
 export async function deciderDemandeCertification(
   demandeId: string,
   statut: 'certifiee' | 'a_corriger' | 'en_attente',

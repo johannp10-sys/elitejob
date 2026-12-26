@@ -53,6 +53,7 @@ export {
   enregistrerVerificationDemande,
   DemandeDepasseeError,
   deciderDemandeCertification,
+  noterStatutSiteDemande,
   lireHistoriqueRecruteur,
 } from './certification-entreprise';
 

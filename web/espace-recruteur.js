@@ -619,7 +619,14 @@ function blocPieceResponsable() {
   return formulaire;
 }
 
-/** Étape 3 (DT-059) : IFU pour une entreprise (et numéro RCCM au Niger, DT-065) ; agrément et statuts pour une ONG. */
+// Numéro au registre officiel des entreprises, en plus de l'attestation (mêmes règles côté serveur, #6).
+const NUMERO_REGISTRE = {
+  CI: { nom: 'Numéro IDU', obligatoire: true, exemple: 'CI-2020-0001234 A' },
+  NE: { nom: 'Numéro RCCM', obligatoire: true, exemple: 'NE-NIM-01-2021-B12-01234' },
+  BF: { nom: 'Numéro RCCM', obligatoire: false, exemple: 'BF-OUA-2019-B-1234' },
+};
+
+/** Étape 3 (DT-059) : IFU pour une entreprise (et numéro au registre des entreprises, DT-065, DT-066) ; agrément et statuts pour une ONG. */
 function blocPiecesStructure(d, c) {
   const zone = element('div', { classe: 'resultat', 'aria-live': 'polite' });
   const choix = (valeur, libelle, coche) => element('label', { classe: 'choix' },
@@ -627,11 +634,10 @@ function blocPiecesStructure(d, c) {
   const ong = d.verification?.typeOrganisation === 'association_ong';
   const entree = (id) => element('input', { id, type: 'file', accept: 'image/jpeg,image/png,image/webp', capture: 'environment' });
   const entrees = { ifu: entree('piece-ifu'), agrement: entree('piece-agrement'), statuts: entree('piece-statuts') };
-  const avecRccm = d.entreprise?.paysTarif === 'NE';
-  const champRccm = element('input', { id: 'numero-rccm', type: 'text', maxlength: '60', autocomplete: 'off', placeholder: 'NE-NIM-01-2021-B12-01234' });
+  const registre = NUMERO_REGISTRE[d.entreprise?.paysTarif];
+  const champRccm = element('input', { id: 'numero-rccm', type: 'text', maxlength: '60', autocomplete: 'off', placeholder: registre?.exemple ?? '' });
   const champsEntreprise = element('div', {}, element('label', { for: 'piece-ifu' }, 'Attestation IFU (photo nette)'), entrees.ifu,
-    // Niger : le portail de l'OHADA doit confirmer le numéro RCCM (décision du fondateur, 25/12/2026).
-    avecRccm ? element('label', { for: 'numero-rccm' }, 'Numéro RCCM (comme sur votre extrait)') : null, avecRccm ? champRccm : null);
+    registre ? element('label', { for: 'numero-rccm' }, `${registre.nom} (${registre.obligatoire ? 'comme sur votre document' : 'facultatif, utile si le site des impôts est en panne'})`) : null, registre ? champRccm : null);
   const champsOng = element('div', { hidden: !ong },
     element('label', { for: 'piece-agrement' }, 'Agrément, récépissé ou procès-verbal d’ouverture (photo nette)'), entrees.agrement,
     element('label', { for: 'piece-statuts' }, 'Statuts (photo nette de la première page)'), entrees.statuts);
@@ -657,8 +663,8 @@ function blocPiecesStructure(d, c) {
       afficherMessage(zone, type === 'entreprise' ? 'Ajoutez la photo de l’attestation IFU.' : 'Ajoutez la photo de l’agrément et celle des statuts.');
       return entrees[manquant].focus();
     }
-    if (type === 'entreprise' && avecRccm && !champRccm.value.trim()) {
-      afficherMessage(zone, 'Écrivez votre numéro RCCM.');
+    if (type === 'entreprise' && registre?.obligatoire && !champRccm.value.trim()) {
+      afficherMessage(zone, `Écrivez votre ${registre.nom.replace('Numéro', 'numéro')}.`);
       return champRccm.focus();
     }
     const formats = fichiers.map((f) => ({ 'image/jpeg': 'jpeg', 'image/png': 'png', 'image/webp': 'webp' })[f.type]);
@@ -672,7 +678,7 @@ function blocPiecesStructure(d, c) {
       const depot = await appeler('recruteur/certification-depot', { type, format: formats[0] }, 'recruteur');
       if (!depot.ok) throw new Error(depot.corps.erreur ?? 'Envoi impossible pour le moment.');
       const corps = { type };
-      if (type === 'entreprise' && avecRccm) corps.rccm = champRccm.value.trim();
+      if (type === 'entreprise' && registre && champRccm.value.trim()) corps.rccm = champRccm.value.trim();
       for (const [i, n] of noms.entries()) {
         await envoyerFichier(depot.corps[n].urlDepot, depot.corps[n].typeMime, fichiers[i]);
         corps[n] = depot.corps[n].chemin;
@@ -689,8 +695,8 @@ function blocPiecesStructure(d, c) {
   return [
     element('p', { classe: 'surtitre' }, c ? LIBELLES_CERTIF[c.statut] ?? c.statut : 'Étape 3 sur 3 · pièces de la structure'),
     element('h2', { id: 'titre-tete' }, c?.statut === 'en_cours' ? 'Vos pièces sont en cours de vérification' : 'Certifiez votre structure pour publier vos offres'),
-    element('p', {}, (avecRccm
-      ? 'Entreprise : attestation fiscale et numéro RCCM, confirmé sur le portail RCCM de l’OHADA. '
+    element('p', {}, (registre?.obligatoire
+      ? `Entreprise : attestation fiscale et ${registre.nom.replace('Numéro', 'numéro')}, vérifiés sur les sites officiels. `
       : 'Entreprise : le numéro IFU, vérifié sur le site officiel de l’administration fiscale, suffit. ')
       + 'ONG ou association : agrément (ou procès-verbal d’ouverture) et statuts. Le nom doit être celui déclaré à l’inscription.'),
     c?.motifs?.length ? listePuces(c.motifs) : null,

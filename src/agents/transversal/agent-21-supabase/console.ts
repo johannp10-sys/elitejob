@@ -48,6 +48,7 @@ export const FONCTIONS_CONSOLE = [
   'fn_admin_lire_journal',
   'fn_admin_lire_referentiels',
   'fn_admin_enregistrer_terme',
+  'fn_admin_statuts_entreprises',
 ] as const;
 
 export type FonctionConsole = (typeof FONCTIONS_CONSOLE)[number];

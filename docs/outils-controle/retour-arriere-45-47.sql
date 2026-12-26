@@ -4,6 +4,8 @@
 -- ces lignes parlent d'argent reçu et ne doivent pas être effacées.
 -- Efface les listes de référence (métiers, diplômes) et leurs modifications faites dans la console.
 -- Remettre en même temps l'ancien code de l'application.
+-- Ensuite, retirer ces versions de l'historique, sinon un nouvel envoi les croirait déjà faites :
+--   npx supabase migration repair --status reverted 20261225010000 20261225020000 20261225030000
 begin;
 do $$ begin
   if exists (select 1 from anomalies_paiement where nature in ('double_paiement', 'entreprise_non_certifiee'))

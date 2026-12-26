@@ -225,6 +225,6 @@
 
 - **25/12/2026, idée du fondateur** : un menu de la console pour gérer, par pays, l'adresse des sites officiels qui vérifient les entreprises et le document vérifié. **Placé par le fondateur juste après les corrections 34 à 37 et 26a** (petit plan à part, à valider avant de coder). La table `services_officiels` existe déjà (numéro fiscal ou registre du commerce) ; il manque l'écran, les fonctions d'administration, l'essai d'un site avant activation et l'historique. Attention : le code fait confiance à tout domaine enregistré dans cette table ; une adresse fausse pourrait certifier de fausses entreprises. Une adresse seule ne suffit pas si le site demande un captcha, un compte ou du JavaScript.
 
-- **25/12/2026 (DT-064)** : exception par site officiel qui n'affiche jamais l'activité d'une entreprise : non codée, à décider après l'essai réel des cinq sites (avec le menu ci-dessus).
+- ~~**25/12/2026 (DT-064)** : exception par site officiel qui n'affiche jamais l'activité d'une entreprise~~ : réglé le 25/12/2026 (DT-066), l'activité n'est plus exigée.
 - **25/12/2026 (DT-064)** : reprise automatique des certifications d'entreprise restées en attente (site officiel injoignable) : aujourd'hui le recruteur relance lui-même.
 - **25/12/2026 (DT-064)** : un abonnement renouvelé en avance commence tout de suite ; les jours restants de l'ancien ne sont pas ajoutés (comportement d'avant, non modifié).

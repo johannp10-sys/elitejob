@@ -645,6 +645,15 @@ test('R1 (DT-047, DT-059) : IFU seul pour une entreprise, agrément et statuts p
   for (const faux of [undefined, '', 'Sahel Mining', 'TG-LFW-01-2010-B12-01504', 12]) assert.equal((await niger(faux)).status, 400, String(faux));
   assert.equal((await niger(' ne-nim-01-2021-b12-01617 ')).status, 200);
   assert.equal(demandes.pop()?.rccm, 'NE-NIM-01-2021-B12-01617');
+  // Côte d'Ivoire : numéro IDU exigé ; Burkina Faso : RCCM facultatif, refusé s'il est faux (DT-066).
+  pays = 'CI';
+  for (const faux of [undefined, 'CI-ABJ-01-1996-B14-196491']) assert.equal((await niger(faux)).status, 400, String(faux));
+  assert.equal((await niger('ci-2002-0000094t')).status, 200);
+  assert.equal(demandes.pop()?.rccm, 'CI-2002-0000094 T');
+  pays = 'BF';
+  assert.equal((await niger('')).status, 200);
+  assert.equal(demandes.pop()?.rccm, null);
+  assert.equal((await niger('123')).status, 400);
   pays = 'SN';
   assert.equal((await appel('certification-soumettre', { type: 'entreprise', ifu: depot.ifu.chemin.replace(ENTREPRISE, CANDIDAT) })).status, 400);
 
