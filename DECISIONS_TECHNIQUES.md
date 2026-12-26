@@ -935,6 +935,17 @@ Points ouverts : résolution minimale et seuil de confiance (0,85) à confirmer 
   Un numéro de registre donné pendant une panne du registre n'est pas gardé : le contrôle « un seul compte » repose alors sur le seul numéro fiscal.
 - **Ce qui ferait revenir sur cette décision** : des entreprises fermées certifiées parce qu'un site n'affiche pas leur statut.
 
+## DT-067 — Même fiche, diplômes visés, conseils creux (contre-audit du 26/12/2026)
+
+- **Origine** : contre-audit de la version 39ca6adb. Points 34 et 36 confirmés ; 35, 37 et 26a encore partiels. Plans validés par le fondateur le 26/12/2026 : `docs/plans/2026-12-26-contre-audit/`.
+- **Point 35 (codé)** : le numéro exact et le nom complet doivent être sur la même fiche du site officiel. Le code le vérifie seul, sans l'IA (`agent-6-certif-recruteur/fiche-officielle.ts`), pour les impôts comme pour les registres : même ligne d'un tableau, même objet de données, ou textes voisins sans autre entreprise entre eux. Un numéro plus long, un nom plus long (« Bits Genius Distribution ») ou une présentation ambiguë laisse l'entreprise en attente. Une radiation ne refuse l'entreprise que si elle est sur sa fiche ; si l'IA ou le texte voisin en parle sans fiche claire, l'entreprise reste en attente et l'autre site ne rattrape pas. Les lignes des autres entreprises sont sans effet. La règle de DT-066 (numéro et nom suffisent, « inactif » ne bloque pas) ne change pas.
+- **Point 37 (codé)** : un diplôme en projet, demandé, visé ou souhaité a le statut « prévu » et n'est pas compté. « Gestion de projet », « chef de projet » et « projet de fin d'études » sont sans effet. Dans le doute, le diplôme n'est pas compté.
+- **Agent #26a (codé)** : « Aucune information disponible », « Réponse à venir », « Conseil numéro un » et phrases du même genre sont refusées ; un conseil court mais utile reste accepté.
+- **Migration** : 46e (`20261225020000_referentiels.sql`) modifiée sur place, **non envoyée en base** comme les 45e, 47e et 48e (vérifié le 26/12/2026 : 44 en base).
+- **Tests** : `certif-recruteur.test.ts`, `referentiels.test.ts`, `pack-rh.test.ts`.
+- **Limites** : les pages réelles des sites officiels n'ont pas été lues depuis le serveur. Une présentation que le code ne reconnaît pas laissera de vraies entreprises en attente : à régler lors de l'essai de chaque site avant l'ouverture.
+- **Ce qui ferait revenir sur cette décision** : trop d'entreprises réelles en attente sur un site dont la page est claire pour un humain.
+
 ## Modèle d'entrée pour les futures décisions
 
 ```

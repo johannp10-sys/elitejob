@@ -16,6 +16,7 @@ import { domaineDe, rechercheWebParDefaut, surDomaine, type SourceRechercheWeb }
 import { normaliserTexte } from '../../../shared/normalisation';
 import type { PaysCode } from '../../../shared/types';
 import { champIdu, champRccm, formulaireDeVerification, NUMERO_INCONNU, requeteurParDefaut, soumettreNumero, type Requeteur } from './formulaire';
+import { ficheOfficielle, nettoyer, nomSimplifie, type FicheLue } from './fiche-officielle';
 import { classerStatut, mentionneFinActivite } from './statut-affiche';
 import { texteBrut } from '../../sourcing/agent-24-sourcing/flux';
 
@@ -61,6 +62,8 @@ export interface StatutSite {
 export interface ResultatEnLigne {
   statut: StatutIfuEnLigne;
   statutSite?: StatutSite;
+  /** Rien de sûr, mais la page parle d'une fin d'activité : ne pas se contenter d'une autre confirmation. */
+  finPossible?: boolean;
   /** « actif » seulement : le registre officiel a confirmé lui aussi le numéro donné. */
   registreConfirme?: boolean;
 }
@@ -85,15 +88,10 @@ export const verificateurIfuNonBranche: VerificateurIfuEnLigne = {
   },
 };
 
-const MOTS_FORME = /\b(sarl|sa|sas|sasu|suarl|snc|scs|gie|ets|etablissements?|societe|ste|groupe|cie|compagnie|et)\b/g;
-
-/** Dénomination sans ponctuation, accents ni forme juridique. */
-const simplifier = (t: string | undefined) =>
-  (normaliserTexte((t ?? '').replace(/[.,'’&()-]/g, ' ')) ?? '').replace(MOTS_FORME, ' ').replace(/\s+/g, ' ').trim();
-
 export function denominationsConcordent(a: string | undefined, b: string | undefined): boolean {
-  const x = simplifier(a);
-  const y = simplifier(b);
+  // Sans espaces : « A.B. Conseil » et « A B Conseil » sont le même nom.
+  const x = nomSimplifie(a).replace(/ /g, '');
+  const y = nomSimplifie(b).replace(/ /g, '');
   return x !== '' && x === y;
 }
 
@@ -123,6 +121,7 @@ type JugementRegistre = 'registre_actif' | 'registre_introuvable' | 'desactive' 
 interface Conclusion<J extends StatutIfuEnLigne> {
   statut: J;
   statutLu?: { texte: string; aVerifier: boolean };
+  finPossible?: boolean;
 }
 
 /**
@@ -134,16 +133,27 @@ function conclure<J extends StatutIfuEnLigne>(
   trouvee: J,
   statutRapporte: unknown,
   page: string,
+  fiche: FicheLue,
   passages: string[],
   nom: string
 ): Conclusion<J | 'desactive' | 'non_disponible'> {
   const texte = typeof statutRapporte === 'string' ? statutRapporte.trim().slice(0, 200) : '';
   const surPage = texte !== '' && figureSur(page, texte);
   const classe = texte === '' ? null : classerStatut(texte);
-  if (classe === 'fin_activite') return surPage ? { statut: 'desactive', statutLu: { texte, aVerifier: false } } : { statut: 'non_disponible' };
-  const sansNom = (p: string) => (normaliserTexte(p) ?? '').split(normaliserTexte(nom) || '\n').join(' ');
-  if (passages.some((p) => mentionneFinActivite(sansNom(p)))) return { statut: 'non_disponible' };
+  if (classe === 'fin_activite') return figureSur(fiche.texte, texte) ? { statut: 'desactive', statutLu: { texte, aVerifier: false } } : { statut: 'non_disponible', finPossible: true };
+  // Fiche sur une ligne : les lignes voisines sont celles d'autres entreprises.
+  if (parleDeFin([fiche.texte, ...(fiche.surUneLigne ? [] : passages)], nom)) return { statut: 'non_disponible', finPossible: true };
   return surPage ? { statut: trouvee, statutLu: { texte, aVerifier: classe === 'inconnu' } } : { statut: trouvee };
+}
+
+/** Une fin d'activité est écrite, ailleurs que dans le nom de l'entreprise. */
+const parleDeFin = (textes: string[], nom: string) =>
+  textes.some((t) => mentionneFinActivite(nettoyer(t).split(nettoyer(nom) || '\n').join(' ')));
+
+/** Fiche non reconnue : on cherche ailleurs, sauf si l'IA ou la page parle d'une fin d'activité. */
+function sansFiche(statutRapporte: unknown, passages: string[], nom: string): Conclusion<'non_disponible'> | null {
+  const dite = typeof statutRapporte === 'string' && classerStatut(statutRapporte) === 'fin_activite';
+  return dite || parleDeFin(passages, nom) ? { statut: 'non_disponible', finPossible: true } : null;
 }
 
 async function jugerRegistre(
@@ -182,8 +192,10 @@ async function jugerRegistre(
   if (lignes.length === 0) return null;
   if (!denominationsConcordent(r.denomination, denomination)) return { statut: 'registre_introuvable' };
   const nom = r.denomination;
-  if (!lignes.some((l) => figureSur(l, nom))) return null;
-  return conclure('registre_actif', r.statut, texte, lignes, nom);
+  // Point 35 (DT-067) : numéro exact et nom complet sur la même fiche.
+  const fiche = ficheOfficielle(page, numero, nom);
+  if (fiche === null) return sansFiche(r.statut, lignes, nom);
+  return conclure('registre_actif', r.statut, texte, fiche, lignes, nom);
 }
 
 export interface DependancesIfuEnLigne {
@@ -202,7 +214,7 @@ export function estNumeroIdu(numero: string): boolean {
 }
 
 function contientLeNom(url: string, denomination: string | undefined): boolean {
-  const nom = simplifier(denomination);
+  const nom = nomSimplifie(denomination);
   if (nom === '') return true;
   try {
     return figureSur(decodeURIComponent(url.replace(/\+/g, ' ')), nom);
@@ -277,10 +289,11 @@ async function juger(page: string, ifu: string, contexte: ContexteIfu, routeur: 
   if (typeof r.numeroAffiche !== 'string' || alnum(r.numeroAffiche) !== numero) return null;
   const nomAffiche = typeof r.denomination === 'string' ? r.denomination.trim() : '';
   if (contexte.denomination && nomAffiche && !denominationsConcordent(nomAffiche, contexte.denomination)) return { statut: 'non_confirme' };
-  // Point 35 : le nom de l'entreprise doit être lu sur la page (près du numéro quand il est très court).
-  if (!contexte.denomination || !figureSur(texte, nomAffiche)) return null;
-  if (numero.length < 5 && !passages.some((p) => figureSur(p, nomAffiche))) return null;
-  return conclure('actif', r.statut, texte, passages, nomAffiche);
+  // Point 35 (DT-067) : numéro exact et nom complet sur la même fiche.
+  if (!contexte.denomination) return null;
+  const fiche = ficheOfficielle(page, numero, nomAffiche);
+  if (fiche === null) return sansFiche(r.statut, passages, nomAffiche);
+  return conclure('actif', r.statut, texte, fiche, passages, nomAffiche);
 }
 
 export function creerVerificateurIfuOfficiel(deps: DependancesIfuEnLigne = {}): VerificateurIfuEnLigne {
@@ -306,6 +319,7 @@ export function creerVerificateurIfuOfficiel(deps: DependancesIfuEnLigne = {}): 
 
       const resultat = <J extends StatutIfuEnLigne>(c: Conclusion<J>, url: string): ResultatEnLigne => ({
         statut: c.statut,
+        ...(c.finPossible ? { finPossible: true } : {}),
         ...(c.statutLu ? { statutSite: { ...c.statutLu, domaine: domaineDe(url) ?? '' } } : {}),
       });
 
@@ -333,7 +347,7 @@ export function creerVerificateurIfuOfficiel(deps: DependancesIfuEnLigne = {}): 
       const completer = async (fiscal: ResultatEnLigne): Promise<ResultatEnLigne> => {
         if (fiscal.statut !== 'actif' || !contexte.rccm || !contexte.denomination) return fiscal;
         const registre = await chercherAuRegistre(contexte.rccm, contexte.denomination);
-        if (registre.statut === 'desactive') return registre;
+        if (registre.statut === 'desactive' || registre.finPossible) return registre;
         return registre.statut === 'registre_actif' ? { ...fiscal, registreConfirme: true } : fiscal;
       };
 

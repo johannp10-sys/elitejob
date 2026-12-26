@@ -241,24 +241,61 @@ declare
   v_attente   text;             -- mention lue avant tout diplôme
   v_futur     boolean;
   v_isole     boolean;          -- morceau qui n'est qu'une mention de statut
+  v_a_diplome boolean;
+  v_acquis    boolean;          -- « obtenu », « soutenu », « titulaire » : écrit en toutes lettres
+  v_annonce   integer;          -- titre « Objectif » seul sur sa ligne : porte sur la ligne suivante
+  -- Un projet, une candidature ou un souhait n'est pas un diplôme (contre-audit du 26/12/2026, DT-067).
+  -- Entre l'intention et le diplôme, seuls des mots de liaison : « projet de fin d'études de Master 2 »,
+  -- « chef de projet, Master 2 » et « candidature : comptable » n'annoncent pas un diplôme à venir.
+  c_vise      constant text := '(' || c_intitules || '|mba|certificat|ecole)[0-9]?\M';
+  c_superieur constant text := '(master|bachelor|licence|maitrise|doctorat|these|phd|ingenieur|bts|dut|dts|mba|ecole|m[12]|l[123])[0-9]?\M';
+  c_liaison   constant text := '([ :]|d''|l''|m''|s'')+((de|du|des|a|au|aux|en|un|une|le|la|les|mon|ma|son|sa|ce|est|pour|vers|futur|future|prochain|prochaine|professionnel|personnel|academique|etudes?|faire|obtenir|obtention|integrer|integration|suivre|preparer|poursuivre|poursuite|continuer|passer|valider|commencer|reprendre|entrer|entree|inscrire|inscription|admission|reponse|candidature|formation|cycle|programme|diplome|etape|alternance|depose|deposee|envoye|envoyee|for|to|an|the|of|get|do|obtain)([ :]|d''|l''|m''|s'')+)*';
+  c_intention constant text := '((?<=(^|(mon|mes|son|un|le|pour|ai|avec|comme) ))projets?(?= (de |d''|:|professionnel|personnel))|^projets?|candidatures?|objectifs?|ambition|but(?= :)|souhaits?(?= (de|d''|:))|desirs?|intention|volonte|envie|reve|en vue|prevision|(accepte|selectionne|retenu)e? (en|pour|au|a)|reprise d''etudes|dossier|demande|en attente|dans l''attente|futur|future|prochain|prochaine|admissible|(re)?cherche(?= (d''une? |une? |alternance ))|interessee? par|goal|(application|project)(?= (for|to) ))';
+  c_verbe     constant text := '(souhait(e|es|er|ant|erais|erait)|postul(e|er|ant)|desir(e|er|ant|erais|erait|eux|euse)|aimerai[st]|voudrai[st]|veu[xt]|ambitionne|prevoi[st]|aspir(e|er|ant)|vis(e|er|ant)|envisag(e|er|ant)|espere|esperant|compte (faire|passer|obtenir|integrer|preparer|suivre|poursuivre|m''inscrire|s''inscrire)|applying|seeking|looking for|would like|hop(e|es|ing) to|plan(s|ning)? to|wish(es)? to|want(s)? to|intend(s)? to)';
+  c_complement constant text := '( (en|pour|a|au|de|des|d''ici|la|le|l''annee|annee|rentree|reponse|prochaine?|prochainement|debut|fin|courant|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|[0-9/-]+))*';
+  c_futur     constant text := '\m' || c_intention || c_liaison || c_vise ||
+    '|\m' || c_verbe || c_liaison || c_vise ||
+    '|\m' || c_verbe || '( (?!(apres|avec|suite|titulaire|depuis|grace|fort|forte|mon|ma|mes|comme|tant|poste|emploi|exercer|travailler)\M)[^ ]+){0,6}[ '']' || c_vise ||
+    '|\m(admission|inscription|pre-?inscription|pre-?inscrite?s?)' || c_liaison || c_superieur ||
+    '|^(obtenir|integrer|faire|passer|preparer)' || c_liaison || c_vise ||
+    '|\m(diplomes?|formations?|niveaux?|etudes?) (visee?s?|souhaitee?s?|preparee?s?|recherchee?s?|envisagee?s?) :' ||
+    '|\m(visee?s?|souhaitee?s?|desiree?s?|en projet|en prevision|en attente|a (obtenir|valider|passer|faire)|non commencee?)' || c_complement || '$';
+  -- Mention seule entre deux virgules ou entre parenthèses : « Master 2 (candidature déposée) ».
+  c_demande   constant text := '((visee?s?|souhaitee?s?|desiree?s?|en projet|en prevision|a (obtenir|valider|passer|faire)|non commence)' || c_complement || '|(candidature|dossier|demande)( (de candidature|d''admission|d''inscription|deposee?|envoyee?|en cours|en attente))+|en attente( (de|des|d''admission|d''inscription|d''une reponse|reponse|resultats?|admission|inscription))*)';
+  -- Premier tri : sans aucun de ces mots, un morceau ne dit rien du statut (gain de temps sur un long CV).
+  c_alerte    constant text := '20[0-9]{2}|abandon|drop|inter|arret|suspen|non|pas|jamais|not|inach|echou|echec|ajourn|unfin|incompl|fail|sans|prev|venir|vis|envisag|planif|plan|expect|anticip|cours|prepar|commenc|inscr|admi|etud|candidat|eleve|aujourd|jour|progress|ongoing|pursu|current|student|date|present|niveau|projet|project|object|ambition|but|souhait|desir|intention|volont|envie|reve|vue|accept|selection|retenu|repris|dossier|demand|attente|futur|prochain|cherch|appl|goal|postul|aimerai|voudrai|veu|aspir|esper|compte|seek|look|would|hop|wish|want|intend|obtenir|valider|passer|faire|integrer';
   v_suite constant text := '( (depuis|en|pour|fin|debut|courant|cette|l''annee|annee|in|since|by|for|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|[0-9/-]+))*$';
 begin
   -- Séparateurs : ponctuation, retour à la ligne, tiret entouré d'espaces, « puis », « mais », et « et »
   -- devant un autre diplôme (« droit et économie » reste entier).
-  v := replace(regexp_replace(normalize(coalesce(p_texte, ''), NFC), '[\n\r;|•()–—]+|\s-\s|\s/\s', ' , ', 'g'), '’', '''');
+  v := normalize(coalesce(p_texte, ''), NFC);
+  -- « Objectifs : Licence, Master 2 » : la rubrique porte sur chaque diplôme de sa ligne.
+  for i in 1 .. 3 loop
+    exit when v !~* '(objectifs?|vis[ée]e?s?|souhait[ée]e?s?)[^\n:]{0,20}:';
+    v := regexp_replace(v, '(\m(?:objectifs?|dipl[ôo]mes? vis[ée]s?|formations? (?:vis[ée]es?|souhait[ée]es?))[^\n:]{0,20}:[^\n,;.]*\m' || c_intitules || '[0-9]?\M[^\n,;.]*?)(?:,|\s+et)\s+(?=(?:(?:un|une)\s+)?' || c_intitules || '[0-9]?\M)', '\1, objectif : ', 'gi');
+  end loop;
+  v := replace(regexp_replace(regexp_replace(v, '\(\s*candidatures?\s*\)', '(candidature deposee)', 'gi'), '[\n\r;|•()–—]+|\s-\s|\s/\s', ' , ', 'g'), '’', '''');
   v := coalesce(fn_normaliser_texte(v), '');
   v := regexp_replace(v, '([a-z0-9]{3,})\. ', '\1 , ', 'g');
-  v := regexp_replace(v, ' (puis|mais|ensuite|then|but) ', ' , ', 'g');
+  v := regexp_replace(v, ' (puis|mais|ensuite|apres|then|but) ', ' , ', 'g');
   v := regexp_replace(v, ' (et|and) (?=((un|une|le|la) )?' || c_intitules || '\M|(inscrite?|actuellement|currently|prepar))', ' , ', 'g');
+  -- « Diplôme visé » par l'État : un vrai diplôme.
+  v := regexp_replace(v, '\m(diplomes?|titres?) visee?s?\M(?! ?:)', '\1', 'g');
+  -- « BTS avec projet de Master 2 », « Titulaire d'un BTS souhaite faire un Master » : deux morceaux.
+  v := regexp_replace(v, ' ((et|and|avec|with|pour) )?(?=((un|une|mon|son|je|j''|actuellement) ?)?((?<!\m(de|des|du|ingenieure?|manager|assistante?|responsable|technicien|technicienne|directeur|directrice|chargee?) )projet(?= (de |d''|:))|futur(?= master| doctorat)|interessee? par|reve(?= (de |d''))|demande(?= (de |d''|admission|inscription))|admission(?= (en|au|a) )|inscription(?= (en|au|a) )|prochain(e|ement)?|dans l''attente|dossier(?= (de |d''|pour ))|en attente(?= (de |des |d''))|ambition|admissible|en vue(?= (de |d''))|candidature|objectif|desir(?= (de |d''))|' || c_verbe || ')\M)', ' , ', 'g');
   -- « Sans interruption » et la recherche d'un emploi ne disent rien du diplôme.
   v := regexp_replace(v, '\m(sans|without) interruption\M|\m((en cours de|en|a la) )?recherche (active )?(d''un |d''|d un |d )?(emploi|poste|travail|stage)\M', ' ', 'g');
-  v_morceaux := regexp_split_to_array(btrim(v), '\s*,\s*');
+  v_morceaux := regexp_split_to_array(btrim(v), '\s*,(\s*,)*\s*');
 
   for i in 1 .. coalesce(array_length(v_morceaux, 1), 0) loop
     v := btrim(v_morceaux[i], ' .:;');
     v_futur := exists (select 1 from regexp_matches(v, '\m(20[0-9]{2})\M', 'g') m
                         where m[1]::integer > extract(year from current_date));
+    v_a_diplome := v ~ ('\m' || c_vise);
+    v_acquis := v ~ '\m(obtenue?s?|soutenue?s?|diplomee? (en|depuis) [0-9]+)\M|\mvalidee?s?$'
+      and v !~ '\m(admissions?|(pre-?)?inscriptions?|candidatures?|demandes?|bourses?)\M';
     v_statut := case
+      when v !~ c_alerte then 'obtenu'
       when v ~ '\m(abandon(ne|nee|nes|nees)?|abandoned|drop(ped)? out)\M' then 'abandonne'
       when v ~ '\m(interromp(u|ue|us|ues)|interruption|interrupted|arretee?s?|suspendue?s?)\M' then 'interrompu'
       when v ~ '\m(non|pas|pas encore|jamais|not|not yet) (diplome|obtenu|valide|termine|acheve|fini|soutenu|delivre|completed|obtained|finished|awarded)(e|s|es)?\M'
@@ -267,6 +304,7 @@ begin
         -- « Sans diplôme » écrit seul est un niveau de la grille ; après un diplôme, il le nie.
         or (v ~ '\msans (diplome|certificat)\M' and not (v = 'sans diplome' and v_dernier is null)) then 'non_obtenu'
       when v_futur or v ~ '\m(prevue?s?|a venir|envisagee?s?|planifiee?s?|expected|planned|anticipated)\M' then 'prevu'
+      when v_a_diplome and not v_acquis and v ~ c_futur or v ~ ('^' || c_demande || '$') then 'prevu'
       when v ~ '\m(en cours|en preparation|preparation (d|de|du|des|a|au|aux)|preparant|je prepare|prepare (un|une|le|la|mon|ma|son|sa|actuellement)|commencee?s?)\M'
         or v ~ '\m(inscrite?s?|admise?s?|etudiante?s?) (en|au|a)\M|\mcandidate?s? (a|au|en)\M|\meleve ingenieure?\M|\maujourd''hui\M|\ma ce jour\M'
         or v ~ '\m(in progress|ongoing|pursuing|currently|student|candidate|to date)\M|^present\M|[0-9] (a|to) present\M'
@@ -286,17 +324,27 @@ begin
     v_isole := v ~ ('^((actuellement|toujours|encore|memoire|soutenance|etudes?|cursus|annee|cycle|statut|obtention|diplome|du|est|a ete) )*' ||
                     case when v_statut in ('abandonne', 'interrompu', 'non_obtenu')
                       then '(non|pas|jamais|not|abandon|abandoned|drop|dropped|inter|arrete|suspend|inach|echou|echec|ajourn|unfinished|incomplete|failed|sans)'
-                      else '(en cours( (de |d'')(formation|preparation|redaction|validation|finalisation|realisation|obtention|soutenance))?|en preparation|preparation|prevue?s?|a venir|envisagee?s?|planifiee?s?|expected|planned|anticipated|commencee?s?|(inscrite?s?|admise?s?) (en|depuis) [0-9]+|in progress|ongoing|pursuing|currently)' || v_suite
+                      else '(en cours( (de |d'')(formation|preparation|redaction|validation|finalisation|realisation|obtention|soutenance))?|en preparation|preparation|prevue?s?|a venir|envisagee?s?|planifiee?s?|expected|planned|anticipated|commencee?s?|(inscrite?s?|admise?s?) (en|depuis) [0-9]+|' || c_demande || '|in progress|ongoing|pursuing|currently)' || v_suite
                     end);
     -- « 2025 - présent », « depuis 2025 » : seulement pour le diplôme écrit juste avant.
     if v ~ ('^(present|aujourd''hui|a ce jour|to date|depuis [0-9]{4})' || v_suite) then
       v_isole := coalesce(v_dernier = i - 1 or (v_dernier = i - 2 and v_morceaux[i - 1] ~ '^[0-9 /-]+$'), false);
+    end if;
+    if v ~ '^(mon |mes )?(objectifs?|projet)( professionnels?)?$' and v <> 'projet' then
+      v_annonce := i;
+    end if;
+    -- « Je souhaite, fort de mon Master 2, … » : le verbe seul ne parle pas du diplôme qui suit.
+    if v ~ '^(visee?s?|souhaitee?s?|desiree?s?)$' then
+      v_isole := coalesce(v_dernier >= i - 2 and v_morceaux[i - 1] not in ('je', 'j'''), false);
     end if;
     v_statuts := v_statuts || v_statut;
 
     if v_diplome then
       if v_attente is not null and v_statut = 'obtenu' then
         v_statuts[i] := v_attente;
+      end if;
+      if v_annonce = i - 1 and v_statut = 'obtenu' and not v_acquis and v !~ '\m(titulaires?|(19|20)[0-9]{2})\M' then
+        v_statuts[i] := 'prevu';
       end if;
       v_attente := null;
       v_dernier := i;

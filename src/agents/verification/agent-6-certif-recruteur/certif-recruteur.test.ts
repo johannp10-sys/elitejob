@@ -1,3 +1,4 @@
+import { ficheOfficielle } from './fiche-officielle';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { creerRouteurDeTest } from '../../transversal/agent-22-deepseek/routeur-de-test';
@@ -742,4 +743,120 @@ test('DT-066 : numéro saisi : IDU en Côte d’Ivoire, RCCM au Burkina et au Ni
   assert.equal(numeroRegistreSaisi('BFOUA2016M0794', 'BF'), 'BF-OUA-2016-M-0794', 'écriture du fichier national');
   assert.equal(numeroRegistreSaisi('BFOUA012021B1201234', 'BF'), 'BF-OUA-01-2021-B12-01234');
   assert.equal(numeroRegistreSaisi(NUMERO_NE, 'NE'), NUMERO_NE);
+});
+
+// Contre-audit du 26/12/2026 (DT-067) : l'IA affirme « 00012345X, Bits Genius » alors que la page dit autre chose.
+const LIGNES_MELEES = '<table><tr><td>00012345X</td><td>Autre Société</td><td>Actif</td></tr><tr><td>99999999Z</td><td>Bits Genius</td><td>Actif</td></tr></table>';
+const SECTIONS_MELEES = `<section><p>00012345X Autre Société Actif</p></section>${'<p>Texte du site.</p>'.repeat(100)}<section><p>99999999Z Bits Genius Actif</p></section>`;
+
+test('DT-067 : impôts : numéro et nom de deux fiches, numéro ou nom plus long : jamais certifiée', async () => {
+  for (const page of [
+    LIGNES_MELEES, SECTIONS_MELEES,
+    '<p>00012345XYZ Bits Genius Actif</p>', '<p>00012345X-2 Bits Genius Actif</p>', '<p>700012345X Bits Genius</p>', '<p>7-00012345X Bits Genius</p>',
+    '<p>00012345X Bits Genius Distribution Actif</p>', '<p>00012345X Nouvelle Bits Genius Actif</p>', '<p>00012345X Bits Genius SARL Distribution</p>',
+    '<p>00012345X Bits Genius - Distribution</p>', '<p>00012345X Bits Genius 2</p>', '<p>00012345X <b>Bits Genius</b> Distribution</p>',
+    '<tr><td>00012345X</td><td>Bits Genius<br>Distribution</td></tr>',
+    '<h3>Autre Société</h3><p>IFU : 00012345X</p><h3>Bits Genius</h3><p>IFU : 99999999Z</p>',
+    '<p>IFU : 00012345X</p><p>Raison sociale : Autre Société</p><p>Gérant : Paul</p><p>Raison sociale : Bits Genius</p>',
+    '<p>00012345X Autre Société</p><h2>Contact</h2><p>Dénomination : Bits Genius</p>',
+    '<p>Résultat pour 00012345X</p><table><tr><td>Bits Genius</td><td>99999999Z</td></tr></table>',
+    '<p>IFU : 00012345X</p><p>Raison sociale : Autre Société</p><p>Sigle : Bits Genius</p>',
+    '<table><tr><th>IFU</th><th>Raison sociale</th><th>Gérant</th></tr><tr><td>00012345X</td><td>Autre Société</td><td>Bits Genius</td></tr></table>',
+    '<table><tr><td>Autre</td><td>00012345X</td><td>Bits Genius</td></tr></table>',
+    // Relecture du code : autre nom sans forme juridique à côté du numéro, nom qui finit par un mot de rubrique, page qui répète la recherche.
+    '<p>Sahel Trading</p><p>00012345X</p><p>Bits Genius</p>', '<ul><li><b>Bits Genius</b></li><li>00012345X</li><li>Sahel</li></ul>',
+    '<div><p>Bits Genius</p><p>IFU: en cours</p></div><div><p>00012345X</p><p>Sahel</p></div>', '<header><p>Bits Genius</p></header><main><p>IFU : 00012345X</p><p>Sahel Trading</p></main>',
+    '<p>Raison sociale : Bits Genius Date Palmier</p><p>IFU : 00012345X</p>', '<p>Raison sociale : Bits Genius Etat Major Services</p><p>IFU : 00012345X</p>',
+    '<table><tr><td>IFU</td><td>00012345X</td></tr><tr><td>Raison sociale</td><td>Bits Genius<br>Distribution</td></tr></table>',
+    '<p>Raison sociale : Sahel</p><p>IFU : 00099999B</p><p>Société mère IFU 00012345X : Bits Genius</p>',
+    '{"query":{"ifu":"00012345X","nom":"Bits Genius"},"results":[]}', '{"recherche":"00012345X","raisonSociale":"Bits Genius","found":false,"message":"introuvable"}',
+    '{"a":{"ifu":"00012345X","raisonSociale":"Bits Genius"},"b":{"ifu":"00012345X","libelle":"Sahel"}}', '<p>Résultat de la recherche : Bits Genius 00012345X</p><p>Aucun contribuable trouvé</p>',
+    '<table><tr><th>IFU</th><th>Raison sociale</th><th>IFU maison mère</th></tr><tr><td>99999999Z</td><td>Bits Genius</td><td>00012345X</td></tr></table>',
+    '{"ref":"00012345X","ifu":"123","raison_sociale":"Bits Genius"}',
+    '<p>00012345X Bits Genius Fermeture</p>',
+    ...['Information Bits Genius', '2 Bits Genius', 'Bits Genius Active', 'Bits Genius Valide'].map((n) => `<p>IFU : 00012345X</p><p>Raison sociale : ${n}</p>`),
+    ...['00012345X 12', '00012345X.B', '00012345X B'].map((n) => `<p>Raison sociale : Bits Genius</p><p>IFU : ${n}</p>`),
+    '<p>IFU de la maison mère : 00012345X</p><p>Raison sociale : Bits Genius</p>',
+    '<p>IFU : 00012345X</p><p>Raison sociale : Bits Genius & Fils</p>',
+    '{"recherche":"00012345X","raison_sociale":"Bits Genius","ifu":"99999999Z"}', '{"ifu":"00012345X","gerant":"Bits Genius"}',
+    '[{"IFU":"00012345X","RAISON_SOCIALE":"Autre Société"},{"IFU":"99999999Z","RAISON_SOCIALE":"Bits Genius"}]',
+  ]) assert.equal((await verifierBf({ ...FICHE, statut: null }, page)).statut, 'non_disponible', page.slice(0, 160));
+});
+
+test('DT-067 : impôts : bonne fiche, dans les présentations courantes : certifiée', async () => {
+  for (const page of [
+    PAGE_FICHE, '<p>00012345X BITS GENIUS SARL Inactif</p>', '<table><tr><td>00012345X</td><td>Bits Genius</td><td>Actif</td></tr></table>',
+    '<table><tr><th>Raison sociale</th><th>Ville</th><th>IFU</th></tr><tr><td>Autre SA</td><td>Bobo</td><td>99999999Z</td></tr><tr><td>Bits Genius</td><td>Ouagadougou</td><td>00012345X</td></tr></table>',
+    '<table><tr><td>N° IFU</td><td>00012345X</td></tr><tr><td>Nom commercial</td><td>BG Shop</td></tr><tr><td>Raison sociale</td><td>Bits Genius</td></tr><tr><td>Adresse</td><td>Ouagadougou</td></tr></table>',
+    '<dl><dt>IFU</dt><dd>0001 2345 X</dd><dt>Dénomination sociale</dt><dd>S.A.R.L. Bits-Genius</dd></dl>',
+    '<form><label>Saisissez le numéro IFU</label><input name="ifu"><button>Rechercher</button></form><p>IFU : 00012345X</p><p>Raison sociale : Bits Genius</p><p>Régime : RNI</p>',
+    '<div><span>IFU :</span> <span>00012345X</span><br><span>Raison sociale :</span> <span>Bits Genius</span><br><span>Adresse :</span> <span>Ouaga 2000</span></div>',
+    '{"data":[{"IFU":"00012345X","REGIME":"R","RAISON_SOCIALE":"BITS GENIUS","VILLE":"Ouagadougou"}]}',
+    '<h3>Bits Genius</h3><p>IFU : 00012345X</p><p>Commerce général</p>',
+    '<table><thead><tr><th>IFU</th><th>Raison sociale</th><th></th></tr></thead><tbody><tr><td>00012345X</td><td>BITS GENIUS</td><td><a>Voir</a></td></tr></tbody></table>',
+    '<p>Raison sociale : BITS GENIUS SARL U</p><p>IFU : 00012345X</p>', '<p>Le numéro IFU 00012345X est attribué à BITS GENIUS SARL.</p>',
+    '<table><tr><td>N&deg; IFU</td><td>00012345X</td></tr><tr><td>D&eacute;nomination sociale</td><td>Bits Genius</td></tr></table>',
+    '{"searchResults":[{"ifu":"00012345X","raisonSociale":"Bits Genius"}]}', '{"data":[["00012345X","Bits Genius","Actif"]]}', '{"html":"<p>IFU : 00012345X</p><p>Raison sociale : Bits Genius</p>"}',
+    '<p>IFU : 00012345X</p><p>Raison sociale : Bits Genius</p><div class="alert hidden">Aucun résultat</div>',
+    ...['Nom de la société', 'Raison sociale du contribuable', 'Dénomination de l’entreprise'].map((n) => `<table><tr><td>Numéro de compte contribuable</td><td>00012345X</td></tr><tr><td>${n}</td><td>Bits Genius</td></tr></table>`),
+    ...['Dénomination ou raison sociale', 'Dénomination / Raison sociale', 'Raison sociale / Nom', 'Nom/Raison sociale', 'Nom ou raison sociale'].map((n) => `<table><tr><th>IFU</th><th>${n}</th></tr><tr><td>00012345X</td><td>Bits Genius</td></tr></table>`),
+    `<p>IFU : 00012345X</p><p>Raison sociale : Bits Genius</p>${'<p>Texte du site.</p>'.repeat(60)}<p>Déclarer une cessation d’activité</p>`,
+    '<p>IFU : 00012345X</p><p>Raison sociale : Bits Genius</p><div style="display:none"><div>Aucun résultat</div></div>',
+    '{"IFU":"00012345X","RAISON_SOCIALE":"Bits Genius","DATE_CESSATION":"","TELEPHONE":"70123456"}',
+    '{"companyName":"Bits Genius","idu":"00012345X"}',
+    '<nav><a>Accueil</a></nav><h1>Direction générale des impôts</h1><h2>Résultat</h2><p>IFU : 00012345X<br>Nom / Raison sociale : Bits Genius<br>Adresse : Ouaga</p>',
+  ]) assert.equal((await verifierBf({ ...FICHE, statut: null }, page)).statut, 'actif', page.slice(0, 160));
+});
+
+test('DT-067 : le statut lu doit être sur la fiche de l’entreprise', async () => {
+  const lignes = (a: string, b: string) => `<table><tr><td>00012345X</td><td>Bits Genius</td><td>${a}</td></tr><tr><td>99999999Z</td><td>Autre Société</td><td>${b}</td></tr></table>`;
+  assert.equal((await verifierBf({ ...FICHE, statut: 'Radiée' }, lignes('Radiée', 'Actif'))).statut, 'desactive');
+  assert.equal((await verifierBf({ ...FICHE, statut: 'Radiée' }, lignes('Actif', 'Radiée'))).statut, 'non_disponible', 'radiation d’une autre entreprise');
+});
+
+test('DT-067 : « Statut : Radiée » lu avec sa rubrique ; le registre qui parle de radiation empêche la confirmation', async () => {
+  const fiche = (etat: string) => `<table><tr><td>RCCM</td><td>BF-OUA-2016-M-0794</td></tr><tr><td>Raison sociale</td><td>Bits Genius</td></tr>${etat}</table>`;
+  assert.equal((await verifierBf({ ...FICHE, statut: 'Radiée' }, '<p>IFU : 00012345X</p><p>Raison sociale : Bits Genius</p><p>Statut : Radiée</p>')).statut, 'desactive');
+  const ia = { ...FICHE_REGISTRE_BF, statut: 'Radiée' };
+  assert.equal((await impotsEtRegistre(PAGE_FICHE, { ...FICHE, statut: null }, fiche('<tr><td>Etat</td><td>Radiée</td></tr>'), ia)).statut, 'desactive');
+  assert.equal((await impotsEtRegistre(PAGE_FICHE, { ...FICHE, statut: null }, `${fiche('')}<h3>Situation</h3><p>Radiée</p>`, ia)).statut, 'non_disponible');
+});
+
+test('DT-067 : radiation près d’une fiche non reconnue : le registre ne rattrape pas ; radiation d’une autre ligne : sans effet', async () => {
+  const lignes = (nom: string) => `<table><tr><td>BF-OUA-2016-M-0794</td><td>${nom}</td><td>Actif</td></tr><tr><td>BF-OUA-2017-M-0111</td><td>Autre</td><td>Radiée</td></tr></table>`;
+  const impots = '<p>IFU : 00012345X</p><p>Raison sociale : Bits Genius (BG)</p><p>Etat : Radiée</p>';
+  assert.equal((await impotsEtRegistre(impots, { ...FICHE, statut: 'Radiée' }, PAGE_REGISTRE_BF, FICHE_REGISTRE_BF)).statut, 'non_disponible');
+  assert.deepEqual(await impotsEtRegistre(PAGE_FICHE, { ...FICHE, statut: null }, lignes('Bits Genius'), FICHE_REGISTRE_BF), { statut: 'actif', registreConfirme: true });
+  assert.ok(denominationsConcordent('A.B. Conseil', 'A B CONSEIL'));
+});
+
+test('DT-067 : nom avec apostrophe et mot de fin d’activité ; IDU avec son RCCM ; NIF tout en chiffres', async () => {
+  const nom = 'Cabinet d’Audit et de Liquidation';
+  assert.equal((await verifierBf({ ...FICHE, denomination: nom, statut: null }, `<p>IFU : 00012345X</p><p>Raison sociale : ${nom}</p>`, nom)).statut, 'actif');
+  assert.ok(ficheOfficielle(`<table><tr><td>IDU:</td><td>${IDU}</td></tr><tr><td>Denomination sociale:</td><td>Bits Genius</td></tr><tr><td>RCCM:</td><td>CI-ABJ-2002-B-12345</td></tr></table>`, 'CI20020000094T', 'Bits Genius'));
+  assert.ok(ficheOfficielle('{"ID":48213,"NIF":"94321","RAISON_SOCIALE":"Bits Genius","date_creation":"2019-03-12"}', '94321', 'Bits Genius'));
+  assert.ok(ficheOfficielle('{"NINEA":"338892001","RAISON_SOCIALE":"Bits Genius","telephone":"338892002"}', '338892001', 'Bits Genius'));
+  assert.equal(ficheOfficielle('{"ID":94,"NIF":"1940","RAISON_SOCIALE":"Bits Genius"}', '94', 'Bits Genius'), null);
+});
+
+test('DT-067 : registre : mêmes contrôles', async () => {
+  const cas = async (page: string) => (await verifierNiger({ denomination: 'Sahel Mining', rccm: NUMERO_NE }, { ...FICHE_NE, statut: null }, page)).statut;
+  assert.equal(await cas(`<table><tr><td>AUTRE SA</td><td>${NUMERO_NE}</td></tr><tr><td>SAHEL MINING SARL</td><td>NE-NIM-01-2021-B12-09999</td></tr></table>`), 'non_disponible');
+  assert.equal(await cas(`<table><tr><td>SAHEL MINING SARL DISTRIBUTION</td><td>${NUMERO_NE}</td></tr></table>`), 'non_disponible');
+  assert.equal(await cas(`<table><tr><td>SAHEL MINING SARL</td><td>${NUMERO_NE}9</td></tr></table>`), 'non_disponible');
+  assert.equal(await cas(`<table><tr><td>SAHEL MINING SARL</td><td>${NUMERO_NE}</td><td>Immatriculée</td></tr></table>`), 'registre_actif');
+});
+
+test('DT-067 : de bout en bout : fiches mêlées, rien n’est certifié ni enregistré comme tel', async () => {
+  for (const page of [LIGNES_MELEES, SECTIONS_MELEES]) {
+    const ifuEnLigne = creerVerificateurIfuOfficiel({ services: SERVICES_BF, requeteur: siteOfficiel(page, []), routeur: creerRouteurDeTest([FICHE]).deps, recherche: null });
+    const [ecrits, pays]: [{ certifiee: boolean }[], string[]] = [[], []];
+    const d = await certifierEtEnregistrerStructure({ ...STRUCTURE, paysDeclare: 'BF' }, { routeur: creerRouteurDeTest([IFU]).deps, ifuEnLigne, persistance: {
+      enregistrerVerification: async (_id: string, v: { certifiee: boolean }) => { ecrits.push(v); },
+      commiterTariffCountry: async (_id: string, p: string) => { pays.push(p); },
+    } });
+    assert.equal(d.statut, 'en_attente');
+    assert.ok(ecrits.every((e) => !e.certifiee), 'jamais enregistrée comme certifiée');
+    assert.deepEqual(pays, [], 'tarif non figé');
+  }
 });

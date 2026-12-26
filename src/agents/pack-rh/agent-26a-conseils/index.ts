@@ -32,6 +32,36 @@ const MAX = { conseils: 6, questionsProbables: 6, aPreparer: 4 };
 const CREUX =
   /^(n ?a|neant|aucune?s?|rien|null|undefined|none|nil|string|texte?|test|todo|tbd|vide|idem|a (completer|definir|preciser|venir)|non (applicable|disponible|renseignee?s?|precisee?s?)|pas de (conseil|question|reponse)s?|lorem ipsum.*|(conseil|question|element|point|exemple)s?( n)?( ?\d+)?)$/;
 
+// Phrases qui annoncent l'absence de contenu (DT-067) : « Aucune information disponible », « Réponse à venir »,
+// « Conseil numéro un », « Je ne sais pas ». Le sujet doit être le contenu lui-même : « Demandez si une
+// réponse est à venir » ou « Préparez un exemple de clôture » restent des conseils.
+const SUJET = '(?:informations?|donnees?|reponses?|conseils?|questions?|elements?|points?|exemples?|contenus?|textes?|precisions?|details?)';
+const CHIFFRE = '(?:\\d+|un|une|deux|trois|quatre|cinq|six|premier|premiere|deuxieme|troisieme)';
+const ANNONCE = `(?:(?:${SUJET}|titre) )?(?:(?:n|no|numero) )?(?:${CHIFFRE} )?`;
+const ABSENT =
+  '(?:a (?:venir|completer|definir|preciser|determiner|fournir|remplir|renseigner)|(?:non|pas|in)(?: encore)? ?(?:disponibles?|fournie?s?|renseignee?s?|precisee?s?|definie?s?|applicables?|communiquee?s?|trouvee?s?)|indisponibles?|insuffisante?s?|manquante?s?|en attente|en cours(?: de [a-z]+)?|vides?)';
+const PLUS_TARD = '(?: (?:ulterieurement|plus tard|bientot|prochainement|pour (?:le moment|l instant|ce poste)))?';
+const SANS_CONTENU = [
+  `(?:les |l |des |cette |ce )?${ANNONCE}(?:(?:n |ne )?(?:est|sont|sera|seront) )?${ABSENT}${PLUS_TARD}`,
+  `(?:les |l |aucune? )?${SUJET} (?:(?:n |ne )?(?:est|sont|sera|seront) )?(?:(?:non |pas |in)disponibles?|insuffisante?s?)(?: pour .*)?`,
+  `(?:aucune? ${SUJET} n est|(?:les |la |le )?${SUJET} (?:sera|seront)) disponibles?${PLUS_TARD}(?: pour .*)?`,
+  `(?:conseil|question|element|point|exemple)s? (?:(?:n|no|numero) )?${CHIFFRE}`,
+  `(?:il n y a |je n ai )?(?:pas d|pas de|aucune?|sans) (?:autres? )?${SUJET}(?: (?:particuli(?:er|ere)s?|specifiques?|supplementaires?|disponibles?|a (?:donner|fournir|signaler|ajouter|proposer)|fournie?s?|pertinente?s?|trouvee?s?))*(?: (?:pour|sur) (?:ce|cette|le moment|l instant)(?: [a-z]+)?)?`,
+  '(?:sans|hors) (?:objet|contenu|sujet|reponse)',
+  '(?:il n y a )?rien (?:a (?:signaler|ajouter|dire|preciser|preparer)|de (?:particulier|special))(?: (?:de plus|a (?:signaler|ajouter|dire|preciser|preparer)|pour (?:ce poste|le moment|l instant)))?',
+  '(?:voir|cf|idem|comme|meme chose)(?: que)? (?:ci dessus|ci dessous|plus haut|precedemment|precedente?|le precedent)',
+  '(?:(?:je suis |nous sommes )?desolee?s? )?(?:je|nous) (?:ne|n) (?:sais|savons|peux|pouvons|connais) pas(?: (?:vous )?(?:aider|repondre(?: a (?:cette|votre|la) (?:question|demande))?|(?:donner|fournir|generer|proposer)(?: (?:de |des |un )?(?:conseils?|informations?|reponses?|questions?|contenu))?)(?: (?:pour|sur) (?:ce|cette) [a-z]+)?)?',
+  '(?:(?:je suis |nous sommes )?desolee?s? )?(?:je|nous) (?:ne|n) (?:dispose|disposons|ai|avons) pas (?:(?:assez|suffisamment) )?(?:d |de |des |les )(?:informations?|donnees?|elements?)(?: .{0,60})?',
+  '(?:je suis |nous sommes )?desolee?s?',
+  'en tant qu (?:ia|intelligence artificielle|assistant virtuel|assistant ia) (?:je|nous) (?:ne|n) .*|en tant que modele de langage(?: .*)?',
+  'impossible de (?:generer|donner|fournir|proposer|repondre)(?: (?:de |des |un |une )?(?:conseils?|informations?|reponses?|questions?))?(?: (?:pour|sur|a) (?:ce|cette|la|votre) [a-z]+)?',
+  '(?:veuillez |merci de )?re ?essaye[rz](?: (?:plus tard|ulterieurement|dans quelques (?:instants|minutes)))?',
+  'to be (?:completed|defined|determined|confirmed)|no (?:data|information|advice)(?: available)?|not available',
+].map((m) => new RegExp(`^(?:${m})$`));
+
+/** Le texte ne dit rien ; un simple titre devant (« Conseil n° 1 : à définir ») n'y change rien. */
+const sansContenu = (simple: string) => CREUX.test(simple) || SANS_CONTENU.some((m) => m.test(simple));
+
 const simplifier = (t: string) => (normaliserTexte(t) ?? '').replace(/[^a-z0-9]+/g, ' ').trim();
 
 /** Éléments utiles d'une liste : ni vides, ni creux, ni répétés. `motsMin` : une phrase, pas un mot seul. */
@@ -42,7 +72,7 @@ function utiles(v: unknown, motsMin: number): string[] {
     const simple = simplifier(x);
     const mots = simple.split(' ').filter(Boolean);
     const repete = mots.length > 1 && new Set(mots).size === 1;
-    if (mots.length < motsMin || !/[a-z]{3}|\bcv\b/.test(simple) || CREUX.test(simple) || repete || vus.has(simple)) return [];
+    if (mots.length < motsMin || !/[a-z]{3}|\bcv\b/.test(simple) || sansContenu(simple) || repete || vus.has(simple)) return [];
     vus.add(simple);
     return [x.trim().slice(0, LONGUEUR_MAX)];
   });

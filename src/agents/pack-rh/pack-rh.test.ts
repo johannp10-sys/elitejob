@@ -200,3 +200,23 @@ test('#26b (base) : une session par paiement, réponses ajoutées une à une, se
     await db.close();
   }
 });
+
+test('#26a (contre-audit du 26/12/2026) : conseil sans contenu -> en attente ; conseil court mais utile gardé', async () => {
+  const statut = async (conseil: string) => (await conseillerEntretien(CANDIDAT, { titre: 'Comptable' }, {
+    routeur: creerRouteurDeTest([{ conseils: [conseil], questionsProbables: ['Comment établissez-vous un bilan ?'], aPreparer: [] }]).deps,
+    lireProfil: async () => null,
+  })).statut;
+  for (const c of ['Aucune information disponible', 'Réponse à venir', 'Conseil numéro un', 'Sans objet', 'Pas de conseil particulier', 'Information non disponible',
+    'Données insuffisantes', 'Voir ci-dessus', 'Je ne sais pas', 'Je ne peux pas donner de conseil pour ce poste', 'Contenu à compléter ultérieurement', 'Conseil n° 1 : à définir', 'Aucune information n’est disponible', 'Pas de conseil disponible pour ce métier',
+    'Information non disponible pour ce poste de comptable', 'Les informations sont insuffisantes pour répondre', 'Je suis désolé, je ne peux pas', 'Contenu en cours de génération',
+    'Impossible de générer des conseils', 'Aucun conseil à proposer', 'Les conseils seront disponibles prochainement', 'Veuillez réessayer plus tard', 'To be completed']) {
+    assert.equal(await statut(c), 'en_attente', c);
+  }
+  for (const c of ['Préparez un exemple de clôture comptable.', 'Soyez ponctuel', 'Relisez votre CV', 'Préparez vos questions sur le poste', 'Renseignez-vous sur l’entreprise',
+    'En tant qu’assistant comptable, maîtrisez la clôture mensuelle', 'Je ne sais pas est une réponse à éviter : reformulez la question', 'Désolé n’est pas un mot à dire en entretien',
+    'Je n’ai pas d’expérience : comment répondre ?', 'Rien à préparer à la dernière minute, anticipez', 'Rien de particulier à apporter sauf votre CV',
+    'Je n’ai pas assez d’expérience est une phrase à éviter', 'Je ne sais pas répondre à une question : que faire ?', 'Impossible de donner un prix ? Expliquez votre méthode',
+    'Réessayez de reformuler la question si elle est floue', 'En tant qu’IA engineer, présentez vos modèles']) {
+    assert.equal(await statut(c), 'ok', c);
+  }
+});
