@@ -245,8 +245,8 @@ declare
   -- Entre l'intention et le diplôme, seuls des mots de liaison : « projet de fin d'études de Master 2 »,
   -- « chef de projet, Master 2 » et « candidature : comptable » n'annoncent pas un diplôme à venir.
   c_vise      constant text := '(' || c_intitules || '|mba|certificat|ecole)[0-9]?\M';
-  c_liaison   constant text := '([ :]|d''|l''|m''|s'')+((de|du|des|a|au|aux|en|un|une|le|la|les|mon|ma|son|sa|ce|pour|vers|futur|future|prochain|prochaine|professionnel|personnel|academique|etudes?|faire|obtenir|obtention|integrer|integration|suivre|preparer|poursuivre|poursuite|continuer|passer|valider|commencer|reprendre|entrer|entree|inscrire|inscription|admission|reponse|candidature|formation|cycle|programme|depose|deposee|envoye|envoyee|for|to|an|the|of|get|obtain)([ :]|d''|l''|m''|s'')+)*';
-  c_intention constant text := '(projets? (de|d''|:|professionnel|personnel|academique|for)|candidatures?|objectifs?|ambition|but :|souhaits? (de|d'')|intention|volonte|envie|perspective|dossier|demande|en attente|futur|future|prochain|prochaine|admissible|cherche|recherche (d''une?|une?)|application|goal|project)';
+  c_liaison   constant text := '([ :]|d''|l''|m''|s'')+((de|du|des|a|au|aux|en|un|une|le|la|les|mon|ma|son|sa|ce|pour|vers|futur|future|prochain|prochaine|professionnel|personnel|academique|etudes?|faire|obtenir|obtention|integrer|integration|suivre|preparer|poursuivre|poursuite|continuer|passer|valider|commencer|reprendre|entrer|entree|inscrire|inscription|admission|reponse|candidature|formation|cycle|programme|depose|deposee|envoye|envoyee|vue|for|to|an|the|of|get|obtain)([ :]|d''|l''|m''|s'')+)*';
+  c_intention constant text := '(projets? (de|d''|:|professionnel|personnel|academique|for)|candidatures?|objectifs?|ambition|but :|souhaits? (de|d''|:)|intention|volonte|envie|reve|en vue|admission|pre-?inscription|(accepte|selectionne|retenu)e? (en|pour|au|a)|reprise d''etudes|perspective|dossier|demande|en attente|futur|future|prochain|prochaine|admissible|cherche|recherche (d''une?|une?)|application|goal|project)';
   c_verbe     constant text := '(souhait(e|es|er|ant|erais|erait)|postul(e|er|ant)|desir(e|er|ant|erais|erait)|aimerai[st]|voudrai[st]|aspir(e|er|ant)|vis(e|er|ant)|envisag(e|er|ant)|espere|esperant|compte (faire|passer|obtenir|integrer|poursuivre|m''inscrire|s''inscrire)|applying|seeking|hop(e|es|ing) to|plan(s|ning)? to|wish(es)? to|want(s)? to|intend(s)? to)';
   v_suite constant text := '( (depuis|en|pour|fin|debut|courant|cette|l''annee|annee|in|since|by|for|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|[0-9/-]+))*$';
 begin
@@ -258,7 +258,7 @@ begin
   v := regexp_replace(v, ' (puis|mais|ensuite|then|but) ', ' , ', 'g');
   v := regexp_replace(v, ' (et|and) (?=((un|une|le|la) )?' || c_intitules || '\M|(inscrite?|actuellement|currently|prepar))', ' , ', 'g');
   -- « BTS avec projet de Master 2 », « Titulaire d'un BTS souhaite faire un Master » : deux morceaux.
-  v := regexp_replace(v, ' ((et|and|avec|with|en vue d''une?|pour) )?(?=((un|une|mon|son|je|j''|actuellement) ?)?(projet (de|d''|:)|candidature|objectif|' || c_verbe || ')\M)', ' , ', 'g');
+  v := regexp_replace(v, ' ((et|and|avec|with|pour) )?(?=((un|une|mon|son|je|j''|actuellement) ?)?(en vue|projet (de|d''|:)|candidature|objectif|' || c_verbe || ')\M)', ' , ', 'g');
   -- « Sans interruption » et la recherche d'un emploi ne disent rien du diplôme.
   v := regexp_replace(v, '\m(sans|without) interruption\M|\m((en cours de|en|a la) )?recherche (active )?(d''un |d''|d un |d )?(emploi|poste|travail|stage)\M', ' ', 'g');
   v_morceaux := regexp_split_to_array(btrim(v), '\s*,\s*');
@@ -276,10 +276,10 @@ begin
         -- « Sans diplôme » écrit seul est un niveau de la grille ; après un diplôme, il le nie.
         or (v ~ '\msans (diplome|certificat)\M' and not (v = 'sans diplome' and v_dernier is null)) then 'non_obtenu'
       when v_futur or v ~ '\m(prevue?s?|a venir|envisagee?s?|planifiee?s?|expected|planned|anticipated)\M' then 'prevu'
-      when v ~ ('(?<!chef de )(?<!cheffe de )(?<!gestion de )\m' || c_intention || c_liaison || c_vise)
+      when (v !~ '\mobtenue?s?$' and v ~ ('(?<!chef de )(?<!cheffe de )(?<!gestion de )\m' || c_intention || c_liaison || c_vise))
         or v ~ ('\m' || c_verbe || '( (?!(apres|avec|suite|titulaire|depuis|grace)\M)[^ ]+){0,6}[ '']' || c_vise)
         or v ~ ('^(obtenir|integrer|faire|passer|preparer)' || c_liaison || c_vise)
-        or v ~ '\m(visee?s?|souhaitee?s?|desiree?s?|en projet|en vue|en attente)$'
+        or v ~ '\m(visee?s?|souhaitee?s?|desiree?s?|en projet|en vue|en attente|a (obtenir|valider|passer|faire)|non commencee?)$'
         or v ~ '^(candidature|dossier|demande|objectif|en attente)( (de|d''admission|d''inscription|d''une reponse|reponse|admission|inscription|candidature|deposee?|envoyee?|en cours|en attente|[0-9]+))*$' then 'prevu'
       when v ~ '\m(en cours|en preparation|preparation (d|de|du|des|a|au|aux)|preparant|je prepare|prepare (un|une|le|la|mon|ma|son|sa|actuellement)|commencee?s?)\M'
         or v ~ '\m(inscrite?s?|admise?s?|etudiante?s?) (en|au|a)\M|\mcandidate?s? (a|au|en)\M|\meleve ingenieure?\M|\maujourd''hui\M|\ma ce jour\M'
@@ -300,7 +300,7 @@ begin
     v_isole := v ~ ('^((actuellement|toujours|encore|memoire|soutenance|etudes?|cursus|annee|cycle|statut|obtention|diplome|du|est|a ete) )*' ||
                     case when v_statut in ('abandonne', 'interrompu', 'non_obtenu')
                       then '(non|pas|jamais|not|abandon|abandoned|drop|dropped|inter|arrete|suspend|inach|echou|echec|ajourn|unfinished|incomplete|failed|sans)'
-                      else '(en cours( (de |d'')(formation|preparation|redaction|validation|finalisation|realisation|obtention|soutenance))?|en preparation|preparation|prevue?s?|a venir|envisagee?s?|planifiee?s?|expected|planned|anticipated|commencee?s?|(inscrite?s?|admise?s?) (en|depuis) [0-9]+|visee?s?|souhaitee?s?|desiree?s?|en projet|en vue|(candidature|dossier|demande|objectif|en attente)( (de|d''admission|d''inscription|d''une reponse|reponse|admission|inscription|candidature|deposee?|envoyee?|en cours|en attente|[0-9]+))*|in progress|ongoing|pursuing|currently)' || v_suite
+                      else '(en cours( (de |d'')(formation|preparation|redaction|validation|finalisation|realisation|obtention|soutenance))?|en preparation|preparation|prevue?s?|a venir|envisagee?s?|planifiee?s?|expected|planned|anticipated|commencee?s?|(inscrite?s?|admise?s?) (en|depuis) [0-9]+|visee?s?|souhaitee?s?|desiree?s?|en projet|en vue|a (obtenir|valider|passer|faire)|non commence|(candidature|dossier|demande|objectif|en attente)( (de|d''admission|d''inscription|d''une reponse|reponse|admission|inscription|candidature|deposee?|envoyee?|en cours|en attente|[0-9]+))*|in progress|ongoing|pursuing|currently)' || v_suite
                     end);
     -- « 2025 - présent », « depuis 2025 » : seulement pour le diplôme écrit juste avant.
     if v ~ ('^(present|aujourd''hui|a ce jour|to date|depuis [0-9]{4})' || v_suite) then

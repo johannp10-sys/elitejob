@@ -761,6 +761,10 @@ test('DT-067 : impôts : numéro et nom de deux fiches, numéro ou nom plus long
     '<p>Résultat pour 00012345X</p><table><tr><td>Bits Genius</td><td>99999999Z</td></tr></table>',
     '<p>IFU : 00012345X</p><p>Raison sociale : Autre Société</p><p>Sigle : Bits Genius</p>',
     '<table><tr><th>IFU</th><th>Raison sociale</th><th>Gérant</th></tr><tr><td>00012345X</td><td>Autre Société</td><td>Bits Genius</td></tr></table>',
+    '<table><tr><td>Autre</td><td>00012345X</td><td>Bits Genius</td></tr></table>',
+    '<p>IFU de la maison mère : 00012345X</p><p>Raison sociale : Bits Genius</p>',
+    '<p>IFU : 00012345X</p><p>Raison sociale : Bits Genius & Fils</p>',
+    '{"recherche":"00012345X","raison_sociale":"Bits Genius","ifu":"99999999Z"}', '{"ifu":"00012345X","gerant":"Bits Genius"}',
     '[{"IFU":"00012345X","RAISON_SOCIALE":"Autre Société"},{"IFU":"99999999Z","RAISON_SOCIALE":"Bits Genius"}]',
   ]) assert.equal((await verifierBf({ ...FICHE, statut: null }, page)).statut, 'non_disponible', page.slice(0, 160));
 });
@@ -775,6 +779,8 @@ test('DT-067 : impôts : bonne fiche, dans les présentations courantes : certif
     '<div><span>IFU :</span> <span>00012345X</span><br><span>Raison sociale :</span> <span>Bits Genius</span><br><span>Adresse :</span> <span>Ouaga 2000</span></div>',
     '{"data":[{"IFU":"00012345X","REGIME":"R","RAISON_SOCIALE":"BITS GENIUS","VILLE":"Ouagadougou"}]}',
     '<h3>Bits Genius</h3><p>IFU : 00012345X</p><p>Commerce général</p>',
+    '<table><thead><tr><th>IFU</th><th>Raison sociale</th><th></th></tr></thead><tbody><tr><td>00012345X</td><td>BITS GENIUS</td><td><a>Voir</a></td></tr></tbody></table>',
+    '<nav><a>Accueil</a></nav><h1>Direction générale des impôts</h1><h2>Résultat</h2><p>IFU : 00012345X<br>Nom / Raison sociale : Bits Genius<br>Adresse : Ouaga</p>',
   ]) assert.equal((await verifierBf({ ...FICHE, statut: null }, page)).statut, 'actif', page.slice(0, 160));
 });
 
@@ -795,7 +801,13 @@ test('DT-067 : registre : mêmes contrôles', async () => {
 test('DT-067 : de bout en bout : fiches mêlées, rien n’est certifié ni enregistré comme tel', async () => {
   for (const page of [LIGNES_MELEES, SECTIONS_MELEES]) {
     const ifuEnLigne = creerVerificateurIfuOfficiel({ services: SERVICES_BF, requeteur: siteOfficiel(page, []), routeur: creerRouteurDeTest([FICHE]).deps, recherche: null });
-    const d = await certifierStructure({ ...STRUCTURE, paysDeclare: 'BF' }, { routeur: creerRouteurDeTest([IFU]).deps, ifuEnLigne });
+    const [ecrits, pays]: [{ certifiee: boolean }[], string[]] = [[], []];
+    const d = await certifierEtEnregistrerStructure({ ...STRUCTURE, paysDeclare: 'BF' }, { routeur: creerRouteurDeTest([IFU]).deps, ifuEnLigne, persistance: {
+      enregistrerVerification: async (_id: string, v: { certifiee: boolean }) => { ecrits.push(v); },
+      commiterTariffCountry: async (_id: string, p: string) => { pays.push(p); },
+    } });
     assert.equal(d.statut, 'en_attente');
+    assert.ok(ecrits.every((e) => !e.certifiee), 'jamais enregistrée comme certifiée');
+    assert.deepEqual(pays, [], 'tarif non figé');
   }
 });

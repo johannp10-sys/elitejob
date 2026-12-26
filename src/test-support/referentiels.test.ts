@@ -160,6 +160,12 @@ test('37 : diplôme abandonné, interrompu, en cours, prévu ou non obtenu : jam
     ['Master 2, projet de fin d’études', 'bac5'], ['Projet de fin d’études de Master 2 soutenu', 'bac5'], ['Candidature : comptable. Master 2', 'bac5'],
     ['Candidature au poste de comptable, Master 2 obtenu', 'bac5'], ['Master 2 recherche', 'bac5'], ['Master 2, recherche d’emploi', 'bac5'],
     ['Objectif : devenir chef comptable. Licence', 'bac3'], ['Titulaire d’un Master, objectif Doctorat', 'bac5'], ['Master 2 en projet urbain', 'bac5'],
+    ['Projet de MBA', null], ['Objectif : diplôme d’ingénieur', null], ['BTS, en vue d’un Master', 'bac2'], ['BTS en vue d’intégrer un Master 2', 'bac2'],
+    ['Mon rêve : un Master 2', null], ['Admission en Master 2 demandée', null], ['Master 2 (non commencé)', null], ['Master 2 à obtenir', null],
+    ['Licence ; souhait : Master 2', 'bac3'], ['Accepté en Master 2', null], ['Master 2, en attente', null], ['Dossier : Master 2 obtenu', 'bac5'],
+    ['Titulaire d’un Master 2, je souhaite évoluer', 'bac5'], ['Titulaire d’un Master 2 souhaite un poste', 'bac5'], ['Projet tutoré, BTS', 'bac2'],
+    ['Je vise un poste de DAF après mon Master 2', 'bac5'], ['Diplômé d’un Master, candidature spontanée', 'bac5'], ['Master 2 visé par le ministère', 'bac5'],
+    ['Master 2, chef de projet, objectif atteint', 'bac5'], ['PROJETS\nMaster 2 Finance', 'bac5'], ['Licence obtenue avec un projet de recherche', 'bac3'],
     ['Licence en droit et économie en cours', null], ['Master 2 en cours, BTS obtenu', 'bac2'], ['En cours : Master 2', null],
   ];
   const faux: string[] = [];
